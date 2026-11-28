@@ -494,16 +494,14 @@
   "nightLight": "الإضاءة الليلية",
   "nightLightDescription": "تدفئة ألوان الشاشة ليلًا لتقليل الضوء الأزرق",
   "nightLightSchedule": "الجدولة",
-  "nightLightScheduleDescription": "تشغيل الإضاءة الليلية وإيقافها تلقائيًا كل يوم",
   "nightLightScheduleOff": "متوقفة (مفتاح Helm فقط)",
   "nightLightScheduleManual": "كل يوم في أوقات محددة",
   "nightLightFrom": "تعمل عند",
-  "nightLightFromDescription": "الوقت الذي تشغّل فيه الجدولة الإضاءة الليلية",
   "nightLightTo": "تتوقف عند",
-  "nightLightToDescription": "الوقت الذي توقف فيه الجدولة الإضاءة الليلية",
   "nightLightTemperature": "درجة حرارة اللون",
   "nightLightTemperatureDescription": "كلما كانت الحرارة أدفأ قلّ الضوء الأزرق؛ 6500 K تُبقي الألوان دون تغيير",
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "تعمل حتى {time}",
-  "nightLightOffUntil": "متوقفة حتى {time}"
+  "nightLightOffUntil": "متوقفة حتى {time}",
+  "timeRange": "{start} – {end}"
 }

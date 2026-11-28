@@ -15,7 +15,6 @@ import 'package:shell/screen/provider/workspace_display_mode.dart';
 import 'package:shell/settings/model/antialiasing_choices.dart';
 import 'package:shell/settings/model/keyboard_choices.dart';
 import 'package:shell/settings/model/keyboard_option.dart';
-import 'package:shell/settings/model/night_light_choices.dart';
 import 'package:shell/settings/model/pointer_choices.dart';
 import 'package:shell/settings/model/power_choices.dart';
 import 'package:shell/settings/model/setting_group.dart';
@@ -40,7 +39,7 @@ import 'package:shell/settings/widget/monitor/monitor_resolution_editor.dart';
 import 'package:shell/settings/widget/monitor/monitor_resolution_value.dart';
 import 'package:shell/settings/widget/monitor/monitor_transform_editor.dart';
 import 'package:shell/settings/widget/monitor/monitor_transform_value.dart';
-import 'package:shell/settings/widget/night_light/night_light_temperature_editor.dart';
+import 'package:shell/settings/widget/night_light/night_light_editor.dart';
 import 'package:shell/settings/widget/primitive/setting_property_choice_editor.dart';
 import 'package:shell/settings/widget/theme/cursor_theme_editor.dart';
 import 'package:shell/settings/widget/theme/focus_indicator_editor.dart';
@@ -237,100 +236,18 @@ class SettingsProperties extends _$SettingsProperties {
                       ),
                 ),
           ),
-          'nightLight': SettingGroup(
+          'nightLight': SettingProperty<void>(
             name: l10n.nightLight,
             description: l10n.nightLightDescription,
-            icon: MdiIcons.weatherNight,
-            children: {
-              'schedule': SettingProperty<String>(
-                name: l10n.nightLightSchedule,
-                description: l10n.nightLightScheduleDescription,
-                buildSearchResult: (context, path, property) =>
-                    ExpandableSearchResult<String>(
-                      path: path,
-                      property: property,
-                      buildValue: (context, value, {required isExpanded}) =>
-                          SettingPropertyChoiceValue(
-                            path: path,
-                            choices: nightLightSchedules,
-                            defaultValue: 'off',
-                            label: nightLightScheduleLabel,
-                          ),
-                      buildEditor: (context, {required isExpanded}) =>
-                          SettingPropertyChoiceEditor(
-                            path: path,
-                            property: property,
-                            choices: nightLightSchedules,
-                            defaultValue: 'off',
-                            label: nightLightScheduleLabel,
-                          ),
-                    ),
-              ),
-              'from': SettingProperty<String>(
-                name: l10n.nightLightFrom,
-                description: l10n.nightLightFromDescription,
-                buildSearchResult: (context, path, property) =>
-                    ExpandableSearchResult<String>(
-                      path: path,
-                      property: property,
-                      buildValue: (context, value, {required isExpanded}) =>
-                          SettingPropertyChoiceValue(
-                            path: path,
-                            choices: nightLightTimes,
-                            defaultValue: '20:00',
-                            label: nightLightTimeLabel,
-                          ),
-                      buildEditor: (context, {required isExpanded}) =>
-                          SettingPropertyChoiceEditor(
-                            path: path,
-                            property: property,
-                            choices: nightLightTimes,
-                            defaultValue: '20:00',
-                            label: nightLightTimeLabel,
-                          ),
-                    ),
-              ),
-              'to': SettingProperty<String>(
-                name: l10n.nightLightTo,
-                description: l10n.nightLightToDescription,
-                buildSearchResult: (context, path, property) =>
-                    ExpandableSearchResult<String>(
-                      path: path,
-                      property: property,
-                      buildValue: (context, value, {required isExpanded}) =>
-                          SettingPropertyChoiceValue(
-                            path: path,
-                            choices: nightLightTimes,
-                            defaultValue: '06:00',
-                            label: nightLightTimeLabel,
-                          ),
-                      buildEditor: (context, {required isExpanded}) =>
-                          SettingPropertyChoiceEditor(
-                            path: path,
-                            property: property,
-                            choices: nightLightTimes,
-                            defaultValue: '06:00',
-                            label: nightLightTimeLabel,
-                          ),
-                    ),
-              ),
-              'temperature': SettingProperty<int>(
-                name: l10n.nightLightTemperature,
-                description: l10n.nightLightTemperatureDescription,
-                buildSearchResult: (context, path, property) =>
-                    ExpandableSearchResult<int>(
-                      path: path,
-                      property: property,
-                      buildValue: (context, value, {required isExpanded}) =>
-                          NightLightTemperatureValue(path: path),
-                      buildEditor: (context, {required isExpanded}) =>
-                          NightLightTemperatureEditor(
-                            path: path,
-                            property: property,
-                          ),
-                    ),
-              ),
-            },
+            buildSearchResult: (context, path, property) =>
+                ExpandableSearchResult<void>(
+                  path: path,
+                  property: property,
+                  buildValue: (context, value, {required isExpanded}) =>
+                      const NightLightValue(),
+                  buildEditor: (context, {required isExpanded}) =>
+                      const NightLightEditor(),
+                ),
           ),
         },
       ),

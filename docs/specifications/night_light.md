@@ -46,9 +46,11 @@ value already at the new path wins.
 | `display.nightLight.temperature` | kelvin, 1700–6500 | `2700` |
 
 A malformed value falls back to its default; a temperature out of range is
-clamped. The settings editor picks the times in half-hour steps (a hand-edited
-time between them still works) and saves the temperature when the slider is
-released, not at every step of the drag.
+clamped. In the Display group they are one **Night Light** entry: its value
+sums the schedule up (the daily window, or off), and it expands to a single
+panel with the schedule, both times (picked in half-hour steps; a hand-edited
+time between them is shown too, and still works) and the temperature, saved
+when its slider is released rather than at every step of the drag.
 
 ## Colour
 

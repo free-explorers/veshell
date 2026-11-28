@@ -494,16 +494,14 @@
   "nightLight": "Gece Işığı",
   "nightLightDescription": "Mavi ışığı azaltmak için geceleri ekran renklerini ısıtır",
   "nightLightSchedule": "Zamanlama",
-  "nightLightScheduleDescription": "Gece Işığını her gün otomatik olarak aç ve kapat",
   "nightLightScheduleOff": "Kapalı (yalnızca Helm düğmesi)",
   "nightLightScheduleManual": "Her gün belirlenen saatlerde",
   "nightLightFrom": "Açılma saati",
-  "nightLightFromDescription": "Zamanlamanın Gece Işığını açtığı saat",
   "nightLightTo": "Kapanma saati",
-  "nightLightToDescription": "Zamanlamanın Gece Işığını kapattığı saat",
   "nightLightTemperature": "Renk Sıcaklığı",
   "nightLightTemperatureDescription": "Daha sıcak değerler daha fazla mavi ışığı giderir; 6500 K renkleri değiştirmez",
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "{time} saatine kadar açık",
-  "nightLightOffUntil": "{time} saatine kadar kapalı"
+  "nightLightOffUntil": "{time} saatine kadar kapalı",
+  "timeRange": "{start} – {end}"
 }

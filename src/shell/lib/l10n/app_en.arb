@@ -576,13 +576,10 @@
   "nightLight": "Night Light",
   "nightLightDescription": "Warm the screen colors at night to reduce blue light",
   "nightLightSchedule": "Schedule",
-  "nightLightScheduleDescription": "Turn Night Light on and off by itself every day",
   "nightLightScheduleOff": "Off (Helm toggle only)",
   "nightLightScheduleManual": "Every day at set times",
   "nightLightFrom": "Turns On At",
-  "nightLightFromDescription": "When the daily schedule turns Night Light on",
   "nightLightTo": "Turns Off At",
-  "nightLightToDescription": "When the daily schedule turns Night Light off",
   "nightLightTemperature": "Color Temperature",
   "nightLightTemperatureDescription": "Warmer temperatures remove more blue light; 6500 K leaves colors unchanged",
   "kelvinValue": "{value} K",
@@ -590,5 +587,7 @@
   "nightLightOnUntil": "On until {time}",
   "@nightLightOnUntil": {"description": "Helm subtitle: Night Light is on until the scheduled end time", "placeholders": {"time": {"type": "String"}}},
   "nightLightOffUntil": "Off until {time}",
-  "@nightLightOffUntil": {"description": "Helm subtitle: Night Light is off until the scheduled start time", "placeholders": {"time": {"type": "String"}}}
+  "@nightLightOffUntil": {"description": "Helm subtitle: Night Light is off until the scheduled start time", "placeholders": {"time": {"type": "String"}}},
+  "timeRange": "{start} – {end}",
+  "@timeRange": {"description": "A span of time between two clock times, e.g. a schedule window", "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}}
 }
