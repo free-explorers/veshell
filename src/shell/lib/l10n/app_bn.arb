@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "{time} পর্যন্ত চালু",
   "nightLightOffUntil": "{time} পর্যন্ত বন্ধ",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "সূর্যাস্ত থেকে সূর্যোদয়",
+  "nightLightSunUnknown": "এই টাইম জোনের জন্য কোনো অবস্থান নেই: নাইট লাইট জানতে পারে না সূর্য কখন অস্ত যায়"
 }

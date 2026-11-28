@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "Activada hasta las {time}",
   "nightLightOffUntil": "Desactivada hasta las {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "Del atardecer al amanecer",
+  "nightLightSunUnknown": "No hay ubicación para esta zona horaria: la luz nocturna no puede saber cuándo se pone el sol"
 }

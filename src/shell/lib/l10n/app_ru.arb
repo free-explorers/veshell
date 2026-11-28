@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "Включён до {time}",
   "nightLightOffUntil": "Выключен до {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "От заката до рассвета",
+  "nightLightSunUnknown": "Нет местоположения для этого часового пояса: ночной свет не может узнать, когда садится солнце"
 }

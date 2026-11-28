@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/overview/helm/control_panel/display/provider/night_light_state.dart';
+import 'package:shell/platform/model/event/night_light_changed/night_light_changed.serializable.dart';
 import 'package:shell/settings/model/setting_group.dart';
 import 'package:shell/settings/provider/settings_properties.dart';
 import 'package:shell/settings/provider/state/night_light_setting.dart';
@@ -27,6 +29,7 @@ Future<_FakeSettingsProperties> _pump(
   Object? from,
   Object? to,
   Object? temperature,
+  NightLightChangedMessage? nightLight,
   Widget child = const NightLightEditor(),
 }) async {
   final fake = _FakeSettingsProperties();
@@ -42,6 +45,7 @@ Future<_FakeSettingsProperties> _pump(
         jsonValueByPathProvider(
           nightLightTemperaturePath,
         ).overrideWithValue(temperature),
+        nightLightStateProvider.overrideWithBuild((ref, _) => nightLight),
       ],
       child: MaterialApp(
         localizationsDelegates: shellLocalizationsDelegates,
@@ -102,9 +106,51 @@ void main() {
 
   testWidgets('picking a schedule saves it', (tester) async {
     final fake = await _pump(tester);
-    await tester.tap(find.text('Every day at set times'));
-    await tester.pump();
-    expect(fake.saved, [(nightLightSchedulePath, 'manual')]);
+    await tester.tap(find.text('Off (Helm toggle only)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sunset to sunrise').last);
+    await tester.pumpAndSettle();
+    expect(fake.saved, [(nightLightSchedulePath, 'sunsetToSunrise')]);
+  });
+
+  testWidgets('sunset to sunrise shows the sun times and locks them', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      schedule: 'sunsetToSunrise',
+      nightLight: NightLightChangedMessage(
+        active: false,
+        supported: true,
+        from: '16:56',
+        to: '08:41',
+      ),
+    );
+    expect(find.text(_t('4:56 PM')), findsOneWidget);
+    expect(find.text(_t('8:41 AM')), findsOneWidget);
+    final fields = tester.widgetList<DropdownButtonFormField<String>>(
+      find.byType(DropdownButtonFormField<String>),
+    );
+    expect(fields.every((field) => field.onChanged == null), isTrue);
+    expect(find.textContaining('No location'), findsNothing);
+  });
+
+  testWidgets('sunset to sunrise without a location says why', (tester) async {
+    await _pump(
+      tester,
+      schedule: 'sunsetToSunrise',
+      nightLight: NightLightChangedMessage(active: false, supported: true),
+    );
+    expect(find.textContaining('No location'), findsOneWidget);
+  });
+
+  testWidgets('the summary names sunset to sunrise', (tester) async {
+    await _pump(
+      tester,
+      schedule: 'sunsetToSunrise',
+      child: const NightLightValue(),
+    );
+    expect(find.text('Sunset to sunrise'), findsOneWidget);
   });
 
   testWidgets('the times only apply with a schedule', (tester) async {

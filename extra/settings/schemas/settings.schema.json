@@ -493,7 +493,8 @@
                             "type": "string",
                             "enum": [
                                 "off",
-                                "manual"
+                                "manual",
+                                "sunsetToSunrise"
                             ]
                         },
                         "from": {

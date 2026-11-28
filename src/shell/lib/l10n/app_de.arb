@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "An bis {time}",
   "nightLightOffUntil": "Aus bis {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "Von Sonnenuntergang bis Sonnenaufgang",
+  "nightLightSunUnknown": "Kein Standort für diese Zeitzone: Das Nachtlicht kann nicht wissen, wann die Sonne untergeht"
 }

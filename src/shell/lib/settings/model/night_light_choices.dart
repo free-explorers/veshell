@@ -3,15 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/settings/provider/state/night_light_setting.dart';
 
-/// Night Light schedule choices, as stored in `display.nightLight.schedule`.
-const nightLightSchedules = <String>['off', 'manual'];
-
-/// The localized label for a Night Light schedule.
-String nightLightScheduleLabel(AppLocalizations l10n, String value) =>
-    switch (value) {
-      'manual' => l10n.nightLightScheduleManual,
-      _ => l10n.nightLightScheduleOff,
-    };
+/// The localized label for a Night Light schedule mode.
+String nightLightScheduleLabel(
+  AppLocalizations l10n,
+  NightLightScheduleMode mode,
+) => switch (mode) {
+  NightLightScheduleMode.off => l10n.nightLightScheduleOff,
+  NightLightScheduleMode.manual => l10n.nightLightScheduleManual,
+  NightLightScheduleMode.sunsetToSunrise => l10n.nightLightScheduleSun,
+};
 
 /// The times the schedule's start and end are picked from: every half hour.
 /// A hand-edited time between them still works; the picker then shows the

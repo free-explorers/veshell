@@ -17,6 +17,38 @@ pub fn format_time(minutes: u16) -> String {
     format!("{:02}:{:02}", minutes / 60, minutes % 60)
 }
 
+/// When Night Light is scheduled on, in local minutes after midnight.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Window {
+    /// From `from` to `to`, running past midnight when `to` is before `from`.
+    Daily { from: u16, to: u16 },
+    /// All day (polar night, for sunset to sunrise).
+    Always,
+    /// Never (no schedule, an empty window, polar day, or no location).
+    Never,
+}
+
+impl Window {
+    /// The window of a daily schedule from `from` to `to`; empty when they
+    /// are the same minute.
+    pub fn daily(from: u16, to: u16) -> Self {
+        if from == to {
+            Self::Never
+        } else {
+            Self::Daily { from, to }
+        }
+    }
+
+    /// Whether `minute` (after midnight) falls in the window.
+    pub fn contains(self, minute: u16) -> bool {
+        match self {
+            Self::Daily { from, to } => in_window(from, to, minute),
+            Self::Always => true,
+            Self::Never => false,
+        }
+    }
+}
+
 /// Whether `minute` (after midnight) falls in the window that starts at `from`
 /// and ends at `to`, both included at the start and excluded at the end. A
 /// window whose end is before its start runs past midnight; a window that
@@ -69,6 +101,14 @@ mod tests {
         assert!(in_window(1200, 360, 359));
         assert!(!in_window(1200, 360, 360));
         assert!(!in_window(1200, 360, 720));
+    }
+
+    #[test]
+    fn windows_for_every_case() {
+        assert_eq!(Window::daily(600, 600), Window::Never);
+        assert!(Window::daily(1200, 360).contains(0));
+        assert!(Window::Always.contains(720));
+        assert!(!Window::Never.contains(720));
     }
 
     #[test]

@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "開啟至 {time}",
   "nightLightOffUntil": "關閉至 {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "日落到日出",
+  "nightLightSunUnknown": "此時區沒有位置資訊：夜間模式無法得知日落時間"
 }

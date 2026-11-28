@@ -502,5 +502,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "Увімкнено до {time}",
   "nightLightOffUntil": "Вимкнено до {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "Від заходу до світанку",
+  "nightLightSunUnknown": "Немає розташування для цього часового поясу: нічне світло не може дізнатися, коли сідає сонце"
 }

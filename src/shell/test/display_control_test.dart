@@ -57,6 +57,21 @@ void main() {
       expect(message.supported, isFalse);
     });
 
+    test('night_light_changed carries the window when there is one', () {
+      final event = PlatformEvent.fromJson(const {
+        'method': 'night_light_changed',
+        'message': {
+          'active': false,
+          'supported': true,
+          'from': '16:56',
+          'to': '08:41',
+        },
+      });
+      final message = (event as NightLightChangedEvent).message;
+      expect(message.from, '16:56');
+      expect(message.to, '08:41');
+    });
+
     test('brightness_changed carries its source and availability', () {
       final event = PlatformEvent.fromJson(const {
         'method': 'brightness_changed',
@@ -195,7 +210,7 @@ void main() {
       );
       addTearDown(container.dispose);
       final schedule = container.read(nightLightScheduleProvider);
-      expect(schedule.scheduled, isTrue);
+      expect(schedule.mode, NightLightScheduleMode.manual);
       expect(schedule.from, const TimeOfDay(hour: 21, minute: 30));
       expect(schedule.to, nightLightToFallback);
     });
@@ -205,39 +220,37 @@ void main() {
     // Material's localizations load the date formats in the app.
     setUpAll(() => initializeDateFormatting('en'));
     final l10n = lookupAppLocalizations(const Locale('en'));
-    const scheduled = (
-      scheduled: true,
-      from: TimeOfDay(hour: 20, minute: 0),
-      to: TimeOfDay(hour: 6, minute: 0),
+    // The clock format may put a narrow no-break space before AM/PM.
+    String? subtitle(NightLightChangedMessage state) =>
+        nightLightSubtitle(l10n, state)?.replaceAll('\u202f', ' ');
+    NightLightChangedMessage state({
+      required bool active,
+      String? from = '20:00',
+      String? to = '06:00',
+    }) => NightLightChangedMessage(
+      active: active,
+      supported: true,
+      from: from,
+      to: to,
     );
 
     test('on, it lasts until the window ends', () {
-      expect(
-        nightLightSubtitle(l10n, schedule: scheduled, active: true),
-        'On until 6:00 AM',
-      );
+      expect(subtitle(state(active: true)), 'On until 6:00 AM');
     });
 
     test('off, it waits for the window to start', () {
+      expect(subtitle(state(active: false)), 'Off until 8:00 PM');
+    });
+
+    test('sunset to sunrise shows the computed times', () {
       expect(
-        nightLightSubtitle(l10n, schedule: scheduled, active: false),
-        'Off until 8:00 PM',
+        subtitle(state(active: false, from: '16:56')),
+        'Off until 4:56 PM',
       );
     });
 
-    test('says nothing without a schedule or with an empty window', () {
-      const off = (
-        scheduled: false,
-        from: TimeOfDay(hour: 20, minute: 0),
-        to: TimeOfDay(hour: 6, minute: 0),
-      );
-      expect(nightLightSubtitle(l10n, schedule: off, active: true), isNull);
-      const empty = (
-        scheduled: true,
-        from: TimeOfDay(hour: 20, minute: 0),
-        to: TimeOfDay(hour: 20, minute: 0),
-      );
-      expect(nightLightSubtitle(l10n, schedule: empty, active: true), isNull);
+    test('says nothing without a window', () {
+      expect(subtitle(state(active: true, from: null, to: null)), isNull);
     });
   });
 
@@ -245,13 +258,6 @@ void main() {
     Future<void> pumpSection(WidgetTester tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            nightLightScheduleProvider.overrideWithValue((
-              scheduled: true,
-              from: const TimeOfDay(hour: 20, minute: 0),
-              to: const TimeOfDay(hour: 6, minute: 0),
-            )),
-          ],
           child: MaterialApp(
             localizationsDelegates: shellLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -295,6 +301,8 @@ void main() {
         () => _fromCompositor('night_light_changed', {
           'active': false,
           'supported': true,
+          'from': '20:00',
+          'to': '06:00',
         }),
       );
       await tester.pump();
@@ -321,6 +329,8 @@ void main() {
         () => _fromCompositor('night_light_changed', {
           'active': false,
           'supported': true,
+          'from': '20:00',
+          'to': '06:00',
         }),
       );
       await tester.pump();

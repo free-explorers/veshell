@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "تعمل حتى {time}",
   "nightLightOffUntil": "متوقفة حتى {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "من الغروب إلى الشروق",
+  "nightLightSunUnknown": "لا يوجد موقع لهذه المنطقة الزمنية: لا تستطيع الإضاءة الليلية معرفة وقت غروب الشمس"
 }

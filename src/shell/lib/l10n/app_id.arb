@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "Menyala sampai {time}",
   "nightLightOffUntil": "Mati sampai {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "Matahari terbenam hingga terbit",
+  "nightLightSunUnknown": "Tidak ada lokasi untuk zona waktu ini: Lampu Malam tidak tahu kapan matahari terbenam"
 }

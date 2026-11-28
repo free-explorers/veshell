@@ -774,6 +774,8 @@ pub enum NightLightSchedule {
     Off,
     /// Every day from [`NightLightSettings::from`] to [`NightLightSettings::to`].
     Manual,
+    /// Every day from sunset to sunrise at the time zone's location.
+    SunsetToSunrise,
 }
 
 /// Night Light: warms the outputs' colour temperature, on a daily schedule or
@@ -858,6 +860,7 @@ where
     let value = Option::<Value>::deserialize(deserializer)?;
     Ok(match value.as_ref().and_then(Value::as_str) {
         Some("manual") => NightLightSchedule::Manual,
+        Some("sunsetToSunrise") => NightLightSchedule::SunsetToSunrise,
         _ => NightLightSchedule::Off,
     })
 }

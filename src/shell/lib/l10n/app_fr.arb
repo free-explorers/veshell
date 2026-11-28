@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "Activé jusqu’à {time}",
   "nightLightOffUntil": "Désactivé jusqu’à {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "Du coucher au lever du soleil",
+  "nightLightSunUnknown": "Aucun emplacement pour ce fuseau horaire : l’éclairage nocturne ne peut pas savoir quand le soleil se couche"
 }

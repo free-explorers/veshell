@@ -811,10 +811,10 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             idle_notifier_state,
             idle_inhibit_manager_state,
             brightness,
-            night_light: crate::night_light::NightLight::new(
-                &settings.display.night_light,
-                crate::night_light::local_minute(),
-            ),
+            night_light: {
+                let (date, minute) = crate::night_light::local_now();
+                crate::night_light::NightLight::new(&settings.display.night_light, date, minute)
+            },
             gamepads: Default::default(),
         };
         // Start watching for idleness right away.

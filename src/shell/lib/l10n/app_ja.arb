@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "{time} までオン",
   "nightLightOffUntil": "{time} までオフ",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "日没から日の出まで",
+  "nightLightSunUnknown": "このタイムゾーンの位置情報がありません：夜間モードは日没の時刻を判断できません"
 }

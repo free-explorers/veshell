@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "{time}까지 켜짐",
   "nightLightOffUntil": "{time}까지 꺼짐",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "일몰부터 일출까지",
+  "nightLightSunUnknown": "이 시간대의 위치 정보가 없습니다. 야간 모드가 해가 지는 시간을 알 수 없습니다"
 }

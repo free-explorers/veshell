@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "{time} saatine kadar açık",
   "nightLightOffUntil": "{time} saatine kadar kapalı",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "Gün batımından gün doğumuna",
+  "nightLightSunUnknown": "Bu saat dilimi için konum yok: Gece Işığı güneşin ne zaman battığını bilemiyor"
 }

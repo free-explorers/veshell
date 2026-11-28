@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "Attiva fino alle {time}",
   "nightLightOffUntil": "Disattivata fino alle {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "Dal tramonto all’alba",
+  "nightLightSunUnknown": "Nessuna posizione per questo fuso orario: la luce notturna non può sapere quando tramonta il sole"
 }

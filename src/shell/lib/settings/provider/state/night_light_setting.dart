@@ -20,9 +20,25 @@ const nightLightTemperatureFallback = 2700;
 const nightLightMinTemperature = 1700;
 const nightLightMaxTemperature = 6500;
 
-/// Night Light's schedule, as the Helm describes it: whether it follows the
-/// daily window, and the window.
-typedef NightLightSchedule = ({bool scheduled, TimeOfDay from, TimeOfDay to});
+/// How Night Light turns on by itself, as stored in
+/// `display.nightLight.schedule`.
+enum NightLightScheduleMode {
+  /// Only the Helm toggle turns it on.
+  off,
+
+  /// Every day from `from` to `to`.
+  manual,
+
+  /// Every day from sunset to sunrise at the time zone's location.
+  sunsetToSunrise,
+}
+
+/// Night Light's stored schedule: its mode, and the times set by hand.
+typedef NightLightSchedule = ({
+  NightLightScheduleMode mode,
+  TimeOfDay from,
+  TimeOfDay to,
+});
 
 /// The stored schedule; a missing or malformed value falls back to the
 /// defaults, as the compositor does.
@@ -30,7 +46,9 @@ typedef NightLightSchedule = ({bool scheduled, TimeOfDay from, TimeOfDay to});
 NightLightSchedule nightLightSchedule(Ref ref) {
   final schedule = ref.watch(jsonValueByPathProvider(nightLightSchedulePath));
   return (
-    scheduled: schedule == 'manual',
+    mode:
+        NightLightScheduleMode.values.asNameMap()[schedule] ??
+        NightLightScheduleMode.off,
     from:
         parseTimeOfDay(
           ref.watch(jsonValueByPathProvider(nightLightFromPath)),

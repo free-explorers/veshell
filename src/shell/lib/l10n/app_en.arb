@@ -589,5 +589,7 @@
   "nightLightOffUntil": "Off until {time}",
   "@nightLightOffUntil": {"description": "Helm subtitle: Night Light is off until the scheduled start time", "placeholders": {"time": {"type": "String"}}},
   "timeRange": "{start} – {end}",
-  "@timeRange": {"description": "A span of time between two clock times, e.g. a schedule window", "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}}
+  "@timeRange": {"description": "A span of time between two clock times, e.g. a schedule window", "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}},
+  "nightLightScheduleSun": "Sunset to sunrise",
+  "nightLightSunUnknown": "No location for this time zone: Night Light cannot tell when the sun sets"
 }

@@ -13,11 +13,16 @@
 //! is in memory only. Without a schedule the toggle is the only switch, and it
 //! holds until the compositor restarts.
 //!
+//! The schedule is a daily window, set by hand or from sunset to sunrise at
+//! the time zone's location (see [`location`] and [`sun`]). A change the
+//! schedule makes fades in slowly, like dusk; a change the user makes fades in
+//! at once.
+//!
 //! See `docs/specifications/night_light.md`.
 
 use std::time::{Duration, Instant};
 
-use chrono::{Local, Timelike};
+use chrono::{Local, NaiveDate, TimeZone, Timelike};
 use serde_json::json;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::RegistrationToken;
@@ -26,16 +31,35 @@ use crate::backend::Backend;
 use crate::settings::{NightLightSchedule, NightLightSettings};
 use crate::state::State;
 
+use self::location::Coordinates;
+use self::schedule::Window;
+
+pub mod location;
 pub mod schedule;
+pub mod sun;
 pub mod temperature;
 
-/// How long a change of temperature takes to fade in.
-const FADE_DURATION: Duration = Duration::from_secs(2);
+/// How long a change the user makes (the Helm toggle, the settings) takes to
+/// fade in.
+const USER_FADE: Duration = Duration::from_secs(2);
 
-/// How often the fade updates the lookup tables. Each update takes one of the
-/// output's vblanks from rendering (see `crate::backend::gamma`): ten a second
-/// keep the tint changing smoothly and leave the shell five frames in six.
-const FADE_STEP: Duration = Duration::from_millis(100);
+/// How long a change the schedule makes takes to fade in: from the start of
+/// the window to the full temperature, and back from its end.
+const SCHEDULE_FADE: Duration = Duration::from_secs(30 * 60);
+
+/// How many updates a fade makes, at most. Each update takes one of the
+/// output's vblanks from rendering (see `crate::backend::gamma`).
+const FADE_STEPS: u32 = 200;
+
+/// The shortest interval between two updates of a fade: ten a second keep the
+/// tint changing smoothly and leave the shell five frames in six.
+const MIN_FADE_STEP: Duration = Duration::from_millis(100);
+
+/// How often a fade of `duration` updates the lookup tables: a short one ten
+/// times a second, a long one in steps too small to see.
+fn fade_step(duration: Duration) -> Duration {
+    (duration / FADE_STEPS).max(MIN_FADE_STEP)
+}
 
 /// An in-progress change of temperature.
 #[derive(Debug, Clone, Copy)]
@@ -43,14 +67,21 @@ struct Fade {
     from: f64,
     to: f64,
     started: Instant,
+    duration: Duration,
 }
 
-/// The Night Light state. The decisions are kept free of timers and of the
-/// backend so they can be tested on their own; see [`apply_settings`],
+/// The Night Light state. The decisions are kept free of timers, the clock and
+/// the backend so they can be tested on their own; see [`apply_settings`],
 /// [`set_enabled`] and the private timers for the side effects.
 #[derive(Debug)]
 pub struct NightLight {
     settings: NightLightSettings,
+    /// Today's scheduled window.
+    window: Window,
+    /// The time zone's coordinates for sunset to sunrise, and the day they
+    /// were looked up on (the time zone may change): looked up once a day,
+    /// and only for that schedule.
+    location: Option<(NaiveDate, Option<Coordinates>)>,
     /// The schedule's verdict when it was last evaluated.
     scheduled: bool,
     /// The user's Helm choice, until the schedule's next transition.
@@ -63,12 +94,14 @@ pub struct NightLight {
 }
 
 impl NightLight {
-    /// Night Light as `settings` and the local time `minute` (after midnight)
-    /// have it, already at its temperature: there is nothing to fade from at
+    /// Night Light as `settings` have it on the local `date` at `minute` (after
+    /// midnight), already at its temperature: there is nothing to fade from at
     /// startup.
-    pub fn new(settings: &NightLightSettings, minute: u16) -> Self {
+    pub fn new(settings: &NightLightSettings, date: NaiveDate, minute: u16) -> Self {
         let mut night_light = Self {
             settings: *settings,
+            window: Window::Never,
+            location: None,
             scheduled: false,
             user_override: None,
             applied_kelvin: temperature::NEUTRAL_KELVIN,
@@ -76,7 +109,8 @@ impl NightLight {
             fade_token: None,
             schedule_token: None,
         };
-        night_light.scheduled = night_light.schedule_verdict(minute);
+        night_light.refresh_window(date, &Local);
+        night_light.scheduled = night_light.window.contains(minute);
         night_light.applied_kelvin = night_light.target_kelvin();
         night_light
     }
@@ -100,23 +134,51 @@ impl NightLight {
         }
     }
 
-    fn schedule_verdict(&self, minute: u16) -> bool {
-        match self.settings.schedule {
-            NightLightSchedule::Off => false,
-            NightLightSchedule::Manual => {
-                schedule::in_window(self.settings.from, self.settings.to, minute)
+    /// Computes the scheduled window of `date`, in `zone`'s local time.
+    /// Returns whether it changed.
+    fn refresh_window<Tz: TimeZone>(&mut self, date: NaiveDate, zone: &Tz) -> bool {
+        let window = match self.settings.schedule {
+            NightLightSchedule::Off => Window::Never,
+            NightLightSchedule::Manual => Window::daily(self.settings.from, self.settings.to),
+            NightLightSchedule::SunsetToSunrise => match self.coordinates(date) {
+                Some(place) => sun::night_window(date, place.latitude, place.longitude, zone),
+                None => Window::Never,
+            },
+        };
+        let changed = window != self.window;
+        self.window = window;
+        changed
+    }
+
+    /// The time zone's coordinates, looked up again on a new day.
+    fn coordinates(&mut self, date: NaiveDate) -> Option<Coordinates> {
+        match self.location {
+            Some((looked_up, place)) if looked_up == date => place,
+            _ => {
+                let place = location::timezone_coordinates();
+                if place.is_none() {
+                    tracing::warn!(
+                        "Night Light: the time zone gives no location, so sunset to sunrise never \
+                         turns on"
+                    );
+                }
+                self.location = Some((date, place));
+                place
             }
         }
     }
 
-    /// Records the schedule's verdict at `minute`. A transition ends the
-    /// user's override: from then on the schedule decides again.
-    fn evaluate_schedule(&mut self, minute: u16) {
-        let scheduled = self.schedule_verdict(minute);
+    /// Records the schedule's verdict on `date` at `minute`. A transition ends
+    /// the user's override: from then on the schedule decides again. Returns
+    /// whether the window changed.
+    fn evaluate_schedule<Tz: TimeZone>(&mut self, date: NaiveDate, minute: u16, zone: &Tz) -> bool {
+        let window_changed = self.refresh_window(date, zone);
+        let scheduled = self.window.contains(minute);
         if scheduled != self.scheduled {
             self.scheduled = scheduled;
             self.user_override = None;
         }
+        window_changed
     }
 
     /// The user's Helm choice. Choosing what the schedule already says clears
@@ -125,29 +187,31 @@ impl NightLight {
         self.user_override = (enabled != self.scheduled).then_some(enabled);
     }
 
-    /// Adopts new settings, re-evaluating the schedule at `minute`.
-    fn set_settings(&mut self, settings: &NightLightSettings, minute: u16) {
-        let schedule_changed = settings.schedule != self.settings.schedule
-            || settings.from != self.settings.from
-            || settings.to != self.settings.to;
+    /// Adopts new settings, re-evaluating the schedule on `date` at `minute`.
+    fn set_settings<Tz: TimeZone>(
+        &mut self,
+        settings: &NightLightSettings,
+        date: NaiveDate,
+        minute: u16,
+        zone: &Tz,
+    ) {
         self.settings = *settings;
-        if schedule_changed {
-            self.evaluate_schedule(minute);
-        }
+        self.evaluate_schedule(date, minute, zone);
     }
 
-    /// Starts fading toward the target, from where the tables are now.
-    /// Returns whether there is anything to fade.
-    fn retarget(&mut self, now: Instant) -> bool {
+    /// Starts fading toward the target over `duration`, from where the tables
+    /// are now. Returns whether a new fade started.
+    fn retarget(&mut self, now: Instant, duration: Duration) -> bool {
         let target = self.target_kelvin();
         let heading = self.fade.map_or(self.applied_kelvin, |fade| fade.to);
         if (heading - target).abs() < 0.5 {
-            return self.fade.is_some();
+            return false;
         }
         self.fade = Some(Fade {
             from: self.applied_kelvin,
             to: target,
             started: now,
+            duration,
         });
         true
     }
@@ -157,8 +221,8 @@ impl NightLight {
         let Some(fade) = self.fade else {
             return false;
         };
-        let progress =
-            now.saturating_duration_since(fade.started).as_secs_f64() / FADE_DURATION.as_secs_f64();
+        let progress = now.saturating_duration_since(fade.started).as_secs_f64()
+            / fade.duration.as_secs_f64().max(f64::EPSILON);
         self.applied_kelvin = temperature::interpolate(fade.from, fade.to, progress);
         if progress >= 1.0 {
             self.applied_kelvin = fade.to;
@@ -168,10 +232,10 @@ impl NightLight {
     }
 }
 
-/// The local time of day, in minutes after midnight.
-pub fn local_minute() -> u16 {
+/// The local date and time of day, in minutes after midnight.
+pub fn local_now() -> (NaiveDate, u16) {
     let now = Local::now();
-    (now.hour() * 60 + now.minute()) as u16
+    (now.date_naive(), (now.hour() * 60 + now.minute()) as u16)
 }
 
 /// How long until the next local minute starts, with a little slack so the
@@ -191,7 +255,8 @@ pub fn init<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
     sync_schedule_timer(state);
 }
 
-/// Adopts changed settings: a new schedule or temperature fades in.
+/// Adopts changed settings: a new schedule or temperature fades in like a
+/// change the user makes.
 pub fn apply_settings<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     settings: &NightLightSettings,
@@ -199,29 +264,40 @@ pub fn apply_settings<BackendData: Backend + 'static>(
     if *settings == state.night_light.settings {
         return;
     }
-    let was_active = state.night_light.is_active();
-    state.night_light.set_settings(settings, local_minute());
+    let (date, minute) = local_now();
+    state
+        .night_light
+        .set_settings(settings, date, minute, &Local);
     sync_schedule_timer(state);
-    start_fade(state);
-    if state.night_light.is_active() != was_active {
-        notify(state);
-    }
+    start_fade(state, USER_FADE);
+    // The window shown in the Helm may have changed even when Night Light
+    // did not turn on or off.
+    notify(state);
 }
 
 /// The user's Helm toggle.
 pub fn set_enabled<BackendData: Backend + 'static>(state: &mut State<BackendData>, enabled: bool) {
     // The minute timer may be up to a minute behind: decide on fresh ground.
-    state.night_light.evaluate_schedule(local_minute());
+    let (date, minute) = local_now();
+    state.night_light.evaluate_schedule(date, minute, &Local);
     state.night_light.set_user_choice(enabled);
-    start_fade(state);
+    start_fade(state, USER_FADE);
     notify(state);
 }
 
-/// Tells the shell whether Night Light is on and whether any output can show
-/// it. Sent on every change, on output changes and when the shell starts.
+/// Tells the shell whether Night Light is on, today's scheduled window (when
+/// it has one) and whether any output can show it. Sent on every change, on
+/// output changes and when the shell starts.
 pub fn notify<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
     let active = state.night_light.is_active();
     let supported = state.backend_data.color_gains_supported();
+    let (from, to) = match state.night_light.window {
+        Window::Daily { from, to } => (
+            Some(schedule::format_time(from)),
+            Some(schedule::format_time(to)),
+        ),
+        Window::Always | Window::Never => (None, None),
+    };
     let Some(flutter_engine) = state.flutter_engine.as_mut() else {
         return;
     };
@@ -230,6 +306,8 @@ pub fn notify<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
         Some(Box::new(json!({
             "active": active,
             "supported": supported,
+            "from": from,
+            "to": to,
         }))),
         None,
     );
@@ -249,9 +327,14 @@ fn sync_schedule_timer<BackendData: Backend + 'static>(state: &mut State<Backend
                     Timer::from_duration(until_next_minute()),
                     |_, _, state: &mut State<BackendData>| {
                         let was_active = state.night_light.is_active();
-                        state.night_light.evaluate_schedule(local_minute());
-                        if state.night_light.is_active() != was_active {
-                            start_fade(state);
+                        let (date, minute) = local_now();
+                        let window_changed =
+                            state.night_light.evaluate_schedule(date, minute, &Local);
+                        let active_changed = state.night_light.is_active() != was_active;
+                        if active_changed {
+                            start_fade(state, SCHEDULE_FADE);
+                        }
+                        if active_changed || window_changed {
                             notify(state);
                         }
                         TimeoutAction::ToDuration(until_next_minute())
@@ -269,21 +352,26 @@ fn sync_schedule_timer<BackendData: Backend + 'static>(state: &mut State<Backend
     }
 }
 
-/// Fades toward the current target, arming the fade timer when needed.
-fn start_fade<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
-    if !state.night_light.retarget(Instant::now()) || state.night_light.fade_token.is_some() {
+/// Fades toward the current target over `duration`. A new fade replaces the
+/// timer of the one it interrupts, whose steps may be far apart.
+fn start_fade<BackendData: Backend + 'static>(state: &mut State<BackendData>, duration: Duration) {
+    if !state.night_light.retarget(Instant::now(), duration) {
         return;
     }
+    if let Some(token) = state.night_light.fade_token.take() {
+        state.loop_handle.remove(token);
+    }
+    let step = fade_step(duration);
     let token = state
         .loop_handle
         .insert_source(
             Timer::immediate(),
-            |_, _, state: &mut State<BackendData>| {
+            move |_, _, state: &mut State<BackendData>| {
                 let running = state.night_light.step_fade(Instant::now());
                 let gains = state.night_light.gains();
                 state.backend_data.set_color_gains(gains);
                 if running {
-                    TimeoutAction::ToDuration(FADE_STEP)
+                    TimeoutAction::ToDuration(step)
                 } else {
                     state.night_light.fade_token = None;
                     TimeoutAction::Drop
@@ -297,6 +385,7 @@ fn start_fade<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::FixedOffset;
 
     fn manual(from: &str, to: &str) -> NightLightSettings {
         NightLightSettings {
@@ -310,25 +399,41 @@ mod tests {
     const NOON: u16 = 12 * 60;
     const NIGHT: u16 = 23 * 60;
 
+    fn day() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, 21).unwrap()
+    }
+
+    fn cet() -> FixedOffset {
+        FixedOffset::east_opt(3600).unwrap()
+    }
+
+    fn light(settings: &NightLightSettings, minute: u16) -> NightLight {
+        NightLight::new(settings, day(), minute)
+    }
+
+    fn evaluate(light: &mut NightLight, minute: u16) {
+        light.evaluate_schedule(day(), minute, &cet());
+    }
+
     #[test]
     fn starts_at_its_temperature_without_fading() {
-        let night = NightLight::new(&manual("20:00", "06:00"), NIGHT);
+        let night = light(&manual("20:00", "06:00"), NIGHT);
         assert!(night.is_active());
         assert_eq!(night.applied_kelvin, 2700.0);
-        let day = NightLight::new(&manual("20:00", "06:00"), NOON);
+        let day = light(&manual("20:00", "06:00"), NOON);
         assert!(!day.is_active());
         assert_eq!(day.gains(), [1.0; 3]);
     }
 
     #[test]
     fn without_a_schedule_only_the_toggle_turns_it_on() {
-        let mut light = NightLight::new(&NightLightSettings::default(), NIGHT);
+        let mut light = light(&NightLightSettings::default(), NIGHT);
         assert!(!light.is_active());
         light.set_user_choice(true);
         assert!(light.is_active());
         // No schedule transition ever clears it.
-        light.evaluate_schedule(NOON);
-        light.evaluate_schedule(NIGHT);
+        evaluate(&mut light, NOON);
+        evaluate(&mut light, NIGHT);
         assert!(light.is_active());
         light.set_user_choice(false);
         assert!(!light.is_active());
@@ -336,35 +441,35 @@ mod tests {
 
     #[test]
     fn turning_it_off_at_night_holds_until_the_morning() {
-        let mut light = NightLight::new(&manual("20:00", "06:00"), NIGHT);
+        let mut light = light(&manual("20:00", "06:00"), NIGHT);
         light.set_user_choice(false);
         assert!(!light.is_active());
-        light.evaluate_schedule(2 * 60);
+        evaluate(&mut light, 2 * 60);
         assert!(!light.is_active(), "still the same night");
         // 06:00 ends the window and the override with it.
-        light.evaluate_schedule(6 * 60);
+        evaluate(&mut light, 6 * 60);
         assert!(!light.is_active());
         assert_eq!(light.user_override, None);
         // The next evening turns it on again.
-        light.evaluate_schedule(20 * 60);
+        evaluate(&mut light, 20 * 60);
         assert!(light.is_active());
     }
 
     #[test]
     fn turning_it_on_in_the_day_holds_through_the_next_night() {
-        let mut light = NightLight::new(&manual("20:00", "06:00"), NOON);
+        let mut light = light(&manual("20:00", "06:00"), NOON);
         light.set_user_choice(true);
         assert!(light.is_active());
-        light.evaluate_schedule(20 * 60);
+        evaluate(&mut light, 20 * 60);
         assert!(light.is_active());
         assert_eq!(light.user_override, None, "the schedule took over");
-        light.evaluate_schedule(6 * 60);
+        evaluate(&mut light, 6 * 60);
         assert!(!light.is_active());
     }
 
     #[test]
     fn choosing_what_the_schedule_says_clears_the_override() {
-        let mut light = NightLight::new(&manual("20:00", "06:00"), NIGHT);
+        let mut light = light(&manual("20:00", "06:00"), NIGHT);
         light.set_user_choice(false);
         light.set_user_choice(true);
         assert_eq!(light.user_override, None);
@@ -373,48 +478,137 @@ mod tests {
 
     #[test]
     fn a_new_schedule_is_evaluated_at_once() {
-        let mut light = NightLight::new(&NightLightSettings::default(), NIGHT);
-        light.set_settings(&manual("20:00", "06:00"), NIGHT);
+        let mut light = light(&NightLightSettings::default(), NIGHT);
+        light.set_settings(&manual("20:00", "06:00"), day(), NIGHT, &cet());
         assert!(light.is_active());
-        light.set_settings(&NightLightSettings::default(), NIGHT);
+        light.set_settings(&NightLightSettings::default(), day(), NIGHT, &cet());
         assert!(!light.is_active());
     }
 
     #[test]
     fn a_new_temperature_keeps_the_override() {
-        let mut light = NightLight::new(&NightLightSettings::default(), NOON);
+        let mut light = light(&NightLightSettings::default(), NOON);
         light.set_user_choice(true);
         let warmer = NightLightSettings {
             temperature: 2000,
             ..NightLightSettings::default()
         };
-        light.set_settings(&warmer, NOON);
+        light.set_settings(&warmer, day(), NOON, &cet());
         assert!(light.is_active());
         assert_eq!(light.target_kelvin(), 2000.0);
     }
 
     #[test]
+    fn sunset_to_sunrise_follows_the_sun_at_the_location() {
+        let mut light = light(&NightLightSettings::default(), NOON);
+        // Paris, as its time zone places it: on 2026-12-21 the Sun sets at
+        // 16:56 and rises at 08:41 (CET).
+        light.location = Some((
+            day(),
+            Some(Coordinates {
+                latitude: 48.0 + 52.0 / 60.0,
+                longitude: 2.0 + 20.0 / 60.0,
+            }),
+        ));
+        let sun = NightLightSettings {
+            schedule: NightLightSchedule::SunsetToSunrise,
+            ..NightLightSettings::default()
+        };
+        light.set_settings(&sun, day(), NOON, &cet());
+        let Window::Daily { from, to } = light.window else {
+            panic!("a night with a sunset and a sunrise: {:?}", light.window);
+        };
+        assert!(
+            (16 * 60 + 50..=17 * 60 + 2).contains(&from),
+            "sunset {from}"
+        );
+        assert!((8 * 60 + 35..=8 * 60 + 47).contains(&to), "sunrise {to}");
+        assert!(!light.is_active());
+        evaluate(&mut light, 17 * 60 + 30);
+        assert!(light.is_active());
+        evaluate(&mut light, 7 * 60);
+        assert!(light.is_active());
+        evaluate(&mut light, 9 * 60);
+        assert!(!light.is_active());
+    }
+
+    #[test]
+    fn sunset_to_sunrise_without_a_location_never_turns_on() {
+        let mut light = light(&NightLightSettings::default(), NIGHT);
+        light.location = Some((day(), None));
+        let sun = NightLightSettings {
+            schedule: NightLightSchedule::SunsetToSunrise,
+            ..NightLightSettings::default()
+        };
+        light.set_settings(&sun, day(), NIGHT, &cet());
+        assert_eq!(light.window, Window::Never);
+        assert!(!light.is_active());
+    }
+
+    #[test]
+    fn the_window_is_reported_when_it_changes() {
+        let mut light = light(&NightLightSettings::default(), NOON);
+        assert!(!light.refresh_window(day(), &cet()));
+        light.settings = manual("20:00", "06:00");
+        assert!(light.refresh_window(day(), &cet()));
+        assert!(!light.refresh_window(day(), &cet()));
+    }
+
+    #[test]
     fn fades_from_where_it_is_to_the_target() {
-        let mut light = NightLight::new(&NightLightSettings::default(), NOON);
+        let mut light = light(&NightLightSettings::default(), NOON);
         let start = Instant::now();
         light.set_user_choice(true);
-        assert!(light.retarget(start));
-        assert!(light.step_fade(start + FADE_DURATION / 2));
+        assert!(light.retarget(start, USER_FADE));
+        assert!(light.step_fade(start + USER_FADE / 2));
         let midway = light.applied_kelvin;
         assert!(midway < 6500.0 && midway > 2700.0, "{midway}");
         // Reversing mid-fade starts from the midway temperature.
         light.set_user_choice(false);
-        assert!(light.retarget(start + FADE_DURATION / 2));
+        assert!(light.retarget(start + USER_FADE / 2, USER_FADE));
         assert_eq!(light.fade.unwrap().from, midway);
-        assert!(!light.step_fade(start + FADE_DURATION * 2));
+        assert!(!light.step_fade(start + USER_FADE * 2));
         assert_eq!(light.applied_kelvin, 6500.0);
         assert_eq!(light.gains(), [1.0; 3]);
     }
 
     #[test]
+    fn a_scheduled_change_fades_in_over_its_own_duration() {
+        let mut light = light(&manual("20:00", "06:00"), NOON);
+        let start = Instant::now();
+        evaluate(&mut light, 20 * 60);
+        assert!(light.retarget(start, SCHEDULE_FADE));
+        assert!(light.step_fade(start + USER_FADE));
+        assert!(light.applied_kelvin > 6000.0, "barely started after 2 s");
+        assert!(light.step_fade(start + SCHEDULE_FADE / 2));
+        assert!(!light.step_fade(start + SCHEDULE_FADE));
+        assert_eq!(light.applied_kelvin, 2700.0);
+    }
+
+    #[test]
+    fn a_toggle_during_a_slow_fade_restarts_it_quickly() {
+        let mut light = light(&manual("20:00", "06:00"), NOON);
+        let start = Instant::now();
+        evaluate(&mut light, 20 * 60);
+        assert!(light.retarget(start, SCHEDULE_FADE));
+        light.step_fade(start + SCHEDULE_FADE / 4);
+        light.set_user_choice(false);
+        assert!(light.retarget(start + SCHEDULE_FADE / 4, USER_FADE));
+        assert_eq!(light.fade.unwrap().duration, USER_FADE);
+        assert!(!light.step_fade(start + SCHEDULE_FADE / 4 + USER_FADE));
+        assert_eq!(light.applied_kelvin, 6500.0);
+    }
+
+    #[test]
+    fn fade_steps_scale_with_the_fade() {
+        assert_eq!(fade_step(USER_FADE), MIN_FADE_STEP);
+        assert_eq!(fade_step(SCHEDULE_FADE), Duration::from_secs(9));
+    }
+
+    #[test]
     fn retargeting_to_where_it_is_does_nothing() {
-        let mut light = NightLight::new(&NightLightSettings::default(), NOON);
-        assert!(!light.retarget(Instant::now()));
+        let mut light = light(&NightLightSettings::default(), NOON);
+        assert!(!light.retarget(Instant::now(), USER_FADE));
         assert!(light.fade.is_none());
     }
 
@@ -432,6 +626,10 @@ mod tests {
             expected.temperature = 3000;
             expected
         });
+
+        let sun: NightLightSettings =
+            serde_json::from_value(json!({"schedule": "sunsetToSunrise"})).unwrap();
+        assert_eq!(sun.schedule, NightLightSchedule::SunsetToSunrise);
 
         let garbled: NightLightSettings = serde_json::from_value(json!({
             "schedule": "sometimes",

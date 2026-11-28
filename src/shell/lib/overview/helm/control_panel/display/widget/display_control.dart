@@ -5,6 +5,7 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/audio/widget/device_slider.dart';
 import 'package:shell/overview/helm/control_panel/display/provider/display_brightness.dart';
 import 'package:shell/overview/helm/control_panel/display/provider/night_light_state.dart';
+import 'package:shell/platform/model/event/night_light_changed/night_light_changed.serializable.dart';
 import 'package:shell/settings/model/night_light_choices.dart';
 import 'package:shell/settings/provider/state/night_light_setting.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -53,7 +54,7 @@ class DisplayControl extends ConsumerWidget {
           ),
           if (brightness != null) _BrightnessRow(brightness: brightness),
           if (nightLight != null && nightLight.supported)
-            _NightLightRow(active: nightLight.active),
+            _NightLightRow(state: nightLight),
           const SizedBox(height: 8),
         ],
       ),
@@ -84,18 +85,14 @@ class _BrightnessRow extends ConsumerWidget {
 }
 
 class _NightLightRow extends ConsumerWidget {
-  const _NightLightRow({required this.active});
+  const _NightLightRow({required this.state});
 
-  final bool active;
+  final NightLightChangedMessage state;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final schedule = ref.watch(nightLightScheduleProvider);
-    final subtitle = nightLightSubtitle(
-      context.l10n,
-      schedule: schedule,
-      active: active,
-    );
+    final active = state.active;
+    final subtitle = nightLightSubtitle(context.l10n, state);
     void toggle(bool enabled) =>
         ref.read(nightLightStateProvider.notifier).setEnabled(enabled: enabled);
     return ListTile(
@@ -113,21 +110,20 @@ class _NightLightRow extends ConsumerWidget {
   }
 }
 
-/// When Night Light changes next, for a schedule: on, it lasts until the
-/// window ends (the schedule takes over a toggle made before the window);
-/// off, it waits for the window to start (a toggle made during the window
-/// lasts until it ends, and the next one starts at its usual time). Without a
-/// schedule only the toggle changes it, so there is nothing to say.
+/// When Night Light changes next, from today's scheduled window (set by hand,
+/// or sunset to sunrise): on, it lasts until the window ends (the schedule
+/// takes over a toggle made before the window); off, it waits for the window
+/// to start (a toggle made during the window lasts until it ends, and the
+/// next one starts at its usual time). Without a window only the toggle
+/// changes it, so there is nothing to say.
 String? nightLightSubtitle(
-  AppLocalizations l10n, {
-  required NightLightSchedule schedule,
-  required bool active,
-}) {
-  if (!schedule.scheduled) return null;
-  if (schedule.from == schedule.to) return null;
-  final time = active ? schedule.to : schedule.from;
+  AppLocalizations l10n,
+  NightLightChangedMessage state,
+) {
+  final time = parseTimeOfDay(state.active ? state.to : state.from);
+  if (time == null) return null;
   final label = formatNightLightTime(l10n.localeName, time.hour, time.minute);
-  return active
+  return state.active
       ? l10n.nightLightOnUntil(label)
       : l10n.nightLightOffUntil(label);
 }

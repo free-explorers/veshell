@@ -2,6 +2,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/overview/helm/control_panel/display/provider/night_light_state.dart';
 import 'package:shell/settings/model/night_light_choices.dart';
 import 'package:shell/settings/provider/settings_properties.dart';
 import 'package:shell/settings/provider/state/night_light_setting.dart';
@@ -18,8 +19,8 @@ int nightLightTemperature(WidgetRef ref) {
   );
 }
 
-/// The Night Light entry's summary: the daily window, or that only the Helm
-/// toggle turns it on.
+/// The Night Light entry's summary: the daily window set by hand, sunset to
+/// sunrise, or that only the Helm toggle turns it on.
 class NightLightValue extends ConsumerWidget {
   const NightLightValue({super.key});
 
@@ -27,7 +28,9 @@ class NightLightValue extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final schedule = ref.watch(nightLightScheduleProvider);
-    if (!schedule.scheduled) return Text(l10n.nightLightScheduleOff);
+    if (schedule.mode != NightLightScheduleMode.manual) {
+      return Text(nightLightScheduleLabel(l10n, schedule.mode));
+    }
     String label(TimeOfDay time) =>
         formatNightLightTime(l10n.localeName, time.hour, time.minute);
     return Text(l10n.timeRange(label(schedule.from), label(schedule.to)));
@@ -45,6 +48,14 @@ class NightLightEditor extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final schedule = ref.watch(nightLightScheduleProvider);
+    final manual = schedule.mode == NightLightScheduleMode.manual;
+    final followsTheSun =
+        schedule.mode == NightLightScheduleMode.sunsetToSunrise;
+    // Sunset and sunrise come from the compositor, which knows the location:
+    // today's, or none when it has no location (or the Sun does not set).
+    final state = ref.watch(nightLightStateProvider);
+    final sunset = followsTheSun ? parseTimeOfDay(state?.from) : null;
+    final sunrise = followsTheSun ? parseTimeOfDay(state?.to) : null;
     void save(String path, Object value) => ref
         .read(settingsPropertiesProvider.notifier)
         .updateProperty(path, value);
@@ -56,23 +67,24 @@ class NightLightEditor extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          Text(l10n.nightLightSchedule),
-          SegmentedButton<bool>(
-            segments: [
-              ButtonSegment(
-                value: false,
-                label: Text(l10n.nightLightScheduleOff),
-              ),
-              ButtonSegment(
-                value: true,
-                label: Text(l10n.nightLightScheduleManual),
-              ),
-            ],
-            selected: {schedule.scheduled},
-            onSelectionChanged: (selection) => save(
-              nightLightSchedulePath,
-              selection.first ? 'manual' : 'off',
+          DropdownButtonFormField<NightLightScheduleMode>(
+            key: ValueKey(schedule.mode),
+            initialValue: schedule.mode,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: l10n.nightLightSchedule,
+              filled: true,
             ),
+            items: [
+              for (final mode in NightLightScheduleMode.values)
+                DropdownMenuItem(
+                  value: mode,
+                  child: Text(nightLightScheduleLabel(l10n, mode)),
+                ),
+            ],
+            onChanged: (mode) {
+              if (mode != null) save(nightLightSchedulePath, mode.name);
+            },
           ),
           Row(
             spacing: 16,
@@ -80,21 +92,26 @@ class NightLightEditor extends ConsumerWidget {
               Expanded(
                 child: _TimeField(
                   label: l10n.nightLightFrom,
-                  value: schedule.from,
-                  enabled: schedule.scheduled,
+                  value: sunset ?? schedule.from,
+                  enabled: manual,
                   onChanged: (time) => save(nightLightFromPath, time),
                 ),
               ),
               Expanded(
                 child: _TimeField(
                   label: l10n.nightLightTo,
-                  value: schedule.to,
-                  enabled: schedule.scheduled,
+                  value: sunrise ?? schedule.to,
+                  enabled: manual,
                   onChanged: (time) => save(nightLightToPath, time),
                 ),
               ),
             ],
           ),
+          if (followsTheSun && (sunset == null || sunrise == null))
+            Text(
+              l10n.nightLightSunUnknown,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           const _TemperatureSlider(),
         ],
       ),
@@ -125,6 +142,9 @@ class _TimeField extends StatelessWidget {
         ? nightLightTimes
         : ([...nightLightTimes, current]..sort());
     return DropdownButtonFormField<String>(
+      // A form field keeps its first value: start over when the shown time
+      // changes (another mode, today's sunset, a reloaded setting).
+      key: ValueKey(current),
       initialValue: current,
       isExpanded: true,
       decoration: InputDecoration(labelText: label, filled: true),

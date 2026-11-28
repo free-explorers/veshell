@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "{time} تک آن",
   "nightLightOffUntil": "{time} تک آف",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "غروبِ آفتاب سے طلوعِ آفتاب تک",
+  "nightLightSunUnknown": "اس ٹائم زون کے لیے کوئی مقام نہیں: نائٹ لائٹ نہیں جان سکتی کہ سورج کب غروب ہوتا ہے"
 }

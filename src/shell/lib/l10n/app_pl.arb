@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "Włączone do {time}",
   "nightLightOffUntil": "Wyłączone do {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "Od zachodu do wschodu słońca",
+  "nightLightSunUnknown": "Brak lokalizacji dla tej strefy czasowej: światło nocne nie wie, kiedy zachodzi słońce"
 }

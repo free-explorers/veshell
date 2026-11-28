@@ -13,15 +13,32 @@ The shell shows its state and sends the toggle.
 ## Behaviour
 
 - **On** means the configured temperature; **off** means neutral (6500 K, the
-  sRGB white point). Every change fades over two seconds in ten steps a
-  second, interpolated in mireds so the tint changes evenly.
-- **Schedule.** `display.nightLight.schedule` is `off` (only the toggle turns Night
-  Light on) or `manual` (on every day from `display.nightLight.from` to
-  `display.nightLight.to`, local time; a window whose end is before its start runs past
-  midnight, and an empty window, `from == to`, never turns it on). The
-  compositor re-evaluates the schedule at every local minute, which follows
+  sRGB white point). Changes fade, interpolated in mireds so the tint changes
+  evenly: a change the user makes (the toggle, the settings) over two seconds,
+  a change the schedule makes over 30 minutes, like dusk and dawn. A fade
+  makes at most 200 updates, and at most ten a second, so a slow one updates
+  every 9 seconds in steps too small to see. A toggle during a slow fade
+  replaces it with a quick one.
+- **Schedule.** `display.nightLight.schedule` is one of:
+  - `off`: only the toggle turns Night Light on.
+  - `manual`: on every day from `display.nightLight.from` to
+    `display.nightLight.to`, local time. A window whose end is before its start
+    runs past midnight; an empty window (`from == to`) never turns it on.
+  - `sunsetToSunrise`: on from the day's sunset to its sunrise, at the time
+    zone's location (below). Through polar night it stays on, through polar
+    day off; without a location it never turns on, and the settings say why.
+
+  The compositor re-evaluates the schedule at every local minute, which follows
   wall-clock and DST changes and catches up within a minute of a resume from
   sleep. No timer runs without a schedule.
+- **Location.** Sunset to sunrise uses the coordinates tzdata gives the
+  system's time zone (`TZ`, else the `/etc/localtime` link, else
+  `/etc/timezone`), from `zone1970.tab`, then `zone.tab`, then through the
+  alias links of `tzdata.zi`. They are the time zone's principal city: sunset
+  there is within tens of minutes of sunset here, which Night Light does not
+  need to beat, and it needs no service, network or permission. The lookup is
+  redone once a day. Sunrise and sunset come from the sunrise equation of
+  NOAA's solar calculator (the Sun's centre 0.833° below the horizon).
 - **Override.** The Helm toggle overrides the schedule until its next
   transition: turning Night Light off during the window keeps it off until the
   window ends; turning it on outside the window keeps it on until the window
@@ -40,17 +57,19 @@ value already at the new path wins.
 
 | Path | Values | Default |
 |---|---|---|
-| `display.nightLight.schedule` | `off`, `manual` | `off` |
+| `display.nightLight.schedule` | `off`, `manual`, `sunsetToSunrise` | `off` |
 | `display.nightLight.from` | `HH:MM`, 24-hour clock | `20:00` |
 | `display.nightLight.to` | `HH:MM`, 24-hour clock | `06:00` |
 | `display.nightLight.temperature` | kelvin, 1700–6500 | `2700` |
 
 A malformed value falls back to its default; a temperature out of range is
 clamped. In the Display group they are one **Night Light** entry: its value
-sums the schedule up (the daily window, or off), and it expands to a single
+sums the schedule up (the daily window, sunset to sunrise, or off), and it
+expands to a single
 panel with the schedule, both times (picked in half-hour steps; a hand-edited
-time between them is shown too, and still works) and the temperature, saved
-when its slider is released rather than at every step of the drag.
+time between them is shown too, and still works; for sunset to sunrise they
+show today's sun times, read-only) and the temperature, saved when its slider
+is released rather than at every step of the drag.
 
 ## Colour
 
@@ -103,16 +122,20 @@ recordings, which capture the composite.
 
 | Direction | Message | Payload |
 |---|---|---|
-| Compositor → shell | `night_light_changed` | `{ active, supported }` |
+| Compositor → shell | `night_light_changed` | `{ active, supported, from, to }` |
 | Shell → compositor | `set_night_light` | `{ enabled }` |
 
-`night_light_changed` is sent on every change of `active`, on output changes
+`from` and `to` are today's scheduled window (`HH:MM`, local time): the times
+set by hand, or sunset and sunrise, which only the compositor knows. They are
+`null` without a window. `night_light_changed` is sent on every change of
+`active` or of the window, on a settings change, on output changes
 (`supported` depends on the outputs) and when the shell starts.
 
 ## Helm
 
 The Helm's Display card holds the brightness slider (when a backlight exists,
 see [Monitor](monitor.md)) and the Night Light row (when it is supported); the
-card is absent when neither is. With a schedule, the row's subtitle says when
+card is absent when neither is. With a window, the row's subtitle says when
 Night Light changes next: "On until" the window's end while on, "Off until" the
-window's start while off, in the locale's clock format.
+window's start while off, in the locale's clock format (sunset and sunrise for
+that schedule).

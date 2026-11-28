@@ -503,5 +503,7 @@
   "kelvinValue": "{value} K",
   "nightLightOnUntil": "Bật đến {time}",
   "nightLightOffUntil": "Tắt đến {time}",
-  "timeRange": "{start} – {end}"
+  "timeRange": "{start} – {end}",
+  "nightLightScheduleSun": "Từ hoàng hôn đến bình minh",
+  "nightLightSunUnknown": "Không có vị trí cho múi giờ này: Ánh sáng ban đêm không biết khi nào mặt trời lặn"
 }

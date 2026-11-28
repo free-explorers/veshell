@@ -10,7 +10,10 @@ part 'night_light_changed.serializable.g.dart';
 ///
 /// [active] is whether Night Light is on (it may still be fading), and
 /// [supported] whether any output can show it: the Helm hides the toggle when
-/// none can. See `docs/specifications/night_light.md`.
+/// none can. [from] and [to] are today's scheduled window (`HH:MM`, local
+/// time): the times set by hand, or sunset and sunrise. They are null without
+/// a window (no schedule, no location for sunset to sunrise, polar day or
+/// night). See `docs/specifications/night_light.md`.
 @freezed
 sealed class NightLightChangedMessage
     with _$NightLightChangedMessage
@@ -19,6 +22,8 @@ sealed class NightLightChangedMessage
   factory NightLightChangedMessage({
     required bool active,
     required bool supported,
+    String? from,
+    String? to,
   }) = _NightLightChangedMessage;
 
   factory NightLightChangedMessage.fromJson(Map<String, dynamic> json) =>
