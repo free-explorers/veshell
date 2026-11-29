@@ -285,7 +285,11 @@ fn flush_gamma(surface: &mut SurfaceData, gains: [f64; 3], mode: CommitMode) {
     match table.commit(surface.compositor.surface(), gains, mode) {
         Ok(Committed::AtNextVblank) => surface.frame_pending = true,
         Ok(Committed::Shown) => {}
-        Err(err) => warn!(output = %surface.name, "Failed to write the Night Light table: {err}"),
+        Err(err) => {
+            if table.note_failure(gains) {
+                warn!(output = %surface.name, "Failed to write the Night Light table: {err}");
+            }
+        }
     }
 }
 

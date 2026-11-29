@@ -66,6 +66,9 @@ pub struct GammaTable {
     /// The gains the hardware shows, or `None` when unknown (a new output, or
     /// one another DRM master may have changed while the session was away).
     applied: Option<[f64; 3]>,
+    /// The gains whose last write failed and was reported, so a write retried
+    /// at every vblank is reported once.
+    reported: Option<[f64; 3]>,
 }
 
 impl GammaTable {
@@ -81,6 +84,7 @@ impl GammaTable {
         Some(Self {
             control,
             applied: None,
+            reported: None,
         })
     }
 
@@ -93,16 +97,23 @@ impl GammaTable {
     /// table again.
     pub fn invalidate(&mut self) {
         self.applied = None;
+        self.reported = None;
+    }
+
+    /// Records that writing `gains` failed; true the first time in a row, so
+    /// the caller reports each failing change once.
+    pub fn note_failure(&mut self, gains: [f64; 3]) -> bool {
+        self.reported.replace(gains) != Some(gains)
     }
 
     /// Writes `gains` to the hardware. Meant for a CRTC with no page flip in
     /// flight: a [`CommitMode::Flip`] commit would then fail as busy, and a
     /// blocking one waits for the flip.
     ///
-    /// A busy CRTC (`EBUSY`) leaves the table to write again at the next
-    /// vblank. Any other failure is recorded as written, so it is reported
-    /// once per change instead of at every vblank; [`Self::invalidate`]
-    /// retries it (on session activation).
+    /// Only a successful write counts as shown: after any failure (a busy
+    /// CRTC, no DRM master yet, a rejected blob) the table is written again at
+    /// the next vblank. [`Self::note_failure`] keeps that retry from being
+    /// reported every time.
     pub fn commit(
         &mut self,
         surface: &DrmSurface,
@@ -131,8 +142,9 @@ impl GammaTable {
             }
             Control::Legacy { size } => commit_legacy(surface, crtc, size, gains),
         };
-        if !matches!(&result, Err(err) if err.raw_os_error() == Some(libc::EBUSY)) {
+        if result.is_ok() {
             self.applied = Some(gains);
+            self.reported = None;
         }
         result
     }
