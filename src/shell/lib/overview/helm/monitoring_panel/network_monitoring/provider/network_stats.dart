@@ -46,10 +46,16 @@ class NetworkStatsState extends _$NetworkStatsState {
       takenAt: sample.takenAt,
       interfaces: interfaces,
     );
-    // A new set of interfaces changes what the totals add up: start over.
-    if (previous == null ||
-        previous.interfaces.length != interfaces.length ||
+    if (previous == null) return;
+    // A new set of interfaces changes what the totals add up: start over, but
+    // keep the last rates for this sample so the chart stays in step with
+    // the other monitoring charts.
+    if (previous.interfaces.length != interfaces.length ||
         !previous.interfaces.containsAll(interfaces)) {
+      final last = state;
+      ref
+          .read(networkChartProvider.notifier)
+          .add(last?.received ?? 0, last?.sent ?? 0, slots: sample.slots);
       return;
     }
     final rates = networkRates(
