@@ -25,7 +25,6 @@ class NetworkMonitoringWidget extends ConsumerWidget {
     final chart = ref.watch(networkChartProvider);
     final scale = trafficChartScale([...chart.received, ...chart.sent]);
     final colors = Theme.of(context).colorScheme;
-    final widest = widestTransferRates(context);
     return MonitoringCard(
       icon: MdiIcons.swapVertical,
       title: context.l10n.network,
@@ -33,13 +32,11 @@ class NetworkMonitoringWidget extends ConsumerWidget {
         MonitoringBadge(
           icon: MdiIcons.arrowDown,
           text: transferRate(context, traffic?.received ?? 0),
-          widest: widest,
         ),
         MonitoringBadge(
           icon: MdiIcons.arrowUp,
           text: transferRate(context, traffic?.sent ?? 0),
           secondary: true,
-          widest: widest,
         ),
       ],
       series: [
@@ -67,19 +64,11 @@ List<FlSpot> scaleTraffic(List<FlSpot> spots, double scale) => [
   for (final spot in spots) FlSpot(spot.x, spot.y / scale * 100),
 ];
 
-/// The longest rates [transferRate] writes: three digits (it moves to the next
-/// unit at 1000), in each unit. A rate badge as wide as the widest keeps its
-/// size whatever the traffic.
-List<String> widestTransferRates(BuildContext context) => [
-  for (final unit in _transferRateUnits) context.measurement(888, unit),
-];
-
-const _transferRateUnits = ['kB/s', 'MB/s', 'GB/s'];
-
 /// A transfer rate in the unit that keeps it short: `kB/s` below a megabyte,
-/// then `MB/s`, then `GB/s` (binary multiples, as the old speed readout).
+/// then `MB/s`, then `GB/s` (binary multiples, as the old speed readout). One
+/// decimal below 10 (`0.0`, `4.3`), rounded from 10 up (`37`, `300`).
 String transferRate(BuildContext context, double bytesPerSecond) {
-  const units = _transferRateUnits;
+  const units = ['kB/s', 'MB/s', 'GB/s'];
   var value = bytesPerSecond / 1024;
   var unit = 0;
   while (value >= 1000 && unit < units.length - 1) {
@@ -89,6 +78,6 @@ String transferRate(BuildContext context, double bytesPerSecond) {
   return context.measurement(
     value,
     units[unit],
-    decimalDigits: value < 10 && value > 0 ? 1 : 0,
+    decimalDigits: value < 10 ? 1 : 0,
   );
 }

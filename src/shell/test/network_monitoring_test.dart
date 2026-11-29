@@ -108,41 +108,13 @@ void main() {
         ),
       ),
     );
-    expect(transferRate(context, 0), '0 kB/s');
+    expect(transferRate(context, 0), '0.0 kB/s');
+    expect(transferRate(context, 9.94 * 1024), '9.9 kB/s');
+    expect(transferRate(context, 37.4 * 1024), '37 kB/s');
     expect(transferRate(context, 2.5 * 1024), '2.5 kB/s');
     expect(transferRate(context, 300 * 1024), '300 kB/s');
     expect(transferRate(context, 3.2 * 1024 * 1024), '3.2 MB/s');
     expect(transferRate(context, 2 * 1024 * 1024 * 1024), '2.0 GB/s');
-  });
-
-  testWidgets('a rate badge keeps its size whatever the traffic', (
-    tester,
-  ) async {
-    Future<Size> badgeSize(String Function(BuildContext) text) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: shellLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Center(
-              child: Builder(
-                builder: (context) => MonitoringBadge(
-                  text: text(context),
-                  widest: widestTransferRates(context),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      return tester.getSize(find.byType(MonitoringBadge));
-    }
-
-    final sizes = [
-      for (final rate in [0.0, 37 * 1024.0, 4.3 * 1024 * 1024, 888e9])
-        await badgeSize((context) => transferRate(context, rate)),
-    ];
-    expect(sizes.toSet(), hasLength(1), reason: '$sizes');
   });
 
   testWidgets('badges are spaced apart', (tester) async {

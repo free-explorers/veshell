@@ -155,25 +155,19 @@ class MonitoringCard extends StatelessWidget {
 /// arrow. At least as wide as a percentage. A [secondary] badge takes the
 /// colours of a chart's second series.
 ///
-/// Its digits all have the same width, so a value does not jitter as it
-/// changes. A value whose length changes too (`37 kB/s`, `4.3 MB/s`) keeps a
-/// steady width with [widest]: the badge is as wide as the widest of these
-/// texts, the value aligned to its end so the unit stays in place.
+/// Its digits all have the same width, so a value of the same length does not
+/// jitter as it changes.
 class MonitoringBadge extends StatelessWidget {
   /// Creates a badge showing [text], after [icon] when given.
   const MonitoringBadge({
     required this.text,
     this.icon,
     this.secondary = false,
-    this.widest = const [],
     super.key,
   });
 
   /// The value.
   final String text;
-
-  /// The longest texts the badge may show, whose widest sets its width.
-  final List<String> widest;
 
   /// Shown before the value, e.g. an arrow for a direction.
   final IconData? icon;
@@ -196,17 +190,6 @@ class MonitoringBadge extends StatelessWidget {
       fontWeight: FontWeight.bold,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final textScaler = MediaQuery.textScalerOf(context);
-    double width(String text) => (TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: Directionality.of(context),
-      textScaler: textScaler,
-      maxLines: 1,
-    )..layout()).width;
-    final reserved = widest.isEmpty
-        ? null
-        : widest.map(width).fold<double>(0, (a, b) => a > b ? a : b).ceil() +
-              1.0;
     return Card(
       color: background,
       child: ConstrainedBox(
@@ -221,15 +204,7 @@ class MonitoringBadge extends StatelessWidget {
                 ShellIcon(icon, size: 16, color: foreground),
                 const SizedBox(width: 2),
               ],
-              SizedBox(
-                width: reserved,
-                child: Text(
-                  text,
-                  style: style,
-                  maxLines: 1,
-                  textAlign: reserved == null ? null : TextAlign.end,
-                ),
-              ),
+              Text(text, style: style, maxLines: 1),
             ],
           ),
         ),
