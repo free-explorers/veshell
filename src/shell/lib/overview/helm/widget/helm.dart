@@ -22,10 +22,10 @@ const _minPanelWidth = 380.0;
 ///
 /// The layout adapts to the available space:
 ///  * wide enough for three columns: control, monitoring and notifications
-///    side by side. The Display and Background Apps cards open the monitoring
-///    column: almost every card that comes and goes (media, tray, display,
-///    network devices) used to pile up in the control column, which overflowed
-///    on most machines while the monitoring column stayed short;
+///    side by side. The Background Apps card opens the monitoring column:
+///    almost every card that comes and goes (media, tray, network devices)
+///    used to pile up in the control column, which overflowed on most machines
+///    while the monitoring column stayed short;
 ///  * tighter: control and monitoring are merged into a single column next to
 ///    notifications, with the session controls pinned at the bottom;
 ///  * narrow (small or split screens, portrait): a tab bar switches between the
@@ -79,6 +79,7 @@ class _ThreeColumnLayout extends StatelessWidget {
               sections: [
                 mediaPlayerSection,
                 _card(const AudioControl()),
+                displaySection,
                 networkSection,
                 bluetoothSection,
               ],
@@ -88,9 +89,7 @@ class _ThreeColumnLayout extends StatelessWidget {
         const SizedBox(width: panelGap),
         Expanded(
           child: _column(
-            const PanelColumn(
-              sections: [displaySection, systemTraySection, monitoringSection],
-            ),
+            const PanelColumn(sections: [systemTraySection, monitoringSection]),
           ),
         ),
         const SizedBox(width: panelGap),
