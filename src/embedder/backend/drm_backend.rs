@@ -226,7 +226,28 @@ pub struct DrmBackend {
     /// Night Light's per-channel gains, which every output's lookup table
     /// shows (see [`Backend::set_color_gains`]).
     color_gains: [f64; 3],
+    /// A VT switch the compositor asked for is under way: the outputs show
+    /// neutral tables until the session is paused (see
+    /// [`Backend::switch_vt`]).
+    gamma_handover: bool,
 }
+
+impl DrmBackend {
+    /// The gains the lookup tables should show now: Night Light's, or neutral
+    /// while a VT switch hands the outputs over.
+    fn shown_color_gains(&self) -> [f64; 3] {
+        if self.gamma_handover {
+            [1.0; 3]
+        } else {
+            self.color_gains
+        }
+    }
+}
+
+/// How long a requested VT switch keeps the tables neutral without the session
+/// being paused (a switch to the current VT is a no-op) before Night Light
+/// comes back.
+const GAMMA_HANDOVER_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Screensaver wake hook: re-insert every blanked output into the render loop.
 ///
@@ -293,8 +314,8 @@ fn flush_gamma(surface: &mut SurfaceData, gains: [f64; 3], mode: CommitMode) {
     }
 }
 
-/// Puts `surface`'s lookup table back to neutral before the device is handed
-/// over (VT switch, exit), and forgets it so the session writes it again.
+/// Puts `surface`'s lookup table back to neutral before the compositor exits,
+/// and forgets it.
 fn restore_gamma(surface: &mut SurfaceData) {
     let Some(table) = surface.gamma.as_mut() else {
         return;
@@ -303,6 +324,20 @@ fn restore_gamma(surface: &mut SurfaceData) {
         warn!(output = %surface.name, "Failed to restore the colour lookup table: {err}");
     }
     table.invalidate();
+}
+
+/// Brings Night Light back after a VT switch that did not happen.
+fn end_gamma_handover(state: &mut State<DrmBackend>) {
+    let backend = &mut state.backend_data;
+    if !std::mem::take(&mut backend.gamma_handover) {
+        return;
+    }
+    let gains = backend.color_gains;
+    for gpu in backend.gpus.values_mut() {
+        for surface in gpu.surfaces.values_mut() {
+            flush_gamma(surface, gains, CommitMode::Flip);
+        }
+    }
 }
 
 impl Backend for DrmBackend {
@@ -325,9 +360,10 @@ impl Backend for DrmBackend {
         if !self.session.is_active() {
             return;
         }
+        let shown = self.shown_color_gains();
         for gpu in self.gpus.values_mut() {
             for surface in gpu.surfaces.values_mut() {
-                flush_gamma(surface, gains, CommitMode::Flip);
+                flush_gamma(surface, shown, CommitMode::Flip);
             }
         }
     }
@@ -341,6 +377,35 @@ impl Backend for DrmBackend {
 
     fn get_session(&self) -> LibSeatSession {
         self.session.clone()
+    }
+
+    /// Writes neutral tables before asking for the switch: the seat hands the
+    /// device over before the pause reaches the compositor, too late to write
+    /// anything. A switch started elsewhere (`loginctl activate`) cannot be
+    /// caught, and leaves the other VT tinted until it writes its own table.
+    fn switch_vt(state: &mut State<Self>, vt: i32) {
+        let backend = &mut state.backend_data;
+        backend.gamma_handover = true;
+        for gpu in backend.gpus.values_mut() {
+            for surface in gpu.surfaces.values_mut() {
+                // An output with a flip in flight takes it at that vblank.
+                flush_gamma(surface, [1.0; 3], CommitMode::Blocking);
+            }
+        }
+        if let Err(err) = backend.session.change_vt(vt) {
+            error!(?err, "Failed switching virtual terminal.");
+            end_gamma_handover(state);
+            return;
+        }
+        let timer = Timer::from_duration(GAMMA_HANDOVER_TIMEOUT);
+        if let Err(err) = state.loop_handle.insert_source(timer, |_, _, state| {
+            if state.backend_data.session.is_active() {
+                end_gamma_handover(state);
+            }
+            TimeoutAction::Drop
+        }) {
+            warn!(?err, "Failed to time the VT switch out");
+        }
     }
 
     fn open_input_device(&mut self, path: &std::path::Path) -> std::io::Result<OwnedFd> {
@@ -762,6 +827,7 @@ pub fn run_drm_backend(real_session: bool) {
             presentation: None,
             real_session,
             color_gains: [1.0; 3],
+            gamma_handover: false,
         },
         None,
         settings_manager,
@@ -798,8 +864,13 @@ pub fn run_drm_backend(real_session: bool) {
                             warn!("Failed to clear drm surface on session pause: {err:?}");
                         }
                         surface.frame_pending = false;
-                        // The next session must not inherit Night Light's tint.
-                        restore_gamma(surface);
+                        // The device is no longer ours here (the seat acked the
+                        // pause first), so the neutral table went in before the
+                        // switch was asked for (`switch_vt`). Activation writes
+                        // Night Light's again.
+                        if let Some(table) = surface.gamma.as_mut() {
+                            table.invalidate();
+                        }
                     }
                     backend.drm_device.pause();
                     backend.active_leases.clear();
@@ -810,6 +881,7 @@ pub fn run_drm_backend(real_session: bool) {
             }
             SessionEvent::ActivateSession => {
                 info!("resuming session");
+                data.backend_data.gamma_handover = false;
                 let color_gains = data.backend_data.color_gains;
                 // Switching back counts as activity; clear any dim/blank and
                 // restart the idle countdown.
@@ -1455,7 +1527,7 @@ impl State<DrmBackend> {
         // Computed before borrowing the GPU state so it can read the space.
         let default_position = self.default_output_position();
         let layout_origin = self.output_layout_origin;
-        let color_gains = self.backend_data.color_gains;
+        let color_gains = self.backend_data.shown_color_gains();
 
         // The swapchain is allocated and scanned out on this GPU, so it takes
         // the formats this GPU renders to, as in a single-GPU setup: the
@@ -2032,7 +2104,7 @@ impl State<DrmBackend> {
 
         // Acknowledge the frame submitted on the CRTC that fired, even when we
         // don't render it (e.g. the slower CRTC of a node).
-        let color_gains = self.backend_data.color_gains;
+        let color_gains = self.backend_data.shown_color_gains();
         if let Some(gpu_data) = self.backend_data.gpus.get_mut(&node) {
             if let Some(surface) = gpu_data.surfaces.get_mut(&crtc) {
                 let _ = surface.compositor.frame_submitted();

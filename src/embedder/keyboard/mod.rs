@@ -3,7 +3,6 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use smithay::backend::input::{InputTime, KeyState};
-use smithay::backend::session::Session;
 use smithay::input::keyboard::{KeyboardSource, ModifiersState};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::RegistrationToken;
@@ -666,13 +665,8 @@ fn handle_embedder_hotkeys<BackendData: Backend + 'static>(
         if (Keysym::XF86_Switch_VT_1.raw()..=Keysym::XF86_Switch_VT_12.raw())
             .contains(&event.keysym.raw())
         {
-            if let Err(_err) = data
-                .backend_data
-                .get_session()
-                .change_vt((event.keysym.raw() - Keysym::XF86_Switch_VT_1.raw() + 1) as i32)
-            {
-                error!("Failed switching virtual terminal.");
-            }
+            let vt = (event.keysym.raw() - Keysym::XF86_Switch_VT_1.raw() + 1) as i32;
+            BackendData::switch_vt(data, vt);
             return true;
         }
         if event.keysym == Keysym::Delete && event.mods.alt && event.mods.logo {
@@ -732,13 +726,8 @@ fn handle_embedder_hotkeys<BackendData: Backend + 'static>(
     if (Keysym::XF86_Switch_VT_1.raw()..=Keysym::XF86_Switch_VT_12.raw())
         .contains(&event.keysym.raw())
     {
-        if let Err(_err) = data
-            .backend_data
-            .get_session()
-            .change_vt((event.keysym.raw() - Keysym::XF86_Switch_VT_1.raw() + 1) as i32)
-        {
-            error!("Failed switching virtual terminal.");
-        }
+        let vt = (event.keysym.raw() - Keysym::XF86_Switch_VT_1.raw() + 1) as i32;
+        BackendData::switch_vt(data, vt);
         return true;
     }
 

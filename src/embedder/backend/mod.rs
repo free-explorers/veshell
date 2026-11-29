@@ -118,6 +118,17 @@ pub trait Backend {
 
     fn get_session(&self) -> LibSeatSession;
 
+    /// Switches to virtual terminal `vt` (Ctrl+Alt+Fn).
+    fn switch_vt(state: &mut State<Self>, vt: i32)
+    where
+        Self: Sized + 'static,
+    {
+        use smithay::backend::session::Session;
+        if let Err(err) = state.backend_data.get_session().change_vt(vt) {
+            tracing::error!(?err, "Failed switching virtual terminal.");
+        }
+    }
+
     /// Opens an evdev node the compositor reads itself (a gamepad: libinput
     /// does not handle them), read-only and non-blocking.
     ///
