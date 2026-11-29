@@ -1196,6 +1196,11 @@ pub fn run_drm_backend(real_session: bool) {
         }
     }
 
+    // Teardown, from here, can block (the neutral tables below wait for any
+    // flip, `Drop`s join threads); bound it so it cannot leave the process
+    // holding DRM master and the seat.
+    crate::arm_shutdown_watchdog();
+
     // Whatever takes the outputs over next (a greeter, the console) must not
     // inherit Night Light's tint.
     if state.backend_data.session.is_active() {
@@ -1205,10 +1210,6 @@ pub fn run_drm_backend(real_session: bool) {
             }
         }
     }
-
-    // Teardown drops the state and its devices; bound it so a blocking
-    // destructor cannot leave the process holding DRM master and the seat.
-    crate::arm_shutdown_watchdog();
 }
 
 impl State<DrmBackend> {
