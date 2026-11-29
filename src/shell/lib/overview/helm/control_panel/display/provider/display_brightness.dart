@@ -8,6 +8,10 @@ import 'package:shell/platform/provider/platform_manager.dart';
 
 part 'display_brightness.g.dart';
 
+/// The lowest level the compositor lets the user choose (its
+/// `MIN_USER_FRACTION`), so the backlight never turns fully off.
+const minUserBrightness = 0.01;
+
 /// The display backlight level, in `0.0..1.0`, mirrored from the compositor;
 /// null until it reports one, or when it drives no backlight.
 @Riverpod(keepAlive: true)
@@ -27,10 +31,10 @@ class DisplayBrightness extends _$DisplayBrightness {
     return null;
   }
 
-  /// Moves the backlight to [fraction] (the Helm slider). The level shows at
-  /// once.
+  /// Moves the backlight to [fraction] (the Helm slider), held at
+  /// [minUserBrightness] as the compositor does. The level shows at once.
   void set(double fraction) {
-    state = fraction.clamp(0.0, 1.0);
+    state = fraction.clamp(minUserBrightness, 1.0);
     unawaited(
       ref
           .read(platformManagerProvider.notifier)
