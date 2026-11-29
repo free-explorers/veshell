@@ -2,10 +2,13 @@ import 'dart:io';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/monitoring_panel/network_monitoring/reader/net_dev.dart';
 import 'package:shell/overview/helm/monitoring_panel/network_monitoring/widget/network_monitoring.dart';
+import 'package:shell/overview/helm/monitoring_panel/widget/monitoring_card.dart';
+import 'package:shell/settings/provider/state/optimized_overview_setting.dart';
 
 const _netDev = '''
 Inter-|   Receive                                                |  Transmit
@@ -110,5 +113,59 @@ void main() {
     expect(transferRate(context, 300 * 1024), '300 kB/s');
     expect(transferRate(context, 3.2 * 1024 * 1024), '3.2 MB/s');
     expect(transferRate(context, 2 * 1024 * 1024 * 1024), '2.0 GB/s');
+  });
+
+  testWidgets('a rate badge keeps its size whatever the traffic', (
+    tester,
+  ) async {
+    Future<Size> badgeSize(String Function(BuildContext) text) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: shellLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: Builder(
+                builder: (context) => MonitoringBadge(
+                  text: text(context),
+                  widest: widestTransferRates(context),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(MonitoringBadge));
+    }
+
+    final sizes = [
+      for (final rate in [0.0, 37 * 1024.0, 4.3 * 1024 * 1024, 888e9])
+        await badgeSize((context) => transferRate(context, rate)),
+    ];
+    expect(sizes.toSet(), hasLength(1), reason: '$sizes');
+  });
+
+  testWidgets('badges are spaced apart', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [optimizedOverviewSettingProvider.overrideWithValue(true)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MonitoringCard(
+              icon: Icons.abc,
+              title: 'Network',
+              badges: const [
+                MonitoringBadge(text: 'A', key: ValueKey('a')),
+                MonitoringBadge(text: 'B', key: ValueKey('b')),
+              ],
+              series: const [],
+            ),
+          ),
+        ),
+      ),
+    );
+    final first = tester.getRect(find.byKey(const ValueKey('a')));
+    final second = tester.getRect(find.byKey(const ValueKey('b')));
+    expect(second.left - first.right, greaterThanOrEqualTo(8));
   });
 }
