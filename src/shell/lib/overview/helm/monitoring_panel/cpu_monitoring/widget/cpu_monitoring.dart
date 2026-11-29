@@ -19,7 +19,7 @@ class CpuMonitoringWidget extends ConsumerWidget {
     return MonitoringCard(
       icon: MdiIcons.chip,
       title: context.l10n.cpu,
-      badge: context.l10n.percentValue(stats.cpuLoad),
+      badges: [MonitoringBadge(text: context.l10n.percentValue(stats.cpuLoad))],
       series: [
         MonitoringSeries(
           spots: spots,

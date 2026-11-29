@@ -39,11 +39,11 @@ List<(String, NetworkManagerDeviceType)> networkCardDevices(
 
 /// The network card, in one of three shapes:
 ///  * a single wireless device: the Wi-Fi card, its header showing the network
-///    it is on and the transfer speeds, with the radio switch and "+";
-///  * a single wired device: the Ethernet card, with its state, the speeds and
-///    its switch;
-///  * both: the Network card, its header showing the speeds of every
-///    connected device, then one row per device.
+///    it is on, with the radio switch and "+";
+///  * a single wired device: the Ethernet card, with its state and its switch;
+///  * both: the Network card, one row per device under its title.
+///
+/// The transfer speeds are the network monitoring card's.
 ///
 /// "+" opens the card on that wireless device's networks in range.
 class NetworkControl extends HookConsumerWidget {
@@ -92,9 +92,6 @@ class NetworkControl extends HookConsumerWidget {
           header = _CardHeader(
             icon: const ShellIcon(MdiIcons.network),
             title: context.l10n.network,
-            subtitle: NetworkTransferSpeed(
-              addresses: [for (final (address, _) in devices) address],
-            ),
           );
           rows = [
             for (final (address, type)
@@ -127,19 +124,19 @@ class NetworkControl extends HookConsumerWidget {
   }
 }
 
-/// The header of the network card: an icon, a title, a one-line subtitle and
-/// optional actions.
+/// The header of the network card: an icon, a title, an optional one-line
+/// subtitle and optional actions.
 class _CardHeader extends StatelessWidget {
   const _CardHeader({
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     this.trailing,
   });
 
   final Widget icon;
   final String title;
-  final Widget subtitle;
+  final Widget? subtitle;
   final Widget? trailing;
 
   @override
@@ -159,7 +156,7 @@ class _CardHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: Theme.of(context).textTheme.titleLarge),
-                subtitle,
+                ?subtitle,
               ],
             ),
           ),
@@ -170,8 +167,8 @@ class _CardHeader extends StatelessWidget {
   }
 }
 
-/// A single device's subtitle: the network it is on (a wireless device) or
-/// its state, then its transfer speeds once connected.
+/// A single device's subtitle: the network it is on (a wireless device), or
+/// its state.
 class _DeviceSummary extends ConsumerWidget {
   const _DeviceSummary(this.address);
 
@@ -180,25 +177,11 @@ class _DeviceSummary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final device = ref.watch(nmDeviceProvider(address));
-    final style = Theme.of(context).textTheme.labelSmall;
-    final label =
-        wifiNetworkName(device) ?? deviceStateLabel(context.l10n, device.state);
-    if (device.state != NetworkManagerDeviceState.activated) {
-      return Text(label, style: style);
-    }
-    return Row(
-      children: [
-        Flexible(
-          child: Text(
-            label,
-            style: style,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        const SizedBox(width: 8),
-        NetworkTransferSpeed(addresses: [address]),
-      ],
+    return Text(
+      wifiNetworkName(device) ?? deviceStateLabel(context.l10n, device.state),
+      style: Theme.of(context).textTheme.labelSmall,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }

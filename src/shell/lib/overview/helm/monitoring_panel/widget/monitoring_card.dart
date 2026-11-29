@@ -42,7 +42,7 @@ class MonitoringCard extends StatelessWidget {
   const MonitoringCard({
     required this.icon,
     required this.title,
-    required this.badge,
+    required this.badges,
     required this.series,
     this.expandedBody,
     super.key,
@@ -54,13 +54,15 @@ class MonitoringCard extends StatelessWidget {
   /// Card title, e.g. `CPU`.
   final String title;
 
-  /// Short value shown in the header badge, e.g. `42%`.
-  final String badge;
+  /// The current values shown in the header, e.g. a [MonitoringBadge] with
+  /// `42%`.
+  final List<Widget> badges;
 
   /// Chart lines, oldest first.
   final List<MonitoringSeries> series;
 
-  /// Body shown while expanded, typically a [ProcessMetricList].
+  /// Body shown while expanded, typically a [ProcessMetricList]. Without one,
+  /// the card does not expand.
   final Widget? expandedBody;
 
   @override
@@ -112,38 +114,24 @@ class MonitoringCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                         ),
-                        Card(
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          child: SizedBox(
-                            height: 32,
-                            width: 56,
-                            child: Center(
-                              child: Text(
-                                badge,
-                                style: Theme.of(context).textTheme.titleMedium!
-                                    .copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onPrimaryContainer,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                              ),
+                        ...badges,
+                        if (expandedBody != null) ...[
+                          const SizedBox(width: 8),
+                          IconButton.filledTonal(
+                            onPressed: () {
+                              ExpandableCard.of(context).toggle();
+                            },
+                            icon: ShellIcon(
+                              isExpanded
+                                  ? MdiIcons.chevronUp
+                                  : MdiIcons.chevronDown,
                             ),
+                            style: IconButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                            ),
+                            visualDensity: VisualDensity.compact,
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton.filledTonal(
-                          onPressed: () {
-                            ExpandableCard.of(context).toggle();
-                          },
-                          icon: ShellIcon(
-                            isExpanded
-                                ? MdiIcons.chevronUp
-                                : MdiIcons.chevronDown,
-                          ),
-                          style: IconButton.styleFrom(padding: EdgeInsets.zero),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -156,6 +144,66 @@ class MonitoringCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// A current value in a monitoring card's header: `42%`, or a speed with an
+/// arrow. At least as wide as a percentage, wider for a longer value. A
+/// [secondary] badge takes the colours of a chart's second series.
+class MonitoringBadge extends StatelessWidget {
+  /// Creates a badge showing [text], after [icon] when given.
+  const MonitoringBadge({
+    required this.text,
+    this.icon,
+    this.secondary = false,
+    super.key,
+  });
+
+  /// The value.
+  final String text;
+
+  /// Shown before the value, e.g. an arrow for a direction.
+  final IconData? icon;
+
+  /// Whether to use the tertiary colours, matching a second series.
+  final bool secondary;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final background = secondary
+        ? colors.tertiaryContainer
+        : colors.primaryContainer;
+    final foreground = secondary
+        ? colors.onTertiaryContainer
+        : colors.onPrimaryContainer;
+    final icon = this.icon;
+    return Card(
+      color: background,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 56, minHeight: 32),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                ShellIcon(icon, size: 16, color: foreground),
+                const SizedBox(width: 2),
+              ],
+              Text(
+                text,
+                style: Theme.of(context).textTheme.titleMedium!.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -5,13 +5,16 @@ import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/disk
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/provider/gpu_device.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/widget/gpu_monitoring.dart';
 import 'package:shell/overview/helm/monitoring_panel/memory_monitoring/widget/memory_monitoring.dart';
+import 'package:shell/overview/helm/monitoring_panel/network_monitoring/provider/network_stats.dart';
+import 'package:shell/overview/helm/monitoring_panel/network_monitoring/widget/network_monitoring.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/provider/any_upower_device.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_indicator.dart';
 import 'package:shell/overview/helm/monitoring_panel/sampling/provider/machine_sampler.dart';
 import 'package:shell/overview/helm/widget/panel_column.dart';
 
 /// The monitoring cards: battery (when present), CPU, memory, GPU (when a
-/// supported card is present) and disk.
+/// supported card is present), network traffic (when there is a network
+/// interface) and disk.
 ///
 /// The cards are grouped in a [Column] with the shared [panelGap] so they keep
 /// the same spacing as any other card in the panel.
@@ -28,6 +31,8 @@ Widget monitoringSection(WidgetRef ref) {
       const CpuMonitoringWidget(),
       const MemoryMonitoringWidget(),
       if (ref.watch(gpuDeviceProvider) != null) const GpuMonitoringWidget(),
+      if (ref.watch(networkStatsStateProvider) != null)
+        const NetworkMonitoringWidget(),
       const DiskUsageMonitoring(),
     ],
   );

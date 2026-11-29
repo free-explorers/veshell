@@ -19,7 +19,9 @@ class MemoryMonitoringWidget extends ConsumerWidget {
     return MonitoringCard(
       icon: MdiIcons.memory,
       title: context.l10n.memory,
-      badge: context.l10n.percentValue(stats.memoryUsage),
+      badges: [
+        MonitoringBadge(text: context.l10n.percentValue(stats.memoryUsage)),
+      ],
       series: [
         MonitoringSeries(
           spots: spots,
