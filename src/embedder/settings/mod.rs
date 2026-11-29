@@ -685,11 +685,15 @@ const MOVED_SETTINGS: &[(&[&str], &[&str])] = &[
 
 /// Moves the settings of [`MOVED_SETTINGS`] in a user `settings.json` to their
 /// new path. A value already at the new path wins over the old one, which is
-/// dropped either way; a parent object left empty is removed, since the file
-/// only stores overrides. Returns whether anything changed.
+/// then dropped; a parent object left empty is removed, since the file only
+/// stores overrides. A value with no room at the new path (a parent there is
+/// not an object) stays where it is. Returns whether anything changed.
 fn migrate_legacy_settings(settings: &mut Value) -> bool {
     let mut changed = false;
     for (old_path, new_path) in MOVED_SETTINGS {
+        if !can_insert_path(settings, new_path) {
+            continue;
+        }
         let Some(value) = take_path(settings, old_path) else {
             continue;
         };
@@ -697,6 +701,21 @@ fn migrate_legacy_settings(settings: &mut Value) -> bool {
         insert_path(settings, new_path, value);
     }
     changed
+}
+
+/// Whether [`insert_path`] can reach `path`: every parent on it is an object
+/// or missing.
+fn can_insert_path(target: &Value, path: &[&str]) -> bool {
+    let Some((first, rest)) = path.split_first() else {
+        return false;
+    };
+    let Some(object) = target.as_object() else {
+        return false;
+    };
+    rest.is_empty()
+        || object
+            .get(*first)
+            .is_none_or(|child| can_insert_path(child, rest))
 }
 
 /// Puts `value` at `path`, creating the parent objects, unless a value is
@@ -1284,6 +1303,14 @@ mod moved_settings_tests {
     #[test]
     fn current_files_are_untouched() {
         let mut settings = json!({"display": {"antialiasing": "2x"}, "theme": {"color": "x"}});
+        let before = settings.clone();
+        assert!(!migrate_legacy_settings(&mut settings));
+        assert_eq!(settings, before);
+    }
+
+    #[test]
+    fn a_value_with_no_room_at_its_new_path_stays() {
+        let mut settings = json!({"display": null, "theme": {"antialiasing": "off"}});
         let before = settings.clone();
         assert!(!migrate_legacy_settings(&mut settings));
         assert_eq!(settings, before);
