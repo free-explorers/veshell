@@ -114,7 +114,7 @@ fn link_target(tzdata: &str, zone: &str) -> Option<String> {
 /// Parses tzdata's ISO 6709 coordinates: `±DDMM±DDDMM` or
 /// `±DDMMSS±DDDMMSS`.
 fn parse_iso6709(text: &str) -> Option<Coordinates> {
-    let split = text[1..].find(['+', '-'])? + 1;
+    let split = text.get(1..)?.find(['+', '-'])? + 1;
     let (latitude, longitude) = text.split_at(split);
     Some(Coordinates {
         latitude: parse_angle(latitude, 2)?,
@@ -130,7 +130,7 @@ fn parse_angle(text: &str, degree_digits: usize) -> Option<f64> {
         b'-' => -1.0,
         _ => return None,
     };
-    let digits = &text[1..];
+    let digits = text.get(1..)?;
     if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
@@ -160,6 +160,13 @@ mod tests {
                 && (actual.longitude - longitude).abs() < 1e-6,
             "{actual:?}"
         );
+    }
+
+    #[test]
+    fn rejects_malformed_coordinates() {
+        for text in ["", "+", "é+4852", "+4852é0220", "+48520220"] {
+            assert!(parse_iso6709(text).is_none(), "{text:?}");
+        }
     }
 
     #[test]
