@@ -505,5 +505,7 @@
   "nightLightOffUntil": "关闭至 {time}",
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "日落到日出",
-  "nightLightSunUnknown": "此时区没有位置信息：夜间模式无法得知日落时间"
+  "nightLightSunUnknown": "此时区没有位置信息：夜间模式无法得知日落时间",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "Wi-Fi 网络"
 }

@@ -505,5 +505,7 @@
   "nightLightOffUntil": "Désactivé jusqu’à {time}",
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "Du coucher au lever du soleil",
-  "nightLightSunUnknown": "Aucun emplacement pour ce fuseau horaire : l’éclairage nocturne ne peut pas savoir quand le soleil se couche"
+  "nightLightSunUnknown": "Aucun emplacement pour ce fuseau horaire : l’éclairage nocturne ne peut pas savoir quand le soleil se couche",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "Réseaux Wi-Fi"
 }

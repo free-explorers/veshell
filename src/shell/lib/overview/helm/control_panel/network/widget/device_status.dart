@@ -7,66 +7,65 @@ import 'package:shell/overview/helm/control_panel/network/provider/device_transf
 import 'package:shell/shared/nm/provider/nm_device.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
-class DeviceStatus extends ConsumerWidget {
-  const DeviceStatus({required this.address, super.key});
+/// A device's connection state, as a row of the Network card names it.
+String deviceStateLabel(
+  AppLocalizations l10n,
+  NetworkManagerDeviceState state,
+) => switch (state) {
+  NetworkManagerDeviceState.unknown => l10n.unknown,
+  NetworkManagerDeviceState.unavailable => l10n.unavailable,
+  NetworkManagerDeviceState.disconnected => l10n.disconnected,
+  NetworkManagerDeviceState.prepare => l10n.prepare,
+  NetworkManagerDeviceState.config => l10n.config,
+  NetworkManagerDeviceState.needAuth => l10n.needAuth,
+  NetworkManagerDeviceState.ipConfig => l10n.ipConfig,
+  NetworkManagerDeviceState.ipCheck => l10n.ipCheck,
+  NetworkManagerDeviceState.activated => l10n.connected,
+  NetworkManagerDeviceState.deactivating => l10n.deactivating,
+  NetworkManagerDeviceState.failed => l10n.failed,
+  NetworkManagerDeviceState.unmanaged => l10n.unmanaged,
+  NetworkManagerDeviceState.secondaries => l10n.secondaries,
+};
 
-  final String address;
+/// The upload and download speeds of every connected device of [addresses],
+/// summed; "Disconnected" when none is connected.
+class NetworkTransferSpeed extends ConsumerWidget {
+  const NetworkTransferSpeed({required this.addresses, super.key});
+
+  final List<String> addresses;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final device = ref.watch(nmDeviceProvider(address));
-    final state = device.state;
+    final style = Theme.of(context).textTheme.labelSmall;
+    final connected = [
+      for (final address in addresses)
+        if (ref.watch(nmDeviceProvider(address)).state ==
+            NetworkManagerDeviceState.activated)
+          address,
+    ];
+    if (connected.isEmpty) {
+      return Text(context.l10n.disconnected, style: style);
+    }
+    var sending = 0;
+    var receiving = 0;
+    for (final address in connected) {
+      final transfer = ref.watch(
+        deviceTransferMonitoringStateProvider(address),
+      );
+      sending += transfer.transferringBytesPerSecond;
+      receiving += transfer.receivingBytesPerSecond;
+    }
+    String speed(int bytesPerSecond) =>
+        context.measurement(bytesPerSecond / 1024, 'kB/s', decimalDigits: 2);
     return Row(
       children: [
-        Text(switch (device.state) {
-          NetworkManagerDeviceState.unknown => context.l10n.unknown,
-          NetworkManagerDeviceState.unavailable => context.l10n.unavailable,
-          NetworkManagerDeviceState.disconnected => context.l10n.disconnected,
-          NetworkManagerDeviceState.prepare => context.l10n.prepare,
-          NetworkManagerDeviceState.config => context.l10n.config,
-          NetworkManagerDeviceState.needAuth => context.l10n.needAuth,
-          NetworkManagerDeviceState.ipConfig => context.l10n.ipConfig,
-          NetworkManagerDeviceState.ipCheck => context.l10n.ipCheck,
-          NetworkManagerDeviceState.activated => context.l10n.connected,
-          NetworkManagerDeviceState.deactivating => context.l10n.deactivating,
-          NetworkManagerDeviceState.failed => context.l10n.failed,
-          NetworkManagerDeviceState.unmanaged => context.l10n.unmanaged,
-          NetworkManagerDeviceState.secondaries => context.l10n.secondaries,
-        }, style: Theme.of(context).textTheme.labelSmall),
+        const ShellIcon(MdiIcons.arrowUp, size: 12),
+        const SizedBox(width: 4),
+        Text(speed(sending), style: style),
         const SizedBox(width: 8),
-        if (state == NetworkManagerDeviceState.activated)
-          Consumer(
-            builder: (context, ref, child) {
-              final transferMonitoring = ref.watch(
-                deviceTransferMonitoringStateProvider(address),
-              );
-              return Row(
-                children: [
-                  const ShellIcon(MdiIcons.arrowUp, size: 12),
-                  const SizedBox(width: 4),
-                  Text(
-                    context.measurement(
-                      transferMonitoring.transferringBytesPerSecond / 1024,
-                      'kB/s',
-                      decimalDigits: 2,
-                    ),
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                  const SizedBox(width: 8),
-                  const ShellIcon(MdiIcons.arrowDown, size: 12),
-                  const SizedBox(width: 4),
-                  Text(
-                    context.measurement(
-                      transferMonitoring.receivingBytesPerSecond / 1024,
-                      'kB/s',
-                      decimalDigits: 2,
-                    ),
-                    style: Theme.of(context).textTheme.labelSmall,
-                  ),
-                ],
-              );
-            },
-          ),
+        const ShellIcon(MdiIcons.arrowDown, size: 12),
+        const SizedBox(width: 4),
+        Text(speed(receiving), style: style),
       ],
     );
   }

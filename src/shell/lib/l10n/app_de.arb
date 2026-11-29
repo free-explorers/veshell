@@ -505,5 +505,7 @@
   "nightLightOffUntil": "Aus bis {time}",
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "Von Sonnenuntergang bis Sonnenaufgang",
-  "nightLightSunUnknown": "Kein Standort für diese Zeitzone: Das Nachtlicht kann nicht wissen, wann die Sonne untergeht"
+  "nightLightSunUnknown": "Kein Standort für diese Zeitzone: Das Nachtlicht kann nicht wissen, wann die Sonne untergeht",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "WLAN-Netzwerke"
 }

@@ -505,5 +505,7 @@
   "nightLightOffUntil": "Desligada até às {time}",
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "Do pôr ao nascer do sol",
-  "nightLightSunUnknown": "Sem localização para este fuso horário: a luz noturna não consegue saber quando o sol se põe"
+  "nightLightSunUnknown": "Sem localização para este fuso horário: a luz noturna não consegue saber quando o sol se põe",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "Redes Wi-Fi"
 }

@@ -505,5 +505,7 @@
   "nightLightOffUntil": "متوقفة حتى {time}",
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "من الغروب إلى الشروق",
-  "nightLightSunUnknown": "لا يوجد موقع لهذه المنطقة الزمنية: لا تستطيع الإضاءة الليلية معرفة وقت غروب الشمس"
+  "nightLightSunUnknown": "لا يوجد موقع لهذه المنطقة الزمنية: لا تستطيع الإضاءة الليلية معرفة وقت غروب الشمس",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "شبكات Wi-Fi"
 }

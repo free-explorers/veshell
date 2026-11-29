@@ -19,6 +19,7 @@ class BluetoothManager extends _$BluetoothManager {
     return BluetoothManagerState(
       powered: client.adapters.any((adapter) => adapter.powered),
       discovering: client.adapters.any((adapter) => adapter.discovering),
+      hasAdapter: client.adapters.isNotEmpty,
     );
   }
 

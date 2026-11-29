@@ -505,5 +505,7 @@
   "nightLightOffUntil": "{time} تک آف",
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "غروبِ آفتاب سے طلوعِ آفتاب تک",
-  "nightLightSunUnknown": "اس ٹائم زون کے لیے کوئی مقام نہیں: نائٹ لائٹ نہیں جان سکتی کہ سورج کب غروب ہوتا ہے"
+  "nightLightSunUnknown": "اس ٹائم زون کے لیے کوئی مقام نہیں: نائٹ لائٹ نہیں جان سکتی کہ سورج کب غروب ہوتا ہے",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "Wi-Fi نیٹ ورکس"
 }

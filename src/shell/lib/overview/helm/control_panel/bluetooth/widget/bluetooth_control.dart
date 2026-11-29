@@ -11,6 +11,15 @@ import 'package:shell/shared/bluez/provider/bluez_devices.dart';
 import 'package:shell/shared/widget/expandable_card.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
+/// The Bluetooth card, or `null` without an adapter: none plugged in, or BlueZ
+/// not running. Plugging an adapter in brings it back (the manager follows
+/// BlueZ's adapters).
+Widget? bluetoothSection(WidgetRef ref) {
+  final state = ref.watch(bluetoothManagerProvider).value;
+  if (state == null || !state.hasAdapter) return null;
+  return const BluetoothControl();
+}
+
 class BluetoothControl extends HookConsumerWidget {
   const BluetoothControl({super.key});
 

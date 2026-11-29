@@ -1,108 +1,96 @@
+import 'dart:convert';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nm/nm.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/network/widget/device_status.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/provider/wifi_manager.dart';
-import 'package:shell/overview/helm/control_panel/network/wifi/widget/available_access_point_list.dart';
-import 'package:shell/overview/helm/control_panel/network/wifi/widget/configured_access_point.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control_icon.dart';
 import 'package:shell/shared/nm/provider/nm_client.dart';
-import 'package:shell/shared/widget/expandable_card.dart';
+import 'package:shell/shared/nm/provider/nm_device.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
-class WifiControl extends HookConsumerWidget {
-  const WifiControl(this.address, {super.key});
+/// A wireless device's row of the Network card: its connection state and the
+/// network it is on, the radio switch, and "+" to open the card on the
+/// networks in range ([isExpanded]: refresh them instead).
+class WifiDeviceRow extends ConsumerWidget {
+  const WifiDeviceRow(
+    this.address, {
+    required this.isExpanded,
+    required this.onScan,
+    super.key,
+  });
   final String address;
+  final bool isExpanded;
+
+  /// Opens the card on this device's networks in range.
+  final VoidCallback onScan;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ExpandableCard(
-      builder: (context, isExpanded) {
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  WifiControlIcon(address),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.l10n.wifi,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        DeviceStatus(address: address),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: ref.watch(nmClientProvider).value!.wirelessEnabled,
-                    onChanged: (value) async {
-                      await ref
-                          .watch(nmClientProvider)
-                          .value!
-                          .setWirelessEnabled(value);
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  if (!isExpanded)
-                    IconButton.filledTonal(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () {
-                        ExpandableCard.of(context).expand();
-                        ref.read(wifiManagerProvider(address).notifier).scan();
-                      },
-                      icon: const ShellIcon(MdiIcons.plus),
-                      iconSize: 20,
-                      style: IconButton.styleFrom(
-                        padding: const EdgeInsets.all(4),
-                      ),
-                    ),
-                  if (isExpanded)
-                    Consumer(
-                      builder: (context, ref, child) {
-                        final wifiManagerState = ref.watch(
-                          wifiManagerProvider(address),
-                        );
-                        if (wifiManagerState.isScanning) {
-                          return const Padding(
-                            padding: EdgeInsets.all(4),
-                            child: SizedBox.square(
-                              dimension: 24,
-                              child: CircularProgressIndicator(),
-                            ),
-                          );
-                        } else {
-                          return IconButton.filledTonal(
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () {
-                              ref
-                                  .read(wifiManagerProvider(address).notifier)
-                                  .scan();
-                            },
-                            icon: const ShellIcon(MdiIcons.refresh),
-                            iconSize: 20,
-                            style: IconButton.styleFrom(
-                              padding: const EdgeInsets.all(4),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                ],
+    final device = ref.watch(nmDeviceProvider(address));
+    final client = ref.watch(nmClientProvider).value;
+    final accessPoint = device.wireless?.activeAccessPoint;
+    final network = device.state == NetworkManagerDeviceState.activated
+        ? accessPoint?.ssid
+        : null;
+    final state = deviceStateLabel(context.l10n, device.state);
+    return ListTile(
+      leading: WifiControlIcon(address),
+      title: Text(context.l10n.wifi),
+      subtitle: Text(
+        network == null || network.isEmpty
+            ? state
+            : context.l10n.networkStateWithName(
+                state,
+                utf8.decode(network, allowMalformed: true),
               ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          Switch(
+            value: client?.wirelessEnabled ?? false,
+            onChanged: client == null
+                ? null
+                : (value) => client.setWirelessEnabled(value),
+          ),
+          if (!isExpanded)
+            IconButton.filledTonal(
+              tooltip: context.l10n.wifiNetworks,
+              visualDensity: VisualDensity.compact,
+              onPressed: () {
+                onScan();
+                ref.read(wifiManagerProvider(address).notifier).scan();
+              },
+              icon: const ShellIcon(MdiIcons.plus),
+              iconSize: 20,
+              style: IconButton.styleFrom(padding: const EdgeInsets.all(4)),
+            )
+          else if (ref.watch(wifiManagerProvider(address)).isScanning)
+            const Padding(
+              padding: EdgeInsets.all(4),
+              child: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else
+            IconButton.filledTonal(
+              visualDensity: VisualDensity.compact,
+              onPressed: () =>
+                  ref.read(wifiManagerProvider(address).notifier).scan(),
+              icon: const ShellIcon(MdiIcons.refresh),
+              iconSize: 20,
+              style: IconButton.styleFrom(padding: const EdgeInsets.all(4)),
             ),
-            if (!isExpanded) ConfiguredAccessPoint(address: address),
-            if (isExpanded) AvailableAccessPointList(address: address),
-          ],
-        );
-      },
+        ],
+      ),
     );
   }
 }

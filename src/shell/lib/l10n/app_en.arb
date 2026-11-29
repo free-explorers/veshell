@@ -591,5 +591,8 @@
   "timeRange": "{start} – {end}",
   "@timeRange": {"description": "A span of time between two clock times, e.g. a schedule window", "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}},
   "nightLightScheduleSun": "Sunset to sunrise",
-  "nightLightSunUnknown": "No location for this time zone: Night Light cannot tell when the sun sets"
+  "nightLightSunUnknown": "No location for this time zone: Night Light cannot tell when the sun sets",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "Wi-Fi networks",
+  "@networkStateWithName": {"description": "A network device's connection state and the network it is on, e.g. Connected – Home", "placeholders": {"state": {"type": "String"}, "name": {"type": "String"}}}
 }

@@ -505,5 +505,7 @@
   "nightLightOffUntil": "{time} तक बंद",
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "सूर्यास्त से सूर्योदय तक",
-  "nightLightSunUnknown": "इस समय क्षेत्र के लिए कोई स्थान नहीं: नाइट लाइट नहीं जान सकती कि सूरज कब डूबता है"
+  "nightLightSunUnknown": "इस समय क्षेत्र के लिए कोई स्थान नहीं: नाइट लाइट नहीं जान सकती कि सूरज कब डूबता है",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "वाई-फ़ाई नेटवर्क"
 }

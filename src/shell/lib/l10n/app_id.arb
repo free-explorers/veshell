@@ -505,5 +505,7 @@
   "nightLightOffUntil": "Mati sampai {time}",
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "Matahari terbenam hingga terbit",
-  "nightLightSunUnknown": "Tidak ada lokasi untuk zona waktu ini: Lampu Malam tidak tahu kapan matahari terbenam"
+  "nightLightSunUnknown": "Tidak ada lokasi untuk zona waktu ini: Lampu Malam tidak tahu kapan matahari terbenam",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "Jaringan Wi-Fi"
 }

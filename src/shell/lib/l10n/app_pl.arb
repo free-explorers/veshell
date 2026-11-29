@@ -505,5 +505,7 @@
   "nightLightOffUntil": "Wyłączone do {time}",
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "Od zachodu do wschodu słońca",
-  "nightLightSunUnknown": "Brak lokalizacji dla tej strefy czasowej: światło nocne nie wie, kiedy zachodzi słońce"
+  "nightLightSunUnknown": "Brak lokalizacji dla tej strefy czasowej: światło nocne nie wie, kiedy zachodzi słońce",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "Sieci Wi-Fi"
 }

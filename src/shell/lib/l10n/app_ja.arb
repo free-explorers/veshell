@@ -505,5 +505,7 @@
   "nightLightOffUntil": "{time} までオフ",
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "日没から日の出まで",
-  "nightLightSunUnknown": "このタイムゾーンの位置情報がありません：夜間モードは日没の時刻を判断できません"
+  "nightLightSunUnknown": "このタイムゾーンの位置情報がありません：夜間モードは日没の時刻を判断できません",
+  "networkStateWithName": "{state} – {name}",
+  "wifiNetworks": "Wi-Fi ネットワーク"
 }
