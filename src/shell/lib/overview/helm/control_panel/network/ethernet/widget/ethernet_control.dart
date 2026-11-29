@@ -20,18 +20,30 @@ class EthernetDeviceRow extends ConsumerWidget {
       leading: const ShellIcon(MdiIcons.ethernet),
       title: Text(context.l10n.ethernet),
       subtitle: Text(deviceStateLabel(context.l10n, device.state)),
-      trailing: Switch(
-        value: device.autoconnect,
-        onChanged: (value) async {
-          if (value) {
-            await device.setAutoconnect(true);
-            final client = await ref.read(nmClientProvider.future);
-            await client.activateConnection(device: device);
-          } else {
-            await device.disconnect();
-          }
-        },
-      ),
+      trailing: EthernetSwitch(address),
+    );
+  }
+}
+
+/// Connects or disconnects a wired device.
+class EthernetSwitch extends ConsumerWidget {
+  const EthernetSwitch(this.address, {super.key});
+  final String address;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final device = ref.watch(nmDeviceProvider(address));
+    return Switch(
+      value: device.autoconnect,
+      onChanged: (value) async {
+        if (value) {
+          await device.setAutoconnect(true);
+          final client = await ref.read(nmClientProvider.future);
+          await client.activateConnection(device: device);
+        } else {
+          await device.disconnect();
+        }
+      },
     );
   }
 }
