@@ -57,13 +57,14 @@ value already at the new path wins.
 
 | Path | Values | Default |
 |---|---|---|
-| `display.nightLight.schedule` | `off`, `manual`, `sunsetToSunrise` | `off` |
+| `display.nightLight.schedule` | `off`, `manual`, `sunsetToSunrise` | `sunsetToSunrise` |
 | `display.nightLight.from` | `HH:MM`, 24-hour clock | `20:00` |
 | `display.nightLight.to` | `HH:MM`, 24-hour clock | `06:00` |
 | `display.nightLight.temperature` | kelvin, 1700–6500 | `2700` |
 
-A malformed value falls back to its default; a temperature out of range is
-clamped. In the Display group they are one **Night Light** entry: its value
+Night Light follows the Sun by default, so it works without any setup; `off`
+leaves it to the Helm toggle. A malformed value falls back to its default; a
+temperature out of range is clamped. In the Display group they are one **Night Light** entry: its value
 sums the schedule up (the daily window, sunset to sunrise, or off), and it
 expands to a single
 panel with the schedule, both times (picked in half-hour steps; a hand-edited

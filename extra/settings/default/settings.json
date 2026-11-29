@@ -119,7 +119,7 @@
     "display": {
         "antialiasing": "auto",
         "nightLight": {
-            "schedule": "off",
+            "schedule": "sunsetToSunrise",
             "from": "20:00",
             "to": "06:00",
             "temperature": 2700

@@ -11,7 +11,7 @@ const nightLightTemperaturePath = 'display.nightLight.temperature';
 
 /// Defaults mirror `extra/settings/default/settings.json` and the compositor's
 /// `NightLightSettings`.
-const nightLightScheduleFallback = 'off';
+const nightLightScheduleFallback = NightLightScheduleMode.sunsetToSunrise;
 const nightLightFromFallback = TimeOfDay(hour: 20, minute: 0);
 const nightLightToFallback = TimeOfDay(hour: 6, minute: 0);
 const nightLightTemperatureFallback = 2700;
@@ -48,7 +48,7 @@ NightLightSchedule nightLightSchedule(Ref ref) {
   return (
     mode:
         NightLightScheduleMode.values.asNameMap()[schedule] ??
-        NightLightScheduleMode.off,
+        nightLightScheduleFallback,
     from:
         parseTimeOfDay(
           ref.watch(jsonValueByPathProvider(nightLightFromPath)),

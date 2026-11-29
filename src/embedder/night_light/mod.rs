@@ -396,6 +396,14 @@ mod tests {
         }
     }
 
+    /// No schedule: only the toggle turns Night Light on.
+    fn off() -> NightLightSettings {
+        NightLightSettings {
+            schedule: NightLightSchedule::Off,
+            ..NightLightSettings::default()
+        }
+    }
+
     const NOON: u16 = 12 * 60;
     const NIGHT: u16 = 23 * 60;
 
@@ -427,7 +435,7 @@ mod tests {
 
     #[test]
     fn without_a_schedule_only_the_toggle_turns_it_on() {
-        let mut light = light(&NightLightSettings::default(), NIGHT);
+        let mut light = light(&off(), NIGHT);
         assert!(!light.is_active());
         light.set_user_choice(true);
         assert!(light.is_active());
@@ -478,20 +486,20 @@ mod tests {
 
     #[test]
     fn a_new_schedule_is_evaluated_at_once() {
-        let mut light = light(&NightLightSettings::default(), NIGHT);
+        let mut light = light(&off(), NIGHT);
         light.set_settings(&manual("20:00", "06:00"), day(), NIGHT, &cet());
         assert!(light.is_active());
-        light.set_settings(&NightLightSettings::default(), day(), NIGHT, &cet());
+        light.set_settings(&off(), day(), NIGHT, &cet());
         assert!(!light.is_active());
     }
 
     #[test]
     fn a_new_temperature_keeps_the_override() {
-        let mut light = light(&NightLightSettings::default(), NOON);
+        let mut light = light(&off(), NOON);
         light.set_user_choice(true);
         let warmer = NightLightSettings {
             temperature: 2000,
-            ..NightLightSettings::default()
+            ..off()
         };
         light.set_settings(&warmer, day(), NOON, &cet());
         assert!(light.is_active());
@@ -500,7 +508,7 @@ mod tests {
 
     #[test]
     fn sunset_to_sunrise_follows_the_sun_at_the_location() {
-        let mut light = light(&NightLightSettings::default(), NOON);
+        let mut light = light(&off(), NOON);
         // Paris, as its time zone places it: on 2026-12-21 the Sun sets at
         // 16:56 and rises at 08:41 (CET).
         light.location = Some((
@@ -512,7 +520,7 @@ mod tests {
         ));
         let sun = NightLightSettings {
             schedule: NightLightSchedule::SunsetToSunrise,
-            ..NightLightSettings::default()
+            ..off()
         };
         light.set_settings(&sun, day(), NOON, &cet());
         let Window::Daily { from, to } = light.window else {
@@ -534,11 +542,11 @@ mod tests {
 
     #[test]
     fn sunset_to_sunrise_without_a_location_never_turns_on() {
-        let mut light = light(&NightLightSettings::default(), NIGHT);
+        let mut light = light(&off(), NIGHT);
         light.location = Some((day(), None));
         let sun = NightLightSettings {
             schedule: NightLightSchedule::SunsetToSunrise,
-            ..NightLightSettings::default()
+            ..off()
         };
         light.set_settings(&sun, day(), NIGHT, &cet());
         assert_eq!(light.window, Window::Never);
@@ -547,7 +555,7 @@ mod tests {
 
     #[test]
     fn the_window_is_reported_when_it_changes() {
-        let mut light = light(&NightLightSettings::default(), NOON);
+        let mut light = light(&off(), NOON);
         assert!(!light.refresh_window(day(), &cet()));
         light.settings = manual("20:00", "06:00");
         assert!(light.refresh_window(day(), &cet()));
@@ -556,7 +564,7 @@ mod tests {
 
     #[test]
     fn fades_from_where_it_is_to_the_target() {
-        let mut light = light(&NightLightSettings::default(), NOON);
+        let mut light = light(&off(), NOON);
         let start = Instant::now();
         light.set_user_choice(true);
         assert!(light.retarget(start, USER_FADE));
@@ -607,7 +615,7 @@ mod tests {
 
     #[test]
     fn retargeting_to_where_it_is_does_nothing() {
-        let mut light = light(&NightLightSettings::default(), NOON);
+        let mut light = light(&off(), NOON);
         assert!(!light.retarget(Instant::now(), USER_FADE));
         assert!(light.fade.is_none());
     }
@@ -630,6 +638,8 @@ mod tests {
         let sun: NightLightSettings =
             serde_json::from_value(json!({"schedule": "sunsetToSunrise"})).unwrap();
         assert_eq!(sun.schedule, NightLightSchedule::SunsetToSunrise);
+        let off: NightLightSettings = serde_json::from_value(json!({"schedule": "off"})).unwrap();
+        assert_eq!(off.schedule, NightLightSchedule::Off);
 
         let garbled: NightLightSettings = serde_json::from_value(json!({
             "schedule": "sometimes",
@@ -638,13 +648,14 @@ mod tests {
             "temperature": 100000,
         }))
         .unwrap();
-        assert_eq!(garbled.schedule, NightLightSchedule::Off);
+        assert_eq!(garbled.schedule, NightLightSchedule::SunsetToSunrise);
         assert_eq!(garbled.from, 20 * 60);
         assert_eq!(garbled.to, 6 * 60);
         assert_eq!(garbled.temperature, 6500);
 
         let missing: NightLightSettings = serde_json::from_value(json!({})).unwrap();
         assert_eq!(missing, NightLightSettings::default());
+        assert_eq!(missing.schedule, NightLightSchedule::SunsetToSunrise);
     }
 
     #[test]

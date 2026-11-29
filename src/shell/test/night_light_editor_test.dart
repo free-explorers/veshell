@@ -74,8 +74,13 @@ void main() {
   });
 
   testWidgets('without a schedule, the summary says so', (tester) async {
-    await _pump(tester, child: const NightLightValue());
+    await _pump(tester, schedule: 'off', child: const NightLightValue());
     expect(find.text('Off (Helm toggle only)'), findsOneWidget);
+  });
+
+  testWidgets('an unset schedule follows the Sun, the default', (tester) async {
+    await _pump(tester, child: const NightLightValue());
+    expect(find.text('Sunset to sunrise'), findsOneWidget);
   });
 
   testWidgets('one panel holds the schedule, its times and the temperature', (
@@ -105,7 +110,7 @@ void main() {
   });
 
   testWidgets('picking a schedule saves it', (tester) async {
-    final fake = await _pump(tester);
+    final fake = await _pump(tester, schedule: 'off');
     await tester.tap(find.text('Off (Helm toggle only)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sunset to sunrise').last);
@@ -154,7 +159,7 @@ void main() {
   });
 
   testWidgets('the times only apply with a schedule', (tester) async {
-    await _pump(tester);
+    await _pump(tester, schedule: 'off');
     final fields = tester.widgetList<DropdownButtonFormField<String>>(
       find.byType(DropdownButtonFormField<String>),
     );

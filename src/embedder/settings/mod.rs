@@ -770,11 +770,12 @@ fn migrate_settings_file(path: &Path) {
 #[serde(rename_all = "camelCase")]
 pub enum NightLightSchedule {
     /// Only the Helm toggle turns it on.
-    #[default]
     Off,
     /// Every day from [`NightLightSettings::from`] to [`NightLightSettings::to`].
     Manual,
-    /// Every day from sunset to sunrise at the time zone's location.
+    /// Every day from sunset to sunrise at the time zone's location: the
+    /// default, so Night Light works out of the box.
+    #[default]
     SunsetToSunrise,
 }
 
@@ -852,16 +853,17 @@ where
     deserialize_time_of_day(deserializer, NIGHT_LIGHT_DEFAULT_TO)
 }
 
-/// Reads the schedule, falling back to off for an unknown value.
+/// Reads the schedule, falling back to the default (sunset to sunrise) for an
+/// unknown value.
 fn deserialize_night_light_schedule<'de, D>(deserializer: D) -> Result<NightLightSchedule, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
     let value = Option::<Value>::deserialize(deserializer)?;
     Ok(match value.as_ref().and_then(Value::as_str) {
+        Some("off") => NightLightSchedule::Off,
         Some("manual") => NightLightSchedule::Manual,
-        Some("sunsetToSunrise") => NightLightSchedule::SunsetToSunrise,
-        _ => NightLightSchedule::Off,
+        _ => NightLightSchedule::SunsetToSunrise,
     })
 }
 
