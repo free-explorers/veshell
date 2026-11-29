@@ -109,10 +109,13 @@ void main() {
       ),
     );
     expect(transferRate(context, 0), '0.0 kB/s');
-    expect(transferRate(context, 9.94 * 1024), '9.9 kB/s');
-    expect(transferRate(context, 37.4 * 1024), '37 kB/s');
     expect(transferRate(context, 2.5 * 1024), '2.5 kB/s');
+    expect(transferRate(context, 9.94 * 1024), '9.9 kB/s');
+    // Two digits take the room of a digit, a dot and a digit.
+    expect(transferRate(context, 9.96 * 1024), '\u200810 kB/s');
+    expect(transferRate(context, 37.4 * 1024), '\u200837 kB/s');
     expect(transferRate(context, 300 * 1024), '300 kB/s');
+    expect(transferRate(context, 999.6 * 1024), '1.0 MB/s');
     expect(transferRate(context, 3.2 * 1024 * 1024), '3.2 MB/s');
     expect(transferRate(context, 2 * 1024 * 1024 * 1024), '2.0 GB/s');
   });

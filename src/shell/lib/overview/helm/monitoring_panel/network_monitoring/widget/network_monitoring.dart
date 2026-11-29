@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
@@ -67,17 +68,27 @@ List<FlSpot> scaleTraffic(List<FlSpot> spots, double scale) => [
 /// A transfer rate in the unit that keeps it short: `kB/s` below a megabyte,
 /// then `MB/s`, then `GB/s` (binary multiples, as the old speed readout). One
 /// decimal below 10 (`0.0`, `4.3`), rounded from 10 up (`37`, `300`).
+///
+/// A two-digit value is led by a punctuation space (U+2008, the width of a
+/// period), so `37` is as wide as `4.3` and a badge keeps its width from 0.0 to
+/// 99. The unit and the decimals follow the rounded value: 9.96 reads `10`, not
+/// `10.0`, and 999.6 kB/s reads `1.0 MB/s`, not `1,000 kB/s`.
 String transferRate(BuildContext context, double bytesPerSecond) {
   const units = ['kB/s', 'MB/s', 'GB/s'];
   var value = bytesPerSecond / 1024;
   var unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
+  while (value.round() >= 1000 && unit < units.length - 1) {
     value /= 1024;
     unit++;
   }
-  return context.measurement(
-    value,
+  final decimals = (value * 10).round() < 100 ? 1 : 0;
+  final number = NumberFormat.decimalPatternDigits(
+    locale: context.l10n.localeName,
+    decimalDigits: decimals,
+  ).format(value);
+  final twoDigits = decimals == 0 && value.round() < 100;
+  return context.l10n.valueWithUnit(
+    twoDigits ? '\u2008$number' : number,
     units[unit],
-    decimalDigits: value < 10 ? 1 : 0,
   );
 }
