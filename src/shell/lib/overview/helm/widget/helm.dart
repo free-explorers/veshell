@@ -78,8 +78,8 @@ class _ThreeColumnLayout extends StatelessWidget {
               footer: const SessionControls(),
               sections: [
                 mediaPlayerSection,
-                _card(const AudioControl()),
                 displaySection,
+                _card(const AudioControl()),
                 networkSection,
                 devicesSection,
               ],
@@ -113,8 +113,8 @@ class _MergedLayout extends StatelessWidget {
               sections: [
                 mediaPlayerSection,
                 systemTraySection,
-                _card(const AudioControl()),
                 displaySection,
+                _card(const AudioControl()),
                 networkSection,
                 devicesSection,
                 monitoringSection,
@@ -180,8 +180,8 @@ class _TabbedLayout extends ConsumerWidget {
                     sections: [
                       mediaPlayerSection,
                       systemTraySection,
-                      _card(const AudioControl()),
                       displaySection,
+                      _card(const AudioControl()),
                       networkSection,
                       devicesSection,
                       monitoringSection,
