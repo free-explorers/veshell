@@ -124,7 +124,7 @@ class WifiNetworkList<A, C> extends HookWidget {
     return Flexible(
       // A Material, not a ColoredBox: the rows' ink paints on it.
       child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
         child: message != null
             ? Padding(
                 padding: const EdgeInsets.all(24),
