@@ -525,5 +525,8 @@
   "connectNetwork": "Bağlan",
   "scanNetworks": "Yeniden tara",
   "wifiRequestFailed": "İstek başarısız oldu",
-  "wifiPasswordNeeded": "Parola gerekli"
+  "wifiPasswordNeeded": "Parola gerekli",
+  "networkOutput": "Ağ çıkışı",
+  "networkOutputAutomatic": "Otomatik",
+  "networkOutputAutomaticHint": "Önce kablolu"
 }

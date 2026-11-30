@@ -525,5 +525,8 @@
   "connectNetwork": "Se connecter",
   "scanNetworks": "Rechercher à nouveau",
   "wifiRequestFailed": "La demande a échoué",
-  "wifiPasswordNeeded": "Mot de passe requis"
+  "wifiPasswordNeeded": "Mot de passe requis",
+  "networkOutput": "Sortie réseau",
+  "networkOutputAutomatic": "Auto",
+  "networkOutputAutomaticHint": "Filaire en priorité"
 }

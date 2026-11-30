@@ -525,5 +525,8 @@
   "connectNetwork": "Kết nối",
   "scanNetworks": "Quét lại",
   "wifiRequestFailed": "Yêu cầu không thành công",
-  "wifiPasswordNeeded": "Cần mật khẩu"
+  "wifiPasswordNeeded": "Cần mật khẩu",
+  "networkOutput": "Đầu ra mạng",
+  "networkOutputAutomatic": "Tự động",
+  "networkOutputAutomaticHint": "Ưu tiên có dây"
 }

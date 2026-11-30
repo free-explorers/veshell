@@ -525,5 +525,8 @@
   "connectNetwork": "연결",
   "scanNetworks": "다시 검색",
   "wifiRequestFailed": "요청이 실패했습니다",
-  "wifiPasswordNeeded": "비밀번호가 필요합니다"
+  "wifiPasswordNeeded": "비밀번호가 필요합니다",
+  "networkOutput": "네트워크 출력",
+  "networkOutputAutomatic": "자동",
+  "networkOutputAutomaticHint": "유선 우선"
 }

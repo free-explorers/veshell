@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nm/nm.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/network/ethernet/widget/ethernet_control.dart';
+import 'package:shell/overview/helm/control_panel/network/widget/network_output_menu.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/available_access_point_list.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control_icon.dart';
@@ -40,7 +41,9 @@ List<(String, NetworkManagerDeviceType)> networkCardDevices(
 ///  * a single wireless device: the Wi-Fi card, its header showing the network
 ///    it is on, with the radio switch and the chevron;
 ///  * a single wired device: the Ethernet card, with its state and its switch;
-///  * both: the Network card, one row per device under its title.
+///  * both: the Network card, one row per device under its title, which
+///    offers the choice of the device carrying the traffic
+///    ([NetworkOutputMenu]).
 ///
 /// The transfer speeds are the network monitoring card's.
 ///
@@ -87,6 +90,7 @@ class NetworkControl extends StatelessWidget {
           _CardHeader(
             icon: const ShellIcon(MdiIcons.network),
             title: context.l10n.network,
+            trailing: NetworkOutputMenu(devices),
           ),
           for (final (address, type) in devices)
             if (type == NetworkManagerDeviceType.ethernet)

@@ -612,5 +612,8 @@
   "connectNetwork": "Connect",
   "scanNetworks": "Scan again",
   "wifiRequestFailed": "The request failed",
-  "wifiPasswordNeeded": "Password needed"
+  "wifiPasswordNeeded": "Password needed",
+  "networkOutput": "Network output",
+  "networkOutputAutomatic": "Auto",
+  "networkOutputAutomaticHint": "Wired first"
 }

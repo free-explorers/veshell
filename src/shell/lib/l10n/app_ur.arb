@@ -525,5 +525,8 @@
   "connectNetwork": "منسلک کریں",
   "scanNetworks": "دوبارہ تلاش کریں",
   "wifiRequestFailed": "درخواست ناکام ہو گئی",
-  "wifiPasswordNeeded": "پاس ورڈ درکار ہے"
+  "wifiPasswordNeeded": "پاس ورڈ درکار ہے",
+  "networkOutput": "نیٹ ورک آؤٹ پٹ",
+  "networkOutputAutomatic": "آٹو",
+  "networkOutputAutomaticHint": "پہلے تار والا"
 }

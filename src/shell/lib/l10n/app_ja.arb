@@ -525,5 +525,8 @@
   "connectNetwork": "接続",
   "scanNetworks": "再スキャン",
   "wifiRequestFailed": "リクエストに失敗しました",
-  "wifiPasswordNeeded": "パスワードが必要です"
+  "wifiPasswordNeeded": "パスワードが必要です",
+  "networkOutput": "ネットワーク出力",
+  "networkOutputAutomatic": "自動",
+  "networkOutputAutomaticHint": "有線を優先"
 }

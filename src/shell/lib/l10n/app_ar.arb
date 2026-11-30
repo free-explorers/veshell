@@ -525,5 +525,8 @@
   "connectNetwork": "اتصال",
   "scanNetworks": "البحث مجددًا",
   "wifiRequestFailed": "فشل الطلب",
-  "wifiPasswordNeeded": "كلمة المرور مطلوبة"
+  "wifiPasswordNeeded": "كلمة المرور مطلوبة",
+  "networkOutput": "مخرج الشبكة",
+  "networkOutputAutomatic": "تلقائي",
+  "networkOutputAutomaticHint": "السلكي أولًا"
 }

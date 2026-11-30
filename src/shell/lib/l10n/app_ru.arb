@@ -525,5 +525,8 @@
   "connectNetwork": "Подключиться",
   "scanNetworks": "Искать снова",
   "wifiRequestFailed": "Запрос не выполнен",
-  "wifiPasswordNeeded": "Требуется пароль"
+  "wifiPasswordNeeded": "Требуется пароль",
+  "networkOutput": "Сетевой выход",
+  "networkOutputAutomatic": "Авто",
+  "networkOutputAutomaticHint": "Сначала проводная"
 }

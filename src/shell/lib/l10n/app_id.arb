@@ -525,5 +525,8 @@
   "connectNetwork": "Hubungkan",
   "scanNetworks": "Pindai lagi",
   "wifiRequestFailed": "Permintaan gagal",
-  "wifiPasswordNeeded": "Kata sandi diperlukan"
+  "wifiPasswordNeeded": "Kata sandi diperlukan",
+  "networkOutput": "Keluaran jaringan",
+  "networkOutputAutomatic": "Otomatis",
+  "networkOutputAutomaticHint": "Kabel lebih dulu"
 }

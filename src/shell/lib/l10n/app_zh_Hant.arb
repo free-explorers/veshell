@@ -525,5 +525,8 @@
   "connectNetwork": "連線",
   "scanNetworks": "重新掃描",
   "wifiRequestFailed": "要求失敗",
-  "wifiPasswordNeeded": "需要密碼"
+  "wifiPasswordNeeded": "需要密碼",
+  "networkOutput": "網路輸出",
+  "networkOutputAutomatic": "自動",
+  "networkOutputAutomaticHint": "有線優先"
 }

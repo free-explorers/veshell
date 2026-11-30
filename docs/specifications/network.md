@@ -11,15 +11,41 @@ service.
 The card takes one of three shapes:
 
 - a single wireless device: the Wi-Fi card, its header naming the network the
-  device is on, with the radio switch and the chevron that opens the
-  networks in range;
+  device is on, with the radio switch and the chevron that opens it alone as
+  a card of its own on the networks in range;
 - a single wired device: the Ethernet card, with its state and a switch that
   connects or disconnects it;
 - both: the Network card, one row per device under its title, wired devices
-  first.
+  first, the header offering the choice of the network output.
 
 The card is hidden when there is no wired or wireless device. Transfer speeds
 belong to the network monitoring card ([Monitoring](monitoring.md)).
+
+## Network output
+
+With both a wired and a wireless device, the Network card's header offers
+the choice of the device carrying the traffic: a button showing the device
+that carries it now (NetworkManager's primary connection), opening a menu:
+
+- **Auto** (Wired first): every active profile leaves the choice to
+  NetworkManager (route metric `-1`), which ranks devices by type, Ethernet
+  (100) before Wi-Fi (600); when one drops, the other takes over;
+- one entry per device, its state under it: that device's active profile
+  gets route metric 50 (IPv4 and IPv6), below every default, and the other
+  active profiles go back to `-1`. The others stay connected, as fallbacks.
+
+A device without an active connection has no profile to prefer: its entry
+is disabled. The choice is kept in the profiles themselves: it holds outside
+the shell too, but for the current Wi-Fi network only (another network's
+profile leaves the choice to NetworkManager again). The menu reads it back
+from them: automatic when every active profile's metric is `-1`, else the
+device with the lowest explicit metric.
+
+Updating a profile sends its whole settings: its secrets are read
+(`GetSecrets`) and sent back with them, or NetworkManager would drop them.
+The device then applies its profile again (`Device.Reapply`) without
+disconnecting. A refused change leaves the profiles, and the menu, as they
+were.
 
 ## Device summary
 

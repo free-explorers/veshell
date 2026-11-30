@@ -525,5 +525,8 @@
   "connectNetwork": "कनेक्ट करें",
   "scanNetworks": "फिर से खोजें",
   "wifiRequestFailed": "अनुरोध विफल रहा",
-  "wifiPasswordNeeded": "पासवर्ड आवश्यक है"
+  "wifiPasswordNeeded": "पासवर्ड आवश्यक है",
+  "networkOutput": "नेटवर्क आउटपुट",
+  "networkOutputAutomatic": "ऑटो",
+  "networkOutputAutomaticHint": "पहले वायर्ड"
 }

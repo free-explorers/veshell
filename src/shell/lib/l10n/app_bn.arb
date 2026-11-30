@@ -525,5 +525,8 @@
   "connectNetwork": "সংযোগ করুন",
   "scanNetworks": "আবার খুঁজুন",
   "wifiRequestFailed": "অনুরোধ ব্যর্থ হয়েছে",
-  "wifiPasswordNeeded": "পাসওয়ার্ড প্রয়োজন"
+  "wifiPasswordNeeded": "পাসওয়ার্ড প্রয়োজন",
+  "networkOutput": "নেটওয়ার্ক আউটপুট",
+  "networkOutputAutomatic": "অটো",
+  "networkOutputAutomaticHint": "আগে তারযুক্ত"
 }
