@@ -4,6 +4,7 @@ import 'package:bluez/bluez.dart';
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/bluetooth/model/bluetooth_manager_state.dart';
@@ -18,6 +19,7 @@ import 'package:shell/overview/helm/monitoring_panel/power_management/model/powe
 import 'package:shell/overview/helm/monitoring_panel/power_management/provider/power_profiles.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_card.dart';
 import 'package:shell/shared/bluez/provider/bluez_client.dart';
+import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:upower/upower.dart';
 
 import 'devices_fakes.dart';
@@ -360,6 +362,19 @@ void main() {
       await tester.tap(find.text('Headset').last);
       await tester.pump();
       expect(device.calls, ['connect', 'disconnect']);
+    });
+
+    testWidgets('the Bluetooth toggle shows what it does', (tester) async {
+      Finder icon(IconData data) => find.byWidgetPredicate(
+        (widget) => widget is ShellIcon && widget.icon == data,
+      );
+      await _pumpCard(tester);
+      expect(icon(MdiIcons.bluetoothOff), findsOneWidget);
+      expect(find.byTooltip('Turn Bluetooth off'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await _pumpCard(tester, powered: false);
+      expect(icon(MdiIcons.bluetooth), findsOneWidget);
+      expect(find.byTooltip('Turn Bluetooth on'), findsOneWidget);
     });
 
     testWidgets('forgetting takes opening the menu', (tester) async {

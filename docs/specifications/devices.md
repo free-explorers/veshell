@@ -31,8 +31,9 @@ The subtitle says that Bluetooth is off, or else names the connected device,
 counts them when there are several, or says there is none. With a Bluetooth
 adapter, the header has two actions:
 
-- the Bluetooth toggle, powering every adapter. A refused change leaves it
-  showing the adapters' state;
+- the Bluetooth toggle, powering every adapter: filled while on, its icon
+  showing what a press does (Bluetooth off while on). A refused change leaves
+  it as it was;
 - Add a device, which opens the header, alone, as a card of its own on the
   devices in range. It is disabled while Bluetooth is off.
 

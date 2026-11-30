@@ -110,7 +110,8 @@ class _Header extends ConsumerWidget {
                   .read(bluetoothManagerProvider.notifier)
                   .setPowered(powered: !isOn),
             ),
-            icon: ShellIcon(isOn ? MdiIcons.bluetooth : MdiIcons.bluetoothOff),
+            // What a press does, as the tooltip.
+            icon: ShellIcon(isOn ? MdiIcons.bluetoothOff : MdiIcons.bluetooth),
             iconSize: 20,
             style: buttonStyle,
           ),
