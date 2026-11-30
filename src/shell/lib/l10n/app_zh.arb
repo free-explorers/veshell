@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "日落到日出",
   "nightLightSunUnknown": "此时区没有位置信息：夜间模式无法得知日落时间",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "Wi-Fi 网络"
+  "wifiNetworks": "Wi-Fi 网络",
+  "wifiIsOff": "Wi-Fi 已关闭",
+  "searchingNetworks": "正在搜索网络…",
+  "noNetworksFound": "未找到网络",
+  "savedNetwork": "已保存",
+  "forgetNetwork": "忘记",
+  "disconnectNetwork": "断开连接",
+  "wifiSecurityUnsupported": "请使用 nmcli 或 nmtui 设置"
 }

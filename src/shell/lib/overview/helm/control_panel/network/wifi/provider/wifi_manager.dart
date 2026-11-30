@@ -2,11 +2,13 @@ import 'package:dbus/dbus.dart';
 import 'package:nm/nm.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/model/wifi_manager_state.dart';
+import 'package:shell/overview/helm/control_panel/network/wifi/provider/wifi_access_point_list.dart';
 import 'package:shell/shared/nm/provider/nm_client.dart';
 import 'package:shell/shared/nm/provider/nm_devices.dart';
 
 part 'wifi_manager.g.dart';
 
+/// What a wireless device does: scan, connect, disconnect, forget.
 @Riverpod(keepAlive: true)
 class WifiManager extends _$WifiManager {
   @override
@@ -16,6 +18,8 @@ class WifiManager extends _$WifiManager {
 
   NetworkManagerDevice get _device =>
       ref.read(nmDevicesProvider.notifier).getDevice(address)!;
+
+  Future<NetworkManagerClient> get _client => ref.read(nmClientProvider.future);
 
   Future<void> scan() async {
     if (state.isScanning) return;
@@ -30,25 +34,34 @@ class WifiManager extends _$WifiManager {
     await listenToLastScan;
   }
 
-  Future<void> connectToAccessPoint(
-    NetworkManagerAccessPoint accessPoint,
-    String securityKey,
-  ) async {
-    final client = ref.read(nmClientProvider).value!;
-    final device = _device;
-    client.addAndActivateConnection(
+  /// Connects to a network through its saved profile.
+  Future<void> connectSaved(NmWifiNetwork network) async {
+    await (await _client).activateConnection(
+      device: _device,
+      connection: network.savedConnection,
+      accessPoint: network.bestAccessPoint,
+    );
+  }
+
+  /// Joins a network not saved yet, saving a profile for it.
+  Future<void> join(NmWifiNetwork network, String? password) async {
+    await (await _client).addAndActivateConnection(
       connection: {
         '802-11-wireless-security': {
           'key-mgmt': const DBusString('wpa-psk'),
-          'psk': DBusString(securityKey),
+          'psk': DBusString(password ?? ''),
         },
       },
-      device: device,
-      accessPoint: accessPoint,
+      device: _device,
+      accessPoint: network.bestAccessPoint,
     );
-    final newConnection = await client.activeConnectionAdded.first;
-    print(newConnection);
-    print(newConnection.state);
-    print(newConnection.stateFlags);
+  }
+
+  /// Leaves the network the device is on, until it is connected again.
+  Future<void> disconnect() => _device.disconnect();
+
+  /// Deletes a network's saved profile (disconnecting from it).
+  Future<void> forget(NmWifiNetwork network) async {
+    await network.savedConnection?.delete();
   }
 }

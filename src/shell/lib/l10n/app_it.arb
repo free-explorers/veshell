@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "Dal tramonto all’alba",
   "nightLightSunUnknown": "Nessuna posizione per questo fuso orario: la luce notturna non può sapere quando tramonta il sole",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "Reti Wi-Fi"
+  "wifiNetworks": "Reti Wi-Fi",
+  "wifiIsOff": "Il Wi-Fi è disattivato",
+  "searchingNetworks": "Ricerca di reti…",
+  "noNetworksFound": "Nessuna rete trovata",
+  "savedNetwork": "Salvata",
+  "forgetNetwork": "Dimentica",
+  "disconnectNetwork": "Disconnetti",
+  "wifiSecurityUnsupported": "Configurala con nmcli o nmtui"
 }

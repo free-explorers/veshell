@@ -1,0 +1,151 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/overview/helm/control_panel/network/wifi/model/wifi_network.dart';
+import 'package:shell/overview/helm/control_panel/network/wifi/widget/available_access_point_list.dart';
+
+typedef _Network = WifiNetwork<WifiAccessPointInfo, String>;
+
+_Network _network(
+  String ssid, {
+  WifiSecurity security = WifiSecurity.psk,
+  String? saved,
+  bool isActive = false,
+}) {
+  final info = (
+    ssid: utf8.encode(ssid),
+    strength: 60,
+    frequency: 2412,
+    isMesh: false,
+    security: security,
+  );
+  return WifiNetwork(
+    ssid: ssid,
+    accessPoints: [info],
+    best: info,
+    savedConnection: saved,
+    isActive: isActive,
+  );
+}
+
+/// The calls the list made, in order.
+final _calls = <String>[];
+
+Future<void> _pump(
+  WidgetTester tester,
+  List<_Network> networks, {
+  bool isRadioOn = true,
+  bool isScanning = false,
+}) async {
+  _calls.clear();
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: shellLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            WifiNetworkList<WifiAccessPointInfo, String>(
+              isRadioOn: isRadioOn,
+              isScanning: isScanning,
+              activeState: 'Connected',
+              networks: networks,
+              onConnect: (network) async =>
+                  _calls.add('connect ${network.ssid}'),
+              onJoin: (network, password) async =>
+                  _calls.add('join ${network.ssid} $password'),
+              onDisconnect: () async => _calls.add('disconnect'),
+              onForget: (network) async => _calls.add('forget ${network.ssid}'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('empty list', () {
+    testWidgets('says the radio is off', (tester) async {
+      await _pump(tester, [_network('home')], isRadioOn: false);
+      expect(find.text('Wi-Fi is off'), findsOneWidget);
+      expect(find.textContaining('home'), findsNothing);
+    });
+
+    testWidgets('says it is searching during a scan', (tester) async {
+      await _pump(tester, [], isScanning: true);
+      expect(find.text('Searching for networks…'), findsOneWidget);
+    });
+
+    testWidgets('says it found nothing after a scan', (tester) async {
+      await _pump(tester, []);
+      expect(find.text('No networks found'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the active network shows its state and disconnects', (
+    tester,
+  ) async {
+    await _pump(tester, [_network('home', saved: 'p', isActive: true)]);
+    expect(find.text('Connected'), findsOneWidget);
+    await tester.tap(find.byTooltip('Disconnect'));
+    expect(_calls, ['disconnect']);
+  });
+
+  testWidgets('a saved network connects on a tap, and forgets from its menu', (
+    tester,
+  ) async {
+    await _pump(tester, [_network('office', saved: 'p')]);
+    expect(find.text('Saved'), findsOneWidget);
+    await tester.tap(find.textContaining('office'));
+    await tester.tap(find.byType(PopupMenuButton<void>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Forget'));
+    await tester.pumpAndSettle();
+    expect(_calls, ['connect office', 'forget office']);
+  });
+
+  testWidgets('an open network joins on a tap, without a password', (
+    tester,
+  ) async {
+    await _pump(tester, [_network('cafe', security: WifiSecurity.open)]);
+    await tester.tap(find.textContaining('cafe'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(_calls, ['join cafe null']);
+  });
+
+  testWidgets('a protected network asks for its password', (tester) async {
+    await _pump(tester, [_network('neighbour')]);
+    await tester.tap(find.textContaining('neighbour').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'secret');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    expect(_calls, ['join neighbour secret']);
+  });
+
+  testWidgets('an unsupported network names the tools that set it up', (
+    tester,
+  ) async {
+    await _pump(tester, [
+      _network('eduroam', security: WifiSecurity.enterprise),
+    ]);
+    expect(find.text('Set up with nmcli or nmtui'), findsOneWidget);
+    await tester.tap(find.textContaining('eduroam'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(_calls, isEmpty);
+  });
+
+  testWidgets('a saved unsupported network still connects', (tester) async {
+    await _pump(tester, [
+      _network('eduroam', security: WifiSecurity.enterprise, saved: 'p'),
+    ]);
+    await tester.tap(find.textContaining('eduroam'));
+    expect(_calls, ['connect eduroam']);
+  });
+}

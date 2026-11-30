@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "Von Sonnenuntergang bis Sonnenaufgang",
   "nightLightSunUnknown": "Kein Standort für diese Zeitzone: Das Nachtlicht kann nicht wissen, wann die Sonne untergeht",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "WLAN-Netzwerke"
+  "wifiNetworks": "WLAN-Netzwerke",
+  "wifiIsOff": "WLAN ist aus",
+  "searchingNetworks": "Suche nach Netzwerken …",
+  "noNetworksFound": "Keine Netzwerke gefunden",
+  "savedNetwork": "Gespeichert",
+  "forgetNetwork": "Vergessen",
+  "disconnectNetwork": "Trennen",
+  "wifiSecurityUnsupported": "Mit nmcli oder nmtui einrichten"
 }

@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "सूर्यास्त से सूर्योदय तक",
   "nightLightSunUnknown": "इस समय क्षेत्र के लिए कोई स्थान नहीं: नाइट लाइट नहीं जान सकती कि सूरज कब डूबता है",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "वाई-फ़ाई नेटवर्क"
+  "wifiNetworks": "वाई-फ़ाई नेटवर्क",
+  "wifiIsOff": "वाई-फ़ाई बंद है",
+  "searchingNetworks": "नेटवर्क खोजे जा रहे हैं…",
+  "noNetworksFound": "कोई नेटवर्क नहीं मिला",
+  "savedNetwork": "सहेजा गया",
+  "forgetNetwork": "भूलें",
+  "disconnectNetwork": "डिस्कनेक्ट करें",
+  "wifiSecurityUnsupported": "nmcli या nmtui से सेट अप करें"
 }

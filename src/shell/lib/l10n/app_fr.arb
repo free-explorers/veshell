@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "Du coucher au lever du soleil",
   "nightLightSunUnknown": "Aucun emplacement pour ce fuseau horaire : l’éclairage nocturne ne peut pas savoir quand le soleil se couche",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "Réseaux Wi-Fi"
+  "wifiNetworks": "Réseaux Wi-Fi",
+  "wifiIsOff": "Le Wi-Fi est désactivé",
+  "searchingNetworks": "Recherche de réseaux…",
+  "noNetworksFound": "Aucun réseau trouvé",
+  "savedNetwork": "Enregistré",
+  "forgetNetwork": "Oublier",
+  "disconnectNetwork": "Se déconnecter",
+  "wifiSecurityUnsupported": "À configurer avec nmcli ou nmtui"
 }

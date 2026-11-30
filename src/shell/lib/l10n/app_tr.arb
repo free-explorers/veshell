@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "Gün batımından gün doğumuna",
   "nightLightSunUnknown": "Bu saat dilimi için konum yok: Gece Işığı güneşin ne zaman battığını bilemiyor",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "Wi-Fi ağları"
+  "wifiNetworks": "Wi-Fi ağları",
+  "wifiIsOff": "Wi-Fi kapalı",
+  "searchingNetworks": "Ağlar aranıyor…",
+  "noNetworksFound": "Ağ bulunamadı",
+  "savedNetwork": "Kayıtlı",
+  "forgetNetwork": "Unut",
+  "disconnectNetwork": "Bağlantıyı kes",
+  "wifiSecurityUnsupported": "nmcli veya nmtui ile kurun"
 }

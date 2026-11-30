@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "Od zachodu do wschodu słońca",
   "nightLightSunUnknown": "Brak lokalizacji dla tej strefy czasowej: światło nocne nie wie, kiedy zachodzi słońce",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "Sieci Wi-Fi"
+  "wifiNetworks": "Sieci Wi-Fi",
+  "wifiIsOff": "Wi-Fi jest wyłączone",
+  "searchingNetworks": "Wyszukiwanie sieci…",
+  "noNetworksFound": "Nie znaleziono sieci",
+  "savedNetwork": "Zapisana",
+  "forgetNetwork": "Zapomnij",
+  "disconnectNetwork": "Rozłącz",
+  "wifiSecurityUnsupported": "Skonfiguruj za pomocą nmcli lub nmtui"
 }

@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "Do pôr ao nascer do sol",
   "nightLightSunUnknown": "Sem localização para este fuso horário: a luz noturna não consegue saber quando o sol se põe",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "Redes Wi-Fi"
+  "wifiNetworks": "Redes Wi-Fi",
+  "wifiIsOff": "O Wi-Fi está desligado",
+  "searchingNetworks": "A procurar redes…",
+  "noNetworksFound": "Nenhuma rede encontrada",
+  "savedNetwork": "Guardada",
+  "forgetNetwork": "Esquecer",
+  "disconnectNetwork": "Desconectar",
+  "wifiSecurityUnsupported": "Configure com nmcli ou nmtui"
 }

@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "Matahari terbenam hingga terbit",
   "nightLightSunUnknown": "Tidak ada lokasi untuk zona waktu ini: Lampu Malam tidak tahu kapan matahari terbenam",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "Jaringan Wi-Fi"
+  "wifiNetworks": "Jaringan Wi-Fi",
+  "wifiIsOff": "Wi-Fi mati",
+  "searchingNetworks": "Mencari jaringan…",
+  "noNetworksFound": "Tidak ada jaringan yang ditemukan",
+  "savedNetwork": "Tersimpan",
+  "forgetNetwork": "Lupakan",
+  "disconnectNetwork": "Putuskan",
+  "wifiSecurityUnsupported": "Siapkan dengan nmcli atau nmtui"
 }

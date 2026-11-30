@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "সূর্যাস্ত থেকে সূর্যোদয়",
   "nightLightSunUnknown": "এই টাইম জোনের জন্য কোনো অবস্থান নেই: নাইট লাইট জানতে পারে না সূর্য কখন অস্ত যায়",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "ওয়াই-ফাই নেটওয়ার্ক"
+  "wifiNetworks": "ওয়াই-ফাই নেটওয়ার্ক",
+  "wifiIsOff": "ওয়াই-ফাই বন্ধ আছে",
+  "searchingNetworks": "নেটওয়ার্ক খোঁজা হচ্ছে…",
+  "noNetworksFound": "কোনো নেটওয়ার্ক পাওয়া যায়নি",
+  "savedNetwork": "সংরক্ষিত",
+  "forgetNetwork": "ভুলে যান",
+  "disconnectNetwork": "সংযোগ বিচ্ছিন্ন করুন",
+  "wifiSecurityUnsupported": "nmcli বা nmtui দিয়ে সেট আপ করুন"
 }

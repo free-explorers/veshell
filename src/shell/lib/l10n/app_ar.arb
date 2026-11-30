@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "من الغروب إلى الشروق",
   "nightLightSunUnknown": "لا يوجد موقع لهذه المنطقة الزمنية: لا تستطيع الإضاءة الليلية معرفة وقت غروب الشمس",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "شبكات Wi-Fi"
+  "wifiNetworks": "شبكات Wi-Fi",
+  "wifiIsOff": "واي فاي متوقف",
+  "searchingNetworks": "جارٍ البحث عن الشبكات…",
+  "noNetworksFound": "لم يتم العثور على شبكات",
+  "savedNetwork": "محفوظة",
+  "forgetNetwork": "نسيان",
+  "disconnectNetwork": "قطع الاتصال",
+  "wifiSecurityUnsupported": "اضبطها باستخدام nmcli أو nmtui"
 }

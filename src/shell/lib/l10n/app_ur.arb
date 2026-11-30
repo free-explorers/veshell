@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "غروبِ آفتاب سے طلوعِ آفتاب تک",
   "nightLightSunUnknown": "اس ٹائم زون کے لیے کوئی مقام نہیں: نائٹ لائٹ نہیں جان سکتی کہ سورج کب غروب ہوتا ہے",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "Wi-Fi نیٹ ورکس"
+  "wifiNetworks": "Wi-Fi نیٹ ورکس",
+  "wifiIsOff": "وائی فائی بند ہے",
+  "searchingNetworks": "نیٹ ورکس تلاش کیے جا رہے ہیں…",
+  "noNetworksFound": "کوئی نیٹ ورک نہیں ملا",
+  "savedNetwork": "محفوظ شدہ",
+  "forgetNetwork": "بھول جائیں",
+  "disconnectNetwork": "منقطع کریں",
+  "wifiSecurityUnsupported": "nmcli یا nmtui سے سیٹ اپ کریں"
 }

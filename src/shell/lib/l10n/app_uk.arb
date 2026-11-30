@@ -505,5 +505,12 @@
   "nightLightScheduleSun": "Від заходу до світанку",
   "nightLightSunUnknown": "Немає розташування для цього часового поясу: нічне світло не може дізнатися, коли сідає сонце",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "Мережі Wi-Fi"
+  "wifiNetworks": "Мережі Wi-Fi",
+  "wifiIsOff": "Wi-Fi вимкнено",
+  "searchingNetworks": "Пошук мереж…",
+  "noNetworksFound": "Мереж не знайдено",
+  "savedNetwork": "Збережена",
+  "forgetNetwork": "Забути",
+  "disconnectNetwork": "Від’єднатися",
+  "wifiSecurityUnsupported": "Налаштуйте через nmcli або nmtui"
 }

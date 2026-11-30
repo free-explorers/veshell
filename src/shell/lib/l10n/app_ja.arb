@@ -506,5 +506,12 @@
   "nightLightScheduleSun": "日没から日の出まで",
   "nightLightSunUnknown": "このタイムゾーンの位置情報がありません：夜間モードは日没の時刻を判断できません",
   "networkStateWithName": "{state} – {name}",
-  "wifiNetworks": "Wi-Fi ネットワーク"
+  "wifiNetworks": "Wi-Fi ネットワーク",
+  "wifiIsOff": "Wi-Fi はオフです",
+  "searchingNetworks": "ネットワークを検索中…",
+  "noNetworksFound": "ネットワークが見つかりません",
+  "savedNetwork": "保存済み",
+  "forgetNetwork": "削除",
+  "disconnectNetwork": "切断",
+  "wifiSecurityUnsupported": "nmcli または nmtui で設定してください"
 }
