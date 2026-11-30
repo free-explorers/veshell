@@ -15,11 +15,11 @@ import 'package:shell/overview/helm/control_panel/network/wifi/widget/access_poi
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/access_point_label.dart';
 import 'package:shell/shared/nm/provider/nm_client.dart';
 import 'package:shell/shared/nm/provider/nm_device.dart';
-import 'package:shell/shared/widget/expandable_card.dart';
+import 'package:shell/shared/widget/expandable_container.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
-/// The networks a wireless device has in range, in the opened Network card;
-/// the card closes once the device is on the network chosen.
+/// The networks a wireless device has in range, under its opened row; the
+/// row closes once the device is on the network chosen.
 class AvailableAccessPointList extends ConsumerWidget {
   const AvailableAccessPointList({required this.address, super.key});
 
@@ -43,7 +43,7 @@ class AvailableAccessPointList extends ConsumerWidget {
       failure: state.failure,
       onConnect: (network, password) async {
         if (await manager.connect(network, password) && context.mounted) {
-          ExpandableCard.of(context).collapse();
+          ExpandableContainer.of(context).collapse();
         }
       },
       onDisconnect: manager.disconnect,
@@ -65,7 +65,7 @@ class AvailableAccessPointList extends ConsumerWidget {
 /// It says so when the radio is off, while the first scan finds nothing yet,
 /// and when it found nothing.
 ///
-/// Flexible: it is a direct child of the opened card's column.
+/// Flexible: it is a direct child of the opened row's column.
 class WifiNetworkList<A, C> extends HookWidget {
   const WifiNetworkList({
     required this.isRadioOn,
@@ -121,10 +121,11 @@ class WifiNetworkList<A, C> extends HookWidget {
         : isScanning
         ? l10n.searchingNetworks
         : l10n.noNetworksFound;
+    // A shade lighter than the opened card; a Material, not a ColoredBox, so
+    // the rows' ink paints on it, inside the Flexible.
     return Flexible(
-      // A Material, not a ColoredBox: the rows' ink paints on it.
       child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        color: Theme.of(context).colorScheme.surfaceContainer,
         child: message != null
             ? Padding(
                 padding: const EdgeInsets.all(24),

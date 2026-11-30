@@ -1,4 +1,3 @@
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +9,8 @@ import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_contr
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control_icon.dart';
 import 'package:shell/shared/nm/provider/nm_device.dart';
 import 'package:shell/shared/nm/provider/nm_devices.dart';
-import 'package:shell/shared/widget/expandable_card.dart';
+import 'package:shell/shared/widget/expandable_container.dart';
+import 'package:shell/shared/widget/expandable_row.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// The Network card, or `null` when there is no wired or wireless device.
@@ -44,81 +44,103 @@ List<(String, NetworkManagerDeviceType)> networkCardDevices(
 ///
 /// The transfer speeds are the network monitoring card's.
 ///
-/// The chevron opens the card on that wireless device's networks in range.
-class NetworkControl extends HookConsumerWidget {
+/// The chevron opens a wireless device's row, alone, as a card of its own
+/// listing the networks in range ([WifiExpandableRow]); the rest of the card
+/// stays where it is.
+class NetworkControl extends StatelessWidget {
   const NetworkControl(this.devices, {super.key});
 
   /// The devices to show, as [networkCardDevices] orders them.
   final List<(String, NetworkManagerDeviceType)> devices;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // The wireless device whose networks the opened card lists.
-    final scanned = useState<String?>(null);
-    return ExpandableCard(
-      builder: (context, isExpanded) {
-        final scannedDevice = isExpanded
-            ? devices.where((device) => device.$1 == scanned.value).firstOrNull
-            : null;
-        void scan(String address) {
-          scanned.value = address;
-          ExpandableCard.of(context).expand();
-        }
-
-        final Widget header;
-        final List<Widget> rows;
-        if (devices.length == 1) {
-          final (address, type) = devices.single;
-          header = type == NetworkManagerDeviceType.ethernet
-              ? _CardHeader(
-                  icon: const ShellIcon(MdiIcons.ethernet),
-                  title: context.l10n.ethernet,
-                  subtitle: _DeviceSummary(address),
-                  trailing: EthernetSwitch(address),
-                )
-              : _CardHeader(
-                  icon: WifiControlIcon(address),
-                  title: context.l10n.wifi,
-                  subtitle: _DeviceSummary(address),
-                  trailing: WifiActions(
-                    address,
-                    isExpanded: scannedDevice != null,
-                    onScan: () => scan(address),
+  Widget build(BuildContext context) {
+    final Widget content;
+    if (devices.length == 1) {
+      final (address, type) = devices.single;
+      content = type == NetworkManagerDeviceType.ethernet
+          ? _CardHeader(
+              icon: const ShellIcon(MdiIcons.ethernet),
+              title: context.l10n.ethernet,
+              subtitle: _DeviceSummary(address),
+              trailing: EthernetSwitch(address),
+            )
+          : WifiExpandableRow(
+              address,
+              row: (context, {required isExpanded, required onOpen}) =>
+                  _CardHeader(
+                    icon: WifiControlIcon(address),
+                    title: context.l10n.wifi,
+                    subtitle: _DeviceSummary(address),
+                    trailing: WifiActions(
+                      address,
+                      isExpanded: isExpanded,
+                      onScan: onOpen,
+                    ),
                   ),
-                );
-          rows = const [];
-        } else {
-          header = _CardHeader(
+            );
+    } else {
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CardHeader(
             icon: const ShellIcon(MdiIcons.network),
             title: context.l10n.network,
-          );
-          rows = [
-            for (final (address, type)
-                in scannedDevice == null ? devices : [scannedDevice])
-              if (type == NetworkManagerDeviceType.ethernet)
-                EthernetDeviceRow(address)
-              else
-                WifiDeviceRow(
-                  address,
-                  isExpanded: scannedDevice != null,
-                  onScan: () => scan(address),
-                ),
-            const SizedBox(height: 8),
-          ];
-        }
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            header,
-            ...rows,
-            // The list is flexible: a direct child of the card's column, so
-            // the opened card's height bounds reach it.
-            if (scannedDevice != null)
-              AvailableAccessPointList(address: scannedDevice.$1),
-          ],
-        );
-      },
+          ),
+          for (final (address, type) in devices)
+            if (type == NetworkManagerDeviceType.ethernet)
+              EthernetDeviceRow(address)
+            else
+              WifiExpandableRow(
+                address,
+                row: (context, {required isExpanded, required onOpen}) =>
+                    WifiDeviceRow(
+                      address,
+                      isExpanded: isExpanded,
+                      onScan: onOpen,
+                    ),
+              ),
+          const SizedBox(height: 8),
+        ],
+      );
+    }
+    return Card(clipBehavior: Clip.antiAlias, child: content);
+  }
+}
+
+/// A wireless device's [row], opening alone as a card of its own over it,
+/// the device's networks in range under it.
+class WifiExpandableRow extends StatelessWidget {
+  const WifiExpandableRow(this.address, {required this.row, super.key});
+
+  final String address;
+
+  /// The row, open or not; its `onOpen` opens it.
+  final Widget Function(
+    BuildContext context, {
+    required bool isExpanded,
+    required VoidCallback onOpen,
+  })
+  row;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpandableRow(
+      builder: (context, {required isExpanded}) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          row(
+            context,
+            isExpanded: isExpanded,
+            onOpen: () => ExpandableContainer.of(context).expand(),
+          ),
+          // Flexible: a direct child of the opened card's column, so the
+          // screen's bounds reach it.
+          if (isExpanded) AvailableAccessPointList(address: address),
+        ],
+      ),
     );
   }
 }

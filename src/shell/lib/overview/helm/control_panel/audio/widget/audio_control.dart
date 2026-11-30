@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,76 +10,75 @@ import 'package:shell/shared/pulseaudio/provider/default_source.dart';
 import 'package:shell/shared/pulseaudio/provider/pulse_audio.dart';
 import 'package:shell/shared/pulseaudio/provider/pulse_sink_list.dart';
 import 'package:shell/shared/pulseaudio/provider/pulse_source_list.dart';
-import 'package:shell/shared/widget/expandable_card.dart';
+import 'package:shell/shared/widget/expandable_container.dart';
+import 'package:shell/shared/widget/expandable_row.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
-enum OpenMode { output, input }
-
-class AudioControl extends HookConsumerWidget {
+/// The Volume card: the default output's and input's rows, each opening
+/// alone as a card of its own on the devices to choose from
+/// ([ExpandableRow]); the rest of the card stays where it is.
+class AudioControl extends StatelessWidget {
   const AudioControl({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final openMode = useState(OpenMode.output);
-    print('openMode $openMode');
-    return ExpandableCard(
-      builder: (context, isExpanded) {
-        print('build $openMode');
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  ShellIcon(
-                    MdiIcons.tuneVertical,
-                    color: Theme.of(context).colorScheme.primary,
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                ShellIcon(
+                  MdiIcons.tuneVertical,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    context.l10n.volume,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      context.l10n.volume,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            AudioOutputControl(
-              isExpanded: isExpanded && openMode.value == OpenMode.output,
-              onTap: () {
-                if (!isExpanded || openMode.value == OpenMode.output) {
-                  openMode.value = OpenMode.output;
-                  ExpandableCard.of(context).toggle();
-                } else {
-                  openMode.value = OpenMode.output;
-                }
-              },
+          ),
+          ExpandableRow(
+            builder: (context, {required isExpanded}) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AudioOutputControl(
+                  isExpanded: isExpanded,
+                  onTap: ExpandableContainer.of(context).toggle,
+                ),
+                if (isExpanded) const AudioOutputList(),
+              ],
             ),
-            if (isExpanded && openMode.value == OpenMode.output)
-              const AudioOutputList(),
-            AudioInputControl(
-              isExpanded: isExpanded && openMode.value == OpenMode.input,
-              onTap: () {
-                if (!isExpanded || openMode.value == OpenMode.input) {
-                  openMode.value = OpenMode.input;
-                  ExpandableCard.of(context).toggle();
-                } else {
-                  openMode.value = OpenMode.input;
-                }
-              },
+          ),
+          ExpandableRow(
+            builder: (context, {required isExpanded}) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AudioInputControl(
+                  isExpanded: isExpanded,
+                  onTap: ExpandableContainer.of(context).toggle,
+                ),
+                if (isExpanded) const AudioInputList(),
+              ],
             ),
-            if (isExpanded && openMode.value == OpenMode.input)
-              const AudioInputList(),
-          ],
-        );
-      },
+          ),
+        ],
+      ),
     );
   }
 }
 
+/// The outputs to choose the default from, under the opened output row.
 class AudioOutputList extends HookConsumerWidget {
   const AudioOutputList({super.key});
 
@@ -92,9 +90,11 @@ class AudioOutputList extends HookConsumerWidget {
         .requireValue
         .where((sink) => sink.available)
         .toList();
+    // Flexible: a direct child of the opened row's column. A shade lighter
+    // than the opened card; a Material, so the rows' ink paints on it.
     return Flexible(
-      child: ColoredBox(
-        color: Colors.black12,
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainer,
         child: ListView.builder(
           shrinkWrap: true,
           itemBuilder: (context, index) {
@@ -118,6 +118,7 @@ class AudioOutputList extends HookConsumerWidget {
   }
 }
 
+/// The inputs to choose the default from, under the opened input row.
 class AudioInputList extends HookConsumerWidget {
   const AudioInputList({super.key});
 
@@ -129,9 +130,11 @@ class AudioInputList extends HookConsumerWidget {
         .requireValue
         .where((source) => source.available)
         .toList();
+    // Flexible: a direct child of the opened row's column. A shade lighter
+    // than the opened card; a Material, so the rows' ink paints on it.
     return Flexible(
-      child: ColoredBox(
-        color: Colors.black12,
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainer,
         child: ListView.builder(
           shrinkWrap: true,
           itemBuilder: (context, index) {
