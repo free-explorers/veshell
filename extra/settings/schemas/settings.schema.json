@@ -339,6 +339,15 @@
                 "touchpadTapToClick": {
                     "type": "boolean"
                 },
+                "touchpadClickMethod": {
+                    "type": "string",
+                    "enum": [
+                        "default",
+                        "areas",
+                        "fingers"
+                    ],
+                    "description": "What makes a touchpad press a right or middle click: the place pressed (areas) or the number of fingers (fingers)"
+                },
                 "touchpadDisableWhileTyping": {
                     "type": "boolean"
                 },

@@ -504,17 +504,27 @@ class SettingsProperties extends _$SettingsProperties {
             name: l10n.wheelScrollFactor,
             description: l10n.wheelScrollFactorDescription,
           ),
-          'mouseAccelerationProfile': _accelerationProfileProperty(
+          'mouseAccelerationProfile': _choiceProperty(
             name: l10n.mouseAccelerationProfile,
             description: l10n.mouseAccelerationProfileDescription,
+            choices: accelerationProfiles,
+            label: accelerationProfileLabel,
           ),
-          'touchpadAccelerationProfile': _accelerationProfileProperty(
+          'touchpadAccelerationProfile': _choiceProperty(
             name: l10n.touchpadAccelerationProfile,
             description: l10n.touchpadAccelerationProfileDescription,
+            choices: accelerationProfiles,
+            label: accelerationProfileLabel,
           ),
           'touchpadTapToClick': SettingProperty<bool>(
             name: l10n.touchpadTapToClick,
             description: l10n.touchpadTapToClickDescription,
+          ),
+          'touchpadClickMethod': _choiceProperty(
+            name: l10n.touchpadClickMethod,
+            description: l10n.touchpadClickMethodDescription,
+            choices: touchpadClickMethods,
+            label: touchpadClickMethodLabel,
           ),
           'touchpadDisableWhileTyping': SettingProperty<bool>(
             name: l10n.touchpadDisableWhileTyping,
@@ -893,11 +903,12 @@ String _fractionalScaleDescription(AppLocalizations l10n, Monitor monitor) {
   return lines.join('\n');
 }
 
-/// A pointer acceleration profile setting, picked among
-/// [accelerationProfiles].
-SettingProperty<String> _accelerationProfileProperty({
+/// A pointer setting picked among [choices], `default` when unset.
+SettingProperty<String> _choiceProperty({
   required String name,
   required String description,
+  required List<String> choices,
+  required ChoiceLabel label,
 }) => SettingProperty<String>(
   name: name,
   description: description,
@@ -908,17 +919,17 @@ SettingProperty<String> _accelerationProfileProperty({
         buildValue: (context, value, {required isExpanded}) =>
             SettingPropertyChoiceValue(
               path: path,
-              choices: accelerationProfiles,
+              choices: choices,
               defaultValue: 'default',
-              label: accelerationProfileLabel,
+              label: label,
             ),
         buildEditor: (context, {required isExpanded}) =>
             SettingPropertyChoiceEditor(
               path: path,
               property: property,
-              choices: accelerationProfiles,
+              choices: choices,
               defaultValue: 'default',
-              label: accelerationProfileLabel,
+              label: label,
             ),
       ),
 );

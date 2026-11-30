@@ -86,7 +86,9 @@ use crate::flutter_engine::wayland_messages::{
 };
 use crate::flutter_engine::FlutterEngine;
 use crate::keyboard::handle_keyboard_event;
-use crate::settings::{self, AccelerationProfile, MonitorConfiguration, MouseAndTouchpadSettings};
+use crate::settings::{
+    self, AccelerationProfile, ClickMethod, MonitorConfiguration, MouseAndTouchpadSettings,
+};
 use crate::state;
 use crate::{flutter_engine::EmbedderChannels, send_frames_surface_tree, State};
 
@@ -1328,6 +1330,25 @@ fn is_touchpad(device: &input::Device) -> bool {
             input::ScrollMethod::TwoFinger | input::ScrollMethod::Edge
         )
     })
+}
+
+/// Sets what makes a press of a touchpad a right or middle click.
+///
+/// Touchpads with separate buttons offer no click method and are left alone.
+/// The default is written too, so that leaving another choice restores it.
+fn apply_click_method(device: &mut input::Device, click_method: ClickMethod) {
+    let available = device.config_click_methods();
+    let method = match click_method {
+        ClickMethod::Default => device.config_click_default_method(),
+        ClickMethod::Areas => Some(input::ClickMethod::ButtonAreas),
+        ClickMethod::Fingers => Some(input::ClickMethod::Clickfinger),
+    };
+    let Some(method) = method.filter(|method| available.contains(method)) else {
+        return;
+    };
+    if let Err(err) = device.config_click_set_method(method) {
+        warn!(?err, ?method, device = %device.name(), "Failed to set the click method");
+    }
 }
 
 /// Sets a libinput device's pointer acceleration profile.
@@ -2797,6 +2818,7 @@ impl State<DrmBackend> {
             }
         }
         if touchpad {
+            apply_click_method(device, config.touchpad_click_method);
             // Tap-to-click is a touchpad-only capability; libinput reports the
             // supported finger count (zero when the hardware cannot tap).
             if device.config_tap_finger_count() > 0 {

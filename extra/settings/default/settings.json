@@ -61,6 +61,7 @@
         "mouseAccelerationProfile": "default",
         "touchpadAccelerationProfile": "default",
         "touchpadTapToClick": true,
+        "touchpadClickMethod": "default",
         "touchpadDisableWhileTyping": true,
         "mouseSpeed": 0.0,
         "touchpadSpeed": 0.0
