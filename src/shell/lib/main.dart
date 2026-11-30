@@ -23,6 +23,7 @@ import 'package:shell/notification/provider/system_notification_manager.dart';
 import 'package:shell/overview/helm/control_panel/display/provider/display_brightness.dart';
 import 'package:shell/overview/helm/control_panel/display/provider/night_light_state.dart';
 import 'package:shell/overview/helm/monitoring_panel/cpu_monitoring/provider/cpu_stats.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/disk_activity.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/provider/gpu_stats.dart';
 import 'package:shell/overview/helm/monitoring_panel/memory_monitoring/provider/memory_stats.dart';
 import 'package:shell/overview/helm/monitoring_panel/network_monitoring/provider/network_stats.dart';
@@ -224,6 +225,7 @@ class _EagerInitialization extends ConsumerWidget {
       ..listen(memoryStatsStateProvider, (_, _) {})
       ..listen(gpuStatsStateProvider, (_, _) {})
       ..listen(networkStatsStateProvider, (_, _) {})
+      ..listen(diskActivityProvider, (_, _) {})
       // Tell the compositor which windows are on screen from the first frame.
       ..listen(surfaceVisibilityReporterProvider, (_, _) {});
 

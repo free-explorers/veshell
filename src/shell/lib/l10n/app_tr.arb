@@ -557,5 +557,11 @@
   "powerProfileTooHot": "Düşürüldü: çok sıcak",
   "powerProfileReduced": "Düşük performans",
   "powerProfileHeldBy": "İsteyen: {application}",
-  "powerProfileServiceUnavailable": "Güç profili yok: power-profiles-daemon hizmeti kullanılamıyor."
+  "powerProfileServiceUnavailable": "Güç profili yok: power-profiles-daemon hizmeti kullanılamıyor.",
+  "spaceFree": "{free} boş / {total}",
+  "volumeNotMounted": "{size}, bağlı değil",
+  "mountVolume": "Bağla",
+  "unmountVolume": "Ayır",
+  "ejectDrive": "Çıkar",
+  "volumeBusy": "Bir uygulama kullanıyor"
 }

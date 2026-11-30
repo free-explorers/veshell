@@ -36,7 +36,8 @@ privileged helper is involved.
 | CPU | `/proc/stat` | Aggregate `cpu` line for the badge; per-process `utime + stime` from `/proc/<pid>/stat` |
 | Memory | `/proc/meminfo` | Used prefers `MemAvailable`; fallback is the `htop` formula |
 | Per-process RSS | `/proc/<pid>/statm` | Resident pages × system page size |
-| Disk | `universal_disk_space` (shells out to `df`) | Physical filesystems only, `/boot` hidden; rescanned every 5 s while the panel is open |
+| Disk activity | `/proc/diskstats` | Summed over the disks with a `device` in `/sys/block`; what is stacked on them (LUKS, LVM, RAID) is not counted twice |
+| Volumes | `/proc/self/mountinfo`, `statvfs`, UDisks | See "Volumes" below |
 | GPU | `/sys/class/drm/card*/device/*` | Vendor-dependent, see below |
 
 ## Battery
@@ -120,12 +121,13 @@ for the whole session.
   until the next sample arrives, the shell then renders at 60 fps for as long
   as the panel is visible. Either way the chart repaints inside its own
   `RepaintBoundary`.
-- **Disk is polled slower.** `DiskSpaceState` rescans every 5 s while the panel
-  is open; a `df` subprocess is far more expensive than the `/proc` reads. Its
-  last reading lives in the keep-alive `DiskSpaceCache`, so a reopened card
-  shows it on the first frame while the next scan runs.
+- **Volumes are polled slower.** `Volumes` reads the mounts and their space
+  every 5 s while the panel is open, and as soon as UDisks says that something
+  changed. `statvfs` runs on an isolate of its own: a filesystem may not answer
+  at once. The last reading lives in the keep-alive `VolumesCache`, so a
+  reopened card shows it on the first frame while the next one runs.
 
-The per-process samplers and the disk scan use the poller
+The per-process samplers and the volumes use the poller
 (`sampling/proc_files.dart`) on the UI isolate. It samples once immediately, so
 a freshly opened card is populated before the first interval elapses, then
 schedules the
@@ -154,6 +156,41 @@ The lists drop kernel threads (no executable behind `/proc/<pid>/exe`) and rows
 below 0.01 %, which keeps them focused on applications. Kernel threads can
 still consume CPU, so a softirq or workqueue bottleneck is not visible in the
 list; the aggregate trend is.
+
+## Volumes
+
+Under its chart (reads filled, writes as a line, 1 MiB/s floor), the disks card
+lists volumes: the filesystems the user can keep files on, neither disks nor
+partitions. A filesystem mounted several times (bind mounts, btrfs subvolumes)
+or spread over several devices is one volume, at its shortest mount path.
+The system's (`/`) comes first, then the other mounted ones by path, then
+those that are not, dimmed.
+
+Left out: what UDisks hints to ignore (EFI, recovery), `/boot` and `/efi`,
+loop devices (images, snaps), network and virtual filesystems, and locked
+encrypted partitions, which need a passphrase.
+
+A volume is named after its label, else where it is mounted (but under
+`/run/media` and `/media`), else its drive's model; `/` is the system. Its
+tooltip has the mount path, the drive, the filesystem and the device.
+
+The space reads "X free of Y", free being what a user may write. The bar is as
+full as `df` says, of what a user may use (without what is reserved for root),
+amber from 85 % and red from 95 %.
+
+A tap shows a mounted volume in the overview's Files. The actions go through
+UDisks, which may ask for authorization:
+
+| Volume | Action |
+| --- | --- |
+| Not mounted | Mount |
+| On a removable drive | Eject: everything on the drive is unmounted, its unlocked encrypted partitions locked, then its medium ejected, or the drive turned off |
+| Mounted under `/run/media` or `/media` | Unmount |
+
+Nothing on the drive the system runs from can be ejected. A failure is named
+under the row until the next request. Without UDisks, only what is mounted
+shows, without actions. An instance isolated by the [probe](veshell_probe.md)
+reads them but may not act.
 
 ## Adding a metric
 

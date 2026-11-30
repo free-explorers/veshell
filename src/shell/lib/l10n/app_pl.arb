@@ -557,5 +557,11 @@
   "powerProfileTooHot": "Ograniczona: za gorąco",
   "powerProfileReduced": "Ograniczona wydajność",
   "powerProfileHeldBy": "Na żądanie: {application}",
-  "powerProfileServiceUnavailable": "Brak profili zasilania: usługa power-profiles-daemon jest niedostępna."
+  "powerProfileServiceUnavailable": "Brak profili zasilania: usługa power-profiles-daemon jest niedostępna.",
+  "spaceFree": "{free} wolne z {total}",
+  "volumeNotMounted": "{size}, niezamontowany",
+  "mountVolume": "Zamontuj",
+  "unmountVolume": "Odmontuj",
+  "ejectDrive": "Wysuń",
+  "volumeBusy": "Używany przez aplikację"
 }

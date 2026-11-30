@@ -557,5 +557,11 @@
   "powerProfileTooHot": "منخفض: حرارة مرتفعة",
   "powerProfileReduced": "أداء منخفض",
   "powerProfileHeldBy": "بطلب من {application}",
-  "powerProfileServiceUnavailable": "لا توجد أوضاع طاقة: خدمة power-profiles-daemon غير متاحة."
+  "powerProfileServiceUnavailable": "لا توجد أوضاع طاقة: خدمة power-profiles-daemon غير متاحة.",
+  "spaceFree": "{free} متاحة من {total}",
+  "volumeNotMounted": "{size}، غير موصول",
+  "mountVolume": "وصل",
+  "unmountVolume": "فصل",
+  "ejectDrive": "إخراج",
+  "volumeBusy": "قيد الاستخدام من تطبيق"
 }

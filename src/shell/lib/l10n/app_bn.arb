@@ -557,5 +557,11 @@
   "powerProfileTooHot": "হ্রাসকৃত: অতিরিক্ত গরম",
   "powerProfileReduced": "হ্রাসকৃত কর্মক্ষমতা",
   "powerProfileHeldBy": "{application} অনুরোধ করেছে",
-  "powerProfileServiceUnavailable": "কোনো পাওয়ার প্রোফাইল নেই: power-profiles-daemon পরিষেবা উপলভ্য নয়।"
+  "powerProfileServiceUnavailable": "কোনো পাওয়ার প্রোফাইল নেই: power-profiles-daemon পরিষেবা উপলভ্য নয়।",
+  "spaceFree": "{total} এর মধ্যে {free} খালি",
+  "volumeNotMounted": "{size}, মাউন্ট করা নেই",
+  "mountVolume": "মাউন্ট",
+  "unmountVolume": "আনমাউন্ট",
+  "ejectDrive": "বের করুন",
+  "volumeBusy": "একটি অ্যাপ ব্যবহার করছে"
 }

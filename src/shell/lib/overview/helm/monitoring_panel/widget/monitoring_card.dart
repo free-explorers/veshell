@@ -44,6 +44,7 @@ class MonitoringCard extends StatelessWidget {
     required this.title,
     required this.badges,
     required this.series,
+    this.body,
     this.expandedBody,
     super.key,
   });
@@ -60,6 +61,9 @@ class MonitoringCard extends StatelessWidget {
 
   /// Chart lines, oldest first.
   final List<MonitoringSeries> series;
+
+  /// Shown under the header, expanded or not.
+  final Widget? body;
 
   /// Body shown while expanded, typically a [ProcessMetricList]. Without one,
   /// the card does not expand.
@@ -140,6 +144,7 @@ class MonitoringCard extends StatelessWidget {
                   ),
                 ],
               ),
+              ?body,
               if (isExpanded) const Divider(height: 2),
               if (isExpanded && expandedBody != null)
                 Expanded(child: expandedBody!),

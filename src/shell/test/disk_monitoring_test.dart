@@ -1,0 +1,474 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:dbus/dbus.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shell/file_explorer/provider/file_explorer_state.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/udisks_objects.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume_request.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/disk_activity.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/udisks.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volumes.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/reader/disk_stats.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/reader/space.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/disk_monitoring.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/volume_row.dart';
+import 'package:shell/overview/model/search_mode.dart';
+import 'package:shell/overview/provider/overview_state.dart';
+import 'package:shell/screen/widget/current_screen_id.dart';
+
+const _gib = 1024 * 1024 * 1024;
+
+/// A machine with a system disk, an internal one and a USB stick.
+const _objects = UdisksObjects(
+  drives: {
+    '/drives/nvme': UdisksDrive(model: 'NVMe'),
+    '/drives/sata': UdisksDrive(model: 'SATA'),
+    '/drives/usb': UdisksDrive(
+      model: 'Ultra',
+      isEjectable: true,
+      canPowerOff: true,
+    ),
+  },
+  blocks: [
+    UdisksBlock(
+      path: '/b/efi',
+      device: '/dev/nvme0n1p1',
+      drive: '/drives/nvme',
+      isFilesystem: true,
+      isIgnored: true,
+      isSystem: true,
+      size: 1,
+      uuid: 'EFI',
+    ),
+    UdisksBlock(
+      path: '/b/root',
+      device: '/dev/nvme0n1p2',
+      drive: '/drives/nvme',
+      isFilesystem: true,
+      isSystem: true,
+      size: _gib,
+      uuid: 'ROOT',
+      mountPoints: ['/'],
+    ),
+    UdisksBlock(
+      path: '/b/sata',
+      device: '/dev/sda1',
+      drive: '/drives/sata',
+      isFilesystem: true,
+      isSystem: true,
+      size: 2 * _gib,
+      uuid: 'SATA',
+      label: 'sandisk',
+    ),
+    UdisksBlock(
+      path: '/b/usb',
+      device: '/dev/sdb1',
+      drive: '/drives/usb',
+      isFilesystem: true,
+      size: 3 * _gib,
+      uuid: 'USB',
+      mountPoints: ['/run/media/me/1234'],
+    ),
+    UdisksBlock(
+      path: '/b/swap',
+      device: '/dev/nvme0n1p3',
+      drive: '/drives/nvme',
+      isSystem: true,
+      size: 1,
+    ),
+  ],
+);
+
+const _mountInfo = r'''
+37 2 259:2 / / rw,noatime shared:1 - ext4 /dev/nvme0n1p2 rw
+38 37 259:2 /srv /mnt/bind rw - ext4 /dev/nvme0n1p2 rw
+39 37 259:1 / /boot/efi rw - vfat /dev/nvme0n1p1 rw
+40 37 0:32 / /tmp rw - tmpfs tmpfs rw
+41 37 7:1 / /snap/core rw - squashfs /dev/loop1 ro
+42 37 8:17 / /run/media/me/1234 rw - vfat /dev/sdb1 rw
+''';
+
+class _Service implements UdisksService {
+  _Service({this.error});
+
+  UdisksObjects objects = _objects;
+  final Exception? error;
+  final calls = <String>[];
+  final _changes = StreamController<void>.broadcast();
+
+  void change(UdisksObjects next) {
+    objects = next;
+    _changes.add(null);
+  }
+
+  Future<void> _call(String call) async {
+    calls.add(call);
+    if (error case final error?) throw error;
+  }
+
+  @override
+  Stream<void> get changes => _changes.stream;
+  @override
+  Future<UdisksObjects> read() async => objects;
+  @override
+  Future<void> mount(String block) => _call('mount $block');
+  @override
+  Future<void> unmount(String block) => _call('unmount $block');
+  @override
+  Future<void> eject(String drive) => _call('eject $drive');
+}
+
+List<String> _summary(List<Volume> volumes) => [
+  for (final volume in volumes)
+    '${volume.mountPoint ?? '-'} ${volume.name} ${volume.action?.name}',
+];
+
+Future<ProviderContainer> _pump(
+  WidgetTester tester,
+  _Service service, {
+  Map<String, DiskSpace> spaces = const {},
+  double width = 380,
+  Locale locale = const Locale('en'),
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        udisksServiceProvider.overrideWithValue(service),
+        mountInfoReaderProvider.overrideWithValue(() async => _mountInfo),
+        spaceReaderProvider.overrideWithValue((paths) async => spaces),
+      ],
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: shellLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: CurrentScreenId(
+          screenId: 'screen',
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: width, child: const VolumeList()),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 10));
+  await tester.pump();
+  return ProviderScope.containerOf(tester.element(find.byType(VolumeList)));
+}
+
+/// Ends the polling before the test does.
+Future<void> _unpump(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 10));
+}
+
+void main() {
+  group('Disk activity', () {
+    const contents = '''
+ 259       0 nvme0n1 10 5 1000 1 20 3 400 7 0 1 9 0 0 0 0 0 0
+ 259       2 nvme0n1p2 10 5 1000 1 20 3 400 7 0 1 9 0 0 0 0 0 0
+ 252       0 dm-0 10 5 1000 1 20 3 400 7 0 1 9 0 0 0 0 0 0
+   8       0 sda 1 0 10 1 1 0 20 1 0 1 1 0 0 0 0 0 0
+''';
+
+    test('sums the chosen disks only', () {
+      expect(parseDiskStats(contents, {'nvme0n1', 'sda'}), (
+        read: 1010 * 512,
+        written: 420 * 512,
+      ));
+      expect(parseDiskStats(contents, {'vda'}), isNull);
+      expect(parseDiskStats('garbage', {'sda'}), isNull);
+    });
+
+    test('only disks backed by a device count', () {
+      final root = Directory.systemTemp.createTempSync('veshell-disk-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      Directory('${root.path}/sda/device').createSync(recursive: true);
+      Directory('${root.path}/dm-0').createSync();
+      expect(physicalDisks(root: root.path), {'sda'});
+      expect(physicalDisks(root: '${root.path}/missing'), isEmpty);
+    });
+
+    test('rates between two readings', () {
+      expect(
+        diskRates(
+          (read: 1000, written: 5000),
+          (read: 3000, written: 100),
+          const Duration(milliseconds: 500),
+        ),
+        (read: 4000.0, written: 0.0),
+      );
+    });
+  });
+
+  test('the space is the one of the filesystem', () {
+    final space = readSpaceSync('/')!;
+    expect(space.total, greaterThan(0));
+    expect(space.used + space.available, lessThanOrEqualTo(space.total));
+    expect(readSpaceSync('/no/such/path'), isNull);
+    // What is reserved for root is neither used nor available.
+    expect(usedShare((total: 100, used: 90, available: 0)), 1);
+    expect(usedShare((total: 0, used: 0, available: 0)), 0);
+  });
+
+  group('Volumes', () {
+    test('mounts are unescaped', () {
+      expect(
+        parseMounts(
+          r'1 2 8:1 / /mnt/My\040disk rw shared:1 master:2 - ext4 /dev/sda1 rw',
+        ),
+        [(path: '/mnt/My disk', source: '/dev/sda1', type: 'ext4')],
+      );
+      expect(parseMounts('garbage'), isEmpty);
+    });
+
+    test('lists filesystems, the mounted ones first', () {
+      final volumes = listVolumes(parseMounts(_mountInfo), _objects);
+      expect(_summary(volumes), [
+        '/ / null',
+        '/run/media/me/1234 Ultra eject',
+        '- sandisk mount',
+      ]);
+      expect(volumes[1].drive, '/drives/usb');
+    });
+
+    test('shows what is mounted without UDisks', () {
+      expect(
+        _summary(listVolumes(parseMounts(_mountInfo), const UdisksObjects())),
+        ['/ / null', '/run/media/me/1234 1234 null'].map(
+          // Without a drive, the device is what tells them apart.
+          (line) => line.replaceFirst(' 1234 ', ' sdb1 '),
+        ),
+      );
+    });
+
+    test('subvolumes and several devices are one volume', () {
+      const objects = UdisksObjects(
+        blocks: [
+          UdisksBlock(
+            path: '/b/1',
+            device: '/dev/sda',
+            isFilesystem: true,
+            size: 1,
+            uuid: 'BTRFS',
+            mountPoints: ['/', '/home'],
+          ),
+          UdisksBlock(
+            path: '/b/2',
+            device: '/dev/sdb',
+            isFilesystem: true,
+            size: 1,
+            uuid: 'BTRFS',
+          ),
+        ],
+      );
+      expect(
+        listVolumes(const [
+          (path: '/home', source: '/dev/sda', type: 'btrfs'),
+          (path: '/', source: '/dev/sda', type: 'btrfs'),
+        ], objects).map((volume) => volume.mountPoint),
+        ['/'],
+      );
+    });
+
+    test('the drive the system runs from is not ejected', () {
+      const objects = UdisksObjects(
+        drives: {'/d': UdisksDrive(isEjectable: true)},
+        blocks: [
+          UdisksBlock(
+            path: '/b/1',
+            device: '/dev/sda1',
+            drive: '/d',
+            isFilesystem: true,
+            uuid: 'A',
+            mountPoints: ['/'],
+          ),
+          UdisksBlock(
+            path: '/b/2',
+            device: '/dev/sda2',
+            drive: '/d',
+            isFilesystem: true,
+            uuid: 'B',
+            mountPoints: ['/run/media/me/data'],
+          ),
+        ],
+      );
+      expect(
+        listVolumes(const [
+          (path: '/', source: '/dev/sda1', type: 'ext4'),
+          (path: '/run/media/me/data', source: '/dev/sda2', type: 'ext4'),
+        ], objects).map((volume) => volume.action),
+        [null, VolumeAction.unmount],
+      );
+    });
+
+    test('an unlocked volume is on the drive of its encrypted block', () {
+      const objects = UdisksObjects(
+        blocks: [
+          UdisksBlock(path: '/b/luks', device: '/dev/sdb1', drive: '/d'),
+          UdisksBlock(path: '/b/open', device: '/dev/dm-0', backing: '/b/luks'),
+        ],
+      );
+      expect(objects.driveOf(objects.blocks.last), '/d');
+      expect(objects.blocksOf('/d'), hasLength(2));
+    });
+
+    test('reads the objects of UDisks', () {
+      DBusArray bytes(String text) => DBusArray.byte([...text.codeUnits, 0]);
+      const prefix = 'org.freedesktop.UDisks2';
+      final objects = UdisksObjects.fromManaged({
+        DBusObjectPath('/d'): {
+          '$prefix.Drive': {
+            'Model': const DBusString('Ultra '),
+            'Ejectable': const DBusBoolean(true),
+          },
+        },
+        DBusObjectPath('/b'): {
+          '$prefix.Block': {
+            'Device': bytes('/dev/sdb1'),
+            'Drive': DBusObjectPath('/d'),
+            'CryptoBackingDevice': DBusObjectPath('/'),
+            'IdUsage': const DBusString('filesystem'),
+            'IdLabel': const DBusString('KEY'),
+            'Size': const DBusUint64(42),
+          },
+          '$prefix.Filesystem': {
+            'MountPoints': DBusArray(DBusSignature('ay'), [bytes('/mnt/é')]),
+          },
+        },
+        DBusObjectPath('/empty'): {'$prefix.Block': {}},
+      });
+      expect(objects.drives['/d']!.model, 'Ultra');
+      expect(objects.drives['/d']!.isRemovable, isTrue);
+      final block = objects.blocks.first;
+      expect(
+        (block.device, block.drive, block.backing, block.label, block.size),
+        ('/dev/sdb1', '/d', null, 'KEY', 42),
+      );
+      expect(block.isFilesystem, isTrue);
+      expect(objects.blocks.last.device, '');
+    });
+
+    test('failures are named', () {
+      VolumeFailure? failure(String name) => volumeFailure(
+        DBusMethodResponseException(DBusMethodErrorResponse(name)),
+      );
+      const prefix = 'org.freedesktop.UDisks2.Error';
+      expect(failure('$prefix.DeviceBusy'), VolumeFailure.busy);
+      expect(failure('$prefix.NotAuthorizedDismissed'), isNull);
+      expect(failure('$prefix.NotAuthorized'), VolumeFailure.notAllowed);
+      expect(failure('$prefix.Failed'), VolumeFailure.failed);
+    });
+  });
+
+  group('Card', () {
+    const spaces = <String, DiskSpace>{
+      '/': (total: 100 * _gib, used: 94 * _gib, available: 2 * _gib),
+      '/run/media/me/1234': (
+        total: 14 * _gib,
+        used: 5 * _gib,
+        available: 9 * _gib,
+      ),
+    };
+
+    testWidgets('says what is free, and alarms when little is', (tester) async {
+      await _pump(tester, _Service(), spaces: spaces);
+      expect(find.text('System'), findsOneWidget);
+      expect(find.text('2.0 GiB free of 100 GiB'), findsOneWidget);
+      expect(find.text('9.0 GiB free of 14 GiB'), findsOneWidget);
+      expect(find.text('2.0 GiB, not mounted'), findsOneWidget);
+      final theme = ThemeData();
+      expect(volumeBarColor(theme, 0.5), isNull);
+      expect(volumeBarColor(theme, 0.9), isNot(theme.colorScheme.error));
+      expect(volumeBarColor(theme, 0.97), theme.colorScheme.error);
+      await _unpump(tester);
+    });
+
+    testWidgets('mounts and ejects', (tester) async {
+      final service = _Service();
+      await _pump(tester, service, spaces: spaces);
+      await tester.tap(find.text('Mount'));
+      await tester.tap(find.byTooltip('Eject'));
+      await tester.pump();
+      expect(service.calls, ['mount /b/sata', 'eject /drives/usb']);
+      await _unpump(tester);
+    });
+
+    testWidgets('names a failure', (tester) async {
+      await _pump(
+        tester,
+        _Service(
+          error: DBusMethodResponseException(
+            DBusMethodErrorResponse('org.freedesktop.UDisks2.Error.DeviceBusy'),
+          ),
+        ),
+        spaces: spaces,
+      );
+      await tester.tap(find.byTooltip('Eject'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('In use by an application'), findsOneWidget);
+      await _unpump(tester);
+    });
+
+    testWidgets('a tap shows the volume in the Files', (tester) async {
+      final container = await _pump(tester, _Service(), spaces: spaces);
+      await tester.tap(find.text('Ultra'));
+      // Held until the pane, which is not there yet, can take it over.
+      await Future<void>.value();
+      final files = container.listen(
+        fileExplorerStateProvider('screen'),
+        (_, _) {},
+      );
+      await tester.pump();
+      expect(files.read().path.path, '/run/media/me/1234');
+      expect(
+        container.read(overviewStateProvider('screen')).searchMode,
+        SearchMode.file,
+      );
+      files.close();
+      await _unpump(tester);
+    });
+
+    testWidgets('follows what UDisks says', (tester) async {
+      final service = _Service();
+      await _pump(tester, service, spaces: spaces);
+      expect(find.text('sandisk'), findsOneWidget);
+      service.change(const UdisksObjects());
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('sandisk'), findsNothing);
+      await _unpump(tester);
+    });
+
+    testWidgets('fits a narrow column in every language', (tester) async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        await _pump(
+          tester,
+          _Service(),
+          spaces: const {
+            '/': (total: 1000 * _gib, used: 400 * _gib, available: 599 * _gib),
+            '/run/media/me/1234': (
+              total: 1000 * _gib,
+              used: 400 * _gib,
+              available: 599 * _gib,
+            ),
+          },
+          width: 340,
+          locale: locale,
+        );
+        expect(tester.takeException(), isNull, reason: '$locale');
+        await _unpump(tester);
+      }
+    });
+  });
+}

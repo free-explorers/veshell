@@ -300,6 +300,25 @@ void openOverviewBreadcrumb(
   ref.read(fileExplorerStateProvider(screenId).notifier).openBreadcrumb(path);
 }
 
+/// Shows the directory at [path] in the overview's Files, whatever it was
+/// searching, leaving its content as it is.
+void openOverviewDirectory(WidgetRef ref, String screenId, String path) {
+  clearOverviewSearch(ref, screenId);
+  ref.read(overviewStateProvider(screenId).notifier)
+    ..selectIndex(null)
+    ..setSearchMode(SearchMode.file);
+  // The Files pane may not be shown yet: hold its state until it is, the next
+  // frame, or it would start over from the home directory.
+  final files = ref.listenManual(
+    fileExplorerStateProvider(screenId),
+    (_, _) {},
+  );
+  ref
+      .read(fileExplorerStateProvider(screenId).notifier)
+      .setInitialLocation(DirectoryPath(path));
+  WidgetsBinding.instance.addPostFrameCallback((_) => files.close());
+}
+
 /// Cycles the search mode by [delta].
 void cycleOverviewSearchMode(WidgetRef ref, String screenId, int delta) {
   final searchMode = ref.read(overviewStateProvider(screenId)).searchMode;

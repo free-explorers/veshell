@@ -557,5 +557,11 @@
   "powerProfileTooHot": "घटा हुआ: बहुत गर्म",
   "powerProfileReduced": "घटा हुआ प्रदर्शन",
   "powerProfileHeldBy": "{application} के अनुरोध पर",
-  "powerProfileServiceUnavailable": "कोई पावर प्रोफ़ाइल नहीं: power-profiles-daemon सेवा उपलब्ध नहीं है।"
+  "powerProfileServiceUnavailable": "कोई पावर प्रोफ़ाइल नहीं: power-profiles-daemon सेवा उपलब्ध नहीं है।",
+  "spaceFree": "{total} में से {free} खाली",
+  "volumeNotMounted": "{size}, माउंट नहीं है",
+  "mountVolume": "माउंट करें",
+  "unmountVolume": "अनमाउंट करें",
+  "ejectDrive": "निकालें",
+  "volumeBusy": "किसी ऐप द्वारा उपयोग में"
 }

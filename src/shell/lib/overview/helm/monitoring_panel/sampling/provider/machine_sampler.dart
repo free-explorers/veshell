@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/reader/disk_stats.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/model/gpu_stats.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/provider/gpu_device.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/reader/gpu_device.dart';
@@ -28,6 +29,8 @@ class MachineSample {
     this.gpuEngines,
     this.netDev,
     this.networkInterfaces,
+    this.diskStats,
+    this.disks,
   });
 
   /// When the reading was taken, for rates computed between two readings.
@@ -58,9 +61,16 @@ class MachineSample {
   /// The physical network interfaces the traffic is summed over (see
   /// `physicalNetworkInterfaces`).
   final Set<String>? networkInterfaces;
+
+  /// Contents of `/proc/diskstats`.
+  final String? diskStats;
+
+  /// The disks their activity is summed over (see `physicalDisks`).
+  final Set<String>? disks;
 }
 
-/// The whole-machine readings behind the CPU, memory, GPU and network charts.
+/// The whole-machine readings behind the CPU, memory, GPU, network and disk
+/// charts.
 ///
 /// These samplers run for the whole session, so the charts describe the
 /// recent past when the overview opens. They read on a background isolate,
@@ -224,6 +234,8 @@ void _runSampler((SendPort, GpuDevice?) arguments) {
               : null,
           netDev: readTextFileSync('/proc/net/dev'),
           networkInterfaces: physicalNetworkInterfaces(),
+          diskStats: readTextFileSync('/proc/diskstats'),
+          disks: physicalDisks(),
         ),
       );
     } on Object catch (error, stackTrace) {

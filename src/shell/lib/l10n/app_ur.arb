@@ -557,5 +557,11 @@
   "powerProfileTooHot": "کم: بہت گرم",
   "powerProfileReduced": "کم کارکردگی",
   "powerProfileHeldBy": "{application} کی درخواست پر",
-  "powerProfileServiceUnavailable": "کوئی پاور پروفائل نہیں: power-profiles-daemon سروس دستیاب نہیں۔"
+  "powerProfileServiceUnavailable": "کوئی پاور پروفائل نہیں: power-profiles-daemon سروس دستیاب نہیں۔",
+  "spaceFree": "{total} میں سے {free} خالی",
+  "volumeNotMounted": "{size}، ماؤنٹ نہیں",
+  "mountVolume": "ماؤنٹ کریں",
+  "unmountVolume": "اَن ماؤنٹ کریں",
+  "ejectDrive": "نکالیں",
+  "volumeBusy": "ایک ایپ کے زیرِ استعمال"
 }

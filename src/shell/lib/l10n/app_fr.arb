@@ -557,5 +557,11 @@
   "powerProfileTooHot": "Réduites : surchauffe",
   "powerProfileReduced": "Performances réduites",
   "powerProfileHeldBy": "Demandé par {application}",
-  "powerProfileServiceUnavailable": "Aucun profil d’alimentation : le service power-profiles-daemon n’est pas disponible."
+  "powerProfileServiceUnavailable": "Aucun profil d’alimentation : le service power-profiles-daemon n’est pas disponible.",
+  "spaceFree": "{free} libres sur {total}",
+  "volumeNotMounted": "{size}, non monté",
+  "mountVolume": "Monter",
+  "unmountVolume": "Démonter",
+  "ejectDrive": "Éjecter",
+  "volumeBusy": "Utilisé par une application"
 }

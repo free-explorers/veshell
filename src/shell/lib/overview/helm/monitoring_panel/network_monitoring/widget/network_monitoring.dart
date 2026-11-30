@@ -56,9 +56,11 @@ class NetworkMonitoringWidget extends ConsumerWidget {
 }
 
 /// The traffic the chart's top stands for: the busiest of [spots], and never
-/// less than [networkChartFloor].
-double trafficChartScale(Iterable<FlSpot> spots) =>
-    spots.fold(networkChartFloor, (peak, spot) => math.max(peak, spot.y));
+/// less than [floor].
+double trafficChartScale(
+  Iterable<FlSpot> spots, {
+  double floor = networkChartFloor,
+}) => spots.fold(floor, (peak, spot) => math.max(peak, spot.y));
 
 /// [spots] on the monitoring charts' `0..100` axis, [scale] at the top.
 List<FlSpot> scaleTraffic(List<FlSpot> spots, double scale) => [

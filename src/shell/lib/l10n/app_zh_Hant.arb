@@ -557,5 +557,11 @@
   "powerProfileTooHot": "已降低:溫度過高",
   "powerProfileReduced": "效能已降低",
   "powerProfileHeldBy": "由 {application} 要求",
-  "powerProfileServiceUnavailable": "沒有電源模式:power-profiles-daemon 服務無法使用。"
+  "powerProfileServiceUnavailable": "沒有電源模式:power-profiles-daemon 服務無法使用。",
+  "spaceFree": "可用 {free},共 {total}",
+  "volumeNotMounted": "{size},未掛載",
+  "mountVolume": "掛載",
+  "unmountVolume": "卸載",
+  "ejectDrive": "退出",
+  "volumeBusy": "應用程式正在使用"
 }

@@ -557,5 +557,11 @@
   "powerProfileTooHot": "Снижена: перегрев",
   "powerProfileReduced": "Производительность снижена",
   "powerProfileHeldBy": "Запрошен: {application}",
-  "powerProfileServiceUnavailable": "Нет профилей питания: служба power-profiles-daemon недоступна."
+  "powerProfileServiceUnavailable": "Нет профилей питания: служба power-profiles-daemon недоступна.",
+  "spaceFree": "{free} свободно из {total}",
+  "volumeNotMounted": "{size}, не подключён",
+  "mountVolume": "Подключить",
+  "unmountVolume": "Отключить",
+  "ejectDrive": "Извлечь",
+  "volumeBusy": "Используется приложением"
 }

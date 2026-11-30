@@ -557,5 +557,11 @@
   "powerProfileTooHot": "Bị giảm: quá nóng",
   "powerProfileReduced": "Hiệu năng bị giảm",
   "powerProfileHeldBy": "Theo yêu cầu của {application}",
-  "powerProfileServiceUnavailable": "Không có cấu hình nguồn: dịch vụ power-profiles-daemon không khả dụng."
+  "powerProfileServiceUnavailable": "Không có cấu hình nguồn: dịch vụ power-profiles-daemon không khả dụng.",
+  "spaceFree": "Còn trống {free}/{total}",
+  "volumeNotMounted": "{size}, chưa gắn kết",
+  "mountVolume": "Gắn kết",
+  "unmountVolume": "Gỡ gắn kết",
+  "ejectDrive": "Đẩy ra",
+  "volumeBusy": "Một ứng dụng đang dùng"
 }

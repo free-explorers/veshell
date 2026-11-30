@@ -557,5 +557,11 @@
   "powerProfileTooHot": "제한됨: 과열",
   "powerProfileReduced": "성능 제한됨",
   "powerProfileHeldBy": "{application}에서 요청함",
-  "powerProfileServiceUnavailable": "전원 프로필 없음: power-profiles-daemon 서비스를 사용할 수 없습니다."
+  "powerProfileServiceUnavailable": "전원 프로필 없음: power-profiles-daemon 서비스를 사용할 수 없습니다.",
+  "spaceFree": "{total} 중 {free} 남음",
+  "volumeNotMounted": "{size}, 마운트되지 않음",
+  "mountVolume": "마운트",
+  "unmountVolume": "마운트 해제",
+  "ejectDrive": "꺼내기",
+  "volumeBusy": "애플리케이션에서 사용 중"
 }

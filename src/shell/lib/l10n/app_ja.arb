@@ -557,5 +557,11 @@
   "powerProfileTooHot": "制限中: 高温",
   "powerProfileReduced": "パフォーマンス制限中",
   "powerProfileHeldBy": "{application} が要求",
-  "powerProfileServiceUnavailable": "電源プロファイルがありません: power-profiles-daemon サービスを利用できません。"
+  "powerProfileServiceUnavailable": "電源プロファイルがありません: power-profiles-daemon サービスを利用できません。",
+  "spaceFree": "空き {free} / {total}",
+  "volumeNotMounted": "{size}、未マウント",
+  "mountVolume": "マウント",
+  "unmountVolume": "アンマウント",
+  "ejectDrive": "取り出す",
+  "volumeBusy": "アプリケーションが使用中"
 }

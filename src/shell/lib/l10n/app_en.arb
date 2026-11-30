@@ -648,5 +648,13 @@
   "powerProfileReduced": "Reduced performance",
   "powerProfileHeldBy": "Asked for by {application}",
   "@powerProfileHeldBy": {"description": "The application that asked for the active power profile", "placeholders": {"application": {"type": "String"}}},
-  "powerProfileServiceUnavailable": "No power profiles: the power-profiles-daemon service is not available."
+  "powerProfileServiceUnavailable": "No power profiles: the power-profiles-daemon service is not available.",
+  "spaceFree": "{free} free of {total}",
+  "@spaceFree": {"description": "A volume's space, e.g. 33 GiB free of 916 GiB", "placeholders": {"free": {"type": "String"}, "total": {"type": "String"}}},
+  "volumeNotMounted": "{size}, not mounted",
+  "@volumeNotMounted": {"description": "A volume that is not mounted, e.g. 932 GiB, not mounted", "placeholders": {"size": {"type": "String"}}},
+  "mountVolume": "Mount",
+  "unmountVolume": "Unmount",
+  "ejectDrive": "Eject",
+  "volumeBusy": "In use by an application"
 }

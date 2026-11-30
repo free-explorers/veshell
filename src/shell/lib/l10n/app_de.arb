@@ -557,5 +557,11 @@
   "powerProfileTooHot": "Reduziert: zu heiß",
   "powerProfileReduced": "Reduzierte Leistung",
   "powerProfileHeldBy": "Angefordert von {application}",
-  "powerProfileServiceUnavailable": "Keine Energieprofile: Der Dienst power-profiles-daemon ist nicht verfügbar."
+  "powerProfileServiceUnavailable": "Keine Energieprofile: Der Dienst power-profiles-daemon ist nicht verfügbar.",
+  "spaceFree": "{free} von {total} frei",
+  "volumeNotMounted": "{size}, nicht eingehängt",
+  "mountVolume": "Einhängen",
+  "unmountVolume": "Aushängen",
+  "ejectDrive": "Auswerfen",
+  "volumeBusy": "Wird von einer Anwendung verwendet"
 }

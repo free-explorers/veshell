@@ -1,7 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/overview/helm/monitoring_panel/cpu_monitoring/widget/cpu_monitoring.dart';
-import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/disk_usage_monitoring.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/disk_monitoring.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/provider/gpu_device.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/widget/gpu_monitoring.dart';
 import 'package:shell/overview/helm/monitoring_panel/memory_monitoring/widget/memory_monitoring.dart';
@@ -34,7 +34,7 @@ Widget monitoringSection(WidgetRef ref) {
       if (ref.watch(gpuDeviceProvider) != null) const GpuMonitoringWidget(),
       if (ref.watch(networkStatsStateProvider) != null)
         const NetworkMonitoringWidget(),
-      const DiskUsageMonitoring(),
+      const DiskMonitoringWidget(),
     ],
   );
 }

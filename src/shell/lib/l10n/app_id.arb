@@ -557,5 +557,11 @@
   "powerProfileTooHot": "Dikurangi: terlalu panas",
   "powerProfileReduced": "Performa dikurangi",
   "powerProfileHeldBy": "Diminta oleh {application}",
-  "powerProfileServiceUnavailable": "Tidak ada profil daya: layanan power-profiles-daemon tidak tersedia."
+  "powerProfileServiceUnavailable": "Tidak ada profil daya: layanan power-profiles-daemon tidak tersedia.",
+  "spaceFree": "{free} tersisa dari {total}",
+  "volumeNotMounted": "{size}, tidak dipasang",
+  "mountVolume": "Pasang",
+  "unmountVolume": "Lepas",
+  "ejectDrive": "Keluarkan",
+  "volumeBusy": "Sedang dipakai aplikasi"
 }

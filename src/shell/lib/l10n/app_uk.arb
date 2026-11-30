@@ -556,5 +556,11 @@
   "powerProfileTooHot": "Знижена: перегрів",
   "powerProfileReduced": "Продуктивність знижена",
   "powerProfileHeldBy": "Запит від: {application}",
-  "powerProfileServiceUnavailable": "Немає профілів живлення: служба power-profiles-daemon недоступна."
+  "powerProfileServiceUnavailable": "Немає профілів живлення: служба power-profiles-daemon недоступна.",
+  "spaceFree": "{free} вільно з {total}",
+  "volumeNotMounted": "{size}, не змонтовано",
+  "mountVolume": "Змонтувати",
+  "unmountVolume": "Демонтувати",
+  "ejectDrive": "Вийняти",
+  "volumeBusy": "Використовується програмою"
 }
