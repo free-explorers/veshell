@@ -38,7 +38,6 @@ class NetworkOutputMenu extends ConsumerWidget {
           ),
       ],
       chosen: preferredOutput(state.metricByDevice),
-      primary: state.primary,
       onSelected: (choice) =>
           unawaited(ref.read(networkOutputProvider.notifier).choose(choice)),
     );
@@ -59,21 +58,19 @@ typedef NetworkOutputEntry = ({
   bool enabled,
 });
 
-/// A button showing the device carrying the traffic ([primary]), opening a
-/// menu to choose it: automatic, or one of [entries]; [chosen] is checked
-/// (`null`: automatic).
+/// A button naming the choice of the device carrying the traffic, [chosen]
+/// (`null`: automatic), opening a menu to change it: automatic, or one of
+/// [entries], the choice checked.
 class NetworkOutputButton extends StatelessWidget {
   const NetworkOutputButton({
     required this.entries,
     required this.chosen,
-    required this.primary,
     required this.onSelected,
     super.key,
   });
 
   final List<NetworkOutputEntry> entries;
   final String? chosen;
-  final String? primary;
 
   /// Called with a device, or `null` for automatic.
   final void Function(String? device) onSelected;
@@ -81,9 +78,11 @@ class NetworkOutputButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final primaryIcon =
-        entries.where((entry) => entry.device == primary).firstOrNull?.icon ??
-        MdiIcons.lanDisconnect;
+    // Discreet: a setting, not the card's title.
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final chosenLabel =
+        entries.where((entry) => entry.device == chosen).firstOrNull?.label ??
+        l10n.networkOutputAutomatic;
     PopupMenuItem<({String? device})> item({
       required String? device,
       required IconData icon,
@@ -102,6 +101,9 @@ class NetworkOutputButton extends StatelessWidget {
       ),
     );
     return PopupMenuButton<({String? device})>(
+      // Rounded: the ink is painted on the card's Material, which no clip
+      // here reaches.
+      borderRadius: BorderRadius.circular(16),
       tooltip: l10n.networkOutput,
       onSelected: (choice) => onSelected(choice.device),
       itemBuilder: (context) => [
@@ -125,8 +127,13 @@ class NetworkOutputButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ShellIcon(primaryIcon, size: 20),
-            const ShellIcon(MdiIcons.chevronDown, size: 18),
+            Text(
+              chosenLabel,
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: muted),
+            ),
+            ShellIcon(MdiIcons.chevronDown, size: 16, color: muted),
           ],
         ),
       ),

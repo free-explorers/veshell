@@ -24,8 +24,8 @@ belong to the network monitoring card ([Monitoring](monitoring.md)).
 ## Network output
 
 With both a wired and a wireless device, the Network card's header offers
-the choice of the device carrying the traffic: a button showing the device
-that carries it now (NetworkManager's primary connection), opening a menu:
+the choice of the device carrying the traffic: a button naming the choice
+(Auto, or the chosen device), opening a menu:
 
 - **Auto** (Wired first): every active profile leaves the choice to
   NetworkManager (route metric `-1`), which ranks devices by type, Ethernet

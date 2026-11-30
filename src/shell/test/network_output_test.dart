@@ -88,7 +88,6 @@ void main() {
     Future<void> pump(
       WidgetTester tester, {
       String? choice,
-      String? primary = 'eth',
       bool wifiConnected = true,
     }) async {
       chosen.clear();
@@ -116,7 +115,6 @@ void main() {
                   ),
                 ],
                 chosen: choice,
-                primary: primary,
                 onSelected: chosen.add,
               ),
             ),
@@ -125,23 +123,23 @@ void main() {
       );
     }
 
-    testWidgets('shows the device carrying the traffic', (tester) async {
+    testWidgets('names the choice', (tester) async {
       await pump(tester);
-      expect(_shellIcon(MdiIcons.ethernet), findsOneWidget);
-      await pump(tester, primary: 'wlan');
-      expect(_shellIcon(MdiIcons.wifi), findsOneWidget);
+      expect(find.text('Auto'), findsOneWidget);
+      await pump(tester, choice: 'wlan');
+      expect(find.text('Wifi'), findsOneWidget);
     });
 
     testWidgets('lists auto first, the choice checked', (tester) async {
       await pump(tester);
       await tester.tap(find.byTooltip('Network output'));
       await tester.pumpAndSettle();
-      expect(find.text('Auto'), findsOneWidget);
+      expect(find.text('Auto'), findsNWidgets(2));
       expect(find.text('Wired first'), findsOneWidget);
       expect(
         find.descendant(
           of: find.ancestor(
-            of: find.text('Auto'),
+            of: find.text('Auto').last,
             matching: find.byType(ListTile),
           ),
           matching: _shellIcon(MdiIcons.check),
@@ -154,11 +152,11 @@ void main() {
       await pump(tester, choice: 'wlan');
       await tester.tap(find.byTooltip('Network output'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ethernet'));
+      await tester.tap(find.text('Ethernet').last);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Network output'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Auto'));
+      await tester.tap(find.text('Auto').last);
       await tester.pumpAndSettle();
       expect(chosen, ['eth', null]);
     });
