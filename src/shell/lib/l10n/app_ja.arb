@@ -524,5 +524,6 @@
   "hidePassword": "パスワードを隠す",
   "connectNetwork": "接続",
   "scanNetworks": "再スキャン",
-  "wifiRequestFailed": "リクエストに失敗しました"
+  "wifiRequestFailed": "リクエストに失敗しました",
+  "wifiPasswordNeeded": "パスワードが必要です"
 }

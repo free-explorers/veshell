@@ -60,7 +60,7 @@ class AvailableAccessPointList extends ConsumerWidget {
 ///
 /// The network being connected to shows a spinner, and the one the last
 /// request failed on says why, its password field opening again when the
-/// password was wrong.
+/// password was wrong or missing.
 ///
 /// It says so when the radio is off, while the first scan finds nothing yet,
 /// and when it found nothing.
@@ -101,9 +101,15 @@ class WifiNetworkList<A, C> extends HookWidget {
   Widget build(BuildContext context) {
     // The network whose password field is open.
     final opened = useState<String?>(null);
-    // A wrong password opens the field again, for another try.
+    // A password refused or missing opens the field, for another try; the
+    // next request clears the failure, and closes the field it opened.
     useEffect(() {
-      if (failure == WifiFailure.wrongPassword) opened.value = failedSsid;
+      if (failure == WifiFailure.wrongPassword ||
+          failure == WifiFailure.passwordNeeded) {
+        opened.value = failedSsid;
+      } else if (failure == null) {
+        opened.value = null;
+      }
       return null;
     }, [failedSsid, failure]);
 
@@ -288,6 +294,7 @@ class _NetworkTile extends StatelessWidget {
 String wifiFailureLabel(AppLocalizations l10n, WifiFailure failure) =>
     switch (failure) {
       WifiFailure.wrongPassword => l10n.wifiWrongPassword,
+      WifiFailure.passwordNeeded => l10n.wifiPasswordNeeded,
       WifiFailure.notFound => l10n.wifiNetworkNotFound,
       WifiFailure.notAllowed => l10n.wifiNotAllowed,
       WifiFailure.failed => l10n.wifiConnectFailed,

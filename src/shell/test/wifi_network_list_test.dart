@@ -250,6 +250,25 @@ void main() {
     expect(_calls, ['connect office the right one']);
   });
 
+  testWidgets('a saved network without its password asks for it', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      [_network('office', saved: 'p')],
+      failedSsid: 'office',
+      failure: WifiFailure.passwordNeeded,
+    );
+    expect(find.text('Password needed'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+
+    // The next request clears the failure, and closes the field it opened.
+    await tester.pumpWidget(_list([_network('office', saved: 'p')]));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
   testWidgets('an unsupported network names the tools that set it up', (
     tester,
   ) async {

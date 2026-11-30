@@ -524,5 +524,6 @@
   "hidePassword": "비밀번호 숨기기",
   "connectNetwork": "연결",
   "scanNetworks": "다시 검색",
-  "wifiRequestFailed": "요청이 실패했습니다"
+  "wifiRequestFailed": "요청이 실패했습니다",
+  "wifiPasswordNeeded": "비밀번호가 필요합니다"
 }

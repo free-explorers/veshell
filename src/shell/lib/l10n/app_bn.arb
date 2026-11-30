@@ -524,5 +524,6 @@
   "hidePassword": "পাসওয়ার্ড লুকান",
   "connectNetwork": "সংযোগ করুন",
   "scanNetworks": "আবার খুঁজুন",
-  "wifiRequestFailed": "অনুরোধ ব্যর্থ হয়েছে"
+  "wifiRequestFailed": "অনুরোধ ব্যর্থ হয়েছে",
+  "wifiPasswordNeeded": "পাসওয়ার্ড প্রয়োজন"
 }

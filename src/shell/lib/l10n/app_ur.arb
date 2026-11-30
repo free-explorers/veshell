@@ -524,5 +524,6 @@
   "hidePassword": "پاس ورڈ چھپائیں",
   "connectNetwork": "منسلک کریں",
   "scanNetworks": "دوبارہ تلاش کریں",
-  "wifiRequestFailed": "درخواست ناکام ہو گئی"
+  "wifiRequestFailed": "درخواست ناکام ہو گئی",
+  "wifiPasswordNeeded": "پاس ورڈ درکار ہے"
 }

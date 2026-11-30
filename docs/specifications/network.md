@@ -98,16 +98,18 @@ A failure is named under the network's row until the next request:
 
 | Failure | Says |
 | --- | --- |
-| The device failed for a missing or refused secret (`no-secrets`, `supplicant-disconnect`, `supplicant-timeout`) | Wrong password |
+| A saved profile has no password, and none was given (`no-secrets`): NetworkManager asks a secret agent, and the shell runs none | Password needed |
+| The device failed for a refused secret (`no-secrets` after a password was given, `supplicant-disconnect`, `supplicant-timeout`) | Wrong password |
 | The network went out of range (`ssid-not-found`) | Network out of range |
 | The request was refused (`AccessDenied`, NetworkManager's `PermissionDenied`, polkit's `NotAuthorized`) | Not allowed by the system |
 | Anything else while connecting | Could not connect |
 | Anything else while disconnecting or forgetting | The request failed |
 
 A profile the card created to join a network is deleted when joining fails,
-so that the network can be tried again. A wrong password on a saved WPA or
-WPA3 network opens its password field again: the password given replaces the
-profile's before connecting again. A saved WEP or 802.1X profile only names
+so that the network can be tried again. A wrong or missing password on a
+saved WPA or WPA3 network opens its password field: the password given
+replaces the profile's before connecting again, kept in the profile itself
+(`psk-flags` 0) even when a secret agent owned it. A saved WEP or 802.1X profile only names
 its failure.
 
 The radio switch shows the radio's state: a refused change leaves it as it

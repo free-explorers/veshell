@@ -524,5 +524,6 @@
   "hidePassword": "Masquer le mot de passe",
   "connectNetwork": "Se connecter",
   "scanNetworks": "Rechercher à nouveau",
-  "wifiRequestFailed": "La demande a échoué"
+  "wifiRequestFailed": "La demande a échoué",
+  "wifiPasswordNeeded": "Mot de passe requis"
 }

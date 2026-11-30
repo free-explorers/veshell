@@ -524,5 +524,6 @@
   "hidePassword": "Скрыть пароль",
   "connectNetwork": "Подключиться",
   "scanNetworks": "Искать снова",
-  "wifiRequestFailed": "Запрос не выполнен"
+  "wifiRequestFailed": "Запрос не выполнен",
+  "wifiPasswordNeeded": "Требуется пароль"
 }

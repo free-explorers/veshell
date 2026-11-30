@@ -524,5 +524,6 @@
   "hidePassword": "Parolayı gizle",
   "connectNetwork": "Bağlan",
   "scanNetworks": "Yeniden tara",
-  "wifiRequestFailed": "İstek başarısız oldu"
+  "wifiRequestFailed": "İstek başarısız oldu",
+  "wifiPasswordNeeded": "Parola gerekli"
 }

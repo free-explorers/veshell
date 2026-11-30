@@ -53,28 +53,56 @@ void main() {
       '802-11-wireless-security': {
         'key-mgmt': const DBusString('wpa-psk'),
         'psk': const DBusString('new-pass'),
+        'psk-flags': const DBusUint32(0),
       },
     });
   });
 
   group('failures', () {
-    test('a secret refused or missing is a wrong password', () {
+    test('a secret refused is a wrong password', () {
       for (final reason in [
         NetworkManagerDeviceStateReason.noSecrets,
         NetworkManagerDeviceStateReason.supplicantDisconnect,
         NetworkManagerDeviceStateReason.supplicantTimeout,
       ]) {
-        expect(wifiFailureOf(reason), WifiFailure.wrongPassword);
+        expect(
+          wifiFailureOf(reason, sentPassword: true),
+          WifiFailure.wrongPassword,
+        );
       }
+      expect(
+        wifiFailureOf(
+          NetworkManagerDeviceStateReason.supplicantDisconnect,
+          sentPassword: false,
+        ),
+        WifiFailure.wrongPassword,
+      );
+    });
+
+    test('a secret missing, none given, is a password needed', () {
+      // A saved profile without its password: no agent provides it.
+      expect(
+        wifiFailureOf(
+          NetworkManagerDeviceStateReason.noSecrets,
+          sentPassword: false,
+        ),
+        WifiFailure.passwordNeeded,
+      );
     });
 
     test('a network gone is out of range; anything else failed', () {
       expect(
-        wifiFailureOf(NetworkManagerDeviceStateReason.ssidNotFound),
+        wifiFailureOf(
+          NetworkManagerDeviceStateReason.ssidNotFound,
+          sentPassword: false,
+        ),
         WifiFailure.notFound,
       );
       expect(
-        wifiFailureOf(NetworkManagerDeviceStateReason.dhcpFailed),
+        wifiFailureOf(
+          NetworkManagerDeviceStateReason.dhcpFailed,
+          sentPassword: false,
+        ),
         WifiFailure.failed,
       );
     });

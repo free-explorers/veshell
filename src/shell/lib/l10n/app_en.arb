@@ -611,5 +611,6 @@
   "hidePassword": "Hide password",
   "connectNetwork": "Connect",
   "scanNetworks": "Scan again",
-  "wifiRequestFailed": "The request failed"
+  "wifiRequestFailed": "The request failed",
+  "wifiPasswordNeeded": "Password needed"
 }

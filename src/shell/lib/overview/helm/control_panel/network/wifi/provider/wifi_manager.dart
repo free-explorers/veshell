@@ -87,7 +87,7 @@ class WifiManager extends _$WifiManager {
         );
         created = active.connection;
       }
-      failure = await _outcome(device, active);
+      failure = await _outcome(device, active, sentPassword: password != null);
       if (failure != null && created != null) {
         await created.delete().catchError((_) {});
       }
@@ -105,8 +105,9 @@ class WifiManager extends _$WifiManager {
   /// Follows [active] until it is up (`null`) or has failed.
   Future<WifiFailure?> _outcome(
     NetworkManagerDevice device,
-    NetworkManagerActiveConnection active,
-  ) async {
+    NetworkManagerActiveConnection active, {
+    required bool sentPassword,
+  }) async {
     final outcome = Completer<WifiFailure?>();
     // The reason the device failed with: it moves on to "disconnected"
     // right after, and the reason with it.
@@ -122,7 +123,10 @@ class WifiManager extends _$WifiManager {
       } else if (reason != null ||
           active.state == NetworkManagerActiveConnectionState.deactivated) {
         outcome.complete(
-          wifiFailureOf(reason ?? NetworkManagerDeviceStateReason.unknown),
+          wifiFailureOf(
+            reason ?? NetworkManagerDeviceStateReason.unknown,
+            sentPassword: sentPassword,
+          ),
         );
       }
     }

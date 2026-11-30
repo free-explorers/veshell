@@ -524,5 +524,6 @@
   "hidePassword": "Ukryj hasło",
   "connectNetwork": "Połącz",
   "scanNetworks": "Wyszukaj ponownie",
-  "wifiRequestFailed": "Żądanie nie powiodło się"
+  "wifiRequestFailed": "Żądanie nie powiodło się",
+  "wifiPasswordNeeded": "Wymagane hasło"
 }

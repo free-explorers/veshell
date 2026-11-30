@@ -524,5 +524,6 @@
   "hidePassword": "隱藏密碼",
   "connectNetwork": "連線",
   "scanNetworks": "重新掃描",
-  "wifiRequestFailed": "要求失敗"
+  "wifiRequestFailed": "要求失敗",
+  "wifiPasswordNeeded": "需要密碼"
 }

@@ -524,5 +524,6 @@
   "hidePassword": "إخفاء كلمة المرور",
   "connectNetwork": "اتصال",
   "scanNetworks": "البحث مجددًا",
-  "wifiRequestFailed": "فشل الطلب"
+  "wifiRequestFailed": "فشل الطلب",
+  "wifiPasswordNeeded": "كلمة المرور مطلوبة"
 }

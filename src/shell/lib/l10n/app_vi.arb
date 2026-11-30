@@ -524,5 +524,6 @@
   "hidePassword": "Ẩn mật khẩu",
   "connectNetwork": "Kết nối",
   "scanNetworks": "Quét lại",
-  "wifiRequestFailed": "Yêu cầu không thành công"
+  "wifiRequestFailed": "Yêu cầu không thành công",
+  "wifiPasswordNeeded": "Cần mật khẩu"
 }

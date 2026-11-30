@@ -523,5 +523,6 @@
   "hidePassword": "Сховати пароль",
   "connectNetwork": "Під’єднатися",
   "scanNetworks": "Шукати знову",
-  "wifiRequestFailed": "Запит не виконано"
+  "wifiRequestFailed": "Запит не виконано",
+  "wifiPasswordNeeded": "Потрібен пароль"
 }

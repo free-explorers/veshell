@@ -524,5 +524,6 @@
   "hidePassword": "पासवर्ड छिपाएँ",
   "connectNetwork": "कनेक्ट करें",
   "scanNetworks": "फिर से खोजें",
-  "wifiRequestFailed": "अनुरोध विफल रहा"
+  "wifiRequestFailed": "अनुरोध विफल रहा",
+  "wifiPasswordNeeded": "पासवर्ड आवश्यक है"
 }

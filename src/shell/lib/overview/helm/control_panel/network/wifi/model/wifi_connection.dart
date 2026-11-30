@@ -4,8 +4,12 @@ import 'package:shell/overview/helm/control_panel/network/wifi/model/wifi_networ
 
 /// Why connecting to a network did not succeed, as the card names it.
 enum WifiFailure {
-  /// The network refused the password (or none was given).
+  /// The network refused the password.
   wrongPassword,
+
+  /// The network needs a password, and the profile has none: NetworkManager
+  /// asks a secret agent for it, and the shell runs none.
+  passwordNeeded,
 
   /// The network went out of range.
   notFound,
@@ -20,16 +24,22 @@ enum WifiFailure {
   requestFailed,
 }
 
-/// The [WifiFailure] a device's failure [reason] stands for.
-WifiFailure wifiFailureOf(NetworkManagerDeviceStateReason reason) =>
-    switch (reason) {
-      NetworkManagerDeviceStateReason.noSecrets ||
-      NetworkManagerDeviceStateReason.supplicantDisconnect ||
-      NetworkManagerDeviceStateReason.supplicantTimeout =>
-        WifiFailure.wrongPassword,
-      NetworkManagerDeviceStateReason.ssidNotFound => WifiFailure.notFound,
-      _ => WifiFailure.failed,
-    };
+/// The [WifiFailure] a device's failure [reason] stands for, on an attempt
+/// that [sentPassword] or not: a missing secret is a password needed when
+/// none was given, a wrong one otherwise.
+WifiFailure wifiFailureOf(
+  NetworkManagerDeviceStateReason reason, {
+  required bool sentPassword,
+}) => switch (reason) {
+  NetworkManagerDeviceStateReason.noSecrets when !sentPassword =>
+    WifiFailure.passwordNeeded,
+  NetworkManagerDeviceStateReason.noSecrets ||
+  NetworkManagerDeviceStateReason.supplicantDisconnect ||
+  NetworkManagerDeviceStateReason.supplicantTimeout =>
+    WifiFailure.wrongPassword,
+  NetworkManagerDeviceStateReason.ssidNotFound => WifiFailure.notFound,
+  _ => WifiFailure.failed,
+};
 
 /// The D-Bus errors that refuse a request: the bus's own (the probe's
 /// isolation answers with it too), NetworkManager's and polkit's.
@@ -75,7 +85,9 @@ Map<String, Map<String, DBusValue>> joinSettings(
 };
 
 /// [settings] with their password replaced by [password], to save before
-/// connecting again.
+/// connecting again. The password is kept in the profile itself
+/// (`psk-flags` 0): a profile whose password a secret agent owned would
+/// otherwise still ask one for it, and the shell runs none.
 Map<String, Map<String, DBusValue>> withPassword(
   Map<String, Map<String, DBusValue>> settings,
   String password,
@@ -84,6 +96,7 @@ Map<String, Map<String, DBusValue>> withPassword(
   '802-11-wireless-security': {
     ...?settings['802-11-wireless-security'],
     'psk': DBusString(password),
+    'psk-flags': const DBusUint32(0),
   },
 };
 

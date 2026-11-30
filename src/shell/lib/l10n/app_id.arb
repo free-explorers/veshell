@@ -524,5 +524,6 @@
   "hidePassword": "Sembunyikan kata sandi",
   "connectNetwork": "Hubungkan",
   "scanNetworks": "Pindai lagi",
-  "wifiRequestFailed": "Permintaan gagal"
+  "wifiRequestFailed": "Permintaan gagal",
+  "wifiPasswordNeeded": "Kata sandi diperlukan"
 }
