@@ -638,10 +638,10 @@ packages:
     dependency: "direct main"
     description:
       name: pulseaudio
-      sha256: fef26138fb87ebd462342b3890044c7ce02ed070c56d37256c4f68cba485067c
+      sha256: dee0c7edd34fd0fa8fb6915e1d13e5b0800bb5dfa097ad1bab82fbbe65d2455a
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.11"
+    version: "0.0.12"
   riverpod:
     dependency: transitive
     description:
