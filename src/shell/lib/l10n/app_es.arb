@@ -533,8 +533,6 @@
   "turnBluetoothOn": "Activar Bluetooth",
   "turnBluetoothOff": "Desactivar Bluetooth",
   "bluetoothIsOff": "El Bluetooth está desactivado",
-  "noDeviceConnected": "Ningún dispositivo conectado",
-  "devicesConnected": "{count} conectados",
   "searchingDevices": "Buscando dispositivos…",
   "noDevicesFound": "No se encontraron dispositivos",
   "pairDevice": "Vincular",

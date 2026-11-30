@@ -533,8 +533,6 @@
   "turnBluetoothOn": "開啟藍牙",
   "turnBluetoothOff": "關閉藍牙",
   "bluetoothIsOff": "藍牙已關閉",
-  "noDeviceConnected": "沒有已連線的裝置",
-  "devicesConnected": "已連線 {count} 個",
   "searchingDevices": "正在搜尋裝置…",
   "noDevicesFound": "找不到裝置",
   "pairDevice": "配對",

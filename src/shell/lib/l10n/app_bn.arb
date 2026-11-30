@@ -533,8 +533,6 @@
   "turnBluetoothOn": "ব্লুটুথ চালু করুন",
   "turnBluetoothOff": "ব্লুটুথ বন্ধ করুন",
   "bluetoothIsOff": "ব্লুটুথ বন্ধ আছে",
-  "noDeviceConnected": "কোনো ডিভাইস সংযুক্ত নেই",
-  "devicesConnected": "{count}টি সংযুক্ত",
   "searchingDevices": "ডিভাইস খোঁজা হচ্ছে…",
   "noDevicesFound": "কোনো ডিভাইস পাওয়া যায়নি",
   "pairDevice": "পেয়ার করুন",

@@ -533,8 +533,6 @@
   "turnBluetoothOn": "打开蓝牙",
   "turnBluetoothOff": "关闭蓝牙",
   "bluetoothIsOff": "蓝牙已关闭",
-  "noDeviceConnected": "没有已连接的设备",
-  "devicesConnected": "已连接 {count} 个",
   "searchingDevices": "正在搜索设备…",
   "noDevicesFound": "未找到设备",
   "pairDevice": "配对",

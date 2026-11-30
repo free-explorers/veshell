@@ -533,8 +533,6 @@
   "turnBluetoothOn": "Nyalakan Bluetooth",
   "turnBluetoothOff": "Matikan Bluetooth",
   "bluetoothIsOff": "Bluetooth mati",
-  "noDeviceConnected": "Tidak ada perangkat terhubung",
-  "devicesConnected": "{count} terhubung",
   "searchingDevices": "Mencari perangkat…",
   "noDevicesFound": "Tidak ada perangkat ditemukan",
   "pairDevice": "Pasangkan",

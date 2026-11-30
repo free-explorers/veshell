@@ -533,8 +533,6 @@
   "turnBluetoothOn": "بلوٹوتھ آن کریں",
   "turnBluetoothOff": "بلوٹوتھ آف کریں",
   "bluetoothIsOff": "بلوٹوتھ بند ہے",
-  "noDeviceConnected": "کوئی آلہ منسلک نہیں",
-  "devicesConnected": "{count} منسلک",
   "searchingDevices": "آلات تلاش کیے جا رہے ہیں…",
   "noDevicesFound": "کوئی آلہ نہیں ملا",
   "pairDevice": "جوڑا بنائیں",

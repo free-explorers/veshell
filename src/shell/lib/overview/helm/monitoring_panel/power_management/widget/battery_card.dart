@@ -114,7 +114,7 @@ String batteryStatus(BuildContext context, UPowerDevice device) {
   ].join(' · ');
 }
 
-/// The glyph of the system [device]'s charge level and charging state.
+/// The glyph of the battery [device]'s charge level and charging state.
 IconData systemBatteryIconData(UPowerDevice device) {
   final isCharging = device.state == UPowerDeviceState.charging;
   if (isCharging) {

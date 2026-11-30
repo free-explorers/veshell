@@ -9,7 +9,7 @@ import 'package:shell/overview/helm/control_panel/bluetooth/provider/bluetooth_r
 import 'package:shell/overview/helm/control_panel/bluetooth/widget/bluetooth_device_icon.dart';
 import 'package:shell/overview/helm/control_panel/devices/model/helm_device.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/provider/upower_client.dart';
-import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_bar.dart';
+import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_level.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:upower/upower.dart';
 
@@ -80,9 +80,9 @@ class DeviceRow extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (battery != null) ...[
+                        if (battery != null && device.isBatteryOnline) ...[
                           const SizedBox(width: 8),
-                          BatteryPercentage(battery),
+                          BatteryLevel(battery),
                         ],
                         if (bluetooth != null) ...[
                           const SizedBox(width: 8),
@@ -129,7 +129,6 @@ class DeviceRow extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  if (battery != null) BatteryBar(battery),
                   if (failure != null)
                     Text(
                       bluetoothFailureLabel(l10n, failure),

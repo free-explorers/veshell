@@ -533,8 +533,6 @@
   "turnBluetoothOn": "ब्लूटूथ चालू करें",
   "turnBluetoothOff": "ब्लूटूथ बंद करें",
   "bluetoothIsOff": "ब्लूटूथ बंद है",
-  "noDeviceConnected": "कोई डिवाइस कनेक्ट नहीं है",
-  "devicesConnected": "{count} कनेक्टेड",
   "searchingDevices": "डिवाइस खोजे जा रहे हैं…",
   "noDevicesFound": "कोई डिवाइस नहीं मिला",
   "pairDevice": "पेयर करें",

@@ -533,8 +533,6 @@
   "turnBluetoothOn": "Bluetooth’u aç",
   "turnBluetoothOff": "Bluetooth’u kapat",
   "bluetoothIsOff": "Bluetooth kapalı",
-  "noDeviceConnected": "Bağlı cihaz yok",
-  "devicesConnected": "{count} bağlı",
   "searchingDevices": "Cihazlar aranıyor…",
   "noDevicesFound": "Cihaz bulunamadı",
   "pairDevice": "Eşleştir",

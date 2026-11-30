@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:bluez/bluez.dart';
 import 'package:dbus/dbus.dart';
@@ -16,6 +17,7 @@ import 'package:shell/overview/helm/control_panel/devices/model/helm_device.dart
 import 'package:shell/overview/helm/control_panel/devices/provider/devices.dart';
 import 'package:shell/overview/helm/control_panel/devices/widget/devices_control.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/model/power_profiles_state.dart';
+import 'package:shell/overview/helm/monitoring_panel/power_management/provider/battery_online.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/provider/power_profiles.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_card.dart';
 import 'package:shell/shared/bluez/provider/bluez_client.dart';
@@ -139,6 +141,44 @@ void main() {
         ),
         ['Logitech G502 27', 'Logitech G502'],
       );
+    });
+
+    test('a battery that is not heard from tells no level', () {
+      final receiver = FakeBattery('Mouse', serial: 'a0');
+      final keyboard = FakeBattery('Keyboard', serial: 'c1');
+      List<HelmDevice> group(List<UPowerDevice> batteries) => groupDevices(
+        bluetooth: const [],
+        batteries: batteries,
+        isBluetoothOn: true,
+        isOnline: (battery) => battery != receiver,
+      );
+      final devices = group([receiver, keyboard]);
+      expect(
+        [
+          for (final device in devices)
+            (device.name, device.isConnected, device.isBatteryOnline),
+        ],
+        [('Keyboard', true, true), ('Mouse', true, false)],
+      );
+      // On its cable: heard from that way only.
+      final cable = FakeBattery('Mouse', serial: 'a0', percentage: 80);
+      expect(_names(group([receiver, cable])), ['Mouse 80']);
+    });
+
+    test('the kernel says whether a device is heard from', () {
+      final root = Directory.systemTemp.createTempSync('veshell-power-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      void supply(String name, String online) =>
+          File('${root.path}/$name/online')
+            ..createSync(recursive: true)
+            ..writeAsStringSync(online);
+      supply('hidpp_battery_0', '1\n');
+      supply('hidpp_battery_1', '0\n');
+      bool isOnline(String path) => isPowerSupplyOnline(path, root: root.path);
+      expect(isOnline('hidpp_battery_0'), isTrue);
+      expect(isOnline('hidpp_battery_1'), isFalse);
+      expect(isOnline('/org/bluez/hci0/dev_14_3F'), isTrue);
+      expect(isOnline(''), isTrue);
     });
 
     test('connected first, then paired unless Bluetooth is off', () {
@@ -335,22 +375,54 @@ void main() {
   });
 
   group('Card', () {
-    testWidgets('sums up what is connected', (tester) async {
+    testWidgets('the header only says that Bluetooth is off', (tester) async {
       final mouse = HelmDevice(battery: FakeBattery('Mouse'));
-      final headset = HelmDevice(
-        bluetooth: FakeBluetoothDevice('Headset', connected: true),
-      );
-      await _pumpCard(tester);
-      expect(find.text('No device connected'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
       await _pumpCard(tester, devices: [mouse]);
-      expect(find.text('Mouse'), findsNWidgets(2));
-      await tester.pumpWidget(const SizedBox());
-      await _pumpCard(tester, devices: [mouse, headset]);
-      expect(find.text('2 connected'), findsOneWidget);
+      expect(find.text('Bluetooth is off'), findsNothing);
+      expect(find.text('Mouse'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await _pumpCard(tester, devices: [mouse], powered: false);
       expect(find.text('Bluetooth is off'), findsOneWidget);
+    });
+
+    testWidgets('a battery shows as an icon and a percentage', (tester) async {
+      await _pumpCard(
+        tester,
+        devices: [
+          HelmDevice(battery: FakeBattery('Mouse', percentage: 27)),
+          HelmDevice(
+            battery: FakeBattery(
+              'Keyboard',
+              nativePath: '/sys/other',
+              percentage: 80,
+              state: UPowerDeviceState.charging,
+            ),
+          ),
+        ],
+      );
+      Finder icon(IconData data) => find.byWidgetPredicate(
+        (widget) => widget is ShellIcon && widget.icon == data,
+      );
+      expect(find.text('27%'), findsOneWidget);
+      expect(icon(MdiIcons.battery30), findsOneWidget);
+      expect(icon(MdiIcons.batteryCharging90), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+    });
+
+    testWidgets('a device that is not heard from shows no level', (
+      tester,
+    ) async {
+      await _pumpCard(
+        tester,
+        devices: [
+          HelmDevice(
+            battery: FakeBattery('Mouse', percentage: 27),
+            isBatteryOnline: false,
+          ),
+        ],
+      );
+      expect(find.text('Mouse'), findsOneWidget);
+      expect(find.text('27%'), findsNothing);
     });
 
     testWidgets('a tap on a row connects or disconnects', (tester) async {

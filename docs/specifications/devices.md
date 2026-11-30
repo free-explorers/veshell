@@ -22,14 +22,20 @@ the same address is left out. Some kernel drivers report no address: such a
 battery belongs to the connected Bluetooth device of the same name, if there
 is one without a battery. Any other battery is a device of its own.
 
+A wireless device that is off, out of range or on its cable leaves its
+receiver's battery with the last level it told, which UPower goes on
+reporting. The kernel tells (`online` in `/sys/class/power_supply`, read
+whenever UPower refreshes the battery): such a battery shows no level, its device
+keeping its row as any other; it is left out when another battery with its
+serial number is heard from, as on a cable.
+
 The rows are the connected devices, then the paired ones, dimmed, each by
 name. The paired ones are not shown while Bluetooth is off.
 
 ## Header
 
-The subtitle says that Bluetooth is off, or else names the connected device,
-counts them when there are several, or says there is none. With a Bluetooth
-adapter, the header has two actions:
+With a Bluetooth adapter, the header says when Bluetooth is off, and has two
+actions:
 
 - the Bluetooth toggle, powering every adapter: filled while on, its icon
   showing what a press does (Bluetooth off while on). A refused change leaves
@@ -46,8 +52,8 @@ adapter, the header has two actions:
 | A battery alone | — | — |
 
 While a request is under way, a spinner stands in for the row's action and the
-row does nothing more. A connected device's battery shows as its percentage
-and a bar, all the bars as long.
+row does nothing more. A connected device's battery trails its name: the icon of
+its level (charging or not) and the percentage.
 
 ## Adding a device
 

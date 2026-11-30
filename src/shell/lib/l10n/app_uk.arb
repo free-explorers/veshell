@@ -532,8 +532,6 @@
   "turnBluetoothOn": "Увімкнути Bluetooth",
   "turnBluetoothOff": "Вимкнути Bluetooth",
   "bluetoothIsOff": "Bluetooth вимкнено",
-  "noDeviceConnected": "Немає під’єднаних пристроїв",
-  "devicesConnected": "Під’єднано: {count}",
   "searchingDevices": "Пошук пристроїв…",
   "noDevicesFound": "Пристроїв не знайдено",
   "pairDevice": "Створити пару",

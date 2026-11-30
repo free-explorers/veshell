@@ -60,7 +60,7 @@ class DevicesControl extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Header(devices, isExpanded: isExpanded),
+                  _Header(isExpanded: isExpanded),
                   // Flexible: a direct child of the opened card's column, so
                   // the screen's bounds reach it.
                   if (isExpanded) const AvailableDeviceList(),
@@ -77,9 +77,8 @@ class DevicesControl extends ConsumerWidget {
 }
 
 class _Header extends ConsumerWidget {
-  const _Header(this.devices, {required this.isExpanded});
+  const _Header({required this.isExpanded});
 
-  final List<HelmDevice> devices;
   final bool isExpanded;
 
   @override
@@ -90,12 +89,14 @@ class _Header extends ConsumerWidget {
     return HelmCardHeader(
       icon: ShellIcon(isExpanded ? MdiIcons.plus : MdiIcons.devices),
       title: isExpanded ? l10n.addDevice : l10n.devices,
-      subtitle: Text(
-        isOn ? _connectedSummary(l10n) : l10n.bluetoothIsOff,
-        style: Theme.of(context).textTheme.labelSmall,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      subtitle: isOn
+          ? null
+          : Text(
+              l10n.bluetoothIsOff,
+              style: Theme.of(context).textTheme.labelSmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
@@ -148,15 +149,5 @@ class _Header extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  /// The connected device's name, or how many there are.
-  String _connectedSummary(AppLocalizations l10n) {
-    final connected = devices.where((device) => device.isConnected).toList();
-    return switch (connected) {
-      [] => l10n.noDeviceConnected,
-      [final device] when device.name.isNotEmpty => device.name,
-      _ => l10n.devicesConnected(connected.length),
-    };
   }
 }

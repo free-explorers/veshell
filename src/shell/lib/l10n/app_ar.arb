@@ -533,8 +533,6 @@
   "turnBluetoothOn": "تشغيل البلوتوث",
   "turnBluetoothOff": "إيقاف البلوتوث",
   "bluetoothIsOff": "البلوتوث متوقف",
-  "noDeviceConnected": "لا يوجد جهاز متصل",
-  "devicesConnected": "المتصلة: {count}",
   "searchingDevices": "جارٍ البحث عن الأجهزة…",
   "noDevicesFound": "لم يُعثر على أجهزة",
   "pairDevice": "إقران",

@@ -533,8 +533,6 @@
   "turnBluetoothOn": "Bluetooth をオンにする",
   "turnBluetoothOff": "Bluetooth をオフにする",
   "bluetoothIsOff": "Bluetooth はオフです",
-  "noDeviceConnected": "接続中のデバイスはありません",
-  "devicesConnected": "{count} 台接続中",
   "searchingDevices": "デバイスを検索中…",
   "noDevicesFound": "デバイスが見つかりません",
   "pairDevice": "ペアリング",

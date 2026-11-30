@@ -533,8 +533,6 @@
   "turnBluetoothOn": "Bật Bluetooth",
   "turnBluetoothOff": "Tắt Bluetooth",
   "bluetoothIsOff": "Bluetooth đang tắt",
-  "noDeviceConnected": "Không có thiết bị nào kết nối",
-  "devicesConnected": "{count} đã kết nối",
   "searchingDevices": "Đang tìm thiết bị…",
   "noDevicesFound": "Không tìm thấy thiết bị",
   "pairDevice": "Ghép đôi",

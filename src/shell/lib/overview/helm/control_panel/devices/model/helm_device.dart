@@ -6,13 +6,17 @@ import 'package:upower/upower.dart';
 /// A device of the Devices card: its Bluetooth side, its battery, or both.
 @immutable
 class HelmDevice {
-  const HelmDevice({this.bluetooth, this.battery})
+  const HelmDevice({this.bluetooth, this.battery, this.isBatteryOnline = true})
     : assert(bluetooth != null || battery != null, 'no device');
 
   final BlueZDevice? bluetooth;
 
   /// `null` when the device has none, or is not connected.
   final UPowerDevice? battery;
+
+  /// Whether [battery] is heard from: its level is the last one known
+  /// otherwise.
+  final bool isBatteryOnline;
 
   /// What it is called; may be empty.
   String get name => bluetooth?.alias ?? battery!.model;
@@ -31,12 +35,24 @@ class HelmDevice {
 /// A battery goes with the Bluetooth device whose address it carries (in its
 /// serial number, or its path). Some kernel drivers leave the address out:
 /// the connected Bluetooth device of the same name has the battery then.
+///
+/// A battery that is not [isOnline] tells no level. It is left out when the
+/// same device (by its serial number) is heard from another way: a mouse on
+/// its cable rather than its receiver.
 List<HelmDevice> groupDevices({
   required Iterable<BlueZDevice> bluetooth,
   required Iterable<UPowerDevice> batteries,
   required bool isBluetoothOn,
+  bool Function(UPowerDevice battery) isOnline = _always,
 }) {
-  final remaining = batteries.toList();
+  final heard = {
+    for (final battery in batteries)
+      if (battery.serial.isNotEmpty && isOnline(battery)) battery.serial,
+  };
+  final remaining = [
+    for (final battery in batteries)
+      if (isOnline(battery) || !heard.contains(battery.serial)) battery,
+  ];
   final known = bluetooth
       .where((device) => device.connected || device.paired)
       .toList();
@@ -66,9 +82,14 @@ List<HelmDevice> groupDevices({
       if (device.connected || isBluetoothOn)
         HelmDevice(
           bluetooth: device,
-          battery: device.connected ? batteryOf[device] : null,
+          battery: switch (batteryOf[device]) {
+            final battery? when device.connected && isOnline(battery) =>
+              battery,
+            _ => null,
+          },
         ),
-    for (final battery in remaining) HelmDevice(battery: battery),
+    for (final battery in remaining)
+      HelmDevice(battery: battery, isBatteryOnline: isOnline(battery)),
   ].sorted((a, b) {
     if (a.isConnected != b.isConnected) return a.isConnected ? -1 : 1;
     return _compareNames(a.name, b.name);
@@ -82,6 +103,8 @@ List<BlueZDevice> availableDevices(Iterable<BlueZDevice> devices) => devices
       (device) => !device.paired && !device.connected && device.name.isNotEmpty,
     )
     .sorted((a, b) => _compareNames(a.alias, b.alias));
+
+bool _always(UPowerDevice battery) => true;
 
 int _compareNames(String a, String b) =>
     a.toLowerCase().compareTo(b.toLowerCase());

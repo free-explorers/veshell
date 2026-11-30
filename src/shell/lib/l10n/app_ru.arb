@@ -533,8 +533,6 @@
   "turnBluetoothOn": "Включить Bluetooth",
   "turnBluetoothOff": "Выключить Bluetooth",
   "bluetoothIsOff": "Bluetooth выключен",
-  "noDeviceConnected": "Нет подключённых устройств",
-  "devicesConnected": "Подключено: {count}",
   "searchingDevices": "Поиск устройств…",
   "noDevicesFound": "Устройства не найдены",
   "pairDevice": "Сопрячь",

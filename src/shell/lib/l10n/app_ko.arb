@@ -533,8 +533,6 @@
   "turnBluetoothOn": "블루투스 켜기",
   "turnBluetoothOff": "블루투스 끄기",
   "bluetoothIsOff": "블루투스가 꺼져 있습니다",
-  "noDeviceConnected": "연결된 기기 없음",
-  "devicesConnected": "{count}개 연결됨",
   "searchingDevices": "기기 검색 중…",
   "noDevicesFound": "기기를 찾을 수 없음",
   "pairDevice": "페어링",
