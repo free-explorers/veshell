@@ -10,15 +10,10 @@ class BluezDevice extends _$BluezDevice {
   BlueZDevice? build(String address) {
     final device = ref.read(bluezDevicesProvider.notifier).getDevice(address);
     if (device != null) {
-      final subscription = device.propertiesChanged.listen((changes) {
-        print('propertiesChanged $changes');
-        ref.notifyListeners();
-      });
-
-      ref.onDispose(() {
-        print('dispose BlueZDevice ');
-        subscription.cancel();
-      });
+      final subscription = device.propertiesChanged.listen(
+        (_) => ref.notifyListeners(),
+      );
+      ref.onDispose(subscription.cancel);
     }
     return device;
   }

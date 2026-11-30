@@ -10,6 +10,7 @@ Future<BlueZClient> BluezClient(Ref ref) async {
   final client = BlueZClient(bus: bus);
   ref.onDispose(() => bus?.close());
 
+  ref.onDispose(client.close);
   await client.connect();
   return client;
 }

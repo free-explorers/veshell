@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/notification/provider/notification_list.dart';
 import 'package:shell/overview/helm/control_panel/audio/widget/audio_control.dart';
-import 'package:shell/overview/helm/control_panel/bluetooth/widget/bluetooth_control.dart';
+import 'package:shell/overview/helm/control_panel/devices/widget/devices_control.dart';
 import 'package:shell/overview/helm/control_panel/display/widget/display_control.dart';
 import 'package:shell/overview/helm/control_panel/media_player/widget/media_player_control.dart';
 import 'package:shell/overview/helm/control_panel/network/widget/network_control.dart';
@@ -81,7 +81,7 @@ class _ThreeColumnLayout extends StatelessWidget {
                 _card(const AudioControl()),
                 displaySection,
                 networkSection,
-                bluetoothSection,
+                devicesSection,
               ],
             ),
           ),
@@ -116,7 +116,7 @@ class _MergedLayout extends StatelessWidget {
                 _card(const AudioControl()),
                 displaySection,
                 networkSection,
-                bluetoothSection,
+                devicesSection,
                 monitoringSection,
               ],
             ),
@@ -183,7 +183,7 @@ class _TabbedLayout extends ConsumerWidget {
                       _card(const AudioControl()),
                       displaySection,
                       networkSection,
-                      bluetoothSection,
+                      devicesSection,
                       monitoringSection,
                     ],
                   ),

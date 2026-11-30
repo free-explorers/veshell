@@ -39,25 +39,24 @@ privileged helper is involved.
 | Disk | `universal_disk_space` (shells out to `df`) | Physical filesystems only, `/boot` hidden; rescanned every 5 s while the panel is open |
 | GPU | `/sys/class/drm/card*/device/*` | Vendor-dependent, see below |
 
-## Power
+## Battery
 
-The power card is the exception to the `/proc` rule: it reads the system UPower
-daemon over D-Bus (`upower` package, `power_management/`). It shows the system
-battery, when there is one, plus every peripheral power device — wireless
-keyboards, mice, headsets.
+The battery card is the exception to the `/proc` rule: it reads the system
+UPower daemon over D-Bus (`upower` package, `power_management/`). It shows the
+battery powering the machine, and is omitted without one: its charge, what it
+is doing (the time left or until full, charging, fully charged) and the power
+it gives or takes. What UPower does not know yet is left out.
 
 UPower reports the same `Type` (`battery`) for the system battery and for a
 peripheral whose driver it cannot classify, so the discriminator is the
-`PowerSupply` flag: only the device powering the machine has it set. The system
-battery row comes from a `battery`-typed device with `PowerSupply`; every other
-device that is not `linePower` is listed as a peripheral. UPower's
-`DisplayDevice` is not part of `EnumerateDevices` and is not a row.
+`PowerSupply` flag: only the device powering the machine has it set. With
+several such batteries, the card shows UPower's composite `DisplayDevice`.
 
-The card can only list what UPower exposes, which in turn is what the kernel
-exposes as a power supply. A peripheral whose kernel driver reports no battery
-(some wireless receivers do not implement the Logitech DJ/HID++ interface) has
-nothing to read and therefore cannot be shown; this is a kernel limitation, not
-a card one.
+Every other battery belongs to a device of the [Devices](devices.md) card. It
+can only show what UPower exposes, which in turn is what the kernel (or BlueZ)
+reports. A peripheral whose kernel driver reports no battery (some wireless
+receivers do not implement the Logitech DJ/HID++ interface) has nothing to
+read; this is a kernel limitation, not the card's.
 
 ## Sampling lifecycle
 
@@ -145,7 +144,7 @@ A new metric is a `cpu_monitoring/`-shaped folder plus a card contributed to
 and the pure parsers in `sampling/proc_parsing.dart`, and build the card from
 the shared `MonitoringCard` / `MonitoringChart` / `ProcessMetricList`. A card
 whose hardware is absent should be omitted from the section entirely, the way
-the battery card is gated on `anyUpowerDeviceProvider`.
+the battery card is gated on `systemBatteryProvider`.
 
 ### GPU
 

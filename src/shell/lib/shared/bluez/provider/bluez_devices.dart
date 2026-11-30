@@ -15,14 +15,8 @@ class BluezDevices extends _$BluezDevices {
     final client = await ref.watch(bluezClientProvider.future);
 
     ref
-      ..listen(bluezDeviceAddedProvider, (_, device) {
-        print('deviced added $device');
-        ref.invalidateSelf();
-      })
-      ..listen(bluezDeviceRemovedProvider, (_, device) {
-        print('deviced removed $device');
-        ref.invalidateSelf();
-      });
+      ..listen(bluezDeviceAddedProvider, (_, _) => ref.invalidateSelf())
+      ..listen(bluezDeviceRemovedProvider, (_, _) => ref.invalidateSelf());
 
     _addressDeviceMap = {
       for (final device in client.devices) device.address: device,

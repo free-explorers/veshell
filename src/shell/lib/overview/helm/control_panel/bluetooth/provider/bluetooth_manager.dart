@@ -23,35 +23,14 @@ class BluetoothManager extends _$BluetoothManager {
     );
   }
 
-  Future<void> powerOn() async {
-    final client = await ref.watch(bluezClientProvider.future);
+  /// Turns every adapter on or off. One that refuses (a hardware switch, an
+  /// isolated instance) stays as it is, and so does the state showing it.
+  Future<void> setPowered({required bool powered}) async {
+    final client = await ref.read(bluezClientProvider.future);
     for (final adapter in client.adapters) {
-      await adapter.setPowered(true);
-    }
-  }
-
-  Future<void> powerOff() async {
-    final client = await ref.watch(bluezClientProvider.future);
-    for (final adapter in client.adapters) {
-      await adapter.setPowered(false);
-    }
-  }
-
-  Future<void> startDiscovery() async {
-    final client = await ref.watch(bluezClientProvider.future);
-    for (final adapter in client.adapters) {
-      if (!adapter.discovering && adapter.powered) {
-        await adapter.startDiscovery();
-      }
-    }
-  }
-
-  Future<void> stopDiscovery() async {
-    final client = await ref.watch(bluezClientProvider.future);
-    for (final adapter in client.adapters) {
-      if (adapter.discovering && adapter.powered) {
-        await adapter.stopDiscovery();
-      }
+      try {
+        await adapter.setPowered(powered);
+      } on Object catch (_) {}
     }
   }
 }

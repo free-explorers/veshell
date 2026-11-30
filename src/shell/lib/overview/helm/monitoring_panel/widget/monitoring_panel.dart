@@ -7,12 +7,12 @@ import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/widget/gpu_m
 import 'package:shell/overview/helm/monitoring_panel/memory_monitoring/widget/memory_monitoring.dart';
 import 'package:shell/overview/helm/monitoring_panel/network_monitoring/provider/network_stats.dart';
 import 'package:shell/overview/helm/monitoring_panel/network_monitoring/widget/network_monitoring.dart';
-import 'package:shell/overview/helm/monitoring_panel/power_management/provider/any_upower_device.dart';
-import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_indicator.dart';
+import 'package:shell/overview/helm/monitoring_panel/power_management/provider/system_battery.dart';
+import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_card.dart';
 import 'package:shell/overview/helm/monitoring_panel/sampling/provider/machine_sampler.dart';
 import 'package:shell/overview/helm/widget/panel_column.dart';
 
-/// The monitoring cards: battery (when present), CPU, memory, GPU (when a
+/// The monitoring cards: the machine's battery (when it has one), CPU, memory, GPU (when a
 /// supported card is present), network traffic (when there is a network
 /// interface) and disk.
 ///
@@ -27,7 +27,8 @@ Widget monitoringSection(WidgetRef ref) {
     mainAxisSize: MainAxisSize.min,
     spacing: panelGap,
     children: [
-      if (ref.watch(anyUpowerDeviceProvider)) const PowerIndicator(),
+      if (ref.watch(systemBatteryProvider).value case final battery?)
+        BatteryCard(battery),
       const CpuMonitoringWidget(),
       const MemoryMonitoringWidget(),
       if (ref.watch(gpuDeviceProvider) != null) const GpuMonitoringWidget(),

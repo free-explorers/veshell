@@ -8,6 +8,7 @@ import 'package:shell/overview/helm/control_panel/network/widget/network_output_
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/available_access_point_list.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control_icon.dart';
+import 'package:shell/overview/helm/widget/card_header.dart';
 import 'package:shell/shared/nm/provider/nm_device.dart';
 import 'package:shell/shared/nm/provider/nm_devices.dart';
 import 'package:shell/shared/widget/expandable_container.dart';
@@ -62,7 +63,7 @@ class NetworkControl extends StatelessWidget {
     if (devices.length == 1) {
       final (address, type) = devices.single;
       content = type == NetworkManagerDeviceType.ethernet
-          ? _CardHeader(
+          ? HelmCardHeader(
               icon: const ShellIcon(MdiIcons.ethernet),
               title: context.l10n.ethernet,
               subtitle: _DeviceSummary(address),
@@ -71,7 +72,7 @@ class NetworkControl extends StatelessWidget {
           : WifiExpandableRow(
               address,
               row: (context, {required isExpanded, required onOpen}) =>
-                  _CardHeader(
+                  HelmCardHeader(
                     icon: WifiControlIcon(address),
                     title: context.l10n.wifi,
                     subtitle: _DeviceSummary(address),
@@ -87,7 +88,7 @@ class NetworkControl extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _CardHeader(
+          HelmCardHeader(
             icon: const ShellIcon(MdiIcons.network),
             title: context.l10n.network,
             trailing: NetworkOutputMenu(devices),
@@ -143,49 +144,6 @@ class WifiExpandableRow extends StatelessWidget {
           // Flexible: a direct child of the opened card's column, so the
           // screen's bounds reach it.
           if (isExpanded) AvailableAccessPointList(address: address),
-        ],
-      ),
-    );
-  }
-}
-
-/// The header of the network card: an icon, a title, an optional one-line
-/// subtitle and optional actions.
-class _CardHeader extends StatelessWidget {
-  const _CardHeader({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.trailing,
-  });
-
-  final Widget icon;
-  final String title;
-  final Widget? subtitle;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final trailing = this.trailing;
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          IconTheme.merge(
-            data: IconThemeData(color: Theme.of(context).colorScheme.primary),
-            child: icon,
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleLarge),
-                ?subtitle,
-              ],
-            ),
-          ),
-          if (trailing != null) ...[const SizedBox(width: 8), trailing],
         ],
       ),
     );
