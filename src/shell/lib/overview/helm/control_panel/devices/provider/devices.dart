@@ -1,6 +1,5 @@
 import 'package:bluez/bluez.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:shell/overview/helm/control_panel/bluetooth/provider/bluetooth_manager.dart';
 import 'package:shell/overview/helm/control_panel/devices/model/helm_device.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/provider/battery_online.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/provider/upower_client.dart';
@@ -29,9 +28,13 @@ List<HelmDevice> helmDevices(Ref ref) => groupDevices(
             UpowerClient.getDeviceType(device) != UPowerDeviceType.linePower &&
             !UpowerClient.isSystemBattery(device),
       ),
-  isBluetoothOn: ref.watch(bluetoothManagerProvider).value?.powered ?? false,
   isOnline: (battery) => ref.watch(batteryOnlineProvider(battery)),
 );
+
+/// The devices to connect to: see [pairedDevices].
+@riverpod
+List<BlueZDevice> pairedBluetoothDevices(Ref ref) =>
+    pairedDevices(ref.watch(bluetoothDevicesProvider));
 
 /// The devices in range to pair with: see [availableDevices].
 @riverpod

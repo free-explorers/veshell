@@ -561,5 +561,7 @@
   "mountVolume": "ماؤنٹ کریں",
   "unmountVolume": "اَن ماؤنٹ کریں",
   "ejectDrive": "نکالیں",
-  "volumeBusy": "ایک ایپ کے زیرِ استعمال"
+  "volumeBusy": "ایک ایپ کے زیرِ استعمال",
+  "pairedDevices": "جوڑے گئے",
+  "availableDevices": "دستیاب"
 }

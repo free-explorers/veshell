@@ -561,5 +561,7 @@
   "mountVolume": "মাউন্ট",
   "unmountVolume": "আনমাউন্ট",
   "ejectDrive": "বের করুন",
-  "volumeBusy": "একটি অ্যাপ ব্যবহার করছে"
+  "volumeBusy": "একটি অ্যাপ ব্যবহার করছে",
+  "pairedDevices": "পেয়ার করা",
+  "availableDevices": "উপলভ্য"
 }

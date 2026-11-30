@@ -561,5 +561,7 @@
   "mountVolume": "Bağla",
   "unmountVolume": "Ayır",
   "ejectDrive": "Çıkar",
-  "volumeBusy": "Bir uygulama kullanıyor"
+  "volumeBusy": "Bir uygulama kullanıyor",
+  "pairedDevices": "Eşleştirilmiş",
+  "availableDevices": "Kullanılabilir"
 }

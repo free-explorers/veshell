@@ -561,5 +561,7 @@
   "mountVolume": "挂载",
   "unmountVolume": "卸载",
   "ejectDrive": "弹出",
-  "volumeBusy": "正被应用程序使用"
+  "volumeBusy": "正被应用程序使用",
+  "pairedDevices": "已配对",
+  "availableDevices": "可用"
 }

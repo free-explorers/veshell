@@ -2,7 +2,7 @@
 
 ## Description
 
-The Helm's Devices card shows what is attached to the machine, one row per
+The Helm's Devices card shows what is connected to the machine, one row per
 device whatever it is attached by: a Bluetooth device and its battery are one
 row, and a device on a USB receiver is a row with its battery alone. It is a
 client of BlueZ and UPower on the system bus, entirely in the Dart shell
@@ -29,8 +29,7 @@ whenever UPower refreshes the battery): such a battery shows no level, its devic
 keeping its row as any other; it is left out when another battery with its
 serial number is heard from, as on a cable.
 
-The rows are the connected devices, then the paired ones, dimmed, each by
-name. The paired ones are not shown while Bluetooth is off.
+The rows are the connected devices, by name.
 
 ## Header
 
@@ -41,14 +40,13 @@ actions:
   showing what a press does (Bluetooth off while on). A refused change leaves
   it as it was;
 - Add a device, which opens the header, alone, as a card of its own on the
-  devices in range. It is disabled while Bluetooth is off.
+  paired devices and those in range. It is disabled while Bluetooth is off.
 
 ## Rows
 
 | Row | Tap | Actions |
 | --- | --- | --- |
-| A connected Bluetooth device | disconnects | Disconnect, Forget (menu) |
-| A paired one | connects | Connect, Forget (menu) |
+| A Bluetooth device | disconnects | Disconnect, Forget (menu) |
 | A battery alone | — | — |
 
 While a request is under way, a spinner stands in for the row's action and the
@@ -61,14 +59,17 @@ The opened card searches as long as it is shown: closing it stops the
 adapters' discovery. A spinner says that it is searching; a refresh button
 stands in for it when it is not.
 
-The list has the devices in range that are neither connected nor paired, by
-name. Those that tell no name are left out: most are not for pairing, and they
+The paired devices that are not connected come first, under their own title,
+each with Connect (a tap too) and Forget (menu).
+
+Then come the devices in range that are neither connected nor paired, by name. Those that tell no name are left out: most are not for pairing, and they
 show as bare addresses. Instead of rows, the list says when Bluetooth is off,
 while the search has found nothing yet, and when it found nothing.
 
 A tap pairs with the device; no other can be chosen meanwhile, and a button
 cancels. A device that is paired is trusted, so that it may reconnect by
-itself, then connected to, and the card closes. A pairing that failed does not
+itself, then connected to. The card closes once a device is connected, and
+stays open, the row saying why, when connecting failed. A pairing that failed does not
 go on to connect.
 
 ## Pairing questions

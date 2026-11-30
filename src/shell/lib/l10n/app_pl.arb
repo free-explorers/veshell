@@ -561,5 +561,7 @@
   "mountVolume": "Zamontuj",
   "unmountVolume": "Odmontuj",
   "ejectDrive": "Wysuń",
-  "volumeBusy": "Używany przez aplikację"
+  "volumeBusy": "Używany przez aplikację",
+  "pairedDevices": "Sparowane",
+  "availableDevices": "Dostępne"
 }

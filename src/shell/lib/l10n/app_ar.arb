@@ -561,5 +561,7 @@
   "mountVolume": "وصل",
   "unmountVolume": "فصل",
   "ejectDrive": "إخراج",
-  "volumeBusy": "قيد الاستخدام من تطبيق"
+  "volumeBusy": "قيد الاستخدام من تطبيق",
+  "pairedDevices": "المقترنة",
+  "availableDevices": "المتاحة"
 }

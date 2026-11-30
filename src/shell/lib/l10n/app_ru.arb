@@ -561,5 +561,7 @@
   "mountVolume": "Подключить",
   "unmountVolume": "Отключить",
   "ejectDrive": "Извлечь",
-  "volumeBusy": "Используется приложением"
+  "volumeBusy": "Используется приложением",
+  "pairedDevices": "Сопряжённые",
+  "availableDevices": "Доступные"
 }

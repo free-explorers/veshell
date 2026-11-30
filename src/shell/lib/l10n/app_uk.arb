@@ -560,5 +560,7 @@
   "mountVolume": "Змонтувати",
   "unmountVolume": "Демонтувати",
   "ejectDrive": "Вийняти",
-  "volumeBusy": "Використовується програмою"
+  "volumeBusy": "Використовується програмою",
+  "pairedDevices": "Спарені",
+  "availableDevices": "Доступні"
 }

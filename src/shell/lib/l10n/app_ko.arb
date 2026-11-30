@@ -561,5 +561,7 @@
   "mountVolume": "마운트",
   "unmountVolume": "마운트 해제",
   "ejectDrive": "꺼내기",
-  "volumeBusy": "애플리케이션에서 사용 중"
+  "volumeBusy": "애플리케이션에서 사용 중",
+  "pairedDevices": "페어링됨",
+  "availableDevices": "사용 가능"
 }

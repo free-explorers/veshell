@@ -26,10 +26,10 @@ Widget? devicesSection(WidgetRef ref) {
   return DevicesControl(devices);
 }
 
-/// The devices of the machine, one row each: what it is connected to, its
-/// battery, or both. With a Bluetooth adapter, the header has the Bluetooth
-/// toggle and the button adding a device: it opens the header, alone, as a
-/// card of its own on the devices in range.
+/// The devices connected to the machine, one row each. With a Bluetooth
+/// adapter, the header has the Bluetooth toggle and the button adding a
+/// device: it opens the header, alone, as a card of its own on the paired
+/// devices and those in range.
 class DevicesControl extends ConsumerWidget {
   const DevicesControl(this.devices, {super.key});
 

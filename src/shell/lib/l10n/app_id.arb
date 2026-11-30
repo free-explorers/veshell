@@ -561,5 +561,7 @@
   "mountVolume": "Pasang",
   "unmountVolume": "Lepas",
   "ejectDrive": "Keluarkan",
-  "volumeBusy": "Sedang dipakai aplikasi"
+  "volumeBusy": "Sedang dipakai aplikasi",
+  "pairedDevices": "Dipasangkan",
+  "availableDevices": "Tersedia"
 }

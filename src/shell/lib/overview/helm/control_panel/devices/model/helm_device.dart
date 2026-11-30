@@ -3,7 +3,8 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:upower/upower.dart';
 
-/// A device of the Devices card: its Bluetooth side, its battery, or both.
+/// A connected device of the Devices card: its Bluetooth side, its battery,
+/// or both.
 @immutable
 class HelmDevice {
   const HelmDevice({this.bluetooth, this.battery, this.isBatteryOnline = true})
@@ -21,16 +22,11 @@ class HelmDevice {
   /// What it is called; may be empty.
   String get name => bluetooth?.alias ?? battery!.model;
 
-  /// Whether it is in use. One only its battery is known of (a USB
-  /// receiver's) is.
-  bool get isConnected => bluetooth?.connected ?? true;
-
   /// Identifies it among the others.
   String get id => bluetooth?.address ?? battery!.nativePath;
 }
 
-/// The devices to show: the connected ones, then the paired ones unless
-/// Bluetooth is off, each by name.
+/// The connected devices, by name.
 ///
 /// A battery goes with the Bluetooth device whose address it carries (in its
 /// serial number, or its path). Some kernel drivers leave the address out:
@@ -42,7 +38,6 @@ class HelmDevice {
 List<HelmDevice> groupDevices({
   required Iterable<BlueZDevice> bluetooth,
   required Iterable<UPowerDevice> batteries,
-  required bool isBluetoothOn,
   bool Function(UPowerDevice battery) isOnline = _always,
 }) {
   final heard = {
@@ -79,22 +74,23 @@ List<HelmDevice> groupDevices({
   }
   return [
     for (final device in known)
-      if (device.connected || isBluetoothOn)
+      if (device.connected)
         HelmDevice(
           bluetooth: device,
           battery: switch (batteryOf[device]) {
-            final battery? when device.connected && isOnline(battery) =>
-              battery,
+            final battery? when isOnline(battery) => battery,
             _ => null,
           },
         ),
     for (final battery in remaining)
       HelmDevice(battery: battery, isBatteryOnline: isOnline(battery)),
-  ].sorted((a, b) {
-    if (a.isConnected != b.isConnected) return a.isConnected ? -1 : 1;
-    return _compareNames(a.name, b.name);
-  });
+  ].sorted((a, b) => _compareNames(a.name, b.name));
 }
+
+/// The devices that are paired but not connected, by name.
+List<BlueZDevice> pairedDevices(Iterable<BlueZDevice> devices) => devices
+    .where((device) => device.paired && !device.connected)
+    .sorted((a, b) => _compareNames(a.alias, b.alias));
 
 /// The devices in range to pair with, by name. Those that tell no name yet
 /// (most are not for pairing) are left out.

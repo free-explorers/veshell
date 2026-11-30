@@ -653,5 +653,7 @@
   "mountVolume": "Mount",
   "unmountVolume": "Unmount",
   "ejectDrive": "Eject",
-  "volumeBusy": "In use by an application"
+  "volumeBusy": "In use by an application",
+  "pairedDevices": "Paired",
+  "availableDevices": "Available"
 }

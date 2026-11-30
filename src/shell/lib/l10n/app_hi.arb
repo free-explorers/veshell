@@ -561,5 +561,7 @@
   "mountVolume": "माउंट करें",
   "unmountVolume": "अनमाउंट करें",
   "ejectDrive": "निकालें",
-  "volumeBusy": "किसी ऐप द्वारा उपयोग में"
+  "volumeBusy": "किसी ऐप द्वारा उपयोग में",
+  "pairedDevices": "पेयर किए गए",
+  "availableDevices": "उपलब्ध"
 }

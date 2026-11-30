@@ -22,9 +22,10 @@ bool isSearchingDevices(WidgetRef ref) =>
     ref.watch(bluetoothDiscoveryProvider).isLoading ||
     (ref.watch(bluetoothManagerProvider).value?.discovering ?? false);
 
-/// The devices in range to pair with, under the opened header; searching as
-/// long as it is shown. A tap pairs with a device, what the pairing asks
-/// opening under it, and the card closes once it is paired.
+/// The devices that are paired but not connected, then those in range to pair
+/// with, under the opened header; searching as long as it is shown. A tap
+/// connects to or pairs with a device, what the pairing asks opening under it,
+/// and the card closes once it is connected.
 ///
 /// It says so when Bluetooth is off, while the search has found nothing yet,
 /// and when it found nothing.
@@ -38,60 +39,164 @@ class AvailableDeviceList extends ConsumerWidget {
     final l10n = context.l10n;
     final isOn = ref.watch(bluetoothManagerProvider).value?.powered ?? false;
     final isSearching = isSearchingDevices(ref);
-    final devices = ref.watch(availableBluetoothDevicesProvider);
+    final paired = ref.watch(pairedBluetoothDevicesProvider);
+    final available = ref.watch(availableBluetoothDevicesProvider);
     final requests = ref.watch(bluetoothRequestsProvider);
     final notifier = ref.read(bluetoothRequestsProvider.notifier);
     final isPairing = requests.values.any(
       (request) => request.activity == BluetoothActivity.pairing,
     );
-    final message = !isOn
-        ? l10n.bluetoothIsOff
-        : devices.isNotEmpty
-        ? null
-        : isSearching
-        ? l10n.searchingDevices
-        : l10n.noDevicesFound;
+
+    /// Runs [request], closing the card once [device] is connected.
+    Future<void> run(BlueZDevice device, Future<bool> request) async {
+      // Found first: a device that is paired leaves its group, and its tile
+      // with it.
+      final container = ExpandableContainer.maybeOf(context);
+      if (!await request || !context.mounted) return;
+      // Paired, but connecting failed: the row says why.
+      if (ref.read(bluetoothRequestsProvider)[device.address]?.failure ==
+          null) {
+        container?.collapse();
+      }
+    }
+
+    final children = !isOn
+        ? [_Message(l10n.bluetoothIsOff)]
+        : [
+            if (paired.isNotEmpty) ...[
+              _GroupTitle(l10n.pairedDevices),
+              for (final device in paired)
+                _PairedDeviceTile(
+                  key: ValueKey(device.address),
+                  device: device,
+                  request: requests[device.address],
+                  onConnect: () =>
+                      unawaited(run(device, notifier.connect(device))),
+                  onForget: () => unawaited(notifier.forget(device)),
+                ),
+              _GroupTitle(l10n.availableDevices),
+            ],
+            if (available.isEmpty)
+              _Message(
+                isSearching ? l10n.searchingDevices : l10n.noDevicesFound,
+              ),
+            for (final device in available)
+              _AvailableDeviceTile(
+                key: ValueKey(device.address),
+                device: device,
+                request: requests[device.address],
+                onPair: isPairing
+                    ? null
+                    : () => unawaited(run(device, notifier.pair(device))),
+                onAnswer: (code) => notifier.answer(device.address, code),
+                onCancel: () => unawaited(notifier.cancelPairing(device)),
+              ),
+          ];
     // A shade lighter than the opened card; a Material, not a ColoredBox, so
     // the rows' ink paints on it, inside the Flexible.
     return Flexible(
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainer,
-        child: message != null
-            ? Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  message,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              )
-            : ListView.builder(
-                shrinkWrap: true,
-                itemCount: devices.length,
-                itemBuilder: (context, index) {
-                  final device = devices[index];
-                  return _AvailableDeviceTile(
-                    key: ValueKey(device.address),
-                    device: device,
-                    request: requests[device.address],
-                    onPair: isPairing
-                        ? null
-                        : () async {
-                            // Found first: a paired device leaves the list,
-                            // and its tile with it.
-                            final container = ExpandableContainer.maybeOf(
-                              context,
-                            );
-                            if (await notifier.pair(device)) {
-                              container?.collapse();
-                            }
-                          },
-                    onAnswer: (code) => notifier.answer(device.address, code),
-                    onCancel: () => unawaited(notifier.cancelPairing(device)),
-                  );
-                },
-              ),
+        child: ListView(shrinkWrap: true, children: children),
       ),
+    );
+  }
+}
+
+class _GroupTitle extends StatelessWidget {
+  const _GroupTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Text(
+        title,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Text(
+      message,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyMedium,
+    ),
+  );
+}
+
+/// A device that is paired but not connected.
+class _PairedDeviceTile extends StatelessWidget {
+  const _PairedDeviceTile({
+    required this.device,
+    required this.request,
+    required this.onConnect,
+    required this.onForget,
+    super.key,
+  });
+
+  final BlueZDevice device;
+  final BluetoothRequest? request;
+  final VoidCallback onConnect;
+  final VoidCallback onForget;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final failure = request?.failure;
+    final activity = request?.activity;
+    final isBusy = request != null && failure == null;
+    final subtitle = activity == BluetoothActivity.connecting
+        ? l10n.connectingNetwork
+        : failure == null
+        ? null
+        : bluetoothFailureLabel(l10n, failure);
+    return ListTile(
+      leading: BluetoothDeviceIcon(device.icon),
+      title: Text(device.alias, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              style: failure != null
+                  ? TextStyle(color: Theme.of(context).colorScheme.error)
+                  : null,
+            ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          if (isBusy)
+            const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 3),
+            )
+          else
+            IconButton(
+              tooltip: l10n.connectNetwork,
+              visualDensity: VisualDensity.compact,
+              iconSize: 20,
+              onPressed: onConnect,
+              icon: const ShellIcon(MdiIcons.bluetoothConnect),
+            ),
+          ForgetDeviceMenu(enabled: !isBusy, onForget: onForget),
+        ],
+      ),
+      onTap: isBusy ? null : onConnect,
     );
   }
 }

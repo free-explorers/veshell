@@ -561,5 +561,7 @@
   "mountVolume": "Monter",
   "unmountVolume": "Démonter",
   "ejectDrive": "Éjecter",
-  "volumeBusy": "Utilisé par une application"
+  "volumeBusy": "Utilisé par une application",
+  "pairedDevices": "Associés",
+  "availableDevices": "Disponibles"
 }

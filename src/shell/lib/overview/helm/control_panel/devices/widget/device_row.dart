@@ -13,9 +13,9 @@ import 'package:shell/overview/helm/monitoring_panel/power_management/widget/bat
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:upower/upower.dart';
 
-/// A device of the Devices card: its name, its battery, and, for a Bluetooth
-/// one, connecting and disconnecting (the row's tap too) and Forget, in a
-/// menu away from it. One that is not connected is dimmed.
+/// A connected device of the Devices card: its name, its battery, and, for a
+/// Bluetooth one, Disconnect (the row's tap too) and Forget, in a menu away
+/// from it.
 class DeviceRow extends ConsumerWidget {
   const DeviceRow(this.device, {super.key});
 
@@ -36,31 +36,18 @@ class DeviceRow extends ConsumerWidget {
           );
     final requests = ref.read(bluetoothRequestsProvider.notifier);
     final isBusy = request?.isBusy ?? false;
-    final color = device.isConnected
-        ? null
-        : theme.colorScheme.onSurfaceVariant;
-    // A device that connected by itself since did not fail.
-    final failure = device.isConnected && !_failedConnected(request)
-        ? null
-        : request?.failure;
+    final failure = request?.failure;
 
-    void toggle() => unawaited(
-      device.isConnected
-          ? requests.disconnect(bluetooth!)
-          : requests.connect(bluetooth!),
-    );
+    void disconnect() => unawaited(requests.disconnect(bluetooth!));
 
     return InkWell(
-      onTap: bluetooth == null || isBusy ? null : toggle,
+      onTap: bluetooth == null || isBusy ? null : disconnect,
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
         child: Row(
           spacing: 16,
           children: [
-            IconTheme.merge(
-              data: IconThemeData(color: color),
-              child: _icon(),
-            ),
+            _icon(),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -73,9 +60,7 @@ class DeviceRow extends ConsumerWidget {
                         Expanded(
                           child: Text(
                             device.name.isEmpty ? l10n.unknown : device.name,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              color: color,
-                            ),
+                            style: theme.textTheme.bodyLarge,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -98,32 +83,16 @@ class DeviceRow extends ConsumerWidget {
                             )
                           else
                             IconButton(
-                              tooltip: device.isConnected
-                                  ? l10n.disconnectNetwork
-                                  : l10n.connectNetwork,
+                              tooltip: l10n.disconnectNetwork,
                               visualDensity: VisualDensity.compact,
-                              onPressed: toggle,
+                              onPressed: disconnect,
                               iconSize: 20,
-                              icon: ShellIcon(
-                                device.isConnected
-                                    ? MdiIcons.linkVariantOff
-                                    : MdiIcons.bluetoothConnect,
-                              ),
+                              icon: const ShellIcon(MdiIcons.close),
                             ),
-                          PopupMenuButton<void>(
-                            style: const ButtonStyle(
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            iconSize: 20,
+                          ForgetDeviceMenu(
                             enabled: !isBusy,
-                            icon: const ShellIcon(MdiIcons.dotsVertical),
-                            itemBuilder: (context) => [
-                              PopupMenuItem(
-                                onTap: () =>
-                                    unawaited(requests.forget(bluetooth)),
-                                child: Text(l10n.forgetNetwork),
-                              ),
-                            ],
+                            onForget: () =>
+                                unawaited(requests.forget(bluetooth)),
                           ),
                         ],
                       ],
@@ -145,11 +114,6 @@ class DeviceRow extends ConsumerWidget {
     );
   }
 
-  /// Whether what failed was asked of the device while connected.
-  static bool _failedConnected(BluetoothRequest? request) =>
-      request?.failure == BluetoothFailure.requestFailed ||
-      request?.failure == BluetoothFailure.notAllowed;
-
   Widget _icon() {
     final icon = device.bluetooth?.icon ?? '';
     final battery = device.battery;
@@ -157,6 +121,29 @@ class DeviceRow extends ConsumerWidget {
         ? ShellIcon(_batteryDeviceIcon(battery))
         : BluetoothDeviceIcon(icon);
   }
+}
+
+/// Forget, behind a menu: it removes the pairing.
+class ForgetDeviceMenu extends StatelessWidget {
+  const ForgetDeviceMenu({
+    required this.onForget,
+    this.enabled = true,
+    super.key,
+  });
+
+  final VoidCallback onForget;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<void>(
+    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+    iconSize: 20,
+    enabled: enabled,
+    icon: const ShellIcon(MdiIcons.dotsVertical),
+    itemBuilder: (context) => [
+      PopupMenuItem(onTap: onForget, child: Text(context.l10n.forgetNetwork)),
+    ],
+  );
 }
 
 IconData _batteryDeviceIcon(UPowerDevice device) =>

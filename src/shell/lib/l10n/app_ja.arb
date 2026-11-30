@@ -561,5 +561,7 @@
   "mountVolume": "マウント",
   "unmountVolume": "アンマウント",
   "ejectDrive": "取り出す",
-  "volumeBusy": "アプリケーションが使用中"
+  "volumeBusy": "アプリケーションが使用中",
+  "pairedDevices": "ペアリング済み",
+  "availableDevices": "利用可能"
 }

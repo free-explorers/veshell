@@ -46,6 +46,7 @@ Future<FakeBluezClient> _pumpCard(
   WidgetTester tester, {
   List<HelmDevice> devices = const [],
   List<FakeBluetoothDevice> available = const [],
+  List<FakeBluetoothDevice> paired = const [],
   bool powered = true,
   bool discovering = false,
 }) async {
@@ -59,6 +60,7 @@ Future<FakeBluezClient> _pumpCard(
         ),
         helmDevicesProvider.overrideWithValue(devices),
         availableBluetoothDevicesProvider.overrideWithValue(available),
+        pairedBluetoothDevicesProvider.overrideWithValue(paired),
       ],
       child: MaterialApp(
         localizationsDelegates: shellLocalizationsDelegates,
@@ -107,7 +109,6 @@ void main() {
           ),
           FakeBattery('Mouse', percentage: 27),
         ],
-        isBluetoothOn: true,
       );
       expect(_names(devices), ['Headset 80', 'Mouse 27', 'Pad 30']);
     });
@@ -125,7 +126,6 @@ void main() {
           groupDevices(
             bluetooth: [mouse(connected: true)],
             batteries: batteries,
-            isBluetoothOn: true,
           ),
         ),
         ['Logitech G502 27'],
@@ -136,10 +136,9 @@ void main() {
           groupDevices(
             bluetooth: [mouse(connected: false)],
             batteries: batteries,
-            isBluetoothOn: true,
           ),
         ),
-        ['Logitech G502 27', 'Logitech G502'],
+        ['Logitech G502 27'],
       );
     });
 
@@ -149,16 +148,12 @@ void main() {
       List<HelmDevice> group(List<UPowerDevice> batteries) => groupDevices(
         bluetooth: const [],
         batteries: batteries,
-        isBluetoothOn: true,
         isOnline: (battery) => battery != receiver,
       );
       final devices = group([receiver, keyboard]);
       expect(
-        [
-          for (final device in devices)
-            (device.name, device.isConnected, device.isBatteryOnline),
-        ],
-        [('Keyboard', true, true), ('Mouse', true, false)],
+        [for (final device in devices) (device.name, device.isBatteryOnline)],
+        [('Keyboard', true), ('Mouse', false)],
       );
       // On its cable: heard from that way only.
       final cable = FakeBattery('Mouse', serial: 'a0', percentage: 80);
@@ -181,21 +176,22 @@ void main() {
       expect(isOnline(''), isTrue);
     });
 
-    test('connected first, then paired unless Bluetooth is off', () {
-      List<String> names({required bool isBluetoothOn}) => _names(
-        groupDevices(
-          bluetooth: [
-            FakeBluetoothDevice('b', address: '1', paired: true),
-            FakeBluetoothDevice('A', address: '2', paired: true),
-            FakeBluetoothDevice('z', address: '3', connected: true),
-            FakeBluetoothDevice('seen', address: '4'),
-          ],
-          batteries: const [],
-          isBluetoothOn: isBluetoothOn,
-        ),
+    test('only the connected ones are on the card, by name', () {
+      final bluetooth = [
+        FakeBluetoothDevice('b', address: '1', paired: true),
+        FakeBluetoothDevice('A', address: '2', paired: true),
+        FakeBluetoothDevice('z', address: '3', connected: true),
+        FakeBluetoothDevice('Y', address: '5', connected: true, paired: true),
+        FakeBluetoothDevice('seen', address: '4'),
+      ];
+      expect(_names(groupDevices(bluetooth: bluetooth, batteries: const [])), [
+        'Y',
+        'z',
+      ]);
+      expect(
+        [for (final device in pairedDevices(bluetooth)) device.name],
+        ['A', 'b'],
       );
-      expect(names(isBluetoothOn: true), ['z', 'A', 'b']);
-      expect(names(isBluetoothOn: false), ['z']);
     });
   });
 
@@ -425,15 +421,43 @@ void main() {
       expect(find.text('27%'), findsNothing);
     });
 
-    testWidgets('a tap on a row connects or disconnects', (tester) async {
-      final device = FakeBluetoothDevice('Headset', paired: true);
+    testWidgets('a tap on a row disconnects', (tester) async {
+      final device = FakeBluetoothDevice('Headset', connected: true);
       await _pumpCard(tester, devices: [HelmDevice(bluetooth: device)]);
       await tester.tap(find.text('Headset'));
       await tester.pump();
+      expect(device.calls, ['disconnect']);
+    });
+
+    testWidgets('the paired devices are behind the add button', (tester) async {
+      final device = FakeBluetoothDevice('Headset', paired: true);
+      await _pumpCard(tester, paired: [device]);
+      expect(find.text('Headset'), findsNothing);
+      await tester.tap(find.byTooltip('Add a device'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paired'), findsOneWidget);
+      expect(find.text('Available'), findsOneWidget);
+      expect(find.text('No devices found'), findsOneWidget);
+      // Connecting closes the card.
+      await tester.tap(find.text('Headset'));
+      await tester.pumpAndSettle();
       expect(device.calls, ['connect']);
-      await tester.tap(find.text('Headset').last);
-      await tester.pump();
-      expect(device.calls, ['connect', 'disconnect']);
+      expect(find.text('Paired'), findsNothing);
+    });
+
+    testWidgets('failing to connect keeps the card open, and says why', (
+      tester,
+    ) async {
+      final device = FakeBluetoothDevice('Headset', paired: true)
+        ..onConnect = () async =>
+            throw BlueZFailedException(_error('f', 'page-timeout'));
+      await _pumpCard(tester, paired: [device]);
+      await tester.tap(find.byTooltip('Add a device'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Headset'));
+      await tester.pumpAndSettle();
+      expect(find.text('The device does not answer'), findsOneWidget);
+      expect(find.text('Paired'), findsOneWidget);
     });
 
     testWidgets('the Bluetooth toggle shows what it does', (tester) async {
@@ -453,7 +477,7 @@ void main() {
       await _pumpCard(
         tester,
         devices: [
-          HelmDevice(bluetooth: FakeBluetoothDevice('H', paired: true)),
+          HelmDevice(bluetooth: FakeBluetoothDevice('H', connected: true)),
         ],
       );
       expect(find.text('Forget'), findsNothing);

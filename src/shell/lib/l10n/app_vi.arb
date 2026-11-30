@@ -561,5 +561,7 @@
   "mountVolume": "Gắn kết",
   "unmountVolume": "Gỡ gắn kết",
   "ejectDrive": "Đẩy ra",
-  "volumeBusy": "Một ứng dụng đang dùng"
+  "volumeBusy": "Một ứng dụng đang dùng",
+  "pairedDevices": "Đã ghép đôi",
+  "availableDevices": "Có sẵn"
 }

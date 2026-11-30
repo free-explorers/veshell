@@ -561,5 +561,7 @@
   "mountVolume": "Einhängen",
   "unmountVolume": "Aushängen",
   "ejectDrive": "Auswerfen",
-  "volumeBusy": "Wird von einer Anwendung verwendet"
+  "volumeBusy": "Wird von einer Anwendung verwendet",
+  "pairedDevices": "Gekoppelt",
+  "availableDevices": "Verfügbar"
 }
