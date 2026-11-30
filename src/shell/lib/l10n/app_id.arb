@@ -286,7 +286,6 @@
   "password": "Kata sandi",
   "authenticate": "Autentikasi",
   "authenticationRequired": "Autentikasi diperlukan",
-  "keyManagement": "Pengelolaan kunci",
   "noMatchingItems": "Tidak ada item yang cocok",
   "folderEmpty": "Folder ini kosong",
   "cannotOpenPath": "Tidak dapat membuka {path}",

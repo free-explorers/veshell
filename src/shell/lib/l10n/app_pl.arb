@@ -286,7 +286,6 @@
   "password": "Hasło",
   "authenticate": "Uwierzytelnij",
   "authenticationRequired": "Wymagane uwierzytelnienie",
-  "keyManagement": "Zarządzanie kluczami",
   "noMatchingItems": "Brak pasujących elementów",
   "folderEmpty": "Ten folder jest pusty",
   "cannotOpenPath": "Nie można otworzyć {path}",

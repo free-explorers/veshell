@@ -318,7 +318,6 @@
   "password": "Password",
   "authenticate": "Authenticate",
   "authenticationRequired": "Authentication required",
-  "keyManagement": "Key Management",
   "noMatchingItems": "No matching items",
   "folderEmpty": "This folder is empty",
   "cannotOpenPath": "Cannot open {path}",

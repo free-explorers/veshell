@@ -286,7 +286,6 @@
   "password": "Пароль",
   "authenticate": "Подтвердить личность",
   "authenticationRequired": "Требуется аутентификация",
-  "keyManagement": "Управление ключами",
   "noMatchingItems": "Нет подходящих элементов",
   "folderEmpty": "Эта папка пуста",
   "cannotOpenPath": "Не удалось открыть {path}",

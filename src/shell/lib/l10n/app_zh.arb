@@ -286,7 +286,6 @@
   "password": "密码",
   "authenticate": "验证身份",
   "authenticationRequired": "需要身份验证",
-  "keyManagement": "密钥管理",
   "noMatchingItems": "没有匹配项",
   "folderEmpty": "此文件夹为空",
   "cannotOpenPath": "无法打开 {path}",

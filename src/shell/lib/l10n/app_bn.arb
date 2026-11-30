@@ -286,7 +286,6 @@
   "password": "পাসওয়ার্ড",
   "authenticate": "প্রমাণীকরণ করুন",
   "authenticationRequired": "প্রমাণীকরণ প্রয়োজন",
-  "keyManagement": "কী ব্যবস্থাপনা",
   "noMatchingItems": "কোনো মিলে যাওয়া আইটেম নেই",
   "folderEmpty": "এই ফোল্ডার খালি",
   "cannotOpenPath": "{path} খোলা যাচ্ছে না",

@@ -286,7 +286,6 @@
   "password": "Passwort",
   "authenticate": "Authentifizieren",
   "authenticationRequired": "Authentifizierung erforderlich",
-  "keyManagement": "Schlüsselverwaltung",
   "noMatchingItems": "Keine passenden Einträge",
   "folderEmpty": "Dieser Ordner ist leer",
   "cannotOpenPath": "{path} kann nicht geöffnet werden",

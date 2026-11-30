@@ -286,7 +286,6 @@
   "password": "Mật khẩu",
   "authenticate": "Xác thực",
   "authenticationRequired": "Cần xác thực",
-  "keyManagement": "Quản lý khóa",
   "noMatchingItems": "Không có mục khớp",
   "folderEmpty": "Thư mục này trống",
   "cannotOpenPath": "Không thể mở {path}",

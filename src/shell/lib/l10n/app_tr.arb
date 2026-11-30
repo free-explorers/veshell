@@ -286,7 +286,6 @@
   "password": "Parola",
   "authenticate": "Kimlik doğrula",
   "authenticationRequired": "Kimlik doğrulama gerekli",
-  "keyManagement": "Anahtar yönetimi",
   "noMatchingItems": "Eşleşen öğe yok",
   "folderEmpty": "Bu klasör boş",
   "cannotOpenPath": "{path} açılamıyor",

@@ -286,7 +286,6 @@
   "password": "パスワード",
   "authenticate": "認証",
   "authenticationRequired": "認証が必要です",
-  "keyManagement": "鍵の管理",
   "noMatchingItems": "一致する項目はありません",
   "folderEmpty": "このフォルダーは空です",
   "cannotOpenPath": "{path} を開けません",

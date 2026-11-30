@@ -286,7 +286,6 @@
   "password": "كلمة المرور",
   "authenticate": "مصادقة",
   "authenticationRequired": "المصادقة مطلوبة",
-  "keyManagement": "إدارة المفاتيح",
   "noMatchingItems": "لا توجد عناصر مطابقة",
   "folderEmpty": "هذا المجلد فارغ",
   "cannotOpenPath": "تعذر فتح {path}",

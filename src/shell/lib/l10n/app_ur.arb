@@ -286,7 +286,6 @@
   "password": "پاس ورڈ",
   "authenticate": "تصدیق کریں",
   "authenticationRequired": "تصدیق درکار ہے",
-  "keyManagement": "کلیدوں کا انتظام",
   "noMatchingItems": "کوئی مطابق آئٹم نہیں",
   "folderEmpty": "یہ فولڈر خالی ہے",
   "cannotOpenPath": "{path} نہیں کھولا جا سکتا",

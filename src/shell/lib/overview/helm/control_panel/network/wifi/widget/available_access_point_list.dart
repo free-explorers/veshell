@@ -3,7 +3,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
-import 'package:shell/overview/helm/control_panel/network/wifi/model/wifi_access_point.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/provider/single_expanded_state.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/provider/wifi_access_point_list.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/provider/wifi_manager.dart';
@@ -22,7 +21,7 @@ class AvailableAccessPointList extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final availableAccessPoint = ref
         .watch(wifiAccessPointListProvider(address))
-        .where((element) => element.settingsConnection == null)
+        .where((network) => !network.isSaved)
         .toList();
     return Flexible(
       child: ColoredBox(
@@ -50,7 +49,7 @@ class AvailableAccessPointTile extends HookConsumerWidget {
     super.key,
   });
 
-  final WifiAccessPoint accessPoint;
+  final NmWifiNetwork accessPoint;
   final String address;
 
   @override
@@ -61,8 +60,11 @@ class AvailableAccessPointTile extends HookConsumerWidget {
 
     final textController = useTextEditingController();
     final tile = ListTile(
-      leading: AccessPointIcon(accessPoint: accessPoint.bestAccessPoint!),
-      title: AccessPointLabel(accessPoint: accessPoint.bestAccessPoint!),
+      leading: AccessPointIcon(accessPoint: accessPoint.bestAccessPoint),
+      title: AccessPointLabel(
+        ssid: accessPoint.ssid,
+        frequency: accessPoint.best.frequency,
+      ),
       trailing: const ShellIcon(MdiIcons.plus),
       onTap: () {
         ref
@@ -75,7 +77,7 @@ class AvailableAccessPointTile extends HookConsumerWidget {
       await ref
           .read(wifiManagerProvider(address).notifier)
           .connectToAccessPoint(
-            accessPoint.bestAccessPoint!,
+            accessPoint.bestAccessPoint,
             textController.text,
           );
       if (context.mounted) {

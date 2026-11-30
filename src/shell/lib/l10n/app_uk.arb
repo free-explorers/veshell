@@ -286,7 +286,6 @@
   "password": "Пароль",
   "authenticate": "Підтвердити особу",
   "authenticationRequired": "Потрібна автентифікація",
-  "keyManagement": "Керування ключами",
   "noMatchingItems": "Немає відповідних елементів",
   "folderEmpty": "Ця тека порожня",
   "cannotOpenPath": "Не вдалося відкрити {path}",

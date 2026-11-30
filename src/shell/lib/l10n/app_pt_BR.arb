@@ -286,7 +286,6 @@
   "password": "Senha",
   "authenticate": "Autenticar",
   "authenticationRequired": "Autenticação necessária",
-  "keyManagement": "Gerenciamento de chaves",
   "noMatchingItems": "Nenhum item correspondente",
   "folderEmpty": "Esta pasta está vazia",
   "cannotOpenPath": "Não é possível abrir {path}",

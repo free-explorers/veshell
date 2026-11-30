@@ -286,7 +286,6 @@
   "password": "पासवर्ड",
   "authenticate": "प्रमाणित करें",
   "authenticationRequired": "प्रमाणीकरण आवश्यक है",
-  "keyManagement": "कुंजी प्रबंधन",
   "noMatchingItems": "कोई मेल खाता आइटम नहीं",
   "folderEmpty": "यह फ़ोल्डर खाली है",
   "cannotOpenPath": "{path} खोला नहीं जा सकता",

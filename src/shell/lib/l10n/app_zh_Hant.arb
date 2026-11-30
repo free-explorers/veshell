@@ -286,7 +286,6 @@
   "password": "密碼",
   "authenticate": "驗證身分",
   "authenticationRequired": "需要身分驗證",
-  "keyManagement": "金鑰管理",
   "noMatchingItems": "沒有相符項目",
   "folderEmpty": "此資料夾是空的",
   "cannotOpenPath": "無法開啟 {path}",

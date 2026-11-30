@@ -286,7 +286,6 @@
   "password": "비밀번호",
   "authenticate": "인증",
   "authenticationRequired": "인증 필요",
-  "keyManagement": "키 관리",
   "noMatchingItems": "일치하는 항목 없음",
   "folderEmpty": "이 폴더는 비어 있습니다",
   "cannotOpenPath": "{path}을(를) 열 수 없습니다",
