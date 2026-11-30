@@ -7,6 +7,7 @@ import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
+import 'package:shell/screen/widget/focus_follows_mouse.dart';
 import 'package:shell/screen/widget/zen_collapse.dart';
 import 'package:shell/theme/provider/theme.dart';
 import 'package:shell/settings/provider/state/focus_indicator_setting.dart';
@@ -87,8 +88,12 @@ class WorkspaceWidget extends HookConsumerWidget {
     // no-ops while the workspace we leave loses focus, parking focus on the
     // root scope where the screen shortcuts no longer fire. Request focus
     // explicitly every time this workspace becomes selected instead.
+    //
+    // Not under an open overview: it holds the keyboard, and its screen taking
+    // the keyboard back must give it to the overview. Once it closes, the
+    // selected tile takes the keyboard (see `WorkspaceFocusable` below).
     useEffect(() {
-      if (workspaceCanFocus) {
+      if (workspaceCanFocus && !overviewDisplayed) {
         workspaceFocusScopeNode.requestFocus();
       }
       return null;
@@ -193,6 +198,22 @@ class WorkspaceWidget extends HookConsumerWidget {
                 : Theme.of(context).colorScheme.primary,
           )
         : null;
+
+    // Selects the tile the pointer moved onto, as a press on it would.
+    void focusTileUnderPointer(int index) {
+      // A workspace sliding out, or a tile being dropped, keeps its selection.
+      if (!isSelected || isGrabbing) {
+        return;
+      }
+      final screenId = CurrentScreenId.of(context);
+      if (ref.read(focusedScreenProvider) != screenId) {
+        ref.read(focusedScreenProvider.notifier).takeKeyboard(screenId);
+      }
+      ref
+          .read(workspaceStateProvider(workspaceId).notifier)
+          .setSelectedIndex(index);
+    }
+
     return CurrentWorkspaceId(
       workspaceId: workspaceId,
       // While the overview covers the screen it holds the keyboard; closing
@@ -380,11 +401,14 @@ class WorkspaceWidget extends HookConsumerWidget {
                                 ),
                                 leaving: leavingTiles.value[index],
                                 viewShift: viewShift,
-                                child: _FocusSaturation(
-                                  desaturated:
-                                      grayscaleUnfocused &&
-                                      index != workspaceState.selectedIndex,
-                                  child: tileable,
+                                child: FocusFollowsMouse(
+                                  onFocus: () => focusTileUnderPointer(index),
+                                  child: _FocusSaturation(
+                                    desaturated:
+                                        grayscaleUnfocused &&
+                                        index != workspaceState.selectedIndex,
+                                    child: tileable,
+                                  ),
                                 ),
                               ),
                           ],

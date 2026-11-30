@@ -201,6 +201,8 @@
   "activate": "Активировать",
   "activateDescription": "Активировать текущее выделение",
   "mouseAndTouchpad": "Мышь и сенсорная панель",
+  "focusFollowsMouse": "Фокус следует за указателем",
+  "focusFollowsMouseDescription": "Переводить фокус на окно при наведении указателя, без щелчка",
   "mouseNaturalScrolling": "Мышь: естественная прокрутка",
   "mouseNaturalScrollingDescription": "Инвертировать направление колеса мыши",
   "touchpadNaturalScrolling": "Тачпад: естественная прокрутка",

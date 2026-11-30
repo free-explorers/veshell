@@ -59,7 +59,8 @@ and `focusedMonitor` falls back to the first connected monitor.
 ### Keyboard and pointer
 
 The focused screen is the one that holds the keyboard, and **a click moves
-it**, never the pointer's motion alone:
+it**, never the pointer's motion alone (unless the focus follows the pointer,
+see [below](#focus-follows-the-pointer)):
 
 - The compositor gives a monitor the keyboard on the first button press over
   it (`focus_view_under_pointer`), before Flutter receives the press. Moving
@@ -92,3 +93,22 @@ media, keyboard layout, lock, the key display) act wherever the pointer is
 and move nothing. Plain-key bindings (Enter for `navigation.activate`) belong
 to the focused widget and never follow the pointer. The shortcut manager
 (`VeshellShortcutManager`) implements this.
+
+### Focus follows the pointer
+
+With `mouseAndTouchpad.focusFollowsMouse` (off by default), moving the pointer
+is enough, without a click (`FocusFollowsMouse`):
+
+- Moving onto a screen gives it the keyboard, its monitor included.
+- Moving onto a tile selects it in its workspace, so one of the tiles shown
+  side by side takes the keyboard. Windows floating in one tile are still
+  raised and focused by a click.
+- A still pointer moves nothing. A tile that slid under it (keyboard
+  navigation, a swipe, a new window) takes the keyboard on the pointer's first
+  motion once the slide is over; a tile only passing by never does.
+- Motion within a tile already entered, or one only uncovered (the overview
+  closing), leaves the focus where it is: a tile selected with the keyboard
+  without any slide keeps it until the pointer reaches another one.
+- While a button is held (a drag, a text selection, a held tile) the focus
+  stays; the tile under the pointer takes it on the first motion after the
+  release.

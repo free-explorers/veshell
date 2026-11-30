@@ -201,6 +201,8 @@
   "activate": "Ativar",
   "activateDescription": "Ativar a seleção",
   "mouseAndTouchpad": "Mouse e touchpad",
+  "focusFollowsMouse": "O foco segue o ponteiro",
+  "focusFollowsMouseDescription": "Focar uma janela ao passar o ponteiro sobre ela, sem clicar",
   "mouseNaturalScrolling": "Mouse: rolagem natural",
   "mouseNaturalScrollingDescription": "Inverter a direção da roda do mouse",
   "touchpadNaturalScrolling": "Touchpad: rolagem natural",

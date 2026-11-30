@@ -201,6 +201,8 @@
   "activate": "활성화",
   "activateDescription": "현재 선택 항목 활성화",
   "mouseAndTouchpad": "마우스 및 터치패드",
+  "focusFollowsMouse": "포인터를 따라 포커스 이동",
+  "focusFollowsMouseDescription": "클릭하지 않고 포인터를 올리는 것만으로 창에 포커스를 둡니다",
   "mouseNaturalScrolling": "마우스: 자연스러운 스크롤",
   "mouseNaturalScrollingDescription": "마우스 휠 방향 반전",
   "touchpadNaturalScrolling": "터치패드: 자연스러운 스크롤",

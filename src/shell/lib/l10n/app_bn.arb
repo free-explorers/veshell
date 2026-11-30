@@ -201,6 +201,8 @@
   "activate": "সক্রিয় করুন",
   "activateDescription": "বর্তমান নির্বাচন সক্রিয় করুন",
   "mouseAndTouchpad": "মাউস ও টাচপ্যাড",
+  "focusFollowsMouse": "ফোকাস পয়েন্টার অনুসরণ করে",
+  "focusFollowsMouseDescription": "ক্লিক ছাড়াই উইন্ডোর উপর পয়েন্টার নিয়ে সেটিতে ফোকাস করুন",
   "mouseNaturalScrolling": "মাউস: স্বাভাবিক স্ক্রলিং",
   "mouseNaturalScrollingDescription": "মাউসের চাকার দিক উল্টে দিন",
   "touchpadNaturalScrolling": "টাচপ্যাড: স্বাভাবিক স্ক্রলিং",

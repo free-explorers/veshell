@@ -201,6 +201,8 @@
   "activate": "Kích hoạt",
   "activateDescription": "Kích hoạt lựa chọn",
   "mouseAndTouchpad": "Chuột và bàn di chuột",
+  "focusFollowsMouse": "Tiêu điểm theo con trỏ",
+  "focusFollowsMouseDescription": "Đặt tiêu điểm vào cửa sổ khi di con trỏ lên đó mà không cần nhấp",
   "mouseNaturalScrolling": "Chuột: Cuộn tự nhiên",
   "mouseNaturalScrollingDescription": "Đảo chiều con lăn chuột",
   "touchpadNaturalScrolling": "Bàn di chuột: Cuộn tự nhiên",

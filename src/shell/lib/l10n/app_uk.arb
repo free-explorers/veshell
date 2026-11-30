@@ -201,6 +201,8 @@
   "activate": "Активувати",
   "activateDescription": "Активувати поточний вибір",
   "mouseAndTouchpad": "Миша та сенсорна панель",
+  "focusFollowsMouse": "Фокус іде за вказівником",
+  "focusFollowsMouseDescription": "Переводити фокус на вікно під час наведення вказівника, без клацання",
   "mouseNaturalScrolling": "Миша: природне прокручування",
   "mouseNaturalScrollingDescription": "Інвертувати напрямок коліщатка миші",
   "touchpadNaturalScrolling": "Сенсорна панель: природне прокручування",

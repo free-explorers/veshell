@@ -201,6 +201,8 @@
   "activate": "Activar",
   "activateDescription": "Activar la selección",
   "mouseAndTouchpad": "Ratón y panel táctil",
+  "focusFollowsMouse": "El foco sigue al puntero",
+  "focusFollowsMouseDescription": "Enfocar una ventana al pasar el puntero sobre ella, sin hacer clic",
   "mouseNaturalScrolling": "Ratón: desplazamiento natural",
   "mouseNaturalScrollingDescription": "Invertir la dirección de la rueda del ratón",
   "touchpadNaturalScrolling": "Panel táctil: desplazamiento natural",

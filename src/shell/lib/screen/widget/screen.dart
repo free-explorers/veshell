@@ -13,6 +13,7 @@ import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
+import 'package:shell/screen/widget/focus_follows_mouse.dart';
 import 'package:shell/screen/widget/screen_panel.dart';
 import 'package:shell/screen/widget/zen_collapse.dart';
 import 'package:shell/theme/provider/theme.dart';
@@ -117,13 +118,21 @@ class ScreenWidget extends HookConsumerWidget {
             },
           ),
         },
-        // The pointer entering a screen only records where the user is
-        // looking (for what surfaces on its own); the keyboard moves on a
-        // click. A press anywhere on the screen focuses it, panels and empty
-        // space included.
-        child: MouseRegion(
-          onEnter: (event) {
+        // The pointer entering a screen records where the user is looking (for
+        // what surfaces on its own); the keyboard moves on a click, unless the
+        // focus follows the pointer. A press anywhere on the screen focuses
+        // it, panels and empty space included.
+        child: FocusFollowsMouse(
+          onEnter: () {
             ref.read(pointerScreenProvider.notifier).set(screenId);
+          },
+          onFocus: () {
+            if (screenFocusScopeNode.hasFocus) {
+              return;
+            }
+            ref.read(focusedScreenProvider.notifier).takeKeyboard(screenId);
+            screenFocusScopeNode.requestFocus();
+            focusLog.info('screen $screenId: requestFocus on pointer enter');
           },
           child: Listener(
             onPointerDown: (event) {

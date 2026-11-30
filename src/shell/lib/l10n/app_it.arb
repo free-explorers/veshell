@@ -201,6 +201,8 @@
   "activate": "Attiva",
   "activateDescription": "Attiva la selezione",
   "mouseAndTouchpad": "Mouse e touchpad",
+  "focusFollowsMouse": "Il focus segue il puntatore",
+  "focusFollowsMouseDescription": "Attiva una finestra passandoci sopra il puntatore, senza fare clic",
   "mouseNaturalScrolling": "Mouse: scorrimento naturale",
   "mouseNaturalScrollingDescription": "Inverti la direzione della rotellina del mouse",
   "touchpadNaturalScrolling": "Touchpad: scorrimento naturale",

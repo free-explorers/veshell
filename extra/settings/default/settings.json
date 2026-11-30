@@ -55,6 +55,7 @@
         }
     },
     "mouseAndTouchpad": {
+        "focusFollowsMouse": false,
         "mouseNaturalScrolling": false,
         "touchpadNaturalScrolling": true,
         "wheelScrollFactor": 1.0,

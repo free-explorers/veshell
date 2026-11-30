@@ -201,6 +201,8 @@
   "activate": "فعال کریں",
   "activateDescription": "موجودہ انتخاب کو فعال کریں",
   "mouseAndTouchpad": "ماؤس اور ٹچ پیڈ",
+  "focusFollowsMouse": "فوکس پوائنٹر کے ساتھ چلے",
+  "focusFollowsMouseDescription": "کلک کیے بغیر پوائنٹر کو ونڈو پر لا کر اس پر فوکس کریں",
   "mouseNaturalScrolling": "ماؤس: قدرتی اسکرولنگ",
   "mouseNaturalScrollingDescription": "ماؤس وہیل کی سمت الٹ دیں",
   "touchpadNaturalScrolling": "ٹچ پیڈ: قدرتی اسکرولنگ",

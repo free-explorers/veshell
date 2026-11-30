@@ -201,6 +201,8 @@
   "activate": "تفعيل",
   "activateDescription": "فعّل التحديد الحالي",
   "mouseAndTouchpad": "الفأرة ولوحة اللمس",
+  "focusFollowsMouse": "التركيز يتبع المؤشر",
+  "focusFollowsMouseDescription": "التركيز على نافذة بتحريك المؤشر فوقها دون نقر",
   "mouseNaturalScrolling": "الفأرة: التمرير الطبيعي",
   "mouseNaturalScrollingDescription": "عكس اتجاه عجلة الفأرة",
   "touchpadNaturalScrolling": "لوحة اللمس: التمرير الطبيعي",

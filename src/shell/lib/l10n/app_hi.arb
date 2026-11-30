@@ -201,6 +201,8 @@
   "activate": "सक्रिय करें",
   "activateDescription": "वर्तमान चयन को सक्रिय करें",
   "mouseAndTouchpad": "माउस और टचपैड",
+  "focusFollowsMouse": "फ़ोकस पॉइंटर के साथ चले",
+  "focusFollowsMouseDescription": "बिना क्लिक किए, पॉइंटर को विंडो पर ले जाकर उस पर फ़ोकस करें",
   "mouseNaturalScrolling": "माउस: प्राकृतिक स्क्रॉलिंग",
   "mouseNaturalScrollingDescription": "माउस व्हील की दिशा उलटें",
   "touchpadNaturalScrolling": "टचपैड: प्राकृतिक स्क्रॉलिंग",

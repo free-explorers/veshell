@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui' show ViewFocusDirection, ViewFocusState;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -8,15 +7,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/lock_screen/provider/lock_screen.dart';
-import 'package:shell/monitor/provider/monitor_by_name.dart';
-import 'package:shell/monitor/provider/platform_focused_view.dart';
 import 'package:shell/notification/provider/system_notification_manager.dart';
 import 'package:shell/platform/model/request/adjust_brightness/adjust_brightness.serializable.dart';
 import 'package:shell/platform/model/request/switch_keyboard_layout/switch_keyboard_layout.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
-import 'package:shell/screen/provider/monitor_for_screen.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/settings/provider/settings_properties.dart';
@@ -59,23 +55,8 @@ class VeshellShortcutManager extends HookConsumerWidget {
               ? pointerScreen
               : null;
         },
-        focusScreen: (screenId) {
-          // As a click would: the compositor moves the keyboard to the
-          // screen's monitor, and the screen is the one chosen on it.
-          final monitorName = ref.read(monitorForScreenProvider(screenId));
-          final viewId = monitorName == null
-              ? null
-              : ref.read(monitorByNameProvider(monitorName))?.viewId;
-          if (viewId != null &&
-              viewId != ref.read(platformFocusedViewIdProvider)) {
-            WidgetsBinding.instance.platformDispatcher.requestViewFocusChange(
-              viewId: viewId,
-              state: ViewFocusState.focused,
-              direction: ViewFocusDirection.undefined,
-            );
-          }
-          ref.read(focusedScreenProvider.notifier).setFocusedScreen(screenId);
-        },
+        focusScreen: (screenId) =>
+            ref.read(focusedScreenProvider.notifier).takeKeyboard(screenId),
       ),
       [hotkeysActivator],
     );

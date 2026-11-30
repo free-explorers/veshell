@@ -201,6 +201,8 @@
   "activate": "啟用",
   "activateDescription": "啟用目前的選取項目",
   "mouseAndTouchpad": "滑鼠與觸控板",
+  "focusFollowsMouse": "焦點跟隨指標",
+  "focusFollowsMouseDescription": "將指標移到視窗上即可使其取得焦點，無需按一下",
   "mouseNaturalScrolling": "滑鼠：自然捲動",
   "mouseNaturalScrollingDescription": "反轉滑鼠滾輪方向",
   "touchpadNaturalScrolling": "觸控板：自然捲動",

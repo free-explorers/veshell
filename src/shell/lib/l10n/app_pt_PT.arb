@@ -201,6 +201,8 @@
   "activate": "Ativar",
   "activateDescription": "Ativar a seleção",
   "mouseAndTouchpad": "Rato e painel tátil",
+  "focusFollowsMouse": "O foco segue o ponteiro",
+  "focusFollowsMouseDescription": "Focar uma janela ao passar o ponteiro por cima dela, sem clicar",
   "mouseNaturalScrolling": "Rato: deslocamento natural",
   "mouseNaturalScrollingDescription": "Inverter a direção da roda do rato",
   "touchpadNaturalScrolling": "Touchpad: deslocamento natural",

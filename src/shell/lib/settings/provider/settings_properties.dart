@@ -492,6 +492,10 @@ class SettingsProperties extends _$SettingsProperties {
         description: null,
         icon: MdiIcons.mouse,
         children: {
+          'focusFollowsMouse': SettingProperty<bool>(
+            name: l10n.focusFollowsMouse,
+            description: l10n.focusFollowsMouseDescription,
+          ),
           'mouseNaturalScrolling': SettingProperty<bool>(
             name: l10n.mouseNaturalScrolling,
             description: l10n.mouseNaturalScrollingDescription,

@@ -201,6 +201,8 @@
   "activate": "Aktywuj",
   "activateDescription": "Aktywuj bieżące zaznaczenie",
   "mouseAndTouchpad": "Mysz i touchpad",
+  "focusFollowsMouse": "Fokus podąża za wskaźnikiem",
+  "focusFollowsMouseDescription": "Aktywuj okno po najechaniu na nie wskaźnikiem, bez klikania",
   "mouseNaturalScrolling": "Mysz: naturalne przewijanie",
   "mouseNaturalScrollingDescription": "Odwróć kierunek kółka przewijania myszy",
   "touchpadNaturalScrolling": "Touchpad: naturalne przewijanie",

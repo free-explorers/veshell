@@ -228,6 +228,8 @@
   "activate": "Activate",
   "activateDescription": "Activate the selection",
   "mouseAndTouchpad": "Mouse and Touchpad",
+  "focusFollowsMouse": "Focus Follows the Pointer",
+  "focusFollowsMouseDescription": "Focus a window by moving the pointer over it, without a click",
   "mouseNaturalScrolling": "Mouse: Natural Scrolling",
   "mouseNaturalScrollingDescription": "Reverse the mouse wheel direction",
   "touchpadNaturalScrolling": "Touchpad: Natural Scrolling",

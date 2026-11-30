@@ -460,6 +460,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(_focusIsInSearchField(), isFalse);
 
+    // The keyboard goes to another monitor and back: it returns to the open
+    // overview, which the workspace under it must not take it from.
+    moveKeyboardTo(8, screenScopeB);
+    await tester.pumpAndSettle();
+    expect(_focusedWorkspaceId(), workspaceB);
+    FocusManager.instance.rootScope.requestScopeFocus();
+    screenScopeA.requestScopeFocus();
+    container.read(platformFocusedViewIdProvider.notifier).set(7);
+    await tester.pumpAndSettle();
+    expect(_focusedWorkspaceId(), isNull);
+
     container.read(overviewStateProvider(screenA).notifier).hide();
     await tester.pumpAndSettle();
     expect(_focusedWorkspaceId(), workspaceA);

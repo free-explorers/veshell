@@ -201,6 +201,8 @@
   "activate": "激活",
   "activateDescription": "激活当前选择",
   "mouseAndTouchpad": "鼠标和触摸板",
+  "focusFollowsMouse": "焦点跟随指针",
+  "focusFollowsMouseDescription": "将指针移到窗口上即可使其获得焦点，无需单击",
   "mouseNaturalScrolling": "鼠标：自然滚动",
   "mouseNaturalScrollingDescription": "反转鼠标滚轮方向",
   "touchpadNaturalScrolling": "触摸板：自然滚动",

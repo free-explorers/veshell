@@ -201,6 +201,8 @@
   "activate": "実行",
   "activateDescription": "現在の選択を実行",
   "mouseAndTouchpad": "マウスとタッチパッド",
+  "focusFollowsMouse": "フォーカスをポインターに追従",
+  "focusFollowsMouseDescription": "クリックせずに、ポインターを重ねるだけでウィンドウにフォーカスします",
   "mouseNaturalScrolling": "マウス: ナチュラルスクロール",
   "mouseNaturalScrollingDescription": "マウスホイールの方向を反転",
   "touchpadNaturalScrolling": "タッチパッド: ナチュラルスクロール",

@@ -201,6 +201,8 @@
   "activate": "Aktivieren",
   "activateDescription": "Aktuelle Auswahl aktivieren",
   "mouseAndTouchpad": "Maus und Touchpad",
+  "focusFollowsMouse": "Fokus folgt dem Zeiger",
+  "focusFollowsMouseDescription": "Ein Fenster fokussieren, indem der Zeiger darüber bewegt wird, ohne Klick",
   "mouseNaturalScrolling": "Maus: Natürliches Scrollen",
   "mouseNaturalScrollingDescription": "Scrollrichtung des Mausrads umkehren",
   "touchpadNaturalScrolling": "Touchpad: Natürliches Scrollen",

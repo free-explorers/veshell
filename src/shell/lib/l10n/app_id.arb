@@ -201,6 +201,8 @@
   "activate": "Aktifkan",
   "activateDescription": "Aktifkan pilihan",
   "mouseAndTouchpad": "Tetikus dan bidang sentuh",
+  "focusFollowsMouse": "Fokus Mengikuti Penunjuk",
+  "focusFollowsMouseDescription": "Fokuskan jendela dengan mengarahkan penunjuk ke atasnya, tanpa mengeklik",
   "mouseNaturalScrolling": "Mouse: Gulir Alami",
   "mouseNaturalScrollingDescription": "Balikkan arah roda mouse",
   "touchpadNaturalScrolling": "Touchpad: Gulir Alami",

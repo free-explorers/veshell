@@ -201,6 +201,8 @@
   "activate": "Activer",
   "activateDescription": "Activer la sélection",
   "mouseAndTouchpad": "Souris et pavé tactile",
+  "focusFollowsMouse": "Le focus suit le pointeur",
+  "focusFollowsMouseDescription": "Donner le focus à une fenêtre en la survolant, sans cliquer",
   "mouseNaturalScrolling": "Souris : défilement naturel",
   "mouseNaturalScrollingDescription": "Inverser le sens de la molette de la souris",
   "touchpadNaturalScrolling": "Pavé tactile : défilement naturel",
