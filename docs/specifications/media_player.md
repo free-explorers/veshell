@@ -118,6 +118,11 @@ The card keeps its height from one track to the next: a track without a
 length (a live stream) keeps the seek bar's room, the bar hidden, and a
 missing title or artist leaves the row as tall as play/pause.
 
+While the seek bar is dragged, the position it is dragged to and the track's
+length take the place of previous and next, in exactly their room: the bar
+does not move under the pointer. The buttons come back once it is let go, or
+when the track or the player changes under the drag.
+
 A player clears its metadata between two tracks (Brave while the next page
 loads): while it names no track (no title, no URL), the card keeps showing
 the last track it named, for up to 2 seconds, rather than flashing "Nothing

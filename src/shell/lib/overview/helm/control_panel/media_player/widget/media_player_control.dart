@@ -346,8 +346,10 @@ class _PlayPauseButton extends ConsumerWidget {
   }
 }
 
-/// Shuffle, previous, the progress bar, next and repeat.
-class _TransportRow extends ConsumerWidget {
+/// Shuffle, previous, the progress bar, next and repeat. While the bar is
+/// dragged, the position dragged to and the track's length take the place of
+/// previous and next.
+class _TransportRow extends HookConsumerWidget {
   const _TransportRow({required this.player});
 
   final MprisPlayer player;
@@ -356,6 +358,14 @@ class _TransportRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(mprisManagerProvider.notifier);
     final enabled = player.canControl;
+    final length = player.track.length;
+    final dragged = useState<Duration?>(null);
+    // A drag the track's end, or the player, cut short is never let go.
+    useEffect(() {
+      dragged.value = null;
+      return null;
+    }, [player.busName, player.track.trackId, length, player.canSeek]);
+    final position = dragged.value;
     return Row(
       children: [
         if (enabled)
@@ -366,18 +376,32 @@ class _TransportRow extends ConsumerWidget {
             onPressed: notifier.toggleShuffle,
             icon: const ShellIcon(MdiIcons.shuffle),
           ),
-        IconButton(
-          tooltip: context.l10n.previous,
-          visualDensity: VisualDensity.compact,
-          onPressed: enabled && player.canGoPrevious ? notifier.previous : null,
-          icon: const ShellIcon(MdiIcons.skipPrevious),
+        _TimeOver(
+          time: position,
+          child: IconButton(
+            tooltip: context.l10n.previous,
+            visualDensity: VisualDensity.compact,
+            onPressed: enabled && player.canGoPrevious
+                ? notifier.previous
+                : null,
+            icon: const ShellIcon(MdiIcons.skipPrevious),
+          ),
         ),
-        Expanded(child: MprisSeekBar(player: player, showTimes: false)),
-        IconButton(
-          tooltip: context.l10n.next,
-          visualDensity: VisualDensity.compact,
-          onPressed: enabled && player.canGoNext ? notifier.next : null,
-          icon: const ShellIcon(MdiIcons.skipNext),
+        Expanded(
+          child: MprisSeekBar(
+            player: player,
+            dragged: position,
+            onDragged: (value) => dragged.value = value,
+          ),
+        ),
+        _TimeOver(
+          time: position == null ? null : length,
+          child: IconButton(
+            tooltip: context.l10n.next,
+            visualDensity: VisualDensity.compact,
+            onPressed: enabled && player.canGoNext ? notifier.next : null,
+            icon: const ShellIcon(MdiIcons.skipNext),
+          ),
         ),
         if (enabled)
           IconButton(
@@ -390,6 +414,43 @@ class _TransportRow extends ConsumerWidget {
               MprisLoopStatus.playlist => MdiIcons.repeat,
               MprisLoopStatus.track => MdiIcons.repeatOnce,
             }),
+          ),
+      ],
+    );
+  }
+}
+
+/// A [time] in the place of [child], in exactly its room: the bar must not
+/// move under the pointer dragging it. The child alone without one.
+class _TimeOver extends StatelessWidget {
+  const _TimeOver({required this.time, required this.child});
+
+  final Duration? time;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = this.time;
+    return Stack(
+      children: [
+        Visibility(
+          visible: time == null,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: child,
+        ),
+        if (time != null)
+          Positioned.fill(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                formatMediaTime(time),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
           ),
       ],
     );

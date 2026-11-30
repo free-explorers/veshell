@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/media_player/widget/media_player_control.dart';
+import 'package:shell/overview/helm/control_panel/media_player/widget/mpris_seek_bar.dart';
 import 'package:shell/shared/mpris/model/mpris_manager_state.dart';
 import 'package:shell/shared/mpris/model/mpris_playback_status.dart';
 import 'package:shell/shared/mpris/model/mpris_player.dart';
@@ -148,6 +149,79 @@ void main() {
     expect(find.text('The next track'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     expect(find.text('Nothing playing'), findsOneWidget);
+  });
+
+  testWidgets('dragging shows the times in place of previous and next', (
+    tester,
+  ) async {
+    await pumpMediaCard(
+      tester,
+      player: testPlayer(length: const Duration(hours: 1, minutes: 2)),
+    );
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    final bar = _rect(tester, find.byType(Slider));
+    final previous = _rect(tester, find.byTooltip('Previous'));
+    final next = _rect(tester, find.byTooltip('Next'));
+    expect(find.text('1:02:00'), findsNothing);
+
+    final gesture = await tester.startGesture(bar.center);
+    await tester.pump();
+    await gesture.moveBy(const Offset(30, 0));
+    await tester.pump();
+    final length = _rect(tester, find.text('1:02:00'));
+    final position = formatMediaTime(
+      Duration(
+        microseconds: tester.widget<Slider>(find.byType(Slider)).value.round(),
+      ),
+    );
+    final selected = _rect(tester, find.text(position));
+    expect(next.contains(length.center), isTrue);
+    expect(previous.contains(selected.center), isTrue);
+    expect(find.byTooltip('Previous').hitTestable(), findsNothing);
+    expect(find.byTooltip('Next').hitTestable(), findsNothing);
+    // The bar stays under the pointer, and follows it.
+    expect(_rect(tester, find.byType(Slider)), bar);
+    expect(
+      tester.widget<Slider>(find.byType(Slider)).value,
+      greaterThan(slider.value),
+    );
+    expect(tester.takeException(), isNull);
+
+    await gesture.up();
+    await tester.pump();
+    expect(find.text('1:02:00'), findsNothing);
+    expect(find.byTooltip('Previous').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('a track that ends under the drag brings the buttons back', (
+    tester,
+  ) async {
+    final player = testPlayer();
+    await pumpMediaCard(tester, player: player);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Card)),
+    );
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(Slider)),
+    );
+    await tester.pump();
+    expect(find.text('3:00'), findsOneWidget);
+    container.read(mprisManagerProvider.notifier).state = AsyncData(
+      MprisManagerState(
+        players: {
+          player.busName: player.copyWith(
+            canSeek: false,
+            track: const MprisTrack(title: 'A live stream'),
+          ),
+        }.lock,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.byTooltip('Previous').hitTestable(), findsOneWidget);
+    await gesture.up();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a narrow column still fits the card', (tester) async {

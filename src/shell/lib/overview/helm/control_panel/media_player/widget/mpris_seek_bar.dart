@@ -19,12 +19,20 @@ import 'package:shell/shared/mpris/provider/mpris_manager.dart';
 /// flattens into a line on pause (and stands still when animations are
 /// disabled).
 class MprisSeekBar extends HookConsumerWidget {
-  const MprisSeekBar({required this.player, this.showTimes = true, super.key});
+  const MprisSeekBar({
+    required this.player,
+    required this.dragged,
+    required this.onDragged,
+    super.key,
+  });
 
   final MprisPlayer player;
 
-  /// Whether the elapsed and total times flank the bar.
-  final bool showTimes;
+  /// The position being dragged to, or null when following playback.
+  final Duration? dragged;
+
+  /// Called with the position as it is dragged, and null once it is let go.
+  final ValueChanged<Duration?> onDragged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,8 +43,6 @@ class MprisSeekBar extends HookConsumerWidget {
     final hasLength = trackLength != null && trackLength > Duration.zero;
     final length = hasLength ? trackLength : const Duration(seconds: 1);
 
-    // The value currently being dragged, or null when following playback.
-    final dragging = useState<Duration?>(null);
     // A tick that forces a rebuild as playback advances between position polls.
     final tick = useState(0);
 
@@ -52,10 +58,9 @@ class MprisSeekBar extends HookConsumerWidget {
 
     final maxMicros = length.inMicroseconds.toDouble();
     final estimated = player.estimatedPositionAt(DateTime.now());
-    final currentMicros = (dragging.value ?? estimated).inMicroseconds
+    final currentMicros = (dragged ?? estimated).inMicroseconds
         .toDouble()
         .clamp(0.0, maxMicros);
-    final current = Duration(microseconds: currentMicros.round());
 
     final playing = player.playbackStatus == MprisPlaybackStatus.playing;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -78,63 +83,51 @@ class MprisSeekBar extends HookConsumerWidget {
       return null;
     }, [playing, reduceMotion, hasLength]);
 
-    final labelStyle = Theme.of(context).textTheme.labelSmall;
-    final bar = Row(
-      children: [
-        if (showTimes) Text(_formatDuration(current), style: labelStyle),
-        Expanded(
-          child: AnimatedBuilder(
-            animation: Listenable.merge([travel, swell]),
-            builder: (context, slider) => SliderTheme(
-              // The current Material slider: a bar thumb set off from the
-              // track by gaps, sized down to the thin wave.
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: _trackThickness,
-                thumbSize: WidgetStateProperty.resolveWith(
-                  (states) => Size(
-                    states.contains(WidgetState.pressed) ||
-                            states.contains(WidgetState.focused)
-                        ? 2
-                        : 4,
-                    _thumbHeight,
-                  ),
-                ),
-                trackShape: _WavyTrackShape(
-                  phase: travel.value * 2 * math.pi,
-                  amplitude: _waveAmplitude * swell.value,
-                ),
-              ),
-              child: slider!,
-            ),
-            child: Slider(
-              // The 2024 slider, like the Helm's other sliders; still opt-in
-              // through this deprecated flag in the pinned material_ui.
-              // ignore: deprecated_member_use
-              year2023: false,
-              // Without the times, the bar runs close to its neighbours.
-              padding: showTimes
-                  ? null
-                  : const EdgeInsets.symmetric(horizontal: 12),
-              value: currentMicros,
-              max: maxMicros,
-              onChanged: player.canSeek
-                  ? (value) {
-                      dragging.value = Duration(microseconds: value.round());
-                    }
-                  : null,
-              onChangeEnd: player.canSeek
-                  ? (value) {
-                      dragging.value = null;
-                      ref
-                          .read(mprisManagerProvider.notifier)
-                          .seekTo(Duration(microseconds: value.round()));
-                    }
-                  : null,
+    void drag(double value) => onDragged(Duration(microseconds: value.round()));
+
+    final bar = AnimatedBuilder(
+      animation: Listenable.merge([travel, swell]),
+      builder: (context, slider) => SliderTheme(
+        // The current Material slider: a bar thumb set off from the
+        // track by gaps, sized down to the thin wave.
+        data: SliderTheme.of(context).copyWith(
+          trackHeight: _trackThickness,
+          thumbSize: WidgetStateProperty.resolveWith(
+            (states) => Size(
+              states.contains(WidgetState.pressed) ||
+                      states.contains(WidgetState.focused)
+                  ? 2
+                  : 4,
+              _thumbHeight,
             ),
           ),
+          trackShape: _WavyTrackShape(
+            phase: travel.value * 2 * math.pi,
+            amplitude: _waveAmplitude * swell.value,
+          ),
         ),
-        if (showTimes) Text(_formatDuration(length), style: labelStyle),
-      ],
+        child: slider!,
+      ),
+      child: Slider(
+        // The 2024 slider, like the Helm's other sliders; still opt-in
+        // through this deprecated flag in the pinned material_ui.
+        // ignore: deprecated_member_use
+        year2023: false,
+        // The bar runs close to its neighbours.
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        value: currentMicros,
+        max: maxMicros,
+        onChangeStart: player.canSeek ? drag : null,
+        onChanged: player.canSeek ? drag : null,
+        onChangeEnd: player.canSeek
+            ? (value) {
+                onDragged(null);
+                ref
+                    .read(mprisManagerProvider.notifier)
+                    .seekTo(Duration(microseconds: value.round()));
+              }
+            : null,
+      ),
     );
     return Visibility(
       visible: hasLength,
@@ -144,20 +137,20 @@ class MprisSeekBar extends HookConsumerWidget {
       child: bar,
     );
   }
+}
 
-  /// Formats a duration as `m:ss`, or `h:mm:ss` past the hour.
-  String _formatDuration(Duration duration) {
-    final totalSeconds = duration.inSeconds;
-    final seconds = totalSeconds % 60;
-    final minutes = totalSeconds ~/ 60;
-    if (minutes < 60) {
-      return '$minutes:${seconds.toString().padLeft(2, '0')}';
-    }
-    final hours = minutes ~/ 60;
-    final remainingMinutes = minutes % 60;
-    return '$hours:${remainingMinutes.toString().padLeft(2, '0')}:'
-        '${seconds.toString().padLeft(2, '0')}';
+/// Formats a duration as `m:ss`, or `h:mm:ss` past the hour.
+String formatMediaTime(Duration duration) {
+  final totalSeconds = duration.inSeconds;
+  final seconds = totalSeconds % 60;
+  final minutes = totalSeconds ~/ 60;
+  if (minutes < 60) {
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
+  final hours = minutes ~/ 60;
+  final remainingMinutes = minutes % 60;
+  return '$hours:${remainingMinutes.toString().padLeft(2, '0')}:'
+      '${seconds.toString().padLeft(2, '0')}';
 }
 
 /// How long the wave takes to travel one wavelength.
