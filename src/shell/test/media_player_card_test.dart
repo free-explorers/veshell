@@ -118,6 +118,38 @@ void main() {
     expect(tester.getSize(find.byType(Card)).height, height);
   });
 
+  testWidgets('between two tracks the card keeps the last one a moment', (
+    tester,
+  ) async {
+    final player = testPlayer();
+    await pumpMediaCard(tester, player: player);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Card)),
+    );
+    void play(MprisTrack track) =>
+        container.read(mprisManagerProvider.notifier).state = AsyncData(
+          MprisManagerState(
+            players: {player.busName: player.copyWith(track: track)}.lock,
+          ),
+        );
+
+    play(const MprisTrack());
+    await tester.pump();
+    expect(find.textContaining('A track title'), findsOneWidget);
+    expect(find.text('Nothing playing'), findsNothing);
+
+    play(const MprisTrack(title: 'The next track'));
+    await tester.pump();
+    expect(find.text('The next track'), findsOneWidget);
+
+    // A player that stays silent: the card says so once the gap is over.
+    play(const MprisTrack());
+    await tester.pump();
+    expect(find.text('The next track'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Nothing playing'), findsOneWidget);
+  });
+
   testWidgets('a narrow column still fits the card', (tester) async {
     await pumpMediaCard(tester, player: testPlayer(), width: 340);
     expect(tester.takeException(), isNull);

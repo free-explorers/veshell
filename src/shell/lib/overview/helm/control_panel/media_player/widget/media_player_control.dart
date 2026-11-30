@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -10,6 +11,7 @@ import 'package:shell/overview/helm/control_panel/media_player/widget/mpris_artw
 import 'package:shell/overview/helm/control_panel/media_player/widget/mpris_seek_bar.dart';
 import 'package:shell/shared/mpris/model/mpris_loop_status.dart';
 import 'package:shell/shared/mpris/model/mpris_player.dart';
+import 'package:shell/shared/mpris/model/mpris_track.dart';
 import 'package:shell/shared/mpris/provider/mpris_manager.dart';
 import 'package:shell/shared/widget/horizontal_scrim.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -47,6 +49,7 @@ class _MediaCard extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final player = this.player.copyWith(track: _useShownTrack(this.player));
     final artUrl = player.track.artUrl;
     final artwork = useMemoized(() => mprisArtworkImage(artUrl), [artUrl]);
     final artScheme = useFuture(
@@ -130,6 +133,42 @@ class _MediaCard extends HookWidget {
       ),
     );
   }
+}
+
+/// How long the card keeps the last track while its player names none.
+const _trackGap = Duration(seconds: 2);
+
+/// The track the card shows for [player]: its own, or, while the player's
+/// metadata is empty between two tracks, the last one it named, for up to
+/// [_trackGap]. The card then does not flash "Nothing playing" and lose its
+/// art on every track change.
+MprisTrack _useShownTrack(MprisPlayer player) {
+  final track = player.track;
+  // The last track the player named, and how many it has named: a gap
+  // expires for the track it followed only.
+  final last = useRef<({String busName, MprisTrack track, int count})?>(null);
+  final named = last.value;
+  if (!track.isEmpty && (named == null || named.track != track)) {
+    last.value = (
+      busName: player.busName,
+      track: track,
+      count: (named?.count ?? 0) + 1,
+    );
+  }
+  final held = last.value;
+  final expired = useState<int?>(null);
+  useEffect(() {
+    if (!track.isEmpty || held == null) return null;
+    final timer = Timer(_trackGap, () => expired.value = held.count);
+    return timer.cancel;
+  }, [track, held]);
+  // Another player's track is no stand-in.
+  return track.isEmpty &&
+          held != null &&
+          held.busName == player.busName &&
+          expired.value != held.count
+      ? held.track
+      : track;
 }
 
 class _MediaHeader extends ConsumerWidget {

@@ -118,6 +118,11 @@ The card keeps its height from one track to the next: a track without a
 length (a live stream) keeps the seek bar's room, the bar hidden, and a
 missing title or artist leaves the row as tall as play/pause.
 
+A player clears its metadata between two tracks (Brave while the next page
+loads): while it names no track (no title, no URL), the card keeps showing
+the last track it named, for up to 2 seconds, rather than flashing "Nothing
+playing" without art. Another player's track is never kept.
+
 ## Keyboard media keys
 
 The hardware media keys are bound to the active player through the shell hotkey
