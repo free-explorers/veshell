@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -9,6 +11,7 @@ import 'package:shell/overview/helm/control_panel/media_player/widget/mpris_seek
 import 'package:shell/shared/mpris/model/mpris_loop_status.dart';
 import 'package:shell/shared/mpris/model/mpris_player.dart';
 import 'package:shell/shared/mpris/provider/mpris_manager.dart';
+import 'package:shell/shared/widget/horizontal_scrim.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// The media control card, or `null` when no player is on the session bus.
@@ -24,7 +27,11 @@ Widget? mediaPlayerSection(WidgetRef ref) {
   if (player == null || state == null) {
     return null;
   }
-  return _MediaCard(player: player, players: state.playerList);
+  // Its own layer: the playing track animates (the seek bar's wave, its
+  // progress) without repainting the cards around it.
+  return RepaintBoundary(
+    child: _MediaCard(player: player, players: state.playerList),
+  );
 }
 
 /// Laid out like a phone's media player: the track's art fills the card under
@@ -95,24 +102,27 @@ class _MediaCard extends HookWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: Image(
-              image: artwork,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            // Players send small art (Brave: 150 px), stretched several
+            // times over: blurred, it is a backdrop rather than pixels.
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(
+                sigmaX: 6,
+                sigmaY: 6,
+                tileMode: TileMode.clamp,
+              ),
+              child: Image(
+                image: artwork,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
             ),
           ),
           Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                // Darker under the text, lighter towards the button.
-                gradient: LinearGradient(
-                  colors: [
-                    scheme.surface.withValues(alpha: 0.9),
-                    scheme.surface.withValues(alpha: 0.55),
-                  ],
-                ),
-              ),
+            // Darker under the text, lighter towards the button.
+            child: HorizontalScrim(
+              begin: scheme.surface.withValues(alpha: 0.9),
+              end: scheme.surface.withValues(alpha: 0.55),
             ),
           ),
           Theme(data: artTheme, child: content),
@@ -307,7 +317,6 @@ class _TransportRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(mprisManagerProvider.notifier);
     final enabled = player.canControl;
-    final length = player.track.length;
     return Row(
       children: [
         if (enabled)
@@ -324,11 +333,7 @@ class _TransportRow extends ConsumerWidget {
           onPressed: enabled && player.canGoPrevious ? notifier.previous : null,
           icon: const ShellIcon(MdiIcons.skipPrevious),
         ),
-        Expanded(
-          child: length != null && length > Duration.zero
-              ? MprisSeekBar(player: player, showTimes: false)
-              : const SizedBox.shrink(),
-        ),
+        Expanded(child: MprisSeekBar(player: player, showTimes: false)),
         IconButton(
           tooltip: context.l10n.next,
           visualDensity: VisualDensity.compact,

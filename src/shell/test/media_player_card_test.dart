@@ -19,8 +19,12 @@ class _FakeMprisManager extends MprisManager {
   Future<MprisManagerState> build() async => _state;
 }
 
-/// A playing player, with art at [artUrl] when given.
-MprisPlayer testPlayer({String? artUrl}) => MprisPlayer(
+/// A playing player, with art at [artUrl] when given; its track lasts
+/// [length] (none: a live stream).
+MprisPlayer testPlayer({
+  String? artUrl,
+  Duration? length = const Duration(minutes: 3),
+}) => MprisPlayer(
   busName: 'org.mpris.MediaPlayer2.player',
   identity: 'Player',
   playbackStatus: MprisPlaybackStatus.playing,
@@ -28,7 +32,7 @@ MprisPlayer testPlayer({String? artUrl}) => MprisPlayer(
     title: 'A track title long enough to be cut short in the card',
     artists: const ['An artist'],
     artUrl: artUrl,
-    length: const Duration(minutes: 3),
+    length: length,
   ),
   position: const Duration(minutes: 1),
   canGoNext: true,
@@ -100,6 +104,18 @@ void main() {
       expect(row[i].left, greaterThanOrEqualTo(row[i - 1].right));
       expect(row[i].center.dy, closeTo(previous.center.dy, 2));
     }
+  });
+
+  testWidgets('a track without a length keeps the card\'s height', (
+    tester,
+  ) async {
+    await pumpMediaCard(tester, player: testPlayer());
+    final height = tester.getSize(find.byType(Card)).height;
+    // A new provider scope: an override does not change in place.
+    await tester.pumpWidget(const SizedBox());
+    await pumpMediaCard(tester, player: testPlayer(length: null));
+    expect(find.byType(Slider).hitTestable(), findsNothing);
+    expect(tester.getSize(find.byType(Card)).height, height);
   });
 
   testWidgets('a narrow column still fits the card', (tester) async {

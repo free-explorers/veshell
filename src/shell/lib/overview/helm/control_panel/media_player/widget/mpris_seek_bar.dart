@@ -8,7 +8,8 @@ import 'package:shell/shared/mpris/model/mpris_playback_status.dart';
 import 'package:shell/shared/mpris/model/mpris_player.dart';
 import 'package:shell/shared/mpris/provider/mpris_manager.dart';
 
-/// The track progress bar of the media control.
+/// The track progress bar of the media control, hidden (its room kept) for
+/// a track without a length.
 ///
 /// The player reports `Position` only once a second (MPRIS does not stream it),
 /// so the bar interpolates from the last sample every 500 ms while playing and
@@ -27,10 +28,12 @@ class MprisSeekBar extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final length = player.track.length;
-    if (length == null || length <= Duration.zero) {
-      return const SizedBox.shrink();
-    }
+    // A track without a length (a live stream) has no progress to show: the
+    // bar keeps its room, hidden, so the card keeps its height from one
+    // track to the next.
+    final trackLength = player.track.length;
+    final hasLength = trackLength != null && trackLength > Duration.zero;
+    final length = hasLength ? trackLength : const Duration(seconds: 1);
 
     // The value currently being dragged, or null when following playback.
     final dragging = useState<Duration?>(null);
@@ -62,7 +65,7 @@ class MprisSeekBar extends HookConsumerWidget {
       initialValue: playing ? 1 : 0,
     );
     useEffect(() {
-      if (playing && !reduceMotion) {
+      if (playing && !reduceMotion && hasLength) {
         travel.repeat();
       } else {
         travel.stop();
@@ -73,10 +76,10 @@ class MprisSeekBar extends HookConsumerWidget {
         swell.reverse();
       }
       return null;
-    }, [playing, reduceMotion]);
+    }, [playing, reduceMotion, hasLength]);
 
     final labelStyle = Theme.of(context).textTheme.labelSmall;
-    return Row(
+    final bar = Row(
       children: [
         if (showTimes) Text(_formatDuration(current), style: labelStyle),
         Expanded(
@@ -132,6 +135,13 @@ class MprisSeekBar extends HookConsumerWidget {
         ),
         if (showTimes) Text(_formatDuration(length), style: labelStyle),
       ],
+    );
+    return Visibility(
+      visible: hasLength,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      child: bar,
     );
   }
 
