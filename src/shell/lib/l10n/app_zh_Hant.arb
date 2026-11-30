@@ -547,5 +547,15 @@
   "batteryCharging": "正在充電",
   "batteryFull": "已充滿",
   "batteryTimeLeft": "剩餘 {time}",
-  "batteryTimeToFull": "{time}後充滿"
+  "batteryTimeToFull": "{time}後充滿",
+  "powerProfile": "電源模式",
+  "powerProfileDescription": "效能與耗電之間的平衡",
+  "powerProfileSaver": "省電",
+  "powerProfileBalanced": "平衡",
+  "powerProfilePerformance": "效能",
+  "powerProfileOnLap": "已降低:放在腿上",
+  "powerProfileTooHot": "已降低:溫度過高",
+  "powerProfileReduced": "效能已降低",
+  "powerProfileHeldBy": "由 {application} 要求",
+  "powerProfileServiceUnavailable": "沒有電源模式:power-profiles-daemon 服務無法使用。"
 }

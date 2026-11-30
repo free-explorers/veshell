@@ -40,6 +40,7 @@ import 'package:shell/settings/widget/monitor/monitor_resolution_value.dart';
 import 'package:shell/settings/widget/monitor/monitor_transform_editor.dart';
 import 'package:shell/settings/widget/monitor/monitor_transform_value.dart';
 import 'package:shell/settings/widget/night_light/night_light_editor.dart';
+import 'package:shell/settings/widget/power/power_profile_editor.dart';
 import 'package:shell/settings/widget/primitive/setting_property_choice_editor.dart';
 import 'package:shell/settings/widget/theme/cursor_theme_editor.dart';
 import 'package:shell/settings/widget/theme/focus_indicator_editor.dart';
@@ -574,6 +575,19 @@ class SettingsProperties extends _$SettingsProperties {
         description: null,
         icon: MdiIcons.lightningBolt,
         children: {
+          'powerProfile': SettingProperty<void>(
+            name: l10n.powerProfile,
+            description: l10n.powerProfileDescription,
+            buildSearchResult: (context, path, property) =>
+                ExpandableSearchResult<void>(
+                  path: path,
+                  property: property,
+                  buildValue: (context, value, {required isExpanded}) =>
+                      const PowerProfileValue(),
+                  buildEditor: (context, {required isExpanded}) =>
+                      const PowerProfileEditor(),
+                ),
+          ),
           'dimTimeoutSeconds': SettingProperty<int>(
             name: l10n.dimAfter,
             description: l10n.dimAfterDescription,

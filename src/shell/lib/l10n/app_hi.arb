@@ -547,5 +547,15 @@
   "batteryCharging": "चार्ज हो रही है",
   "batteryFull": "पूरी चार्ज",
   "batteryTimeLeft": "{time} शेष",
-  "batteryTimeToFull": "पूरी चार्ज होने में {time}"
+  "batteryTimeToFull": "पूरी चार्ज होने में {time}",
+  "powerProfile": "पावर प्रोफ़ाइल",
+  "powerProfileDescription": "प्रदर्शन और बिजली खपत के बीच संतुलन",
+  "powerProfileSaver": "बिजली बचत",
+  "powerProfileBalanced": "संतुलित",
+  "powerProfilePerformance": "प्रदर्शन",
+  "powerProfileOnLap": "घटा हुआ: गोद में",
+  "powerProfileTooHot": "घटा हुआ: बहुत गर्म",
+  "powerProfileReduced": "घटा हुआ प्रदर्शन",
+  "powerProfileHeldBy": "{application} के अनुरोध पर",
+  "powerProfileServiceUnavailable": "कोई पावर प्रोफ़ाइल नहीं: power-profiles-daemon सेवा उपलब्ध नहीं है।"
 }

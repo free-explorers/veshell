@@ -546,5 +546,15 @@
   "batteryCharging": "Заряджається",
   "batteryFull": "Повністю заряджено",
   "batteryTimeLeft": "Залишилося {time}",
-  "batteryTimeToFull": "{time} до повного заряду"
+  "batteryTimeToFull": "{time} до повного заряду",
+  "powerProfile": "Профіль живлення",
+  "powerProfileDescription": "Баланс між продуктивністю та енергоспоживанням",
+  "powerProfileSaver": "Енергозбереження",
+  "powerProfileBalanced": "Збалансований",
+  "powerProfilePerformance": "Продуктивність",
+  "powerProfileOnLap": "Знижена: на колінах",
+  "powerProfileTooHot": "Знижена: перегрів",
+  "powerProfileReduced": "Продуктивність знижена",
+  "powerProfileHeldBy": "Запит від: {application}",
+  "powerProfileServiceUnavailable": "Немає профілів живлення: служба power-profiles-daemon недоступна."
 }

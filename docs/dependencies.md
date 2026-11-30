@@ -136,6 +136,7 @@ the prepared shell and engine instead; see [building and packaging](building.md)
 - A user session bus and a system D-Bus service.
 - UPower and a PulseAudio-compatible audio server, such as PipeWire-Pulse.
   These are awaited during shell initialization, even on machines without a battery.
+- Optional: power-profiles-daemon (or tuned-ppd), for the power profiles.
 - Polkit and its authentication helper, with the helper location configured for
   the distribution. The socket transport is preferred; fallback helper paths
   must match the installed shell.

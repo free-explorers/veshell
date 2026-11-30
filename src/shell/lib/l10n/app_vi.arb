@@ -547,5 +547,15 @@
   "batteryCharging": "Đang sạc",
   "batteryFull": "Đã sạc đầy",
   "batteryTimeLeft": "Còn {time}",
-  "batteryTimeToFull": "{time} nữa sẽ đầy"
+  "batteryTimeToFull": "{time} nữa sẽ đầy",
+  "powerProfile": "Cấu hình nguồn",
+  "powerProfileDescription": "Cân bằng giữa hiệu năng và mức tiêu thụ điện",
+  "powerProfileSaver": "Tiết kiệm điện",
+  "powerProfileBalanced": "Cân bằng",
+  "powerProfilePerformance": "Hiệu năng",
+  "powerProfileOnLap": "Bị giảm: đặt trên đùi",
+  "powerProfileTooHot": "Bị giảm: quá nóng",
+  "powerProfileReduced": "Hiệu năng bị giảm",
+  "powerProfileHeldBy": "Theo yêu cầu của {application}",
+  "powerProfileServiceUnavailable": "Không có cấu hình nguồn: dịch vụ power-profiles-daemon không khả dụng."
 }

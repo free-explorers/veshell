@@ -547,5 +547,15 @@
   "batteryCharging": "Cargando",
   "batteryFull": "Carga completa",
   "batteryTimeLeft": "Quedan {time}",
-  "batteryTimeToFull": "{time} hasta la carga completa"
+  "batteryTimeToFull": "{time} hasta la carga completa",
+  "powerProfile": "Perfil de energía",
+  "powerProfileDescription": "El equilibrio entre rendimiento y consumo",
+  "powerProfileSaver": "Ahorro de energía",
+  "powerProfileBalanced": "Equilibrado",
+  "powerProfilePerformance": "Rendimiento",
+  "powerProfileOnLap": "Reducido: sobre las piernas",
+  "powerProfileTooHot": "Reducido: demasiado calor",
+  "powerProfileReduced": "Rendimiento reducido",
+  "powerProfileHeldBy": "Solicitado por {application}",
+  "powerProfileServiceUnavailable": "Sin perfiles de energía: el servicio power-profiles-daemon no está disponible."
 }

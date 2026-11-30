@@ -547,5 +547,15 @@
   "batteryCharging": "Mengisi daya",
   "batteryFull": "Terisi penuh",
   "batteryTimeLeft": "Sisa {time}",
-  "batteryTimeToFull": "{time} hingga penuh"
+  "batteryTimeToFull": "{time} hingga penuh",
+  "powerProfile": "Profil daya",
+  "powerProfileDescription": "Keseimbangan antara performa dan pemakaian daya",
+  "powerProfileSaver": "Hemat daya",
+  "powerProfileBalanced": "Seimbang",
+  "powerProfilePerformance": "Performa",
+  "powerProfileOnLap": "Dikurangi: di pangkuan",
+  "powerProfileTooHot": "Dikurangi: terlalu panas",
+  "powerProfileReduced": "Performa dikurangi",
+  "powerProfileHeldBy": "Diminta oleh {application}",
+  "powerProfileServiceUnavailable": "Tidak ada profil daya: layanan power-profiles-daemon tidak tersedia."
 }

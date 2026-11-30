@@ -637,5 +637,16 @@
   "batteryTimeLeft": "{time} left",
   "@batteryTimeLeft": {"description": "The time until the battery is empty, e.g. 2 h 10 min left", "placeholders": {"time": {"type": "String"}}},
   "batteryTimeToFull": "{time} until full",
-  "@batteryTimeToFull": {"description": "The time until the battery is full, e.g. 45 min until full", "placeholders": {"time": {"type": "String"}}}
+  "@batteryTimeToFull": {"description": "The time until the battery is full, e.g. 45 min until full", "placeholders": {"time": {"type": "String"}}},
+  "powerProfile": "Power profile",
+  "powerProfileDescription": "The balance between performance and power use",
+  "powerProfileSaver": "Power saver",
+  "powerProfileBalanced": "Balanced",
+  "powerProfilePerformance": "Performance",
+  "powerProfileOnLap": "Reduced: on a lap",
+  "powerProfileTooHot": "Reduced: too hot",
+  "powerProfileReduced": "Reduced performance",
+  "powerProfileHeldBy": "Asked for by {application}",
+  "@powerProfileHeldBy": {"description": "The application that asked for the active power profile", "placeholders": {"application": {"type": "String"}}},
+  "powerProfileServiceUnavailable": "No power profiles: the power-profiles-daemon service is not available."
 }

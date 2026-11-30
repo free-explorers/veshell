@@ -2,12 +2,14 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_bar.dart';
+import 'package:shell/overview/helm/monitoring_panel/power_management/widget/power_profile_selector.dart';
 import 'package:shell/overview/helm/monitoring_panel/widget/monitoring_card.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:upower/upower.dart';
 
 /// The machine's battery: its charge, what it is doing and for how long, and
-/// the power it takes or gives. What is attached to the machine is the
+/// the power it takes or gives, with the power profile that weighs on them.
+/// What is attached to the machine is the
 /// Devices card's.
 class BatteryCard extends StatelessWidget {
   const BatteryCard(this.device, {super.key});
@@ -64,6 +66,7 @@ class BatteryCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: BatteryBar(device),
                 ),
+                const PowerProfileSelector(),
               ],
             ),
           ),

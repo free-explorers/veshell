@@ -14,6 +14,8 @@ import 'package:shell/overview/helm/control_panel/bluetooth/provider/bluetooth_r
 import 'package:shell/overview/helm/control_panel/devices/model/helm_device.dart';
 import 'package:shell/overview/helm/control_panel/devices/provider/devices.dart';
 import 'package:shell/overview/helm/control_panel/devices/widget/devices_control.dart';
+import 'package:shell/overview/helm/monitoring_panel/power_management/model/power_profiles_state.dart';
+import 'package:shell/overview/helm/monitoring_panel/power_management/provider/power_profiles.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_card.dart';
 import 'package:shell/shared/bluez/provider/bluez_client.dart';
 import 'package:upower/upower.dart';
@@ -462,6 +464,9 @@ void main() {
   testWidgets('the battery card shows the charge', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [
+          powerProfilesServiceProvider.overrideWithValue(_NoProfiles()),
+        ],
         child: MaterialApp(
           localizationsDelegates: shellLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -481,4 +486,9 @@ void main() {
     expect(find.text('2 h 10 min left'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _NoProfiles extends Fake implements PowerProfilesService {
+  @override
+  Future<PowerProfilesState?> read() async => null;
 }

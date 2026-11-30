@@ -547,5 +547,15 @@
   "batteryCharging": "چارج ہو رہی ہے",
   "batteryFull": "مکمل چارج",
   "batteryTimeLeft": "{time} باقی",
-  "batteryTimeToFull": "مکمل ہونے میں {time}"
+  "batteryTimeToFull": "مکمل ہونے میں {time}",
+  "powerProfile": "پاور پروفائل",
+  "powerProfileDescription": "کارکردگی اور بجلی کے استعمال کا توازن",
+  "powerProfileSaver": "بجلی کی بچت",
+  "powerProfileBalanced": "متوازن",
+  "powerProfilePerformance": "کارکردگی",
+  "powerProfileOnLap": "کم: گود میں",
+  "powerProfileTooHot": "کم: بہت گرم",
+  "powerProfileReduced": "کم کارکردگی",
+  "powerProfileHeldBy": "{application} کی درخواست پر",
+  "powerProfileServiceUnavailable": "کوئی پاور پروفائل نہیں: power-profiles-daemon سروس دستیاب نہیں۔"
 }

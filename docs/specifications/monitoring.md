@@ -52,6 +52,25 @@ peripheral whose driver it cannot classify, so the discriminator is the
 `PowerSupply` flag: only the device powering the machine has it set. With
 several such batteries, the card shows UPower's composite `DisplayDevice`.
 
+### Power profile
+
+Under the charge, the card has the active power profile's name and a button
+per profile the daemon offers; nothing without a daemon, or with a single
+profile. The Power and Idle settings have the same choice (`idle.powerProfile`)
+on every machine, with or without a battery, and say when there is no daemon.
+
+The profiles are those of power-profiles-daemon, or a service with its
+interface (tuned-ppd), under `org.freedesktop.UPower.PowerProfiles` or else its
+former name, `net.hadess.PowerProfiles`. The daemon owns the choice, which is
+not written to Veshell's settings: both places follow a change made elsewhere.
+Activating a profile releases what applications asked for, and may ask for
+authorization; one that is refused leaves the active profile, and says so.
+
+A line says why the performance profile is held back (on a lap, too hot), or
+which application asked for the active one.
+
+### Peripherals
+
 Every other battery belongs to a device of the [Devices](devices.md) card. It
 can only show what UPower exposes, which in turn is what the kernel (or BlueZ)
 reports. A peripheral whose kernel driver reports no battery (some wireless

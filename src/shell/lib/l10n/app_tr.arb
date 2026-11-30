@@ -547,5 +547,15 @@
   "batteryCharging": "Şarj oluyor",
   "batteryFull": "Tam dolu",
   "batteryTimeLeft": "{time} kaldı",
-  "batteryTimeToFull": "Dolmasına {time}"
+  "batteryTimeToFull": "Dolmasına {time}",
+  "powerProfile": "Güç profili",
+  "powerProfileDescription": "Performans ve güç tüketimi arasındaki denge",
+  "powerProfileSaver": "Güç tasarrufu",
+  "powerProfileBalanced": "Dengeli",
+  "powerProfilePerformance": "Performans",
+  "powerProfileOnLap": "Düşürüldü: kucakta",
+  "powerProfileTooHot": "Düşürüldü: çok sıcak",
+  "powerProfileReduced": "Düşük performans",
+  "powerProfileHeldBy": "İsteyen: {application}",
+  "powerProfileServiceUnavailable": "Güç profili yok: power-profiles-daemon hizmeti kullanılamıyor."
 }

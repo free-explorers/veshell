@@ -547,5 +547,15 @@
   "batteryCharging": "চার্জ হচ্ছে",
   "batteryFull": "সম্পূর্ণ চার্জ হয়েছে",
   "batteryTimeLeft": "{time} বাকি",
-  "batteryTimeToFull": "সম্পূর্ণ হতে {time}"
+  "batteryTimeToFull": "সম্পূর্ণ হতে {time}",
+  "powerProfile": "পাওয়ার প্রোফাইল",
+  "powerProfileDescription": "কর্মক্ষমতা ও বিদ্যুৎ ব্যবহারের ভারসাম্য",
+  "powerProfileSaver": "বিদ্যুৎ সাশ্রয়",
+  "powerProfileBalanced": "সুষম",
+  "powerProfilePerformance": "কর্মক্ষমতা",
+  "powerProfileOnLap": "হ্রাসকৃত: কোলে রাখা",
+  "powerProfileTooHot": "হ্রাসকৃত: অতিরিক্ত গরম",
+  "powerProfileReduced": "হ্রাসকৃত কর্মক্ষমতা",
+  "powerProfileHeldBy": "{application} অনুরোধ করেছে",
+  "powerProfileServiceUnavailable": "কোনো পাওয়ার প্রোফাইল নেই: power-profiles-daemon পরিষেবা উপলভ্য নয়।"
 }

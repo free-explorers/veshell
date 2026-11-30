@@ -547,5 +547,15 @@
   "batteryCharging": "Заряжается",
   "batteryFull": "Полностью заряжена",
   "batteryTimeLeft": "Осталось {time}",
-  "batteryTimeToFull": "{time} до полной зарядки"
+  "batteryTimeToFull": "{time} до полной зарядки",
+  "powerProfile": "Профиль питания",
+  "powerProfileDescription": "Баланс между производительностью и энергопотреблением",
+  "powerProfileSaver": "Энергосбережение",
+  "powerProfileBalanced": "Сбалансированный",
+  "powerProfilePerformance": "Производительность",
+  "powerProfileOnLap": "Снижена: на коленях",
+  "powerProfileTooHot": "Снижена: перегрев",
+  "powerProfileReduced": "Производительность снижена",
+  "powerProfileHeldBy": "Запрошен: {application}",
+  "powerProfileServiceUnavailable": "Нет профилей питания: служба power-profiles-daemon недоступна."
 }

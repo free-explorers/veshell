@@ -547,5 +547,15 @@
   "batteryCharging": "قيد الشحن",
   "batteryFull": "مشحونة بالكامل",
   "batteryTimeLeft": "المتبقي {time}",
-  "batteryTimeToFull": "{time} حتى اكتمال الشحن"
+  "batteryTimeToFull": "{time} حتى اكتمال الشحن",
+  "powerProfile": "وضع الطاقة",
+  "powerProfileDescription": "التوازن بين الأداء واستهلاك الطاقة",
+  "powerProfileSaver": "توفير الطاقة",
+  "powerProfileBalanced": "متوازن",
+  "powerProfilePerformance": "الأداء",
+  "powerProfileOnLap": "منخفض: على الحضن",
+  "powerProfileTooHot": "منخفض: حرارة مرتفعة",
+  "powerProfileReduced": "أداء منخفض",
+  "powerProfileHeldBy": "بطلب من {application}",
+  "powerProfileServiceUnavailable": "لا توجد أوضاع طاقة: خدمة power-profiles-daemon غير متاحة."
 }

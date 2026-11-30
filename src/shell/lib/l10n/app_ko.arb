@@ -547,5 +547,15 @@
   "batteryCharging": "충전 중",
   "batteryFull": "충전 완료",
   "batteryTimeLeft": "{time} 남음",
-  "batteryTimeToFull": "완충까지 {time}"
+  "batteryTimeToFull": "완충까지 {time}",
+  "powerProfile": "전원 프로필",
+  "powerProfileDescription": "성능과 전력 사용의 균형",
+  "powerProfileSaver": "절전",
+  "powerProfileBalanced": "균형",
+  "powerProfilePerformance": "성능",
+  "powerProfileOnLap": "제한됨: 무릎 위",
+  "powerProfileTooHot": "제한됨: 과열",
+  "powerProfileReduced": "성능 제한됨",
+  "powerProfileHeldBy": "{application}에서 요청함",
+  "powerProfileServiceUnavailable": "전원 프로필 없음: power-profiles-daemon 서비스를 사용할 수 없습니다."
 }

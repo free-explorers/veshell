@@ -547,5 +547,15 @@
   "batteryCharging": "充電中",
   "batteryFull": "充電完了",
   "batteryTimeLeft": "残り {time}",
-  "batteryTimeToFull": "充電完了まで {time}"
+  "batteryTimeToFull": "充電完了まで {time}",
+  "powerProfile": "電源プロファイル",
+  "powerProfileDescription": "パフォーマンスと消費電力のバランス",
+  "powerProfileSaver": "省電力",
+  "powerProfileBalanced": "バランス",
+  "powerProfilePerformance": "パフォーマンス",
+  "powerProfileOnLap": "制限中: 膝の上",
+  "powerProfileTooHot": "制限中: 高温",
+  "powerProfileReduced": "パフォーマンス制限中",
+  "powerProfileHeldBy": "{application} が要求",
+  "powerProfileServiceUnavailable": "電源プロファイルがありません: power-profiles-daemon サービスを利用できません。"
 }
