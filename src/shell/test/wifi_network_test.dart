@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nm/nm.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/model/wifi_network.dart';
+import 'package:shell/overview/helm/control_panel/network/wifi/widget/access_point_label.dart';
 
 WifiAccessPointInfo _point(
   String ssid, {
@@ -157,5 +158,14 @@ void main() {
       ]);
       expect(networks.single.security, WifiSecurity.sae);
     });
+  });
+
+  test('wifiBand names the band, not the rounded channel frequency', () {
+    expect(wifiBand(2412), 2.4);
+    expect(wifiBand(2462), 2.4); // 2.462 GHz would round to 2.5
+    expect(wifiBand(2484), 2.4);
+    expect(wifiBand(5180), 5);
+    expect(wifiBand(5825), 5);
+    expect(wifiBand(5955), 6);
   });
 }
