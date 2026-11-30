@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nm/nm.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/network/ethernet/widget/ethernet_control.dart';
-import 'package:shell/overview/helm/control_panel/network/widget/device_status.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/available_access_point_list.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control_icon.dart';
@@ -39,13 +38,13 @@ List<(String, NetworkManagerDeviceType)> networkCardDevices(
 
 /// The network card, in one of three shapes:
 ///  * a single wireless device: the Wi-Fi card, its header showing the network
-///    it is on, with the radio switch and "+";
+///    it is on, with the radio switch and the chevron;
 ///  * a single wired device: the Ethernet card, with its state and its switch;
 ///  * both: the Network card, one row per device under its title.
 ///
 /// The transfer speeds are the network monitoring card's.
 ///
-/// "+" opens the card on that wireless device's networks in range.
+/// The chevron opens the card on that wireless device's networks in range.
 class NetworkControl extends HookConsumerWidget {
   const NetworkControl(this.devices, {super.key});
 
@@ -167,8 +166,7 @@ class _CardHeader extends StatelessWidget {
   }
 }
 
-/// A single device's subtitle: the network it is on (a wireless device), or
-/// its state.
+/// A single device's subtitle: see [deviceSummary].
 class _DeviceSummary extends ConsumerWidget {
   const _DeviceSummary(this.address);
 
@@ -178,7 +176,7 @@ class _DeviceSummary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final device = ref.watch(nmDeviceProvider(address));
     return Text(
-      wifiNetworkName(device) ?? deviceStateLabel(context.l10n, device.state),
+      deviceSummary(context.l10n, device),
       style: Theme.of(context).textTheme.labelSmall,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,

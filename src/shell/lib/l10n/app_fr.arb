@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "Du coucher au lever du soleil",
   "nightLightSunUnknown": "Aucun emplacement pour ce fuseau horaire : l’éclairage nocturne ne peut pas savoir quand le soleil se couche",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "Réseaux Wi-Fi",
   "wifiIsOff": "Le Wi-Fi est désactivé",
   "searchingNetworks": "Recherche de réseaux…",
@@ -513,5 +512,17 @@
   "savedNetwork": "Enregistré",
   "forgetNetwork": "Oublier",
   "disconnectNetwork": "Se déconnecter",
-  "wifiSecurityUnsupported": "À configurer avec nmcli ou nmtui"
+  "wifiSecurityUnsupported": "À configurer avec nmcli ou nmtui",
+  "connectingNetwork": "Connexion…",
+  "connectingTo": "Connexion à {name}…",
+  "wifiWrongPassword": "Mot de passe incorrect",
+  "wifiNetworkNotFound": "Réseau hors de portée",
+  "wifiNotAllowed": "Refusé par le système",
+  "wifiConnectFailed": "Connexion impossible",
+  "wifiPasswordRule": "8 à 63 caractères",
+  "showPassword": "Afficher le mot de passe",
+  "hidePassword": "Masquer le mot de passe",
+  "connectNetwork": "Se connecter",
+  "scanNetworks": "Rechercher à nouveau",
+  "wifiRequestFailed": "La demande a échoué"
 }

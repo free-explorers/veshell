@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "सूर्यास्त से सूर्योदय तक",
   "nightLightSunUnknown": "इस समय क्षेत्र के लिए कोई स्थान नहीं: नाइट लाइट नहीं जान सकती कि सूरज कब डूबता है",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "वाई-फ़ाई नेटवर्क",
   "wifiIsOff": "वाई-फ़ाई बंद है",
   "searchingNetworks": "नेटवर्क खोजे जा रहे हैं…",
@@ -513,5 +512,17 @@
   "savedNetwork": "सहेजा गया",
   "forgetNetwork": "भूलें",
   "disconnectNetwork": "डिस्कनेक्ट करें",
-  "wifiSecurityUnsupported": "nmcli या nmtui से सेट अप करें"
+  "wifiSecurityUnsupported": "nmcli या nmtui से सेट अप करें",
+  "connectingNetwork": "कनेक्ट हो रहा है…",
+  "connectingTo": "{name} से कनेक्ट हो रहा है…",
+  "wifiWrongPassword": "गलत पासवर्ड",
+  "wifiNetworkNotFound": "नेटवर्क दायरे से बाहर है",
+  "wifiNotAllowed": "सिस्टम द्वारा अनुमति नहीं है",
+  "wifiConnectFailed": "कनेक्ट नहीं हो सका",
+  "wifiPasswordRule": "8 से 63 वर्ण",
+  "showPassword": "पासवर्ड दिखाएँ",
+  "hidePassword": "पासवर्ड छिपाएँ",
+  "connectNetwork": "कनेक्ट करें",
+  "scanNetworks": "फिर से खोजें",
+  "wifiRequestFailed": "अनुरोध विफल रहा"
 }

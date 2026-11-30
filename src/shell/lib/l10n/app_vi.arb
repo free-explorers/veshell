@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "Từ hoàng hôn đến bình minh",
   "nightLightSunUnknown": "Không có vị trí cho múi giờ này: Ánh sáng ban đêm không biết khi nào mặt trời lặn",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "Mạng Wi-Fi",
   "wifiIsOff": "Wi-Fi đang tắt",
   "searchingNetworks": "Đang tìm mạng…",
@@ -513,5 +512,17 @@
   "savedNetwork": "Đã lưu",
   "forgetNetwork": "Quên",
   "disconnectNetwork": "Ngắt kết nối",
-  "wifiSecurityUnsupported": "Thiết lập bằng nmcli hoặc nmtui"
+  "wifiSecurityUnsupported": "Thiết lập bằng nmcli hoặc nmtui",
+  "connectingNetwork": "Đang kết nối…",
+  "connectingTo": "Đang kết nối với {name}…",
+  "wifiWrongPassword": "Sai mật khẩu",
+  "wifiNetworkNotFound": "Mạng nằm ngoài vùng phủ sóng",
+  "wifiNotAllowed": "Hệ thống không cho phép",
+  "wifiConnectFailed": "Không thể kết nối",
+  "wifiPasswordRule": "Từ 8 đến 63 ký tự",
+  "showPassword": "Hiện mật khẩu",
+  "hidePassword": "Ẩn mật khẩu",
+  "connectNetwork": "Kết nối",
+  "scanNetworks": "Quét lại",
+  "wifiRequestFailed": "Yêu cầu không thành công"
 }

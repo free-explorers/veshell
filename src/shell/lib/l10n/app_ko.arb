@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "일몰부터 일출까지",
   "nightLightSunUnknown": "이 시간대의 위치 정보가 없습니다. 야간 모드가 해가 지는 시간을 알 수 없습니다",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "Wi-Fi 네트워크",
   "wifiIsOff": "Wi-Fi가 꺼져 있습니다",
   "searchingNetworks": "네트워크 검색 중…",
@@ -513,5 +512,17 @@
   "savedNetwork": "저장됨",
   "forgetNetwork": "삭제",
   "disconnectNetwork": "연결 해제",
-  "wifiSecurityUnsupported": "nmcli 또는 nmtui로 설정하세요"
+  "wifiSecurityUnsupported": "nmcli 또는 nmtui로 설정하세요",
+  "connectingNetwork": "연결 중…",
+  "connectingTo": "{name}에 연결 중…",
+  "wifiWrongPassword": "비밀번호가 틀렸습니다",
+  "wifiNetworkNotFound": "네트워크가 범위를 벗어났습니다",
+  "wifiNotAllowed": "시스템에서 허용하지 않습니다",
+  "wifiConnectFailed": "연결할 수 없습니다",
+  "wifiPasswordRule": "8~63자",
+  "showPassword": "비밀번호 표시",
+  "hidePassword": "비밀번호 숨기기",
+  "connectNetwork": "연결",
+  "scanNetworks": "다시 검색",
+  "wifiRequestFailed": "요청이 실패했습니다"
 }

@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "日落到日出",
   "nightLightSunUnknown": "此時區沒有位置資訊：夜間模式無法得知日落時間",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "Wi-Fi 網路",
   "wifiIsOff": "Wi-Fi 已關閉",
   "searchingNetworks": "正在搜尋網路…",
@@ -513,5 +512,17 @@
   "savedNetwork": "已儲存",
   "forgetNetwork": "忘記",
   "disconnectNetwork": "中斷連線",
-  "wifiSecurityUnsupported": "請使用 nmcli 或 nmtui 設定"
+  "wifiSecurityUnsupported": "請使用 nmcli 或 nmtui 設定",
+  "connectingNetwork": "正在連線…",
+  "connectingTo": "正在連線至 {name}…",
+  "wifiWrongPassword": "密碼錯誤",
+  "wifiNetworkNotFound": "網路不在範圍內",
+  "wifiNotAllowed": "系統不允許",
+  "wifiConnectFailed": "無法連線",
+  "wifiPasswordRule": "8 至 63 個字元",
+  "showPassword": "顯示密碼",
+  "hidePassword": "隱藏密碼",
+  "connectNetwork": "連線",
+  "scanNetworks": "重新掃描",
+  "wifiRequestFailed": "要求失敗"
 }

@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "От заката до рассвета",
   "nightLightSunUnknown": "Нет местоположения для этого часового пояса: ночной свет не может узнать, когда садится солнце",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "Сети Wi-Fi",
   "wifiIsOff": "Wi-Fi выключен",
   "searchingNetworks": "Поиск сетей…",
@@ -513,5 +512,17 @@
   "savedNetwork": "Сохранена",
   "forgetNetwork": "Забыть",
   "disconnectNetwork": "Отключиться",
-  "wifiSecurityUnsupported": "Настройте через nmcli или nmtui"
+  "wifiSecurityUnsupported": "Настройте через nmcli или nmtui",
+  "connectingNetwork": "Подключение…",
+  "connectingTo": "Подключение к {name}…",
+  "wifiWrongPassword": "Неверный пароль",
+  "wifiNetworkNotFound": "Сеть вне зоны действия",
+  "wifiNotAllowed": "Запрещено системой",
+  "wifiConnectFailed": "Не удалось подключиться",
+  "wifiPasswordRule": "От 8 до 63 символов",
+  "showPassword": "Показать пароль",
+  "hidePassword": "Скрыть пароль",
+  "connectNetwork": "Подключиться",
+  "scanNetworks": "Искать снова",
+  "wifiRequestFailed": "Запрос не выполнен"
 }

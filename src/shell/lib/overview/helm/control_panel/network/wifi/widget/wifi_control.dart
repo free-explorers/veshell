@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -6,15 +6,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nm/nm.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/network/widget/device_status.dart';
+import 'package:shell/overview/helm/control_panel/network/wifi/model/wifi_network.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/provider/wifi_manager.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control_icon.dart';
 import 'package:shell/shared/nm/provider/nm_client.dart';
 import 'package:shell/shared/nm/provider/nm_device.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
-/// A wireless device's row of the Network card: its connection state and the
-/// network it is on, the radio switch, and "+" to open the card on the
-/// networks in range ([isExpanded]: refresh them instead).
+/// A wireless device's row of the Network card: what it is on, the radio
+/// switch, and the chevron that opens the card on the networks in range
+/// ([isExpanded]: a button refreshing them instead).
 class WifiDeviceRow extends ConsumerWidget {
   const WifiDeviceRow(
     this.address, {
@@ -31,15 +32,11 @@ class WifiDeviceRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final device = ref.watch(nmDeviceProvider(address));
-    final state = deviceStateLabel(context.l10n, device.state);
-    final network = wifiNetworkName(device);
     return ListTile(
       leading: WifiControlIcon(address),
       title: Text(context.l10n.wifi),
       subtitle: Text(
-        network == null
-            ? state
-            : context.l10n.networkStateWithName(state, network),
+        deviceSummary(context.l10n, device),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -48,17 +45,34 @@ class WifiDeviceRow extends ConsumerWidget {
   }
 }
 
-/// The name of the network a wireless device is connected to, or `null`
-/// when it is not connected.
-String? wifiNetworkName(NetworkManagerDevice device) {
-  if (device.state != NetworkManagerDeviceState.activated) return null;
+const Set<NetworkManagerDeviceState> _activatingStates = {
+  NetworkManagerDeviceState.prepare,
+  NetworkManagerDeviceState.config,
+  NetworkManagerDeviceState.needAuth,
+  NetworkManagerDeviceState.ipConfig,
+  NetworkManagerDeviceState.ipCheck,
+  NetworkManagerDeviceState.secondaries,
+};
+
+/// What a network device is on, in one line: a wireless device's network
+/// once connected, "Connecting to …" while it joins one; its state
+/// otherwise.
+String deviceSummary(AppLocalizations l10n, NetworkManagerDevice device) {
   final ssid = device.wireless?.activeAccessPoint?.ssid;
-  if (ssid == null || ssid.isEmpty) return null;
-  return utf8.decode(ssid, allowMalformed: true);
+  if (ssid != null && ssid.isNotEmpty) {
+    if (device.state == NetworkManagerDeviceState.activated) {
+      return decodeSsid(ssid);
+    }
+    if (_activatingStates.contains(device.state)) {
+      return l10n.connectingTo(decodeSsid(ssid));
+    }
+  }
+  return deviceStateLabel(l10n, device.state);
 }
 
-/// A wireless device's actions: the radio switch, and "+" to open the card on
-/// the networks in range ([isExpanded]: refresh them instead).
+/// A wireless device's actions: the radio switch, and the chevron that opens
+/// the card on the networks in range ([isExpanded]: a button refreshing
+/// them instead). With the radio off, there is nothing to list.
 class WifiActions extends ConsumerWidget {
   const WifiActions(
     this.address, {
@@ -73,27 +87,35 @@ class WifiActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final client = ref.watch(nmClientProvider).value;
+    final isRadioOn = client?.wirelessEnabled ?? false;
+    final manager = ref.read(wifiManagerProvider(address).notifier);
+    final buttonStyle = IconButton.styleFrom(padding: const EdgeInsets.all(4));
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 8,
       children: [
         Switch(
-          value: client?.wirelessEnabled ?? false,
+          value: isRadioOn,
+          // A refused change leaves the switch showing the radio's state.
           onChanged: client == null
               ? null
-              : (value) => client.setWirelessEnabled(value),
+              : (value) => unawaited(
+                  client.setWirelessEnabled(value).catchError((_) {}),
+                ),
         ),
         if (!isExpanded)
           IconButton.filledTonal(
             tooltip: context.l10n.wifiNetworks,
             visualDensity: VisualDensity.compact,
-            onPressed: () {
-              onScan();
-              ref.read(wifiManagerProvider(address).notifier).scan();
-            },
-            icon: const ShellIcon(MdiIcons.plus),
+            onPressed: isRadioOn
+                ? () {
+                    onScan();
+                    unawaited(manager.scan());
+                  }
+                : null,
+            icon: const ShellIcon(MdiIcons.chevronDown),
             iconSize: 20,
-            style: IconButton.styleFrom(padding: const EdgeInsets.all(4)),
+            style: buttonStyle,
           )
         else if (ref.watch(wifiManagerProvider(address)).isScanning)
           const Padding(
@@ -105,12 +127,12 @@ class WifiActions extends ConsumerWidget {
           )
         else
           IconButton.filledTonal(
+            tooltip: context.l10n.scanNetworks,
             visualDensity: VisualDensity.compact,
-            onPressed: () =>
-                ref.read(wifiManagerProvider(address).notifier).scan(),
+            onPressed: isRadioOn ? () => unawaited(manager.scan()) : null,
             icon: const ShellIcon(MdiIcons.refresh),
             iconSize: 20,
-            style: IconButton.styleFrom(padding: const EdgeInsets.all(4)),
+            style: buttonStyle,
           ),
       ],
     );

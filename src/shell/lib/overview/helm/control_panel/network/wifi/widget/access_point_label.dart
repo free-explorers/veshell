@@ -20,9 +20,13 @@ class AccessPointLabel extends StatelessWidget {
       TextSpan(
         children: [
           TextSpan(text: ssid),
+          const TextSpan(text: '   '),
           TextSpan(
-            text:
-                '   ${context.measurement(frequency / 1000, 'GHz', decimalDigits: 1)}',
+            text: context.measurement(
+              frequency / 1000,
+              'GHz',
+              decimalDigits: 1,
+            ),
             style: Theme.of(context).textTheme.titleMedium!.copyWith(
               color: DefaultTextStyle.of(context).style.color!.withAlpha(128),
             ),

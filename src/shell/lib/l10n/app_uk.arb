@@ -504,7 +504,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "Від заходу до світанку",
   "nightLightSunUnknown": "Немає розташування для цього часового поясу: нічне світло не може дізнатися, коли сідає сонце",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "Мережі Wi-Fi",
   "wifiIsOff": "Wi-Fi вимкнено",
   "searchingNetworks": "Пошук мереж…",
@@ -512,5 +511,17 @@
   "savedNetwork": "Збережена",
   "forgetNetwork": "Забути",
   "disconnectNetwork": "Від’єднатися",
-  "wifiSecurityUnsupported": "Налаштуйте через nmcli або nmtui"
+  "wifiSecurityUnsupported": "Налаштуйте через nmcli або nmtui",
+  "connectingNetwork": "Під’єднання…",
+  "connectingTo": "Під’єднання до {name}…",
+  "wifiWrongPassword": "Неправильний пароль",
+  "wifiNetworkNotFound": "Мережа поза зоною дії",
+  "wifiNotAllowed": "Заборонено системою",
+  "wifiConnectFailed": "Не вдалося під’єднатися",
+  "wifiPasswordRule": "Від 8 до 63 символів",
+  "showPassword": "Показати пароль",
+  "hidePassword": "Сховати пароль",
+  "connectNetwork": "Під’єднатися",
+  "scanNetworks": "Шукати знову",
+  "wifiRequestFailed": "Запит не виконано"
 }

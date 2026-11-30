@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "Gün batımından gün doğumuna",
   "nightLightSunUnknown": "Bu saat dilimi için konum yok: Gece Işığı güneşin ne zaman battığını bilemiyor",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "Wi-Fi ağları",
   "wifiIsOff": "Wi-Fi kapalı",
   "searchingNetworks": "Ağlar aranıyor…",
@@ -513,5 +512,17 @@
   "savedNetwork": "Kayıtlı",
   "forgetNetwork": "Unut",
   "disconnectNetwork": "Bağlantıyı kes",
-  "wifiSecurityUnsupported": "nmcli veya nmtui ile kurun"
+  "wifiSecurityUnsupported": "nmcli veya nmtui ile kurun",
+  "connectingNetwork": "Bağlanıyor…",
+  "connectingTo": "{name} ağına bağlanıyor…",
+  "wifiWrongPassword": "Yanlış parola",
+  "wifiNetworkNotFound": "Ağ kapsama alanı dışında",
+  "wifiNotAllowed": "Sistem tarafından izin verilmiyor",
+  "wifiConnectFailed": "Bağlanılamadı",
+  "wifiPasswordRule": "8 ile 63 karakter arası",
+  "showPassword": "Parolayı göster",
+  "hidePassword": "Parolayı gizle",
+  "connectNetwork": "Bağlan",
+  "scanNetworks": "Yeniden tara",
+  "wifiRequestFailed": "İstek başarısız oldu"
 }

@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "غروبِ آفتاب سے طلوعِ آفتاب تک",
   "nightLightSunUnknown": "اس ٹائم زون کے لیے کوئی مقام نہیں: نائٹ لائٹ نہیں جان سکتی کہ سورج کب غروب ہوتا ہے",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "Wi-Fi نیٹ ورکس",
   "wifiIsOff": "وائی فائی بند ہے",
   "searchingNetworks": "نیٹ ورکس تلاش کیے جا رہے ہیں…",
@@ -513,5 +512,17 @@
   "savedNetwork": "محفوظ شدہ",
   "forgetNetwork": "بھول جائیں",
   "disconnectNetwork": "منقطع کریں",
-  "wifiSecurityUnsupported": "nmcli یا nmtui سے سیٹ اپ کریں"
+  "wifiSecurityUnsupported": "nmcli یا nmtui سے سیٹ اپ کریں",
+  "connectingNetwork": "منسلک ہو رہا ہے…",
+  "connectingTo": "{name} سے منسلک ہو رہا ہے…",
+  "wifiWrongPassword": "غلط پاس ورڈ",
+  "wifiNetworkNotFound": "نیٹ ورک دائرے سے باہر ہے",
+  "wifiNotAllowed": "سسٹم نے اجازت نہیں دی",
+  "wifiConnectFailed": "منسلک نہیں ہو سکا",
+  "wifiPasswordRule": "8 سے 63 حروف",
+  "showPassword": "پاس ورڈ دکھائیں",
+  "hidePassword": "پاس ورڈ چھپائیں",
+  "connectNetwork": "منسلک کریں",
+  "scanNetworks": "دوبارہ تلاش کریں",
+  "wifiRequestFailed": "درخواست ناکام ہو گئی"
 }

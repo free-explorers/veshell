@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "Matahari terbenam hingga terbit",
   "nightLightSunUnknown": "Tidak ada lokasi untuk zona waktu ini: Lampu Malam tidak tahu kapan matahari terbenam",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "Jaringan Wi-Fi",
   "wifiIsOff": "Wi-Fi mati",
   "searchingNetworks": "Mencari jaringan…",
@@ -513,5 +512,17 @@
   "savedNetwork": "Tersimpan",
   "forgetNetwork": "Lupakan",
   "disconnectNetwork": "Putuskan",
-  "wifiSecurityUnsupported": "Siapkan dengan nmcli atau nmtui"
+  "wifiSecurityUnsupported": "Siapkan dengan nmcli atau nmtui",
+  "connectingNetwork": "Menghubungkan…",
+  "connectingTo": "Menghubungkan ke {name}…",
+  "wifiWrongPassword": "Kata sandi salah",
+  "wifiNetworkNotFound": "Jaringan di luar jangkauan",
+  "wifiNotAllowed": "Tidak diizinkan oleh sistem",
+  "wifiConnectFailed": "Tidak dapat terhubung",
+  "wifiPasswordRule": "8 hingga 63 karakter",
+  "showPassword": "Tampilkan kata sandi",
+  "hidePassword": "Sembunyikan kata sandi",
+  "connectNetwork": "Hubungkan",
+  "scanNetworks": "Pindai lagi",
+  "wifiRequestFailed": "Permintaan gagal"
 }

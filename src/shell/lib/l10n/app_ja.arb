@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "日没から日の出まで",
   "nightLightSunUnknown": "このタイムゾーンの位置情報がありません：夜間モードは日没の時刻を判断できません",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "Wi-Fi ネットワーク",
   "wifiIsOff": "Wi-Fi はオフです",
   "searchingNetworks": "ネットワークを検索中…",
@@ -513,5 +512,17 @@
   "savedNetwork": "保存済み",
   "forgetNetwork": "削除",
   "disconnectNetwork": "切断",
-  "wifiSecurityUnsupported": "nmcli または nmtui で設定してください"
+  "wifiSecurityUnsupported": "nmcli または nmtui で設定してください",
+  "connectingNetwork": "接続中…",
+  "connectingTo": "{name} に接続中…",
+  "wifiWrongPassword": "パスワードが違います",
+  "wifiNetworkNotFound": "ネットワークが圏外です",
+  "wifiNotAllowed": "システムにより許可されていません",
+  "wifiConnectFailed": "接続できませんでした",
+  "wifiPasswordRule": "8〜63 文字",
+  "showPassword": "パスワードを表示",
+  "hidePassword": "パスワードを隠す",
+  "connectNetwork": "接続",
+  "scanNetworks": "再スキャン",
+  "wifiRequestFailed": "リクエストに失敗しました"
 }

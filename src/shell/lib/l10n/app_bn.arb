@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "সূর্যাস্ত থেকে সূর্যোদয়",
   "nightLightSunUnknown": "এই টাইম জোনের জন্য কোনো অবস্থান নেই: নাইট লাইট জানতে পারে না সূর্য কখন অস্ত যায়",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "ওয়াই-ফাই নেটওয়ার্ক",
   "wifiIsOff": "ওয়াই-ফাই বন্ধ আছে",
   "searchingNetworks": "নেটওয়ার্ক খোঁজা হচ্ছে…",
@@ -513,5 +512,17 @@
   "savedNetwork": "সংরক্ষিত",
   "forgetNetwork": "ভুলে যান",
   "disconnectNetwork": "সংযোগ বিচ্ছিন্ন করুন",
-  "wifiSecurityUnsupported": "nmcli বা nmtui দিয়ে সেট আপ করুন"
+  "wifiSecurityUnsupported": "nmcli বা nmtui দিয়ে সেট আপ করুন",
+  "connectingNetwork": "সংযোগ হচ্ছে…",
+  "connectingTo": "{name}-এ সংযোগ হচ্ছে…",
+  "wifiWrongPassword": "ভুল পাসওয়ার্ড",
+  "wifiNetworkNotFound": "নেটওয়ার্ক সীমার বাইরে",
+  "wifiNotAllowed": "সিস্টেম অনুমতি দেয়নি",
+  "wifiConnectFailed": "সংযোগ করা যায়নি",
+  "wifiPasswordRule": "৮ থেকে ৬৩টি অক্ষর",
+  "showPassword": "পাসওয়ার্ড দেখান",
+  "hidePassword": "পাসওয়ার্ড লুকান",
+  "connectNetwork": "সংযোগ করুন",
+  "scanNetworks": "আবার খুঁজুন",
+  "wifiRequestFailed": "অনুরোধ ব্যর্থ হয়েছে"
 }

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nm/nm.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/network/widget/device_status.dart';
+import 'package:shell/overview/helm/control_panel/network/wifi/model/wifi_connection.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/model/wifi_network.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/provider/wifi_access_point_list.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/provider/wifi_manager.dart';
@@ -14,11 +15,11 @@ import 'package:shell/overview/helm/control_panel/network/wifi/widget/access_poi
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/access_point_label.dart';
 import 'package:shell/shared/nm/provider/nm_client.dart';
 import 'package:shell/shared/nm/provider/nm_device.dart';
-import 'package:shell/shared/widget/expandable.dart';
 import 'package:shell/shared/widget/expandable_card.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
-/// The networks a wireless device has in range, in the opened Network card.
+/// The networks a wireless device has in range, in the opened Network card;
+/// the card closes once the device is on the network chosen.
 class AvailableAccessPointList extends ConsumerWidget {
   const AvailableAccessPointList({required this.address, super.key});
 
@@ -27,19 +28,23 @@ class AvailableAccessPointList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final manager = ref.read(wifiManagerProvider(address).notifier);
+    final state = ref.watch(wifiManagerProvider(address));
     final device = ref.watch(nmDeviceProvider(address));
     return WifiNetworkList<
       NetworkManagerAccessPoint,
       NetworkManagerSettingsConnection
     >(
       isRadioOn: ref.watch(nmClientProvider).value?.wirelessEnabled ?? false,
-      isScanning: ref.watch(wifiManagerProvider(address)).isScanning,
+      isScanning: state.isScanning,
       activeState: deviceStateLabel(context.l10n, device.state),
       networks: ref.watch(wifiAccessPointListProvider(address)),
-      onConnect: manager.connectSaved,
-      onJoin: (network, password) async {
-        await manager.join(network, password);
-        if (context.mounted) ExpandableCard.of(context).collapse();
+      connectingSsid: state.connectingSsid,
+      failedSsid: state.failedSsid,
+      failure: state.failure,
+      onConnect: (network, password) async {
+        if (await manager.connect(network, password) && context.mounted) {
+          ExpandableCard.of(context).collapse();
+        }
       },
       onDisconnect: manager.disconnect,
       onForget: manager.forget,
@@ -51,7 +56,11 @@ class AvailableAccessPointList extends ConsumerWidget {
 ///  * the one the device is on, with its state, Disconnect and Forget;
 ///  * saved ones, a tap connecting, with Forget;
 ///  * the others, a tap joining (opening the password field first when one
-///    is needed), or naming the tool that can set it up.
+///    is needed), or naming the tools that can set it up.
+///
+/// The network being connected to shows a spinner, and the one the last
+/// request failed on says why, its password field opening again when the
+/// password was wrong.
 ///
 /// It says so when the radio is off, while the first scan finds nothing yet,
 /// and when it found nothing.
@@ -64,9 +73,11 @@ class WifiNetworkList<A, C> extends HookWidget {
     required this.activeState,
     required this.networks,
     required this.onConnect,
-    required this.onJoin,
     required this.onDisconnect,
     required this.onForget,
+    this.connectingSsid,
+    this.failedSsid,
+    this.failure,
     super.key,
   });
 
@@ -76,19 +87,26 @@ class WifiNetworkList<A, C> extends HookWidget {
   /// The device's connection state, shown under the active network.
   final String activeState;
   final List<WifiNetwork<A, C>> networks;
+  final String? connectingSsid;
+  final String? failedSsid;
+  final WifiFailure? failure;
 
-  /// Connects to a saved network.
-  final Future<void> Function(WifiNetwork<A, C>) onConnect;
-
-  /// Joins a network not saved yet, with its password when it needs one.
-  final Future<void> Function(WifiNetwork<A, C>, String? password) onJoin;
-  final Future<void> Function() onDisconnect;
+  /// Connects to a network: saved, or joined with its password; a saved
+  /// one's password is replaced when one is given.
+  final Future<void> Function(WifiNetwork<A, C>, String? password) onConnect;
+  final Future<void> Function(WifiNetwork<A, C>) onDisconnect;
   final Future<void> Function(WifiNetwork<A, C>) onForget;
 
   @override
   Widget build(BuildContext context) {
     // The network whose password field is open.
     final opened = useState<String?>(null);
+    // A wrong password opens the field again, for another try.
+    useEffect(() {
+      if (failure == WifiFailure.wrongPassword) opened.value = failedSsid;
+      return null;
+    }, [failedSsid, failure]);
+
     final l10n = context.l10n;
     final message = !isRadioOn
         ? l10n.wifiIsOff
@@ -100,7 +118,7 @@ class WifiNetworkList<A, C> extends HookWidget {
     return Flexible(
       // A Material, not a ColoredBox: the rows' ink paints on it.
       child: Material(
-        color: Colors.black12,
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
         child: message != null
             ? Padding(
                 padding: const EdgeInsets.all(24),
@@ -116,15 +134,21 @@ class WifiNetworkList<A, C> extends HookWidget {
                 itemBuilder: (context, index) {
                   final network = networks[index];
                   return _NetworkTile(
+                    key: ValueKey(network.ssid),
                     network: network,
                     activeState: activeState,
                     isOpened: opened.value == network.ssid,
+                    isConnecting: connectingSsid == network.ssid,
+                    isBusy: connectingSsid != null,
+                    failure: failedSsid == network.ssid ? failure : null,
                     onToggle: () => opened.value = opened.value == network.ssid
                         ? null
                         : network.ssid,
-                    onConnect: () => unawaited(onConnect(network)),
-                    onJoin: (password) => unawaited(onJoin(network, password)),
-                    onDisconnect: () => unawaited(onDisconnect()),
+                    onConnect: (password) {
+                      opened.value = null;
+                      unawaited(onConnect(network, password));
+                    },
+                    onDisconnect: () => unawaited(onDisconnect(network)),
                     onForget: () => unawaited(onForget(network)),
                   );
                 },
@@ -134,24 +158,33 @@ class WifiNetworkList<A, C> extends HookWidget {
   }
 }
 
-class _NetworkTile extends HookWidget {
+class _NetworkTile extends StatelessWidget {
   const _NetworkTile({
     required this.network,
     required this.activeState,
     required this.isOpened,
+    required this.isConnecting,
+    required this.isBusy,
+    required this.failure,
     required this.onToggle,
     required this.onConnect,
-    required this.onJoin,
     required this.onDisconnect,
     required this.onForget,
+    super.key,
   });
 
   final WifiNetwork<Object?, Object?> network;
   final String activeState;
   final bool isOpened;
+
+  /// Whether this network is being connected to.
+  final bool isConnecting;
+
+  /// Whether any network is being connected to.
+  final bool isBusy;
+  final WifiFailure? failure;
   final VoidCallback onToggle;
-  final VoidCallback onConnect;
-  final void Function(String? password) onJoin;
+  final void Function(String? password) onConnect;
   final VoidCallback onDisconnect;
   final VoidCallback onForget;
 
@@ -161,6 +194,18 @@ class _NetworkTile extends HookWidget {
     final network = this.network;
     final security = network.security;
     final isJoinable = !network.isSaved && security.isSupported;
+    final failure = this.failure;
+    final subtitle = isConnecting
+        ? l10n.connectingNetwork
+        : failure != null
+        ? wifiFailureLabel(l10n, failure)
+        : network.isActive
+        ? activeState
+        : network.isSaved
+        ? l10n.savedNetwork
+        : !security.isSupported
+        ? l10n.wifiSecurityUnsupported
+        : null;
     final tile = ListTile(
       selected: network.isActive,
       enabled: network.isActive || network.isSaved || isJoinable,
@@ -172,13 +217,20 @@ class _NetworkTile extends HookWidget {
         ssid: network.ssid,
         frequency: network.best.frequency,
       ),
-      subtitle: switch (network) {
-        WifiNetwork(isActive: true) => Text(activeState),
-        WifiNetwork(isSaved: true) => Text(l10n.savedNetwork),
-        _ when !security.isSupported => Text(l10n.wifiSecurityUnsupported),
-        _ => null,
-      },
-      trailing: network.isActive || network.isSaved
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              style: failure != null && !isConnecting
+                  ? TextStyle(color: Theme.of(context).colorScheme.error)
+                  : null,
+            ),
+      trailing: isConnecting
+          ? const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 3),
+            )
+          : network.isActive || network.isSaved
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -201,62 +253,102 @@ class _NetworkTile extends HookWidget {
               ],
             )
           : null,
-      onTap: network.isActive
+      onTap: network.isActive || isBusy
           ? null
           : network.isSaved
-          ? onConnect
+          ? () => onConnect(null)
           : !isJoinable
           ? null
           : security.needsPassword
           ? onToggle
-          : () => onJoin(null),
+          : () => onConnect(null),
     );
-    if (!isJoinable || !security.needsPassword) return tile;
-    return Expandable(
-      isExpanded: isOpened,
-      collapsed: tile,
-      expanded: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          tile,
-          _PasswordRow(onSubmitted: onJoin),
-        ],
-      ),
+    // A saved network's password field only opens after it was refused.
+    final hasPasswordField =
+        security.needsPassword && (isJoinable || network.isSaved);
+    if (!hasPasswordField) return tile;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tile,
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: isOpened && !isBusy
+              ? _PasswordRow(security: security, onSubmitted: onConnect)
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 }
 
-/// The password field of a network being joined.
-class _PasswordRow extends HookWidget {
-  const _PasswordRow({required this.onSubmitted});
+/// What the card says of a [failure].
+String wifiFailureLabel(AppLocalizations l10n, WifiFailure failure) =>
+    switch (failure) {
+      WifiFailure.wrongPassword => l10n.wifiWrongPassword,
+      WifiFailure.notFound => l10n.wifiNetworkNotFound,
+      WifiFailure.notAllowed => l10n.wifiNotAllowed,
+      WifiFailure.failed => l10n.wifiConnectFailed,
+      WifiFailure.requestFailed => l10n.wifiRequestFailed,
+    };
 
+/// The password field of a network being joined, built only while open: it
+/// starts empty each time.
+class _PasswordRow extends HookWidget {
+  const _PasswordRow({required this.security, required this.onSubmitted});
+
+  final WifiSecurity security;
   final void Function(String password) onSubmitted;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final controller = useTextEditingController();
-    return ColoredBox(
-      color: Colors.black12,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                onSubmitted: (_) => onSubmitted(controller.text),
-                controller: controller,
-                decoration: InputDecoration(hintText: context.l10n.password),
-                obscureText: true,
-                autofocus: true,
+    final password = useValueListenable(controller).text;
+    final isObscured = useState(true);
+    final isValid = isValidPassword(security, password);
+    void submit() {
+      final text = controller.text;
+      if (isValidPassword(security, text)) onSubmitted(text);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: controller,
+              obscureText: isObscured.value,
+              autofocus: true,
+              onSubmitted: (_) => submit(),
+              decoration: InputDecoration(
+                hintText: l10n.password,
+                helperText: security == WifiSecurity.psk
+                    ? l10n.wifiPasswordRule
+                    : null,
+                suffixIcon: IconButton(
+                  tooltip: isObscured.value
+                      ? l10n.showPassword
+                      : l10n.hidePassword,
+                  icon: ShellIcon(
+                    isObscured.value ? MdiIcons.eye : MdiIcons.eyeOff,
+                  ),
+                  onPressed: () => isObscured.value = !isObscured.value,
+                ),
               ),
             ),
-            const SizedBox(width: 16),
-            IconButton(
-              onPressed: () => onSubmitted(controller.text),
-              icon: const ShellIcon(MdiIcons.wifiPlus),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 16),
+          IconButton.filledTonal(
+            tooltip: l10n.connectNetwork,
+            onPressed: isValid ? submit : null,
+            icon: const ShellIcon(MdiIcons.wifiArrowRight),
+          ),
+        ],
       ),
     );
   }

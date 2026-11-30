@@ -505,7 +505,6 @@
   "timeRange": "{start} – {end}",
   "nightLightScheduleSun": "من الغروب إلى الشروق",
   "nightLightSunUnknown": "لا يوجد موقع لهذه المنطقة الزمنية: لا تستطيع الإضاءة الليلية معرفة وقت غروب الشمس",
-  "networkStateWithName": "{state} – {name}",
   "wifiNetworks": "شبكات Wi-Fi",
   "wifiIsOff": "واي فاي متوقف",
   "searchingNetworks": "جارٍ البحث عن الشبكات…",
@@ -513,5 +512,17 @@
   "savedNetwork": "محفوظة",
   "forgetNetwork": "نسيان",
   "disconnectNetwork": "قطع الاتصال",
-  "wifiSecurityUnsupported": "اضبطها باستخدام nmcli أو nmtui"
+  "wifiSecurityUnsupported": "اضبطها باستخدام nmcli أو nmtui",
+  "connectingNetwork": "جارٍ الاتصال…",
+  "connectingTo": "جارٍ الاتصال بـ {name}…",
+  "wifiWrongPassword": "كلمة المرور غير صحيحة",
+  "wifiNetworkNotFound": "الشبكة خارج النطاق",
+  "wifiNotAllowed": "غير مسموح به من النظام",
+  "wifiConnectFailed": "تعذّر الاتصال",
+  "wifiPasswordRule": "من 8 إلى 63 حرفًا",
+  "showPassword": "إظهار كلمة المرور",
+  "hidePassword": "إخفاء كلمة المرور",
+  "connectNetwork": "اتصال",
+  "scanNetworks": "البحث مجددًا",
+  "wifiRequestFailed": "فشل الطلب"
 }
