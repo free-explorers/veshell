@@ -5,7 +5,9 @@ use smithay::backend::allocator::dmabuf::{AnyError, Dmabuf, DmabufAllocator};
 use smithay::backend::allocator::gbm::{GbmAllocator, GbmBufferFlags};
 use smithay::backend::allocator::{Allocator, Fourcc, Swapchain};
 use smithay::backend::egl::{self, EGLDevice};
-use smithay::backend::input::{Event, InputEvent, KeyState, KeyboardKeyEvent};
+use smithay::backend::input::{
+    AbsolutePositionEvent, Event, InputEvent, KeyState, KeyboardKeyEvent, TouchEvent,
+};
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::texture::TextureRenderElement;
 use smithay::backend::renderer::gles::ffi::Gles2;
@@ -18,7 +20,7 @@ use smithay::reexports::calloop::EventLoop;
 use smithay::reexports::gbm;
 use smithay::reexports::wayland_server::protocol::wl_shm;
 use smithay::reexports::wayland_server::Display;
-use smithay::utils::{DeviceFd, Transform};
+use smithay::utils::{DeviceFd, Logical, Point, Transform};
 use smithay::wayland::dmabuf::{
     DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier,
 };
@@ -436,10 +438,31 @@ pub fn run_winit_backend() -> Result<(), Box<dyn std::error::Error>> {
                     InputEvent::GesturePinchEnd { event: _ } => {}
                     InputEvent::GestureHoldBegin { event: _ } => {}
                     InputEvent::GestureHoldEnd { event: _ } => {}
-                    InputEvent::TouchDown { event: _ } => {}
-                    InputEvent::TouchMotion { event: _ } => {}
-                    InputEvent::TouchUp { event: _ } => {}
-                    InputEvent::TouchCancel { event: _ } => {}
+                    InputEvent::TouchDown { event } => {
+                        crate::idle::on_activity(data);
+                        if let Some(location) = touch_location(data, &event) {
+                            let slot = event.slot();
+                            data.on_touch_down(WINIT_TOUCH, slot, location, event.time());
+                            data.on_touch_frame();
+                        }
+                    }
+                    InputEvent::TouchMotion { event } => {
+                        crate::idle::on_activity(data);
+                        if let Some(location) = touch_location(data, &event) {
+                            let slot = event.slot();
+                            data.on_touch_motion(WINIT_TOUCH, slot, location, event.time());
+                            data.on_touch_frame();
+                        }
+                    }
+                    InputEvent::TouchUp { event } => {
+                        crate::idle::on_activity(data);
+                        data.on_touch_up(WINIT_TOUCH, event.slot(), event.time());
+                        data.on_touch_frame();
+                    }
+                    InputEvent::TouchCancel { event } => {
+                        crate::idle::on_activity(data);
+                        data.on_touch_cancel(WINIT_TOUCH, event.slot());
+                    }
                     InputEvent::TouchFrame { event: _ } => {}
                     InputEvent::TabletToolAxis { event: _ } => {}
                     InputEvent::TabletToolProximity { event: _ } => {}
@@ -595,4 +618,16 @@ pub fn run_winit_backend() -> Result<(), Box<dyn std::error::Error>> {
     // destructor cannot leave the process wedged.
     crate::arm_shutdown_watchdog();
     Ok(())
+}
+
+/// The name of the host's touchscreen. Its touches are a device of their own.
+const WINIT_TOUCH: &str = "winit";
+
+/// Where a touch in the host window is, in global compositor space.
+fn touch_location(
+    data: &State<Winit>,
+    event: &impl AbsolutePositionEvent<WinitInput>,
+) -> Option<Point<f64, Logical>> {
+    let geometry = data.space.output_geometry(&data.backend_data.output)?;
+    Some(geometry.loc.to_f64() + event.position_transformed(geometry.size))
 }

@@ -10,6 +10,15 @@ class ContainerWithPositionnableChildren extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dragUpdateController = useMemoized(DragUpdateController.new);
     final dragEndController = useMemoized(DragEndController.new);
+    // The pointer that drags: the first one down, until it is released. The
+    // movements of other fingers must not add up with its own.
+    final dragPointer = useRef<int?>(null);
+    void endDrag(PointerEvent event) {
+      if (event.pointer != dragPointer.value) return;
+      dragPointer.value = null;
+      dragEndController.value = event;
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         return RepositionnableControllerWidget(
@@ -18,12 +27,14 @@ class ContainerWithPositionnableChildren extends HookConsumerWidget {
           constraints: constraints,
           child: Listener(
             behavior: HitTestBehavior.translucent,
+            onPointerDown: (event) => dragPointer.value ??= event.pointer,
             onPointerMove: (event) {
-              dragUpdateController.value = event;
+              if (event.pointer == dragPointer.value) {
+                dragUpdateController.value = event;
+              }
             },
-            onPointerUp: (event) {
-              dragEndController.value = event;
-            },
+            onPointerUp: endDrag,
+            onPointerCancel: endDrag,
             child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.center,
@@ -88,6 +99,6 @@ class DragUpdateController extends ValueNotifier<PointerMoveEvent> {
   DragUpdateController() : super(const PointerMoveEvent());
 }
 
-class DragEndController extends ValueNotifier<PointerUpEvent> {
+class DragEndController extends ValueNotifier<PointerEvent> {
   DragEndController() : super(const PointerUpEvent());
 }

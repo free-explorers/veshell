@@ -7,7 +7,7 @@
 //! - `outputs`: the outputs, their logical geometry and scale;
 //! - `capture_output`: the composited output, application windows included,
 //!   written as a PNG to the path the request gives;
-//! - `inject`: pointer motion, buttons and wheel through the compositor's
+//! - `inject`: pointer motion, buttons and wheel, and touches, through the compositor's
 //!   own input handlers, and keys through the keyboard handler, so focus,
 //!   Super chords, Flutter and Wayland clients all see them as real input.
 //!
@@ -27,7 +27,7 @@ use serde_json::{json, Value};
 use smithay::backend::input::{
     AbsolutePositionEvent, Axis, AxisRelativeDirection, AxisSource, ButtonState, Device,
     DeviceCapability, Event, InputBackend, InputTime, KeyState, PointerAxisEvent,
-    PointerButtonEvent, PointerMotionAbsoluteEvent, UnusedEvent,
+    PointerButtonEvent, PointerMotionAbsoluteEvent, TouchSlot, UnusedEvent,
 };
 use smithay::input::keyboard::Keycode;
 use smithay::reexports::calloop::{channel, LoopHandle};
@@ -44,6 +44,9 @@ pub const SOCKET_VARIABLE: &str = "VESHELL_PROBE_SOCKET";
 /// renders the output and encodes a PNG on the loop, which takes seconds on a
 /// large output with software GL.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The probe's touchscreen.
+const PROBE_TOUCH: &str = "veshell-probe";
 
 struct ProbeRequest {
     request: Value,
@@ -288,6 +291,27 @@ fn inject_one<BackendData: Backend + 'static>(
                 view_id,
             );
         }
+        Some("touch") => {
+            let slot = TouchSlot::from(Some(event["slot"].as_u64().unwrap_or(0) as u32));
+            let time = InputTime::from_micros(time);
+            let location = || -> Result<Point<f64, Logical>, String> {
+                let x = event["x"].as_f64().ok_or("this touch needs x")?;
+                let y = event["y"].as_f64().ok_or("this touch needs y")?;
+                Ok((x, y).into())
+            };
+            match event["phase"].as_str() {
+                Some("down") => state.on_touch_down(PROBE_TOUCH, slot, location()?, time),
+                Some("motion") => state.on_touch_motion(PROBE_TOUCH, slot, location()?, time),
+                Some("up") => state.on_touch_up(PROBE_TOUCH, slot, time),
+                Some("cancel") => state.on_touch_cancel(PROBE_TOUCH, slot),
+                other => {
+                    return Err(format!(
+                        "unknown touch phase {other:?}: down, motion, up or cancel"
+                    ))
+                }
+            }
+            state.on_touch_frame();
+        }
         Some("key") => {
             let code = key_code(&event["key"])?;
             let pressed = pressed(&event["state"])?;
@@ -314,7 +338,7 @@ fn inject_one<BackendData: Backend + 'static>(
         }
         other => {
             return Err(format!(
-                "unknown event type {other:?}: motion, button, axis, key or gamepad"
+                "unknown event type {other:?}: motion, button, axis, touch, key or gamepad"
             ))
         }
     }

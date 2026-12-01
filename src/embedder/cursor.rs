@@ -184,6 +184,9 @@ pub struct CursorStateInner {
     /// the transition ends.
     pending_flutter_cursor: Option<CursorIcon>,
 
+    /// Whether the cursor is not drawn at all: a touchscreen is in use.
+    hidden: bool,
+
     cursor_theme: CursorTheme,
     cursor_theme_name: String,
     cursor_size: u32,
@@ -258,6 +261,10 @@ impl CursorStateInner {
     /// The shell-chosen shape currently displayed, if any.
     pub fn shape(&self) -> Option<CursorIcon> {
         self.grab_cursor.or(self.flutter_cursor)
+    }
+
+    pub fn set_hidden(&mut self, hidden: bool) {
+        self.hidden = hidden;
     }
 
     /// Whether the shell deliberately claims the cursor over client surfaces.
@@ -422,6 +429,7 @@ impl CursorStateInner {
             grab_cursor: None,
             transitioning: false,
             pending_flutter_cursor: None,
+            hidden: false,
 
             cursor_theme: CursorTheme::load(&name),
             cursor_theme_name: name,
@@ -549,6 +557,9 @@ where
     // A surface or hidden cursor never animates on its own: a client that
     // animates its cursor surface commits, and each commit renders.
     state.animated = false;
+    if state.hidden {
+        return Vec::new();
+    }
     let named_cursor = match choose_cursor(cursor_status, state.shape(), client_owns_cursor) {
         CursorChoice::Surface(wl_surface) => {
             return draw_surface_cursor(

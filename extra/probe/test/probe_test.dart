@@ -350,6 +350,28 @@ void main() {
       expect(() => chordEvents('+'), throwsA(isA<ProbeError>()));
     });
 
+    test('client lines match in order', () {
+      const log = ['down(1)', 'frame()', 'up(2)'];
+      expect(firstUnmatched(log, ['down', 'up']), isNull);
+      expect(firstUnmatched(log, ['up', 'down']), 'down');
+      expect(firstUnmatched(log, ['frame', 'frame']), 'frame');
+    });
+
+    test('a touch goes down, slides and lifts', () {
+      final tap = touchEvents(10, 20);
+      expect(tap.down.single['phase'], 'down');
+      expect(tap.rest.single['phase'], 'up');
+      final drag = touchEvents(10, 20, toX: 110, toY: 20);
+      expect(drag.rest.first, {
+        'type': 'touch',
+        'phase': 'motion',
+        'x': 20.0,
+        'y': 20.0,
+      });
+      expect(drag.rest[drag.rest.length - 2]['x'], 110);
+      expect(drag.rest.last, {'type': 'touch', 'phase': 'up'});
+    });
+
     test('a gamepad chord presses in order and releases in reverse', () {
       expect(gamepadChordEvents('leftShoulder+dpadLeft', pressed: true), [
         {'type': 'gamepad', 'button': 'leftShoulder', 'state': 'pressed'},

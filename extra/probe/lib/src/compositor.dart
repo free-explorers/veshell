@@ -54,7 +54,7 @@ class CompositorControl {
   Future<Map<String, Object?>> captureOutput(String path, {String? output}) =>
       request({'op': 'capture_output', 'path': path, 'output': output});
 
-  /// Injects [events] (motion, button, axis, key) as input devices do.
+  /// Injects [events] (motion, button, axis, touch, key) as input devices do.
   Future<Map<String, Object?>> inject(List<Map<String, Object?>> events) =>
       request({'op': 'inject', 'events': events});
 }
@@ -127,3 +127,27 @@ List<Map<String, Object?>> clickEvents(double x, double y) => [
   {'type': 'button', 'button': 'left', 'state': 'pressed'},
   {'type': 'button', 'button': 'left', 'state': 'released'},
 ];
+
+/// The events of one finger touching [x], [y], going straight to [toX], [toY]
+/// when given, and lifting (compositor coordinates). The down comes alone, so
+/// a tap can be held.
+({List<Map<String, Object?>> down, List<Map<String, Object?>> rest})
+touchEvents(double x, double y, {double? toX, double? toY}) {
+  const steps = 10;
+  return (
+    down: [
+      {'type': 'touch', 'phase': 'down', 'x': x, 'y': y},
+    ],
+    rest: [
+      if (toX != null && toY != null)
+        for (var step = 1; step <= steps; step++)
+          {
+            'type': 'touch',
+            'phase': 'motion',
+            'x': x + (toX - x) * step / steps,
+            'y': y + (toY - y) * step / steps,
+          },
+      {'type': 'touch', 'phase': 'up'},
+    ],
+  );
+}

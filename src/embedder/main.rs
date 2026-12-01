@@ -53,6 +53,7 @@ mod surface_pacing;
 mod system_tray;
 mod termination;
 mod texture_swap_chain;
+mod touch;
 mod wayland;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

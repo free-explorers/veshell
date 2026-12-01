@@ -172,6 +172,9 @@ impl<BackendData: Backend> State<BackendData> {
         if self.floating_move.is_none() && self.floating_resize.is_none() {
             return false;
         }
+        if self.touch_drives_floating_gesture() {
+            return false;
+        }
         let pointer = self.pointer.clone();
         let focus: Option<(PointerFocusTarget, Point<f64, Logical>)> = None;
         pointer.motion(
@@ -202,6 +205,7 @@ impl<BackendData: Backend> State<BackendData> {
     ) where
         BackendData: Backend + 'static,
     {
+        self.on_pointer_in_use();
         self.request_render();
         let pointer: smithay::input::pointer::PointerHandle<State<BackendData>> =
             self.pointer.clone();
@@ -295,6 +299,7 @@ impl<BackendData: Backend> State<BackendData> {
     ) where
         BackendData: Backend + 'static,
     {
+        self.on_pointer_in_use();
         self.request_render();
         let serial = SERIAL_COUNTER.next_serial();
         let Some(bounds) = self.output_bounds() else {
@@ -395,6 +400,7 @@ impl<BackendData: Backend> State<BackendData> {
     ) where
         BackendData: Backend + 'static,
     {
+        self.on_pointer_in_use();
         self.request_render();
         // While a screenshot session is active the drag is native: the
         // button never reaches the frozen desktop below. Positions come
@@ -490,8 +496,10 @@ impl<BackendData: Backend> State<BackendData> {
         {
             self.pointer_gesture_view_id = None;
             self.popup_pointer_grab = None;
-            self.end_floating_move();
-            self.end_floating_resize();
+            if !self.touch_drives_floating_gesture() {
+                self.end_floating_move();
+                self.end_floating_resize();
+            }
         }
         // The button tracker is updated above even when there is no view, so a
         // button released between outputs cannot get stuck. Only the Flutter
@@ -550,6 +558,7 @@ impl<BackendData: Backend> State<BackendData> {
     ) where
         BackendData: Backend + 'static,
     {
+        self.on_pointer_in_use();
         self.request_render();
         // Scroll events are irrelevant while the desktop is frozen for a
         // screenshot selection.
@@ -1003,7 +1012,7 @@ impl<BackendData: Backend> State<BackendData> {
     }
 
     /// Geometry of the output the active game owns, if any.
-    fn gaming_output_bounds(&self) -> Option<Rectangle<i32, Logical>> {
+    pub(crate) fn gaming_output_bounds(&self) -> Option<Rectangle<i32, Logical>> {
         let meta_window_id = self.meta_window_state.meta_window_in_gaming_mode.as_ref()?;
         let meta_window = self.meta_window_state.meta_windows.get(meta_window_id)?;
         let output = meta_window
@@ -1014,11 +1023,43 @@ impl<BackendData: Backend> State<BackendData> {
     }
 
     /// Fractional scale of the output that owns `view_id`, if any.
-    fn scale_for_view(&self, view_id: i64) -> Option<f64> {
+    pub(crate) fn scale_for_view(&self, view_id: i64) -> Option<f64> {
         self.space
             .outputs()
             .find(|output| view_id_for_output(output) == Some(view_id))
             .map(|output| output.current_scale().fractional_scale())
+    }
+
+    /// Logical geometry of the output that owns `view_id`, if any.
+    pub(crate) fn geometry_for_view(&self, view_id: i64) -> Option<Rectangle<i32, Logical>> {
+        self.space
+            .outputs()
+            .find(|output| view_id_for_output(output) == Some(view_id))
+            .and_then(|output| self.space.output_geometry(output))
+    }
+
+    /// Maps a location on an output that mirrors another one to the same
+    /// relative spot of the mirrored output. Other locations are kept.
+    pub(crate) fn mirrored_location(&self, location: Point<f64, Logical>) -> Point<f64, Logical> {
+        let map = || {
+            let follower = self.space.output_under(location).next()?;
+            let source = self.mirror_source(follower)?;
+            let from = self.space.output_geometry(follower)?.to_f64();
+            let to = self.space.output_geometry(&source)?.to_f64();
+            if from.size.w <= 0.0 || from.size.h <= 0.0 {
+                return None;
+            }
+            Some(Point::from((
+                to.loc.x + (location.x - from.loc.x) / from.size.w * to.size.w,
+                to.loc.y + (location.y - from.loc.y) / from.size.h * to.size.h,
+            )))
+        };
+        map().unwrap_or(location)
+    }
+
+    /// The view of the output at `location`, if any.
+    pub(crate) fn view_id_at(&self, location: Point<f64, Logical>) -> Option<i64> {
+        view_id_for_output(self.space.output_under(location).next()?)
     }
 
     /// Pointer location relative to the output that owns `view_id`.

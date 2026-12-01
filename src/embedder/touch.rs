@@ -1,0 +1,856 @@
+//! Touchscreen input (see `docs/specifications/touch.md`).
+//!
+//! Every touch goes to Flutter, which hit-tests it. A touch that lands on a
+//! client surface is claimed for it by the shell (`touch_down`); from then on
+//! the compositor sends the client the rest of the touch itself, from the
+//! device's events, so nothing else has to cross the platform channel.
+
+use std::collections::{HashMap, VecDeque};
+
+use smithay::backend::input::{InputTime, TouchSlot};
+use smithay::input::touch::{DownEvent, MotionEvent, TouchDownGrab, TouchHandle, UpEvent};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::reexports::wayland_server::Resource;
+use smithay::utils::{Logical, Point, SERIAL_COUNTER};
+use smithay::wayland::seat::WaylandFocus;
+use tracing::{debug, warn};
+
+use crate::backend::Backend;
+use crate::capture;
+use crate::flutter_engine::embedder::{
+    FlutterPointerDeviceKind_kFlutterPointerDeviceKindTouch, FlutterPointerEvent,
+    FlutterPointerPhase, FlutterPointerPhase_kAdd, FlutterPointerPhase_kCancel,
+    FlutterPointerPhase_kDown, FlutterPointerPhase_kMove, FlutterPointerPhase_kRemove,
+    FlutterPointerPhase_kUp, FlutterPointerSignalKind_kFlutterPointerSignalKindNone,
+};
+use crate::flutter_engine::FlutterEngine;
+use crate::focus::PointerFocusTarget;
+use crate::state::State;
+
+/// The button the screenshot selection reads a touch as.
+const BTN_LEFT: u32 = 0x110;
+
+/// The first Flutter device id of a touch. Pointer devices use their 16-bit
+/// USB product id, so the two never meet.
+const FIRST_TOUCH_ID: i32 = 1 << 20;
+
+/// How many touches that ended before the shell claimed them are remembered.
+/// The shell never tells that a touch was its own, so they cannot be kept
+/// until an answer.
+const MAX_ENDED: usize = 16;
+
+/// A surface and its origin in global compositor space.
+type Focus = (PointerFocusTarget, Point<f64, Logical>);
+
+/// What a client's touches are relative to.
+#[derive(Debug, Clone)]
+struct Target {
+    /// The surface, where it was when the touch was given to it.
+    focus: Focus,
+    /// Its id, when the compositor may place it: it can then move under the
+    /// touch (see [`State::moved_touch_location`]).
+    surface_id: Option<u64>,
+}
+
+/// Who a touch belongs to.
+#[derive(Debug)]
+enum Owner {
+    /// Flutter: a shell widget, or a surface the shell has not claimed yet.
+    Shell,
+    /// A client, as this `wl_touch` id.
+    Client { slot: TouchSlot, target: Target },
+    /// The screenshot selection.
+    Capture,
+    /// Nobody any more (a cancelled touch), until it is lifted.
+    Nobody,
+}
+
+/// One finger, from its down to its up.
+#[derive(Debug)]
+struct TouchPoint {
+    owner: Owner,
+    /// The view the touch started in, when Flutter receives it. It stays in
+    /// that view, as a mouse drag does.
+    view_id: Option<i64>,
+    /// Where and when it started: what a client gets when it is claimed.
+    start: Point<f64, Logical>,
+    started: InputTime,
+    location: Point<f64, Logical>,
+    moved: InputTime,
+    ended: Option<InputTime>,
+}
+
+/// The touches in progress.
+#[derive(Debug)]
+struct TouchPoints {
+    points: HashMap<i32, TouchPoint>,
+    /// The touch each device slot is currently at.
+    active: HashMap<(String, TouchSlot), i32>,
+    /// Touches of the shell that ended, oldest first.
+    ended: VecDeque<i32>,
+    next_id: i32,
+}
+
+impl Default for TouchPoints {
+    fn default() -> Self {
+        TouchPoints {
+            points: HashMap::new(),
+            active: HashMap::new(),
+            ended: VecDeque::new(),
+            next_id: FIRST_TOUCH_ID,
+        }
+    }
+}
+
+impl TouchPoints {
+    /// Starts a touch. Ids are not reused while anything may refer to them, so
+    /// a late claim cannot reach the next touch of the same slot.
+    fn begin(
+        &mut self,
+        device: &str,
+        slot: TouchSlot,
+        view_id: Option<i64>,
+        location: Point<f64, Logical>,
+        time: InputTime,
+    ) -> i32 {
+        let id = self.next_id;
+        self.next_id = self.next_id.checked_add(1).unwrap_or(FIRST_TOUCH_ID);
+        self.active.insert((device.to_owned(), slot), id);
+        self.points.insert(
+            id,
+            TouchPoint {
+                owner: Owner::Shell,
+                view_id,
+                start: location,
+                started: time,
+                location,
+                moved: time,
+                ended: None,
+            },
+        );
+        id
+    }
+
+    fn id(&self, device: &str, slot: TouchSlot) -> Option<i32> {
+        self.active.get(&(device.to_owned(), slot)).copied()
+    }
+
+    /// Ends a touch: its slot is free again. A touch nobody claimed is kept a
+    /// while, as a quick tap ends before the shell claims it.
+    fn end(&mut self, device: &str, slot: TouchSlot, time: InputTime) {
+        let Some(id) = self.active.remove(&(device.to_owned(), slot)) else {
+            return;
+        };
+        let Some(point) = self.points.get_mut(&id) else {
+            return;
+        };
+        if !matches!(point.owner, Owner::Shell) || point.view_id.is_none() {
+            self.points.remove(&id);
+            return;
+        }
+        point.ended = Some(time);
+        self.ended.push_back(id);
+        while self.ended.len() > MAX_ENDED {
+            if let Some(id) = self.ended.pop_front() {
+                self.points.remove(&id);
+            }
+        }
+    }
+
+    /// Forgets a touch altogether.
+    fn forget(&mut self, device: &str, slot: TouchSlot) {
+        if let Some(id) = self.active.remove(&(device.to_owned(), slot)) {
+            self.points.remove(&id);
+        }
+    }
+
+    fn remove(&mut self, id: i32) {
+        self.points.remove(&id);
+        self.ended.retain(|ended| *ended != id);
+    }
+
+    fn is_active(&self, id: i32) -> bool {
+        self.points
+            .get(&id)
+            .is_some_and(|point| point.ended.is_none())
+    }
+
+    /// The lowest `wl_touch` id no client touch holds. Device slots cannot be
+    /// used: two touchscreens share them.
+    fn free_client_slot(&self) -> TouchSlot {
+        let slot = (0u32..)
+            .map(|slot| TouchSlot::from(Some(slot)))
+            .find(|slot| {
+                !self.points.values().any(|point| {
+                    matches!(&point.owner, Owner::Client { slot: used, .. } if used == slot)
+                })
+            });
+        slot.unwrap_or_default()
+    }
+
+    /// The touches clients hold.
+    fn client_points(&self) -> Vec<(i32, TouchSlot, Point<f64, Logical>, Target)> {
+        self.points
+            .iter()
+            .filter_map(|(id, point)| match &point.owner {
+                Owner::Client { slot, target } => {
+                    Some((*id, *slot, point.location, target.clone()))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct TouchState {
+    points: TouchPoints,
+    /// Whether the last input was a touch rather than the pointer: the pointer
+    /// is then hidden, and not where a press happened.
+    in_use: bool,
+    /// The latest touch.
+    latest: Option<i32>,
+    /// The touch that started the floating move or resize in progress; `None`
+    /// when the pointer did.
+    gesture: Option<i32>,
+    /// Client touches lifted during a drag and drop, whose grab keeps the up
+    /// to itself: the client still has to learn of them.
+    swallowed_ups: Vec<(TouchSlot, InputTime)>,
+    /// The surface the latest touch was claimed for.
+    touched_surface: Option<u64>,
+    /// Client events wait for the end of their frame.
+    frame_pending: bool,
+}
+
+impl<BackendData: Backend + 'static> State<BackendData> {
+    /// Advertises the touch capability. Done when a touchscreen shows up, as
+    /// clients change their interface for it.
+    pub(crate) fn add_touch(&mut self) -> TouchHandle<Self> {
+        match self.seat.get_touch() {
+            Some(touch) => touch,
+            None => self.seat.add_touch(),
+        }
+    }
+
+    /// Withdraws the touch capability, once no touchscreen is left.
+    pub(crate) fn remove_touch(&mut self) {
+        if self.seat.get_touch().is_none() {
+            return;
+        }
+        self.cancel_client_touches();
+        self.seat.remove_touch();
+    }
+
+    /// The pointer is the input in use again: it shows, and presses are its.
+    pub(crate) fn on_pointer_in_use(&mut self) {
+        if !self.touch.in_use {
+            return;
+        }
+        self.touch.in_use = false;
+        self.touch.touched_surface = None;
+        self.cursor_state.lock().unwrap().set_hidden(false);
+        self.request_render();
+    }
+
+    /// Starts an interactive move or resize from the press in progress: the
+    /// location it starts from, and from then on only that press drives it.
+    ///
+    /// The press is the touch the requesting client holds when it names its
+    /// `surface`, else the pointer's pressed button, else the latest touch.
+    /// `None` when that touch already ended, and nothing would end the gesture.
+    pub(crate) fn begin_press_gesture(
+        &mut self,
+        surface: Option<&WlSurface>,
+    ) -> Option<Point<f64, Logical>> {
+        let client = surface.and_then(|surface| surface.client());
+        let held = client.and_then(|client| {
+            self.touch
+                .points
+                .client_points()
+                .into_iter()
+                .filter(|(_, _, _, target)| {
+                    target
+                        .focus
+                        .0
+                        .wl_surface()
+                        .and_then(|surface| surface.client())
+                        .is_some_and(|holder| holder.id() == client.id())
+                })
+                .map(|(id, ..)| id)
+                .max()
+        });
+        let pointer_pressed = self
+            .flutter_engine()
+            .mouse_button_tracker
+            .are_any_buttons_pressed();
+        if held.is_none() && (pointer_pressed || !self.touch.in_use) {
+            self.touch.gesture = None;
+            return Some(self.pointer.current_location());
+        }
+        let id = held.or(self.touch.latest)?;
+        if !self.touch.points.is_active(id) {
+            return None;
+        }
+        self.touch.gesture = Some(id);
+        self.touch
+            .points
+            .points
+            .get(&id)
+            .map(|point| point.location)
+    }
+
+    /// The client surface under the press: the pointer's, or the latest
+    /// touch's when that is the input in use.
+    pub(crate) fn press_target(&self) -> Option<PointerFocusTarget> {
+        if !self.touch.in_use {
+            return self
+                .pointer_focus
+                .as_ref()
+                .map(|(target, _)| target.clone());
+        }
+        let surface = self.surfaces.get(&self.touch.touched_surface?)?;
+        Some(PointerFocusTarget::from(surface))
+    }
+
+    /// Whether a touch drives the floating move or resize in progress.
+    pub(crate) fn touch_drives_floating_gesture(&self) -> bool {
+        (self.floating_move.is_some() || self.floating_resize.is_some())
+            && self
+                .touch
+                .gesture
+                .is_some_and(|id| self.touch.points.is_active(id))
+    }
+
+    /// A finger touched the screen at `location`, in global compositor space.
+    pub(crate) fn on_touch_down(
+        &mut self,
+        device: &str,
+        slot: TouchSlot,
+        location: Point<f64, Logical>,
+        time: InputTime,
+    ) {
+        self.request_render();
+        let location = self.mirrored_location(location);
+        let Some(view_id) = self.view_id_at(location) else {
+            debug!("dropping touch: it is not over a mapped output");
+            return;
+        };
+        self.add_touch();
+        self.touch.in_use = true;
+        self.touch.touched_surface = None;
+        self.cursor_state.lock().unwrap().set_hidden(true);
+
+        if self.touch.points.id(device, slot).is_some() {
+            debug!(?slot, "touch down in a slot that is already down");
+            self.on_touch_cancel(device, slot);
+        }
+
+        if self.capture_state.session.is_some() {
+            let id = self.touch.points.begin(device, slot, None, location, time);
+            // The selection is one drag: other fingers do nothing.
+            let dragging = self
+                .touch
+                .points
+                .points
+                .values()
+                .any(|point| matches!(point.owner, Owner::Capture));
+            self.set_owner(
+                id,
+                if dragging {
+                    Owner::Nobody
+                } else {
+                    Owner::Capture
+                },
+            );
+            if !dragging {
+                capture::capture_pointer_motion_to(self, location);
+                capture::capture_pointer_press(self, BTN_LEFT);
+            }
+            return;
+        }
+
+        // A game has the touches of its output, without the shell in between.
+        let in_game = self.gaming_input_active()
+            && self
+                .gaming_output_bounds()
+                .is_none_or(|bounds| bounds.to_f64().contains(location));
+        if in_game {
+            let id = self.touch.points.begin(device, slot, None, location, time);
+            self.touch.latest = Some(id);
+            match self.gaming_pointer_focus() {
+                Some(focus) => self.give_touch_to_client(id, focus, None),
+                None => self.set_owner(id, Owner::Nobody),
+            }
+            return;
+        }
+
+        // Like a click, and before the touch reaches Flutter, so it lands in a
+        // view that already owns the keyboard.
+        self.flutter_engine_mut().set_focused_view(Some(view_id));
+        let id = self
+            .touch
+            .points
+            .begin(device, slot, Some(view_id), location, time);
+        self.touch.latest = Some(id);
+        self.send_touch(id, FlutterPointerPhase_kAdd);
+        self.send_touch(id, FlutterPointerPhase_kDown);
+    }
+
+    pub(crate) fn on_touch_motion(
+        &mut self,
+        device: &str,
+        slot: TouchSlot,
+        location: Point<f64, Logical>,
+        time: InputTime,
+    ) {
+        self.request_render();
+        let Some(id) = self.touch.points.id(device, slot) else {
+            return;
+        };
+        let location = self.mirrored_location(location);
+        let Some(point) = self.touch.points.points.get_mut(&id) else {
+            return;
+        };
+        point.location = location;
+        point.moved = time;
+
+        if matches!(point.owner, Owner::Capture) {
+            capture::capture_pointer_motion_to(self, location);
+            return;
+        }
+        self.send_touch(id, FlutterPointerPhase_kMove);
+
+        // The compositor owns a floating gesture: the client must not see it.
+        if self.touch.gesture == Some(id) && self.touch_drives_floating_gesture() {
+            if self.floating_move.is_some() {
+                self.update_floating_move(location);
+            } else {
+                self.update_floating_resize(location);
+            }
+            return;
+        }
+        self.send_client_motion(id);
+    }
+
+    pub(crate) fn on_touch_up(&mut self, device: &str, slot: TouchSlot, time: InputTime) {
+        self.request_render();
+        let Some(id) = self.touch.points.id(device, slot) else {
+            return;
+        };
+        self.send_touch(id, FlutterPointerPhase_kUp);
+        self.send_touch(id, FlutterPointerPhase_kRemove);
+        self.end_touch_gesture(id);
+
+        let client_slot = match self.touch.points.points.get(&id).map(|point| &point.owner) {
+            Some(Owner::Client { slot, .. }) => Some(*slot),
+            Some(Owner::Capture) => {
+                capture::capture_pointer_release(self, BTN_LEFT);
+                None
+            }
+            _ => None,
+        };
+        self.touch.points.end(device, slot, time);
+        if let Some(slot) = client_slot {
+            self.send_client_up(slot, time);
+        }
+    }
+
+    fn send_client_up(&mut self, slot: TouchSlot, time: InputTime) {
+        let Some(touch) = self.seat.get_touch() else {
+            return;
+        };
+        let implicit = touch
+            .with_grab(|_, grab| grab.downcast_ref::<TouchDownGrab<Self>>().is_some())
+            .unwrap_or(true);
+        touch.up(self, &up_event(slot, time));
+        if !implicit {
+            self.touch.swallowed_ups.push((slot, time));
+        }
+        self.touch.frame_pending = true;
+        self.send_swallowed_ups();
+    }
+
+    /// Sends the ups a drag and drop kept to itself, once it is over. Without
+    /// them the client believes the finger is still down.
+    fn send_swallowed_ups(&mut self) {
+        let Some(touch) = self.seat.get_touch() else {
+            self.touch.swallowed_ups.clear();
+            return;
+        };
+        if touch.is_grabbed() {
+            return;
+        }
+        for (slot, time) in std::mem::take(&mut self.touch.swallowed_ups) {
+            touch.up(self, &up_event(slot, time));
+            self.touch.frame_pending = true;
+        }
+    }
+
+    /// The device took a touch back (a palm, a suspended device).
+    pub(crate) fn on_touch_cancel(&mut self, device: &str, slot: TouchSlot) {
+        self.request_render();
+        let Some(id) = self.touch.points.id(device, slot) else {
+            return;
+        };
+        self.send_touch(id, FlutterPointerPhase_kCancel);
+        self.send_touch(id, FlutterPointerPhase_kRemove);
+        self.end_touch_gesture(id);
+        match self.touch.points.points.get(&id).map(|point| &point.owner) {
+            Some(Owner::Client { .. }) => self.cancel_client_touches(),
+            Some(Owner::Capture) => capture::cancel_capture_session(self),
+            _ => {}
+        }
+        self.touch.points.forget(device, slot);
+    }
+
+    /// The end of a set of events that belong together.
+    pub(crate) fn on_touch_frame(&mut self) {
+        if !std::mem::take(&mut self.touch.frame_pending) {
+            return;
+        }
+        if let Some(touch) = self.seat.get_touch() {
+            touch.frame(self);
+        }
+    }
+
+    /// Cancels every touch clients hold: a `wl_touch` cancel has no id.
+    pub(crate) fn cancel_client_touches(&mut self) {
+        let points = self.touch.points.client_points();
+        let Some(touch) = self.seat.get_touch() else {
+            return;
+        };
+        if points.is_empty() {
+            return;
+        }
+        // Smithay only cancels the touches something happened to since the
+        // last frame.
+        for (id, slot, location, target) in points {
+            touch.motion(
+                self,
+                Some(target.focus),
+                &MotionEvent {
+                    slot,
+                    location,
+                    time: InputTime::now(),
+                },
+            );
+            self.set_owner(id, Owner::Nobody);
+        }
+        touch.cancel(self);
+        self.touch.frame_pending = false;
+    }
+
+    /// The shell hit-tested touch `id` on a surface whose origin it drew at
+    /// `origin`: the surface's client gets the touch, from its start.
+    pub(crate) fn claim_touch(&mut self, id: i32, surface_id: u64, origin: Point<f64, Logical>) {
+        // A locked session sends clients nothing.
+        if self.is_locked() {
+            return;
+        }
+        if !self
+            .touch
+            .points
+            .points
+            .get(&id)
+            .is_some_and(|point| matches!(point.owner, Owner::Shell))
+        {
+            debug!(id, surface_id, "ignoring the claim of an unknown touch");
+            return;
+        }
+        let Some(surface) = self.surfaces.get(&surface_id).cloned() else {
+            return;
+        };
+        if let Some(x11_surface) = self.x11_surface_per_wl_surface.get(&surface).cloned() {
+            if let Some(xwm) = self
+                .xwayland_state
+                .as_mut()
+                .and_then(|xwayland| xwayland.xwm.as_mut())
+            {
+                let _ = xwm.raise_window(&x11_surface);
+            }
+        }
+        if self.touch.latest == Some(id) {
+            self.touch.touched_surface = Some(surface_id);
+        }
+        let origin = self.native_surface_origin(surface_id).unwrap_or(origin);
+        self.give_touch_to_client(
+            id,
+            (PointerFocusTarget::from(&surface), origin),
+            Some(surface_id),
+        );
+    }
+
+    /// The origin of a surface the compositor places itself, which what the
+    /// shell drew last can lag (see `pointer_focus`).
+    fn native_surface_origin(&self, surface_id: u64) -> Option<Point<f64, Logical>> {
+        let windows = &self.meta_window_state;
+        if let Some(popup) = windows
+            .meta_popup_id_per_surface_id
+            .get(&surface_id)
+            .and_then(|id| windows.meta_popups.get(id))
+        {
+            return windows.popup_surface_origin(popup);
+        }
+        let window = windows
+            .meta_window_id_per_surface_id
+            .get(&surface_id)
+            .and_then(|id| windows.meta_windows.get(id))?;
+        window
+            .is_floating()
+            .then(|| window.surface_origin())
+            .flatten()
+    }
+
+    /// Sends a client touch `id` as far as it went, and the rest of it as it
+    /// comes.
+    fn give_touch_to_client(&mut self, id: i32, focus: Focus, surface_id: Option<u64>) {
+        let Some(touch) = self.seat.get_touch() else {
+            return;
+        };
+        self.send_swallowed_ups();
+        self.on_touch_frame();
+        // While a client holds a touch, its surface has the others too.
+        let target = self
+            .touch
+            .points
+            .client_points()
+            .into_iter()
+            .map(|(_, _, _, target)| target)
+            .next()
+            .unwrap_or(Target { focus, surface_id });
+        let focus = target.focus.clone();
+        let slot = self.touch.points.free_client_slot();
+        let Some(point) = self.touch.points.points.get_mut(&id) else {
+            return;
+        };
+        point.owner = Owner::Client { slot, target };
+        let (start, started) = (point.start, point.started);
+        let (location, moved, ended) = (point.location, point.moved, point.ended);
+        touch.down(
+            self,
+            Some(focus),
+            &DownEvent {
+                slot,
+                location: start,
+                serial: SERIAL_COUNTER.next_serial(),
+                time: started,
+            },
+        );
+        self.touch.frame_pending = true;
+        self.on_touch_frame();
+        if location != start && !self.touch_drives_floating_gesture() {
+            self.send_client_motion_at(id, moved);
+            self.on_touch_frame();
+        }
+        if let Some(time) = ended {
+            self.touch.points.remove(id);
+            self.send_client_up(slot, time);
+        }
+        self.on_touch_frame();
+    }
+
+    fn send_client_motion(&mut self, id: i32) {
+        if let Some(moved) = self.touch.points.points.get(&id).map(|point| point.moved) {
+            self.send_client_motion_at(id, moved);
+        }
+    }
+
+    fn send_client_motion_at(&mut self, id: i32, time: InputTime) {
+        if self.is_locked() {
+            return;
+        }
+        let Some(point) = self.touch.points.points.get(&id) else {
+            return;
+        };
+        let Owner::Client { slot, target } = &point.owner else {
+            return;
+        };
+        let event = MotionEvent {
+            slot: *slot,
+            location: self.moved_touch_location(point.location, target),
+            time,
+        };
+        // The focus is where a drag and drop the client started drops: its own
+        // surface, the only one known to be under the touch.
+        let focus = Some(target.focus.clone());
+        if let Some(touch) = self.seat.get_touch() {
+            touch.motion(self, focus, &event);
+            self.touch.frame_pending = true;
+        }
+    }
+
+    /// Where a touch is for a surface that may have moved since it was given
+    /// the touch. Smithay keeps the origin of the down; a window that moves
+    /// itself from the touch would see its own movement again, and accelerate.
+    fn moved_touch_location(
+        &self,
+        location: Point<f64, Logical>,
+        target: &Target,
+    ) -> Point<f64, Logical> {
+        let origin = target
+            .surface_id
+            .and_then(|surface_id| self.native_surface_origin(surface_id))
+            .unwrap_or(target.focus.1);
+        location - (origin - target.focus.1)
+    }
+
+    /// Cancels the touches in view `view_id`, which is going away: their end
+    /// could not be sent any more.
+    pub(crate) fn cancel_touches_in_view(&mut self, view_id: i64) {
+        let touches: Vec<(String, TouchSlot)> = self
+            .touch
+            .points
+            .active
+            .iter()
+            .filter(|(_, id)| {
+                self.touch
+                    .points
+                    .points
+                    .get(id)
+                    .is_some_and(|point| point.view_id == Some(view_id))
+            })
+            .map(|(key, _)| key.clone())
+            .collect();
+        for (device, slot) in touches {
+            self.on_touch_cancel(&device, slot);
+        }
+    }
+
+    fn set_owner(&mut self, id: i32, owner: Owner) {
+        if let Some(point) = self.touch.points.points.get_mut(&id) {
+            point.owner = owner;
+        }
+    }
+
+    fn end_touch_gesture(&mut self, id: i32) {
+        if self.touch.gesture == Some(id) && self.touch_drives_floating_gesture() {
+            self.end_floating_move();
+            self.end_floating_resize();
+        }
+        if self.touch.gesture == Some(id) {
+            self.touch.gesture = None;
+        }
+    }
+
+    /// Sends Flutter an event of touch `id`, where it is, if the touch is one
+    /// Flutter receives.
+    fn send_touch(&mut self, id: i32, phase: FlutterPointerPhase) {
+        let Some(point) = self.touch.points.points.get(&id) else {
+            return;
+        };
+        let Some(view_id) = point.view_id else {
+            return;
+        };
+        let (Some(scale), Some(geometry)) = (
+            self.scale_for_view(view_id),
+            self.geometry_for_view(view_id),
+        ) else {
+            debug!(view_id, "dropping touch: no output owns view");
+            return;
+        };
+        let location = point.location - geometry.loc.to_f64();
+        let result = self
+            .flutter_engine()
+            .send_pointer_event(FlutterPointerEvent {
+                struct_size: size_of::<FlutterPointerEvent>(),
+                phase,
+                timestamp: FlutterEngine::<BackendData>::current_time_us() as usize,
+                x: location.x * scale,
+                y: location.y * scale,
+                device: id,
+                signal_kind: FlutterPointerSignalKind_kFlutterPointerSignalKindNone,
+                scroll_delta_x: 0.0,
+                scroll_delta_y: 0.0,
+                device_kind: FlutterPointerDeviceKind_kFlutterPointerDeviceKindTouch,
+                buttons: 0,
+                pan_x: 0.0,
+                pan_y: 0.0,
+                scale: 1.0,
+                rotation: 0.0,
+                view_id,
+                pressure: 0.0,
+                pressure_min: 0.0,
+                pressure_max: 0.0,
+            });
+        if let Err(error) = result {
+            warn!("{error}");
+        }
+    }
+}
+
+fn up_event(slot: TouchSlot, time: InputTime) -> UpEvent {
+    UpEvent {
+        slot,
+        serial: SERIAL_COUNTER.next_serial(),
+        time,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn slot(id: u32) -> TouchSlot {
+        TouchSlot::from(Some(id))
+    }
+
+    fn begin(points: &mut TouchPoints, device: &str, id: u32) -> i32 {
+        points.begin(
+            device,
+            slot(id),
+            Some(0),
+            (1.0, 2.0).into(),
+            InputTime::from_micros(1),
+        )
+    }
+
+    #[test]
+    fn touchscreens_do_not_share_slots() {
+        let mut points = TouchPoints::default();
+        let first = begin(&mut points, "a", 0);
+        let second = begin(&mut points, "b", 0);
+        assert_ne!(first, second);
+        assert_eq!(points.id("a", slot(0)), Some(first));
+        assert_eq!(points.id("b", slot(0)), Some(second));
+    }
+
+    #[test]
+    fn an_unclaimed_tap_can_still_be_claimed_after_its_up() {
+        let mut points = TouchPoints::default();
+        let first = begin(&mut points, "a", 0);
+        points.end("a", slot(0), InputTime::from_micros(2));
+        let second = begin(&mut points, "a", 0);
+        assert_ne!(first, second);
+        assert!(!points.is_active(first));
+        assert!(points.points[&first].ended.is_some());
+        assert!(points.is_active(second));
+    }
+
+    #[test]
+    fn ended_touches_do_not_pile_up() {
+        let mut points = TouchPoints::default();
+        for _ in 0..100 {
+            begin(&mut points, "a", 0);
+            points.end("a", slot(0), InputTime::from_micros(2));
+        }
+        assert_eq!(points.points.len(), MAX_ENDED);
+        assert!(points.active.is_empty());
+    }
+
+    #[test]
+    fn a_touch_that_is_not_the_shells_is_forgotten_at_its_end() {
+        let mut points = TouchPoints::default();
+        let id = begin(&mut points, "a", 0);
+        points.points.get_mut(&id).unwrap().owner = Owner::Nobody;
+        points.end("a", slot(0), InputTime::from_micros(2));
+        assert!(points.points.is_empty());
+        assert!(points.ended.is_empty());
+    }
+
+    #[test]
+    fn client_slots_start_at_zero() {
+        let mut points = TouchPoints::default();
+        begin(&mut points, "a", 5);
+        assert_eq!(points.free_client_slot(), slot(0));
+    }
+}

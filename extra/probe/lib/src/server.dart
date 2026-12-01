@@ -60,6 +60,8 @@ const _action = {
       'One of: {"tap": {"key"|"type"|"text": "...", "index"?: n}} (a found widget); '
       '{"tap": {"x": n, "y": n, "viewId"?: n}} (logical pixels in that view, the '
       'first view when no viewId: not screen coordinates); '
+      '{"touch": {a tap\'s fields, "toX"?: n, "toY"?: n, "holdMs"?: n}} (a finger '
+      'through the compositor: held, then slid to that point of the view); '
       '{"key": "Enter"} (or "Arrow Down", "Control+Escape"); '
       '{"type": "text", "clear"?: true}; '
       '{"gamepad": "south", "holdMs"?: n} (a gamepad chord such as '

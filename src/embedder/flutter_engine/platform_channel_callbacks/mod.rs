@@ -43,6 +43,7 @@ mod surface_visibility;
 pub mod switch_keyboard_layout;
 mod system_tray_activation_token;
 mod system_tray_ready;
+mod touch_down;
 mod window_preview;
 
 use self::activate_window::activate_window;
@@ -63,6 +64,7 @@ use self::pointer_focus::pointer_focus;
 use self::start_move_window::start_move_window;
 use self::start_resize_window::start_resize_window;
 use self::switch_keyboard_layout::switch_keyboard_layout;
+use self::touch_down::touch_down;
 
 pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
     event: Event<(
@@ -77,6 +79,7 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "pointer_exit" => pointer_exit(method_call, result, data),
             "pointer_focus" => pointer_focus(method_call, result, data),
             "mouse_buttons_event" => mouse_buttons_event(method_call, result, data),
+            "touch_down" => touch_down(method_call, result, data),
             "activate_window" => activate_window(method_call, result, data),
             "start_move_window" => start_move_window(method_call, result, data),
             "start_resize_window" => start_resize_window(method_call, result, data),

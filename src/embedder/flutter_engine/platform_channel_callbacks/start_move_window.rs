@@ -21,7 +21,8 @@ pub fn start_move_window<BackendData: Backend + 'static>(
 ) {
     let args = method_call.arguments().unwrap().clone();
     let payload: StartMoveWindowPayload = serde_json::from_value(args).unwrap();
-    let pointer = data.pointer.current_location();
-    data.start_floating_move(payload.meta_window_id, pointer);
+    if let Some(press) = data.begin_press_gesture(None) {
+        data.start_floating_move(payload.meta_window_id, press);
+    }
     result.success(None);
 }

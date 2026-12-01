@@ -1,0 +1,25 @@
+# A finger on an application's surface reaches it as wl_touch, in its own
+# coordinates, to the end.
+name: Touching an application reaches its client
+fixture: two-apps
+size: 1280x800
+steps:
+  - wait_for: {find: text=Beta, visible: true}
+  - client: weston-simple-touch
+  - wait_for: {find: type=ViewInputListener, visible: true}
+  - settle: true
+  # The first touch of the instance advertises the capability: the client
+  # binds wl_touch for it.
+  - touch: type=ViewInputListener
+  - wait: 500
+  - touch: {type: ViewInputListener}
+  - wait: 500
+expect:
+  - client:
+      - "-> wl_seat[#@]\\d+.get_touch"
+      - "wl_touch[#@]\\d+.down\\("
+      - "wl_touch[#@]\\d+.up\\("
+      - "wl_touch[#@]\\d+.down\\("
+      - "wl_touch[#@]\\d+.frame\\("
+      - "wl_touch[#@]\\d+.up\\("
+      - "wl_touch[#@]\\d+.frame\\("

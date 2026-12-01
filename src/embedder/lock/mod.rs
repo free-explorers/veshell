@@ -231,6 +231,7 @@ pub fn lock<BackendData: Backend + 'static>(state: &mut State<BackendData>, auth
     }
     state.end_floating_move();
     state.end_floating_resize();
+    state.cancel_client_touches();
     crate::keyboard::release_game_mode_forwarded_keys(state);
     state.super_key_forwarding.clear();
     let keyboard = state.keyboard.clone();

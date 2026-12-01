@@ -1,0 +1,13 @@
+# A touchscreen drives the shell: a finger on an application of the tiled
+# launcher opens its tile.
+name: Touching an application in the launcher opens its tile
+fixture: two-apps
+size: 1280x800
+steps:
+  - wait_for: {find: text=Beta, visible: true}
+  - touch: text=Beta
+  - wait_for: {find: type=PersistentWindowTileable, count: 1}
+expect:
+  - find: type=PersistentWindowTileable
+    count: 1
+    visible: true

@@ -36,12 +36,15 @@ String? findRepositoryRoot() {
   return above(Directory.current.path);
 }
 
-/// The `act` parameters for an action: `{tap: {…}}`, `{key: chord}`,
-/// `{type: text}` (with an optional `clear`) or `{gamepad: chord}` (with an
+/// The `act` parameters for an action: `{tap: {…}}`, `{touch: {…}}`,
+/// `{key: chord}`, `{type: text}` (with an optional `clear`) or `{gamepad: chord}` (with an
 /// optional `holdMs`).
 Map<String, Object?> actionParams(Map<String, Object?> action) {
   if (action['tap'] case final Map<String, Object?> tap) {
     return {'action': 'tap', ...tap};
+  }
+  if (action['touch'] case final Map<String, Object?> touch) {
+    return {'action': 'touch', ...touch};
   }
   if (action['key'] case final String chord) {
     return {'action': 'key', 'key': chord};
@@ -53,7 +56,8 @@ Map<String, Object?> actionParams(Map<String, Object?> action) {
     return {'action': 'gamepad', 'gamepad': chord, 'holdMs': action['holdMs']};
   }
   throw ProbeError(
-    'An action is {"tap": {...}}, {"key": "Enter"}, {"type": "text"} or '
+    'An action is {"tap": {...}}, {"touch": {...}}, {"key": "Enter"}, '
+    '{"type": "text"} or '
     '{"gamepad": "south"}',
   );
 }
