@@ -43,7 +43,7 @@ class VeshellShortcutManager extends HookConsumerWidget {
         // pointer, which is not the one holding keyboard focus.
         interceptIntent: (intent) =>
             ref.read(tileGrabControllerProvider.notifier).handleIntent(intent),
-        // The keyboard follows clicks, but the shell's hotkeys act on the
+        // The keyboard may be elsewhere, but the shell's hotkeys act on the
         // screen under the pointer.
         pointerScreenElsewhere: () {
           // Nothing to follow until the pointer entered a screen.

@@ -348,8 +348,17 @@ pub mod xdg {
             );
         }
 
-        fn grab(&mut self, _surface: PopupSurface, _seat: WlSeat, _serial: Serial) {
-            // Handle popup grab here
+        fn grab(&mut self, surface: PopupSurface, _seat: WlSeat, _serial: Serial) {
+            // The grab itself is not implemented; the shell only keeps the
+            // focus from following the pointer out of the popup's window.
+            if let Some(id) = self
+                .meta_window_state
+                .meta_popup_id_per_surface_id
+                .get(&get_surface_id(surface.wl_surface()))
+                .cloned()
+            {
+                self.patch_meta_popup(MetaPopupPatch::UpdateGrabbed { id, value: true }, true);
+            }
         }
 
         fn reposition_request(

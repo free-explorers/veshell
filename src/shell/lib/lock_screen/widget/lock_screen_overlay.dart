@@ -11,6 +11,7 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/lock_screen/model/lock_screen_state/lock_screen_state.dart';
 import 'package:shell/lock_screen/provider/lock_screen.dart';
 import 'package:shell/monitor/provider/focused_monitor.dart';
+import 'package:shell/screen/util/keyboard_hold.dart';
 import 'package:shell/shared/provider/now_date_time.dart';
 import 'package:shell/shared/widget/frosted_surface.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -176,7 +177,8 @@ class LockScreenOverlay extends HookConsumerWidget {
                         children: [
                           const _LockClock(),
                           const SizedBox(height: 48),
-                          if (isFocusedMonitor && locked) const _UnlockPrompt(),
+                          if (isFocusedMonitor && locked)
+                            const KeyboardPrompt(child: _UnlockPrompt()),
                         ],
                       ),
                     ),

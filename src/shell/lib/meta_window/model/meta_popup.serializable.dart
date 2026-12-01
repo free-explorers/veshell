@@ -64,9 +64,19 @@ abstract class MetaPopup with _$MetaPopup {
     @OffsetConverter() required Offset position,
     @Default(MetaPopupCategory.popup) MetaPopupCategory category,
     @RectConverter() Rect? geometry,
+
+    /// Whether the client asked for the input while this popup is open, as
+    /// Wayland menus do.
+    @Default(false) bool grabbed,
   }) = _MetaPopup;
   factory MetaPopup.fromJson(Map<String, dynamic> json) =>
       _$MetaPopupFromJson(json);
+}
+
+extension MetaPopupInput on MetaPopup {
+  /// Whether the popup expects to keep the input while open. X11 does not
+  /// report its grabs: its menus take them.
+  bool get holdsInput => grabbed || category == MetaPopupCategory.menu;
 }
 
 extension MetaPopupPlacement on MetaPopup {

@@ -149,7 +149,7 @@ class _VeshellState extends ConsumerState<Veshell> with WidgetsBindingObserver {
 
   /// The compositor is the single source of truth for which monitor holds the
   /// keyboard. Platform view focus follows clicks (and keyboard view
-  /// transitions), not pointer motion; record it so `focusedScreenProvider`
+  /// transitions), and the pointer only when the focus follows it; record it so `focusedScreenProvider`
   /// derives from it.
   @override
   void didChangeViewFocus(ViewFocusEvent event) {

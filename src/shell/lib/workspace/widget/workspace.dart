@@ -6,6 +6,7 @@ import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/screen/provider/screen_state.dart';
+import 'package:shell/screen/util/keyboard_hold.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/screen/widget/focus_follows_mouse.dart';
 import 'package:shell/screen/widget/zen_collapse.dart';
@@ -82,6 +83,11 @@ class WorkspaceWidget extends HookConsumerWidget {
         ref.watch(platformFocusedScreenProvider) == CurrentScreenId.of(context);
     final workspaceCanFocus = isSelected && isFocusedScreen;
 
+    // Nor may it take the keyboard from a prompt over the screens, which its
+    // monitor taking the keyboard back must give it to. Only the selected
+    // workspace can take it, so the others need not follow this.
+    final promptHoldsKeyboard = usePromptHoldsKeyboard(enabled: isSelected);
+
     // `FocusScope.autofocus` only fires once per element lifetime (its flag is
     // reset only when the widget is deactivated). Reversing the workspace
     // hotkey mid-animation returns to a page that is still alive, so autofocus
@@ -90,14 +96,27 @@ class WorkspaceWidget extends HookConsumerWidget {
     // explicitly every time this workspace becomes selected instead.
     //
     // Not under an open overview: it holds the keyboard, and its screen taking
-    // the keyboard back must give it to the overview. Once it closes, the
-    // selected tile takes the keyboard (see `WorkspaceFocusable` below).
+    // the keyboard back must give it to the overview. Once it (or a prompt)
+    // closes, the selected tile takes the keyboard (see `WorkspaceFocusable` below).
     useEffect(() {
-      if (workspaceCanFocus && !overviewDisplayed) {
+      if (workspaceCanFocus && !overviewDisplayed && !promptHoldsKeyboard) {
         workspaceFocusScopeNode.requestFocus();
       }
       return null;
     }, [workspaceCanFocus]);
+
+    // A tile selected otherwise keeps the keyboard, whatever the pointer was
+    // moved onto before (while the overview covered the tiles, say).
+    final selectedTile =
+        workspaceState.selectedIndex < workspaceState.tileableWindowList.length
+        ? workspaceState.tileableWindowList[workspaceState.selectedIndex]
+        : null;
+    useEffect(() {
+      if (isSelected) {
+        TilesFollowMouse.settle();
+      }
+      return null;
+    }, [isSelected, selectedTile]);
 
     final appLauncher = PersistentApplicationLauncher(
       isSelected:
@@ -199,12 +218,8 @@ class WorkspaceWidget extends HookConsumerWidget {
           )
         : null;
 
-    // Selects the tile the pointer moved onto, as a press on it would.
+    // Selects the tile the pointer crossed into, as a press on it would.
     void focusTileUnderPointer(int index) {
-      // A workspace sliding out, or a tile being dropped, keeps its selection.
-      if (!isSelected || isGrabbing) {
-        return;
-      }
       final screenId = CurrentScreenId.of(context);
       if (ref.read(focusedScreenProvider) != screenId) {
         ref.read(focusedScreenProvider.notifier).takeKeyboard(screenId);
@@ -220,7 +235,8 @@ class WorkspaceWidget extends HookConsumerWidget {
       // it hands the keyboard back to the selected tile, not just to this
       // workspace's scope.
       child: WorkspaceFocusable(
-        canFocus: workspaceCanFocus && !overviewDisplayed,
+        canFocus:
+            workspaceCanFocus && !overviewDisplayed && !promptHoldsKeyboard,
         child: Actions(
           actions: {
             // The workspace owns the horizontal axis: tileables are laid out in
@@ -401,7 +417,9 @@ class WorkspaceWidget extends HookConsumerWidget {
                                 ),
                                 leaving: leavingTiles.value[index],
                                 viewShift: viewShift,
-                                child: FocusFollowsMouse(
+                                child: FollowedTile(
+                                  // One sliding out keeps its selection.
+                                  enabled: isSelected,
                                   onFocus: () => focusTileUnderPointer(index),
                                   child: _FocusSaturation(
                                     desaturated:

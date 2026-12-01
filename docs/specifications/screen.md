@@ -96,19 +96,29 @@ to the focused widget and never follow the pointer. The shortcut manager
 
 ### Focus follows the pointer
 
-With `mouseAndTouchpad.focusFollowsMouse` (off by default), moving the pointer
-is enough, without a click (`FocusFollowsMouse`):
+With `mouseAndTouchpad.focusFollowsMouse` (off by default), crossing into a
+screen or a tile is enough, without a click (`FocusFollowsMouse`). It works as
+in Niri: on each motion, what lies where the pointer was is compared with what
+lies where it is now, both in the current layout, and the keyboard follows when
+they differ.
 
-- Moving onto a screen gives it the keyboard, its monitor included.
-- Moving onto a tile selects it in its workspace, so one of the tiles shown
+- Crossing into a screen gives it the keyboard, its monitor included.
+- Crossing into a tile selects it in its workspace, so one of the tiles shown
   side by side takes the keyboard. Windows floating in one tile are still
   raised and focused by a click.
-- A still pointer moves nothing. A tile that slid under it (keyboard
-  navigation, a swipe, a new window) takes the keyboard on the pointer's first
-  motion once the slide is over; a tile only passing by never does.
-- Motion within a tile already entered, or one only uncovered (the overview
-  closing), leaves the focus where it is: a tile selected with the keyboard
-  without any slide keeps it until the pointer reaches another one.
-- While a button is held (a drag, a text selection, a held tile) the focus
-  stays; the tile under the pointer takes it on the first motion after the
-  release.
+- A still pointer moves nothing, and neither does motion within a tile: a tile
+  that slid under the pointer (keyboard navigation, a swipe, a new window)
+  takes the keyboard once the pointer crosses into it, and a tile selected with
+  the keyboard keeps it until then. A crossing counts while the tiles slide
+  too, except into a workspace sliding out.
+- While a button is held (a drag, a text selection, a held tile), the window
+  holding the keyboard has a menu open, or the overview covers the tiles, the
+  focus stays. What the pointer crossed into meanwhile counts on its first
+  motion afterwards (Niri waits for another crossing), unless a tile was
+  selected otherwise since: launching an application from the overview gives
+  it the keyboard, wherever the pointer ended up.
+- A prompt (a dialog, a menu of the shell, a capture prompt, the display
+  confirmation, the lock screen) keeps the keyboard while it is open. When a
+  click took it to another monitor, crossing back gives it to the prompt again,
+  not to the screens under it.
+- All pointing devices move one pointer: changing device crosses nothing.

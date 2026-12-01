@@ -1072,7 +1072,8 @@ impl<BackendData: Backend> State<BackendData> {
     /// This is the compositor side of the keyboard's monitor: a click on a
     /// monitor focuses it even when no Flutter widget focus transition
     /// happens, so the keyboard follows the click, never the pointer's motion
-    /// alone (the shell tracks the monitor under the pointer separately, for
+    /// alone (unless the focus follows the pointer, which the shell asks for
+    /// through the engine; it tracks the monitor under the pointer separately, for
     /// placement). The engine is only notified when the view actually changes.
     ///
     /// A pointer over no output (outputs not mapped yet, or a stale position

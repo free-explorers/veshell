@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:shell/monitor/model/monitor.serializable.dart';
 import 'package:shell/monitor/provider/connected_monitor_list.dart';
+import 'package:shell/monitor/provider/monitor_by_name.dart';
 import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/monitor/provider/platform_focused_view.dart';
 import 'package:shell/screen/model/screen_manager_state.serializable.dart';
@@ -228,5 +229,36 @@ void main() {
 
     withLayout.read(platformFocusedViewIdProvider.notifier).set(7);
     expect(withLayout.read(platformFocusedScreenProvider), 'a');
+  });
+
+  test('taking the keyboard chooses the screen across monitors', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final container = _container([
+      screenManagerProvider.overrideWithValue(_manager({'a', 'b', 'c'})),
+      connectedMonitorListProvider.overrideWithValue([
+        _monitor('DP-1', viewId: 7),
+        _monitor('HDMI-1', viewId: 8),
+      ]),
+      monitorByViewIdProvider(7).overrideWithValue('DP-1'),
+      screenForViewProvider(7).overrideWithValue('a'),
+      monitorByViewIdProvider(8).overrideWithValue('HDMI-1'),
+      screenForViewProvider(8).overrideWithValue('b'),
+      monitorForScreenProvider('a').overrideWithValue('DP-1'),
+      monitorForScreenProvider('b').overrideWithValue('HDMI-1'),
+      monitorForScreenProvider('c').overrideWithValue('HDMI-1'),
+      monitorByNameProvider(
+        'HDMI-1',
+      ).overrideWithValue(_monitor('HDMI-1', viewId: 8)),
+    ]);
+    final sub = container.listen(focusedScreenProvider, (_, _) {});
+    addTearDown(sub.close);
+    final view = container.read(platformFocusedViewIdProvider.notifier)..set(7);
+    expect(container.read(focusedScreenProvider), 'a');
+
+    // Not its monitor's primary screen: the choice outlives the report.
+    container.read(focusedScreenProvider.notifier).takeKeyboard('c');
+    expect(container.read(focusedScreenProvider), 'c');
+    view.set(8);
+    expect(container.read(focusedScreenProvider), 'c');
   });
 }
