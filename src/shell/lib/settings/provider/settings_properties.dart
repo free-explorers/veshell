@@ -508,6 +508,17 @@ class SettingsProperties extends _$SettingsProperties {
             name: l10n.wheelScrollFactor,
             description: l10n.wheelScrollFactorDescription,
           ),
+          'touchpadScrollFactor': SettingProperty<double>(
+            name: l10n.touchpadScrollFactor,
+            description: l10n.touchpadScrollFactorDescription,
+          ),
+          'touchpadEnabled': _choiceProperty(
+            name: l10n.touchpadEnabled,
+            description: l10n.touchpadEnabledDescription,
+            choices: touchpadEnabledChoices,
+            label: touchpadEnabledLabel,
+            defaultValue: 'always',
+          ),
           'mouseAccelerationProfile': _choiceProperty(
             name: l10n.mouseAccelerationProfile,
             description: l10n.mouseAccelerationProfileDescription,
@@ -523,6 +534,14 @@ class SettingsProperties extends _$SettingsProperties {
           'touchpadTapToClick': SettingProperty<bool>(
             name: l10n.touchpadTapToClick,
             description: l10n.touchpadTapToClickDescription,
+          ),
+          'touchpadTapAndDrag': SettingProperty<bool>(
+            name: l10n.touchpadTapAndDrag,
+            description: l10n.touchpadTapAndDragDescription,
+          ),
+          'touchpadDragLock': SettingProperty<bool>(
+            name: l10n.touchpadDragLock,
+            description: l10n.touchpadDragLockDescription,
           ),
           'touchpadClickMethod': _choiceProperty(
             name: l10n.touchpadClickMethod,
@@ -907,12 +926,13 @@ String _fractionalScaleDescription(AppLocalizations l10n, Monitor monitor) {
   return lines.join('\n');
 }
 
-/// A pointer setting picked among [choices], `default` when unset.
+/// A pointer setting picked among [choices], [defaultValue] when unset.
 SettingProperty<String> _choiceProperty({
   required String name,
   required String description,
   required List<String> choices,
   required ChoiceLabel label,
+  String defaultValue = 'default',
 }) => SettingProperty<String>(
   name: name,
   description: description,
@@ -924,7 +944,7 @@ SettingProperty<String> _choiceProperty({
             SettingPropertyChoiceValue(
               path: path,
               choices: choices,
-              defaultValue: 'default',
+              defaultValue: defaultValue,
               label: label,
             ),
         buildEditor: (context, {required isExpanded}) =>
@@ -932,7 +952,7 @@ SettingProperty<String> _choiceProperty({
               path: path,
               property: property,
               choices: choices,
-              defaultValue: 'default',
+              defaultValue: defaultValue,
               label: label,
             ),
       ),

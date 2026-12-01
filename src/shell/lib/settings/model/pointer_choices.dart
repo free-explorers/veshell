@@ -28,3 +28,15 @@ String touchpadClickMethodLabel(AppLocalizations l10n, String value) =>
       'fingers' => l10n.touchpadClickMethodFingers,
       _ => l10n.touchpadClickMethodDefault,
     };
+
+/// When the touchpad is used, in the order shown in the picker. The value is
+/// the settings string and matches `TouchpadEnabled` in the compositor.
+const touchpadEnabledChoices = <String>['always', 'withoutMouse', 'never'];
+
+/// The localized label for when the touchpad is used.
+String touchpadEnabledLabel(AppLocalizations l10n, String value) =>
+    switch (value) {
+      'withoutMouse' => l10n.touchpadEnabledWithoutMouse,
+      'never' => l10n.touchpadEnabledNever,
+      _ => l10n.touchpadEnabledAlways,
+    };

@@ -122,16 +122,15 @@ fn wheel_physical_pixels(detents: f64, scroll_factor: f64, scale: f64) -> f64 {
 /// where Xwayland and Wayland clients derive "clicks" from v120 = 120 per
 /// detent), so it only ever sees the factor, not the shell's pixel step. This
 /// matches KWin, Hyprland and labwc, which multiply both the axis value and the
-/// v120 value by a `scroll_factor`. Only wheel sources are touched: touchpad and
-/// continuous scrolling use the same axis field but keep their own scale. The
-/// frame is `Copy`, so the caller keeps the unscaled one for Flutter.
-fn scale_client_wheel_frame(mut frame: AxisFrame, factor: f64) -> AxisFrame {
-    if factor == 1.0
-        || !matches!(
-            frame.source,
-            Some(AxisSource::Wheel | AxisSource::WheelTilt)
-        )
-    {
+/// v120 value by a `scroll_factor`. Wheels and touchpads have a factor each;
+/// continuous scrolling (a trackpoint's) keeps its own scale. The frame is `Copy`, so the caller keeps the unscaled one for Flutter.
+fn scale_client_frame(mut frame: AxisFrame, wheel: f64, touchpad: f64) -> AxisFrame {
+    let factor = match frame.source {
+        Some(AxisSource::Wheel | AxisSource::WheelTilt) => wheel,
+        Some(AxisSource::Finger) => touchpad,
+        _ => return frame,
+    };
+    if factor == 1.0 {
         return frame;
     }
     frame.axis.0 *= factor;
@@ -594,9 +593,10 @@ impl<BackendData: Backend> State<BackendData> {
 
         let pointer = self.pointer.clone();
         // Client apps get the wheel factor too (see
-        // `scale_client_wheel_frame`). The unscaled `frame` is kept for Flutter
+        // `scale_client_frame`). The unscaled `frame` is kept for Flutter
         // below.
-        let client_frame = scale_client_wheel_frame(frame, self.wheel_scroll_factor);
+        let client_frame =
+            scale_client_frame(frame, self.wheel_scroll_factor, self.touchpad_scroll_factor);
         if !self.is_locked() {
             pointer.axis(self, client_frame);
             self.register_frame();
@@ -713,11 +713,17 @@ impl<BackendData: Backend> State<BackendData> {
                         gesture_view_id,
                     );
                 }
+                // Button scrolling (trackpoints) comes here too, unscaled.
+                let factor = if event.source() == AxisSource::Finger {
+                    self.touchpad_scroll_factor
+                } else {
+                    1.0
+                };
                 self.flutter_engine_mut()
                     .trackpad_scrolling_manager
                     .update_pan(
-                        event.amount(Axis::Horizontal).unwrap_or(0.0),
-                        event.amount(Axis::Vertical).unwrap_or(0.0),
+                        event.amount(Axis::Horizontal).unwrap_or(0.0) * factor,
+                        event.amount(Axis::Vertical).unwrap_or(0.0) * factor,
                     );
                 self.send_pointer_pan_zoom_event(
                     device_id,
@@ -1379,26 +1385,39 @@ mod tests {
     }
 
     #[test]
-    fn scale_client_wheel_frame_scales_the_wheel_axis_and_v120() {
+    fn scale_client_frame_scales_the_wheel_axis_and_v120() {
         let frame = AxisFrame::new(InputTime::from_micros(0))
             .source(AxisSource::Wheel)
             .value(Axis::Vertical, 15.0)
             .v120(Axis::Vertical, 120);
 
-        let scaled = scale_client_wheel_frame(frame, 2.0);
+        let scaled = scale_client_frame(frame, 2.0, 1.0);
 
         assert_eq!(scaled.axis.1, 30.0);
         assert_eq!(scaled.v120, Some((0, 240)));
     }
 
     #[test]
-    fn scale_client_wheel_frame_leaves_other_sources_alone() {
+    fn scale_client_frame_leaves_other_sources_alone() {
         let frame = AxisFrame::new(InputTime::from_micros(0))
-            .source(AxisSource::Finger)
+            .source(AxisSource::Continuous)
             .value(Axis::Vertical, 15.0);
 
-        let scaled = scale_client_wheel_frame(frame, 2.0);
+        let scaled = scale_client_frame(frame, 2.0, 3.0);
 
         assert_eq!(scaled.axis.1, 15.0);
+    }
+
+    #[test]
+    fn scale_client_frame_scales_the_touchpad_by_its_own_factor() {
+        let frame = AxisFrame::new(InputTime::from_micros(0))
+            .source(AxisSource::Finger)
+            .value(Axis::Vertical, 15.0)
+            .stop(Axis::Horizontal);
+
+        let scaled = scale_client_frame(frame, 2.0, 3.0);
+
+        assert_eq!(scaled.axis.1, 45.0);
+        assert_eq!(scaled.stop, (true, false));
     }
 }
