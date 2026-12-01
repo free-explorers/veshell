@@ -1,0 +1,525 @@
+import 'dart:async';
+
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nm/nm.dart';
+import 'package:pulseaudio/pulseaudio.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/overview/helm/widget/helm_card_anchor.dart';
+import 'package:shell/overview/model/helm_card.dart';
+import 'package:shell/overview/model/overview_content.dart';
+import 'package:shell/overview/provider/overview_state.dart';
+import 'package:shell/screen/widget/current_screen_id.dart';
+import 'package:shell/settings/provider/state/wheel_scroll_factor_setting.dart';
+import 'package:shell/shared/nm/provider/nm_client.dart';
+import 'package:shell/shared/nm/provider/nm_devices.dart';
+import 'package:shell/shared/provider/now_date_time.dart';
+import 'package:shell/shared/pulseaudio/provider/default_sink.dart';
+import 'package:shell/shared/pulseaudio/provider/pulse_audio.dart';
+import 'package:shell/shared/pulseaudio/provider/pulse_server_info.dart';
+import 'package:shell/shared/pulseaudio/provider/pulse_sink_list.dart';
+import 'package:shell/shared/pulseaudio/provider/pulse_source_list.dart';
+import 'package:shell/shared/pulseaudio/provider/pulse_source_output_list.dart';
+import 'package:shell/shared/widget/scroll_stepper.dart';
+import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/status_bar/model/clock_format.dart';
+import 'package:shell/status_bar/model/status_bar_style.dart';
+import 'package:shell/status_bar/provider/status_bar_settings.dart';
+import 'package:shell/status_bar/widget/status_bar_items.dart';
+
+class _FakeClient extends PulseClient {
+  final volumes = <double>[];
+  final mutes = <bool>[];
+  final sourceMutes = <(String, bool)>[];
+
+  @override
+  Future<PulseAudioClient> build() => Completer<PulseAudioClient>().future;
+
+  @override
+  void setSinkVolume(String name, double value) => volumes.add(value);
+
+  @override
+  void setSinkMute(String name, bool value) => mutes.add(value);
+
+  @override
+  void setSourceMute(String name, bool value) => sourceMutes.add((name, value));
+}
+
+class _FakeServerInfo extends PulseServerInfo {
+  @override
+  Future<PulseAudioServerInfo> build() async => const PulseAudioServerInfo(
+    name: '',
+    version: '',
+    defaultSinkName: 'sink',
+    defaultSourceName: 'source2',
+  );
+}
+
+class _FakeSourceList extends PulseSourceList {
+  _FakeSourceList(this.sources);
+
+  final List<PulseAudioSource> sources;
+
+  @override
+  Future<List<PulseAudioSource>> build() async => sources;
+}
+
+class _FakeSourceOutputList extends PulseSourceOutputList {
+  _FakeSourceOutputList(this.outputs);
+
+  final List<PulseAudioSourceOutput> outputs;
+
+  @override
+  Future<IList<PulseAudioSourceOutput>> build() async => outputs.lock;
+}
+
+PulseAudioSource _source(
+  int index, {
+  bool mute = false,
+  bool monitor = false,
+}) => PulseAudioSource(
+  index: index,
+  name: 'source$index',
+  description: '',
+  mute: mute,
+  volume: 0.8,
+  isMonitor: monitor,
+);
+
+PulseAudioSourceOutput _output(
+  int source, {
+  String application = 'App',
+  bool corked = false,
+  bool meter = false,
+}) => PulseAudioSourceOutput(
+  index: source * 10,
+  sourceIndex: source,
+  name: '',
+  applicationName: application,
+  corked: corked,
+  isPeakDetect: meter,
+);
+
+class _FakeWired extends Fake implements NetworkManagerDeviceWired {
+  @override
+  int get speed => 2500;
+}
+
+class _FakeIp4Config extends Fake implements NetworkManagerIP4Config {
+  @override
+  List<Map<String, dynamic>> get addressData => [
+    {'address': '192.168.1.5', 'prefix': 24},
+  ];
+}
+
+class _FakeDevice extends Fake implements NetworkManagerDevice {
+  _FakeDevice(this.deviceType, this.state);
+
+  @override
+  final NetworkManagerDeviceType deviceType;
+  @override
+  final NetworkManagerDeviceState state;
+  @override
+  NetworkManagerDeviceWired? get wired => _FakeWired();
+  @override
+  NetworkManagerDeviceWireless? get wireless => null;
+  @override
+  NetworkManagerIP4Config? get ip4Config => _FakeIp4Config();
+  @override
+  Stream<List<String>> get propertiesChanged => const Stream.empty();
+}
+
+class _FakeDevices extends NmDevices {
+  _FakeDevices(this.devices);
+
+  final Map<String, NetworkManagerDevice> devices;
+
+  @override
+  Future<ISet<String>> build() async => devices.keys.toISet();
+
+  @override
+  NetworkManagerDevice? getDevice(String address) => devices[address];
+}
+
+class _FakeSinkList extends PulseSinkList {
+  @override
+  Future<List<PulseAudioSink>> build() async => [];
+}
+
+class _FakeSink extends Fake implements PulseAudioSink {
+  _FakeSink({required this.volume, required this.mute});
+
+  @override
+  final double volume;
+  @override
+  final bool mute;
+  @override
+  String get name => 'sink';
+}
+
+class _FakeDefaultSink extends DefaultPulseSink {
+  _FakeDefaultSink(this.sink);
+
+  final PulseAudioSink sink;
+
+  @override
+  PulseAudioSink? build() => sink;
+}
+
+StatusBarSettings _settings({
+  bool volume = false,
+  bool clock = false,
+  bool microphone = false,
+  bool network = false,
+}) => (
+  style: StatusBarStyle.notch,
+  showClock: clock,
+  clockFormat: ClockFormat.locale,
+  showKeyboardLayout: false,
+  showSystemTray: false,
+  showWifi: network,
+  showEthernet: network,
+  showVolume: volume,
+  showMicrophone: microphone,
+  showBattery: false,
+  showBatteryPercentage: false,
+);
+
+void main() {
+  late _FakeClient client;
+  late List<int> outerSteps;
+
+  Future<ProviderContainer> pump(
+    WidgetTester tester,
+    Widget child, {
+    StatusBarSettings? settings,
+    double volume = 0.5,
+    bool mute = false,
+    List<PulseAudioSource> sources = const [],
+    List<PulseAudioSourceOutput> outputs = const [],
+    Map<String, NetworkManagerDevice> devices = const {},
+  }) async {
+    client = _FakeClient();
+    outerSteps = [];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          wheelScrollFactorSettingProvider.overrideWithValue(1),
+          nowDateTimeProvider.overrideWithValue(DateTime(2026, 12)),
+          statusBarSettingsProvider.overrideWithValue(settings ?? _settings()),
+          pulseClientProvider.overrideWith(() => client),
+          pulseServerInfoProvider.overrideWith(_FakeServerInfo.new),
+          nmDevicesProvider.overrideWith(() => _FakeDevices(devices)),
+          nmClientProvider.overrideWith(
+            (ref) => Completer<NetworkManagerClient>().future,
+          ),
+          pulseSinkListProvider.overrideWith(_FakeSinkList.new),
+          pulseSourceListProvider.overrideWith(() => _FakeSourceList(sources)),
+          pulseSourceOutputListProvider.overrideWith(
+            () => _FakeSourceOutputList(outputs),
+          ),
+          defaultPulseSinkProvider.overrideWith(
+            () => _FakeDefaultSink(_FakeSink(volume: volume, mute: mute)),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: CurrentScreenId(
+            screenId: 'test',
+            child: Material(
+              child: ScrollStepper(
+                onStep: outerSteps.add,
+                child: Center(child: child),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return ProviderScope.containerOf(tester.element(find.byType(Center).first));
+  }
+
+  Future<void> wheel(WidgetTester tester, Finder finder, double dy) async {
+    final pointer = TestPointer(1, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(finder));
+    await tester.sendEventToBinding(pointer.scroll(Offset(0, dy)));
+    await tester.pumpAndSettle();
+  }
+
+  group('Volume', () {
+    final icon = find.byType(ShellIcon);
+
+    testWidgets('scrolling changes it and shows its value', (tester) async {
+      await pump(
+        tester,
+        const StatusBarIcons(),
+        settings: _settings(volume: true),
+      );
+      await wheel(tester, icon, -53);
+      await wheel(tester, icon, -53);
+      expect(client.volumes[0], closeTo(0.55, 1e-9));
+      // From the volume asked for, which the sink has not reported yet.
+      expect(client.volumes[1], closeTo(0.6, 1e-9));
+      expect(find.text('50%'), findsOneWidget);
+      // The status bar's own scrolling is left alone.
+      expect(outerSteps, isEmpty);
+    });
+
+    testWidgets('a touchpad only scrolls the volume', (tester) async {
+      await pump(
+        tester,
+        const StatusBarIcons(),
+        settings: _settings(volume: true),
+      );
+      final center = tester.getCenter(icon);
+      final pointer = TestPointer(2, PointerDeviceKind.trackpad);
+      await tester.sendEventToBinding(pointer.panZoomStart(center));
+      await tester.sendEventToBinding(
+        pointer.panZoomUpdate(center, pan: const Offset(0, -80)),
+      );
+      await tester.sendEventToBinding(pointer.panZoomEnd());
+      await tester.pumpAndSettle();
+      expect(client.volumes.single, closeTo(0.45, 1e-9));
+      expect(outerSteps, isEmpty);
+    });
+
+    testWidgets('it stops at its bounds', (tester) async {
+      await pump(
+        tester,
+        const StatusBarIcons(),
+        settings: _settings(volume: true),
+        volume: 0.98,
+      );
+      await wheel(tester, icon, -53);
+      await wheel(tester, icon, -53);
+      expect(client.volumes, [1]);
+    });
+
+    testWidgets('a boosted volume is not lowered by raising it', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const StatusBarIcons(),
+        settings: _settings(volume: true),
+        volume: 1.2,
+      );
+      await wheel(tester, icon, -53);
+      expect(client.volumes, isEmpty);
+    });
+
+    testWidgets('raising it unmutes', (tester) async {
+      await pump(
+        tester,
+        const StatusBarIcons(),
+        settings: _settings(volume: true),
+        mute: true,
+      );
+      await wheel(tester, icon, 53);
+      expect(client.mutes, isEmpty);
+      await wheel(tester, icon, -53);
+      expect(client.mutes, [false]);
+    });
+
+    testWidgets('a click mutes, a secondary click shows its card', (
+      tester,
+    ) async {
+      final container = await pump(
+        tester,
+        const StatusBarIcons(),
+        settings: _settings(volume: true),
+      );
+      await tester.tap(icon);
+      await tester.pumpAndSettle();
+      expect(client.mutes, [true]);
+      await tester.tap(icon, buttons: kSecondaryButton);
+      final overview = container.read(overviewStateProvider('test'));
+      expect(overview.isDisplayed, isTrue);
+      expect(overview.revealedCard, HelmCard.volume);
+    });
+  });
+
+  group('Microphone', () {
+    Future<void> pumpMicrophone(
+      WidgetTester tester,
+      List<PulseAudioSourceOutput> outputs, {
+      bool mute = false,
+    }) => pump(
+      tester,
+      const StatusBarIcons(),
+      settings: _settings(microphone: true),
+      sources: [
+        _source(1),
+        _source(2, mute: mute),
+        _source(3, monitor: true),
+      ],
+      outputs: outputs,
+    );
+
+    testWidgets('is only shown while recording', (tester) async {
+      await pumpMicrophone(tester, [
+        _output(1, corked: true),
+        _output(2, meter: true),
+        _output(3),
+      ]);
+      expect(find.byType(ShellIcon), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await pumpMicrophone(tester, [_output(1)]);
+      expect(find.byType(ShellIcon), findsOneWidget);
+      expect(find.byTooltip('App\n80%'), findsOneWidget);
+    });
+
+    testWidgets('is the default one when several record', (tester) async {
+      await pumpMicrophone(tester, [
+        _output(1),
+        _output(2, application: 'Call'),
+      ]);
+      expect(find.byTooltip('Call\n80%'), findsOneWidget);
+    });
+
+    testWidgets('stays shown muted, and a click unmutes it', (tester) async {
+      await pumpMicrophone(tester, [_output(2)], mute: true);
+      expect(find.byTooltip('App\nMuted · 80%'), findsOneWidget);
+      await tester.tap(find.byType(ShellIcon));
+      await tester.pumpAndSettle();
+      expect(client.sourceMutes, [('source2', false)]);
+    });
+  });
+
+  group('Network', () {
+    Future<ProviderContainer> pumpNetwork(
+      WidgetTester tester, {
+      NetworkManagerDeviceState? wired,
+      NetworkManagerDeviceState? wifi,
+    }) => pump(
+      tester,
+      const StatusBarIcons(),
+      settings: _settings(network: true),
+      devices: {
+        if (wifi != null)
+          'wlan0': _FakeDevice(NetworkManagerDeviceType.wifi, wifi),
+        if (wired != null)
+          'eth0': _FakeDevice(NetworkManagerDeviceType.ethernet, wired),
+      },
+    );
+    List<IconData?> icons(WidgetTester tester) => [
+      for (final icon in tester.widgetList<ShellIcon>(find.byType(ShellIcon)))
+        icon.icon,
+    ];
+
+    testWidgets('a wired connection stands for a Wi-Fi without one', (
+      tester,
+    ) async {
+      final container = await pumpNetwork(
+        tester,
+        wired: NetworkManagerDeviceState.activated,
+        wifi: NetworkManagerDeviceState.disconnected,
+      );
+      expect(icons(tester), [MdiIcons.ethernet]);
+      expect(
+        find.byTooltip('Ethernet\nConnected · 2.5 Gb/s\n192.168.1.5'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byType(ShellIcon));
+      expect(
+        container.read(overviewStateProvider('test')).revealedCard,
+        HelmCard.network,
+      );
+    });
+
+    testWidgets('an unplugged cable leaves it to Wi-Fi', (tester) async {
+      await pumpNetwork(
+        tester,
+        wired: NetworkManagerDeviceState.unavailable,
+        wifi: NetworkManagerDeviceState.disconnected,
+      );
+      expect(icons(tester), [MdiIcons.wifiOff]);
+    });
+
+    testWidgets('a machine without Wi-Fi shows it is off', (tester) async {
+      await pumpNetwork(tester, wired: NetworkManagerDeviceState.unavailable);
+      expect(icons(tester), [MdiIcons.ethernetOff]);
+    });
+  });
+
+  testWidgets('the clock gives the date and shows the notifications', (
+    tester,
+  ) async {
+    final container = await pump(
+      tester,
+      const StatusBarClock(),
+      settings: _settings(clock: true),
+    );
+    final date = DateFormat.yMMMMEEEEd('en').format(DateTime.now());
+    expect(find.byTooltip(date), findsOneWidget);
+    await tester.tap(find.byType(Text).first);
+    final overview = container.read(overviewStateProvider('test'));
+    expect(overview.selectedContentId, helmContentId);
+    expect(overview.revealedCard, HelmCard.notifications);
+  });
+
+  group('HelmCardAnchor', () {
+    Widget anchor({bool Function()? onReveal}) => SizedBox(
+      height: 200,
+      child: SingleChildScrollView(
+        child: Column(
+          children: [
+            const SizedBox(height: 1000),
+            HelmCardAnchor(
+              card: HelmCard.battery,
+              onReveal: onReveal,
+              child: const SizedBox(height: 50, child: Text('card')),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    testWidgets('scrolls to its card, once', (tester) async {
+      var reveals = 0;
+      final container = await pump(
+        tester,
+        anchor(
+          onReveal: () {
+            reveals++;
+            return true;
+          },
+        ),
+      );
+      expect(find.text('card').hitTestable(), findsNothing);
+      container
+          .read(overviewStateProvider('test').notifier)
+          .showHelmCard(HelmCard.battery);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('card').hitTestable(), findsOneWidget);
+      expect(reveals, 1);
+      expect(
+        container.read(overviewStateProvider('test')).revealedCard,
+        isNull,
+      );
+    });
+
+    testWidgets('leaves the other cards alone', (tester) async {
+      final container = await pump(tester, anchor());
+      final notifier = container.read(overviewStateProvider('test').notifier)
+        ..showHelmCard(HelmCard.wifi);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('card').hitTestable(), findsNothing);
+      notifier.hide();
+      expect(
+        container.read(overviewStateProvider('test')).revealedCard,
+        isNull,
+      );
+    });
+  });
+}

@@ -18,8 +18,7 @@ The tray is shown in two places:
   shows the items' icons before the system status, unless
   `theme.statusBarContent.showSystemTray` is off. It leaves out passive items,
   which have nothing to report, and shows all the others: the notch grows to
-  fit them. The tray icons are the only part of the notch that answers
-  clicks; its other items stay indicators.
+  fit them.
 
 ## Responsibilities
 

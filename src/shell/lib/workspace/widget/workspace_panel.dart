@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/widget/number_picker.dart';
 import 'package:shell/shared/widget/scroll_stepper.dart';
-import 'package:shell/shared/widget/size_reporter.dart';
 import 'package:shell/status_bar/provider/status_bar_settings.dart';
 import 'package:shell/status_bar/provider/status_notch_geometry.dart';
 import 'package:shell/status_bar/widget/status_notch.dart';
@@ -30,17 +29,17 @@ class WorkspacePanel extends HookConsumerWidget implements PreferredSizeWidget {
     final theme = Theme.of(context);
     final screenId = CurrentScreenId.of(context);
     final workspaceId = CurrentWorkspaceId.of(context);
-    // The screen's status notch floats over the end of the tile list, right
-    // before the picker: hold its room there, so the tiles scroll under it.
+    // The screen's status notch floats over the end of the panel, right after
+    // the picker: hold its room there, all but what reaches over the picker.
     final notchWidth = ref.watch(
       statusNotchSizeProvider(screenId).select((size) => size.width),
     );
     final isNotchShown = ref.watch(
       statusBarSettingsProvider.select((settings) => settings.showsNotch),
     );
-    final notchHolder = isNotchShown
-        ? max(0, notchWidth - StatusNotch.pickerOverlap)
-        : 0;
+    final trailingWidth = isNotchShown
+        ? max(0, notchWidth - StatusNotch.pickerOverlap).toDouble()
+        : 8.0;
     return SizedBox(
       height: preferredSize.height,
       width: preferredSize.width,
@@ -54,32 +53,14 @@ class WorkspacePanel extends HookConsumerWidget implements PreferredSizeWidget {
               .selectAdjacentTileable(direction),
           child: Row(
             children: [
-              Expanded(
-                child: TileableListView(
-                  tileableList: tileableList,
-                  endPadding: notchHolder.toDouble(),
-                ),
+              Expanded(child: TileableListView(tileableList: tileableList)),
+              NumberPicker(
+                allowKeyboardInput: false,
+                value: visibleLength,
+                minValue: 1,
+                onValueChange: onVisibleLengthChange,
               ),
-              // The status notch is placed by the screen right before this.
-              SizeReporter(
-                onSizeChanged: (size) => ref
-                    .read(
-                      workspacePanelTrailingWidthProvider(screenId).notifier,
-                    )
-                    .set(size.width),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    NumberPicker(
-                      allowKeyboardInput: false,
-                      value: visibleLength,
-                      minValue: 1,
-                      onValueChange: onVisibleLengthChange,
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ),
-              ),
+              SizedBox(width: trailingWidth),
             ],
           ),
         ),

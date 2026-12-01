@@ -9,7 +9,7 @@ enum StatusBarStyle {
   /// A thin panel across the top of the workspaces, which it pushes down.
   topPanel,
 
-  /// A notch hung from the top of the screen, right before the visible tile
+  /// A notch hung from the top of the screen, right after the visible tile
   /// picker of the workspace panel, floating above the workspaces.
   notch,
 }

@@ -1,3 +1,4 @@
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +13,11 @@ import 'package:shell/overview/helm/control_panel/system_tray/widget/system_tray
 import 'package:shell/overview/helm/control_panel/widget/session_controls.dart';
 import 'package:shell/overview/helm/monitoring_panel/widget/monitoring_panel.dart';
 import 'package:shell/overview/helm/notification_panel/widget/notification_panel.dart';
+import 'package:shell/overview/helm/widget/helm_card_anchor.dart';
 import 'package:shell/overview/helm/widget/panel_column.dart';
+import 'package:shell/overview/model/helm_card.dart';
+import 'package:shell/overview/provider/overview_state.dart';
+import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// Minimum width a single Helm column needs to lay out its cards comfortably.
@@ -74,12 +79,12 @@ class _ThreeColumnLayout extends StatelessWidget {
       children: [
         Expanded(
           child: _column(
-            PanelColumn(
-              footer: const SessionControls(),
+            const PanelColumn(
+              footer: SessionControls(),
               sections: [
                 mediaPlayerSection,
                 displaySection,
-                _card(const AudioControl()),
+                _audioSection,
                 networkSection,
                 devicesSection,
               ],
@@ -93,7 +98,7 @@ class _ThreeColumnLayout extends StatelessWidget {
           ),
         ),
         const SizedBox(width: panelGap),
-        Expanded(child: _column(const NotificationPanel())),
+        Expanded(child: _column(_notificationPanel)),
       ],
     );
   }
@@ -108,13 +113,13 @@ class _MergedLayout extends StatelessWidget {
       children: [
         Expanded(
           child: _column(
-            PanelColumn(
-              footer: const SessionControls(),
+            const PanelColumn(
+              footer: SessionControls(),
               sections: [
                 mediaPlayerSection,
                 systemTraySection,
                 displaySection,
-                _card(const AudioControl()),
+                _audioSection,
                 networkSection,
                 devicesSection,
                 monitoringSection,
@@ -123,15 +128,53 @@ class _MergedLayout extends StatelessWidget {
           ),
         ),
         const SizedBox(width: panelGap),
-        Expanded(child: _column(const NotificationPanel())),
+        Expanded(child: _column(_notificationPanel)),
       ],
     );
   }
 }
 
-/// Wraps a single card as a [PanelSection].
-PanelSection _card(Widget card) =>
-    (_) => card;
+Widget _audioSection(WidgetRef ref) =>
+    const HelmCardAnchor(card: HelmCard.volume, child: AudioControl());
+
+const _notificationPanel = HelmCardAnchor(
+  card: HelmCard.notifications,
+  child: NotificationPanel(),
+);
+
+/// Shows the tab of the card the Helm is asked to reveal.
+class _RevealedCardTab extends ConsumerWidget {
+  const _RevealedCardTab({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final screenId = CurrentScreenId.maybeOf(context);
+    final card = screenId == null
+        ? null
+        : ref.watch(
+            overviewStateProvider(
+              screenId,
+            ).select((state) => state.revealedCard),
+          );
+    return HookBuilder(
+      builder: (context) {
+        useEffect(() {
+          if (card == null) return null;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!context.mounted) return;
+            DefaultTabController.of(
+              context,
+            ).animateTo(card == HelmCard.notifications ? 1 : 0);
+          });
+          return null;
+        }, [card]);
+        return child;
+      },
+    );
+  }
+}
 
 class _TabbedLayout extends ConsumerWidget {
   const _TabbedLayout();
@@ -141,61 +184,63 @@ class _TabbedLayout extends ConsumerWidget {
     final notificationCount = ref.watch(notificationListProvider).length;
     return DefaultTabController(
       length: 2,
-      child: Column(
-        children: [
-          TabBar.secondary(
-            tabs: [
-              Tab(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const ShellIcon(MdiIcons.tuneVertical),
-                    const SizedBox(width: 8),
-                    Text(context.l10n.controls),
-                  ],
-                ),
-              ),
-              Tab(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Badge(
-                      isLabelVisible: notificationCount > 0,
-                      label: Text('$notificationCount'),
-                      child: const ShellIcon(MdiIcons.bullhornVariant),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(context.l10n.notifications),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: panelGap),
-          Expanded(
-            child: TabBarView(
-              children: [
-                _column(
-                  PanelColumn(
-                    sections: [
-                      mediaPlayerSection,
-                      systemTraySection,
-                      displaySection,
-                      _card(const AudioControl()),
-                      networkSection,
-                      devicesSection,
-                      monitoringSection,
+      child: _RevealedCardTab(
+        child: Column(
+          children: [
+            TabBar.secondary(
+              tabs: [
+                Tab(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const ShellIcon(MdiIcons.tuneVertical),
+                      const SizedBox(width: 8),
+                      Text(context.l10n.controls),
                     ],
                   ),
                 ),
-                _column(const NotificationPanel()),
+                Tab(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Badge(
+                        isLabelVisible: notificationCount > 0,
+                        label: Text('$notificationCount'),
+                        child: const ShellIcon(MdiIcons.bullhornVariant),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(context.l10n.notifications),
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
-          const Divider(height: 2),
-          const SizedBox(height: panelGap),
-          const SessionControls(),
-        ],
+            const SizedBox(height: panelGap),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _column(
+                    const PanelColumn(
+                      sections: [
+                        mediaPlayerSection,
+                        systemTraySection,
+                        displaySection,
+                        _audioSection,
+                        networkSection,
+                        devicesSection,
+                        monitoringSection,
+                      ],
+                    ),
+                  ),
+                  _column(_notificationPanel),
+                ],
+              ),
+            ),
+            const Divider(height: 2),
+            const SizedBox(height: panelGap),
+            const SessionControls(),
+          ],
+        ),
       ),
     );
   }

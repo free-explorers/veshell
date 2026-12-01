@@ -1,5 +1,6 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:shell/overview/model/helm_card.dart';
 import 'package:shell/overview/model/overview_content.dart';
 import 'package:shell/overview/model/search_mode.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
@@ -30,6 +31,9 @@ abstract class Overview with _$Overview {
     /// Index of the selected result in the active mode's list, or `null` when
     /// nothing is selected. The active mode's widget maps it back to its entry.
     int? selectedIndex,
+
+    /// The card the Helm is asked to reveal, until it has.
+    HelmCard? revealedCard,
   }) = _Overview;
 
   const Overview._();
