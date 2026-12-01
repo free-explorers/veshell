@@ -1,9 +1,12 @@
+import 'dart:ui' show ViewFocusDirection, ViewFocusState;
+
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/capture/widget/capture_prompt_overlay.dart';
 import 'package:shell/key_press/widget/key_press_overlay.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/lock_screen/provider/lock_screen.dart';
 import 'package:shell/lock_screen/widget/lock_screen_overlay.dart';
 import 'package:shell/main.dart';
 import 'package:shell/monitor/model/monitor_configuration.serializable.dart';
@@ -13,9 +16,12 @@ import 'package:shell/monitor/provider/monitor_by_name.dart';
 import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/monitor/provider/monitor_configuration_state.dart';
 import 'package:shell/monitor/provider/navigator_key_for_view.dart';
+import 'package:shell/monitor/provider/platform_focused_view.dart';
 import 'package:shell/monitor/widget/current_screen_id.dart';
 import 'package:shell/monitor/widget/empty_monitor.dart';
+import 'package:shell/screen/provider/screen_for_view.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
+import 'package:shell/screen/widget/focus_follows_mouse.dart';
 import 'package:shell/screen/widget/screen.dart';
 import 'package:shell/settings/widget/monitor_setting_change_confirmation_overlay.dart';
 import 'package:shell/shared/widget/multi_view_drag.dart';
@@ -67,28 +73,45 @@ class MonitorWidget extends HookConsumerWidget {
       // The lock screen sits outside the shortcut manager: while locked, keys
       // typed into its password field must never bubble into a shell binding.
       // `LockScreenBlur` also excludes the desktop below from focus.
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          VeshellShortcutManager(
-            child: LockScreenBlur(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  child ?? const SizedBox.shrink(),
-                  CapturePromptOverlay(monitorName: monitorName),
-                  // Below the lock screen, which also stops it recording.
-                  const KeyPressOverlay(),
-                  // Display-setting confirmation sits above everything,
-                  // including the capture prompts, so a pending rollback can
-                  // never be hidden.
-                  const MonitorSettingChangeConfirmationOverlay(),
-                ],
+      //
+      // The pointer entering the monitor gives it the keyboard here too: a
+      // prompt covers its screens, which then do not see the pointer.
+      builder: (context, child) => FocusFollowsMouse(
+        onFocus: () {
+          if (ref.read(lockScreenProvider).locked ||
+              ref.read(platformFocusedViewIdProvider) == viewId ||
+              ref.read(screenForViewProvider(viewId)) == null) {
+            return;
+          }
+          WidgetsBinding.instance.platformDispatcher.requestViewFocusChange(
+            viewId: viewId,
+            state: ViewFocusState.focused,
+            direction: ViewFocusDirection.undefined,
+          );
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            VeshellShortcutManager(
+              child: LockScreenBlur(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child ?? const SizedBox.shrink(),
+                    CapturePromptOverlay(monitorName: monitorName),
+                    // Below the lock screen, which also stops it recording.
+                    const KeyPressOverlay(),
+                    // Display-setting confirmation sits above everything,
+                    // including the capture prompts, so a pending rollback can
+                    // never be hidden.
+                    const MonitorSettingChangeConfirmationOverlay(),
+                  ],
+                ),
               ),
             ),
-          ),
-          LockScreenOverlay(monitorName: monitorName),
-        ],
+            LockScreenOverlay(monitorName: monitorName),
+          ],
+        ),
       ),
       home: Material(
         child: initializationStatus.when(

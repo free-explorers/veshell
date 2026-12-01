@@ -7,9 +7,10 @@ part 'platform_focused_view.g.dart';
 ///
 /// The compositor updates this when a click lands on another view (or the
 /// engine asks to move keyboard focus across views), independent of Flutter's
-/// widget focus quirks. Moving the pointer alone never changes it: the monitor
-/// under the pointer is tracked by `pointerScreenProvider`. `null` until the
-/// compositor first reports a focused view.
+/// widget focus quirks. Moving the pointer alone does not change it, unless
+/// the focus follows the pointer (`focusFollowsMouseSettingProvider`); the
+/// monitor under the pointer is tracked by `pointerScreenProvider`. `null`
+/// until the compositor first reports a focused view.
 @Riverpod(keepAlive: true)
 class PlatformFocusedViewId extends _$PlatformFocusedViewId {
   @override

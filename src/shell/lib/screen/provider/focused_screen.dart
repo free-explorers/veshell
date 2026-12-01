@@ -1,7 +1,11 @@
+import 'dart:ui' show ViewFocusDirection, ViewFocusState;
+
 import 'package:collection/collection.dart';
+import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/monitor/provider/connected_monitor_list.dart';
+import 'package:shell/monitor/provider/monitor_by_name.dart';
 import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/monitor/provider/platform_focused_view.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
@@ -15,11 +19,12 @@ part 'focused_screen.g.dart';
 /// exists.
 ///
 /// The compositor is the source of truth for which monitor holds the keyboard
-/// ([platformFocusedViewIdProvider]): it moves on a click, never on pointer
-/// motion alone. This provider mirrors it onto a screen. Within that monitor, a
-/// click on a specific screen picks it, and `setFocusedScreen` records that
-/// choice. Where things that surface on their own appear follows the pointer
-/// instead (`placementScreenProvider`).
+/// ([platformFocusedViewIdProvider]): it moves on a click, or when the pointer
+/// enters a screen if the focus follows it (`focusFollowsMouseSettingProvider`,
+/// off by default). This provider mirrors it onto a screen. Within that
+/// monitor, a click on a specific screen picks it, and `setFocusedScreen`
+/// records that choice. Where things that surface on their own appear follows
+/// the pointer instead (`placementScreenProvider`).
 ///
 /// Startup is deterministic: while the platform-focused monitor is not yet
 /// known, the first connected monitor (the compositor's first output) is used;
@@ -118,6 +123,28 @@ class FocusedScreen extends _$FocusedScreen {
     _manualScreen = screenId;
     _awaitedViewChange = (viewId: ref.read(platformFocusedViewIdProvider));
     state = screenId;
+  }
+
+  /// Hands the keyboard to [screenId] as a click on it would: the compositor
+  /// moves the keyboard to the screen's monitor, and the screen is the one
+  /// chosen on it.
+  void takeKeyboard(ScreenId screenId) {
+    final monitorName = ref.read(monitorForScreenProvider(screenId));
+    final viewId = monitorName == null
+        ? null
+        : ref.read(monitorByNameProvider(monitorName))?.viewId;
+    // While an earlier change may still be on its way, the view last reported
+    // is not necessarily the one that ends up with the keyboard.
+    if (viewId != null &&
+        (viewId != ref.read(platformFocusedViewIdProvider) ||
+            _awaitedViewChange != null)) {
+      WidgetsBinding.instance.platformDispatcher.requestViewFocusChange(
+        viewId: viewId,
+        state: ViewFocusState.focused,
+        direction: ViewFocusDirection.undefined,
+      );
+    }
+    setFocusedScreen(screenId);
   }
 }
 

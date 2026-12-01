@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 /// Whether the enclosing workspace may hold the keyboard: it is the selected
 /// workspace of the screen that owns the keyboard, and that screen's overview
-/// is closed.
+/// is closed, with no prompt holding the keyboard.
 ///
 /// The selected tile re-takes the keyboard when this turns true. Flutter's own
 /// restore cannot be relied on there: the workspace's focus gates are still

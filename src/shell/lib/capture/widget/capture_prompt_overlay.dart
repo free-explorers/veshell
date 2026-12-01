@@ -10,6 +10,7 @@ import 'package:shell/file_chooser/provider/file_chooser_request.dart';
 import 'package:shell/file_chooser/widget/file_chooser_dialog.dart';
 import 'package:shell/monitor/provider/connected_monitor_list.dart';
 import 'package:shell/monitor/provider/focused_monitor.dart';
+import 'package:shell/screen/util/keyboard_hold.dart';
 
 /// Picks the monitor a trusted dialog opens on.
 ///
@@ -94,9 +95,9 @@ class CapturePromptOverlay extends HookConsumerWidget {
             child: ScreenCastIndicatorBar(),
           ),
           if (isPromptTarget) ...[
-            const ScreenCastConsentHost(),
-            const ScreenshotPromptHost(),
-            const FileChooserHost(),
+            const KeyboardPrompt(child: ScreenCastConsentHost()),
+            const KeyboardPrompt(child: ScreenshotPromptHost()),
+            const KeyboardPrompt(child: FileChooserHost()),
           ],
         ],
       ),
