@@ -568,5 +568,6 @@
   "usageMeasureAgain": "Ukur lagi",
   "usageOpenFolder": "Buka folder",
   "usageSmaller": "Item yang lebih kecil",
-  "usageNotAccessible": "Tidak dapat diakses"
+  "usageNotAccessible": "Tidak dapat diakses",
+  "usageRest": "Sisa {name}"
 }

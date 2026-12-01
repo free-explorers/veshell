@@ -35,10 +35,10 @@ Color? volumeBarColor(ThemeData theme, double share) {
 }
 
 /// A volume of the disks card: its name, its space, and mounting, unmounting
-/// or ejecting it. A tap opens a mounted one in the overview's Files. One
-/// that is not mounted is dimmed.
+/// or ejecting it. One that is not mounted is dimmed.
 ///
-/// A mounted one opens as a card of its own on what takes its space.
+/// A tap opens a mounted one as a card of its own on what takes its space,
+/// and its trailing button shows it in the overview's Files.
 class VolumeRow extends StatelessWidget {
   const VolumeRow(this.volume, {super.key});
 
@@ -123,7 +123,7 @@ class _VolumeTile extends ConsumerWidget {
     }
 
     return InkWell(
-      onTap: mountPoint == null ? null : () => onShow(mountPoint),
+      onTap: isExpanded || volume.isMounted ? onToggle : null,
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
         child: Row(
@@ -186,14 +186,11 @@ class _VolumeTile extends ConsumerWidget {
                           ),
                         ),
                         ?_action(context, ref, request),
-                        if (isExpanded || volume.isMounted)
+                        if (mountPoint != null)
                           IconButton.filledTonal(
-                            onPressed: onToggle,
-                            icon: ShellIcon(
-                              isExpanded
-                                  ? MdiIcons.chevronUp
-                                  : MdiIcons.chevronDown,
-                            ),
+                            tooltip: l10n.usageOpenFolder,
+                            onPressed: () => onShow(mountPoint),
+                            icon: const ShellIcon(MdiIcons.folderOpen),
                             style: IconButton.styleFrom(
                               padding: EdgeInsets.zero,
                             ),

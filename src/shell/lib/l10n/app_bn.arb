@@ -568,5 +568,6 @@
   "usageMeasureAgain": "আবার পরিমাপ করুন",
   "usageOpenFolder": "ফোল্ডার খুলুন",
   "usageSmaller": "ছোট আইটেম",
-  "usageNotAccessible": "অ্যাক্সেসযোগ্য নয়"
+  "usageNotAccessible": "অ্যাক্সেসযোগ্য নয়",
+  "usageRest": "{name}-এর বাকি অংশ"
 }

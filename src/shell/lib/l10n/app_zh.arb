@@ -568,5 +568,6 @@
   "usageMeasureAgain": "重新测量",
   "usageOpenFolder": "打开文件夹",
   "usageSmaller": "较小的项目",
-  "usageNotAccessible": "无法访问"
+  "usageNotAccessible": "无法访问",
+  "usageRest": "{name} 的其余部分"
 }

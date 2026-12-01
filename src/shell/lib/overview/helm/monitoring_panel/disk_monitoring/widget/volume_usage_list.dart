@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -6,6 +8,7 @@ import 'package:shell/file_explorer/model/file_kind.dart';
 import 'package:shell/file_explorer/widget/file_entry_icon.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_node.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_summary.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volume_usages.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/reader/usage_scan.dart';
@@ -15,8 +18,13 @@ import 'package:shell/shared/widget/shell_icon.dart';
 /// How tall the list gets before it scrolls, like an opened monitoring card.
 const _maxHeight = 400.0;
 
-/// What takes a volume's space, under its opened row, the greediest first. A
-/// directory opens on what is in it, and a file is shown where it is.
+/// What the list shows: a directory, or only what remains of it without its
+/// items of at least [below] bytes.
+typedef _Location = ({List<String> names, int? below});
+
+/// What takes a volume's space, under its opened row, the greediest first
+/// (see [summarizeUsage]). A directory opens on what takes its own, what
+/// remains of one on what it is made of, and a file is shown where it is.
 ///
 /// Flexible: it is a direct child of the opened row's column.
 class VolumeUsageList extends HookConsumerWidget {
@@ -37,7 +45,8 @@ class VolumeUsageList extends HookConsumerWidget {
       });
       return null;
     }, [volume.id, volume.mountPoint]);
-    final entered = useState(const <String>[]);
+    // Where the list went through.
+    final visited = useState(const <_Location>[]);
 
     final usage = ref.watch(
       volumeUsagesProvider.select((usages) => usages[volume.id]),
@@ -48,7 +57,8 @@ class VolumeUsageList extends HookConsumerWidget {
       return const Flexible(child: SizedBox.shrink());
     }
     final l10n = context.l10n;
-    final nodes = tree?.descend(entered.value) ?? const <UsageNode>[];
+    final location = visited.value.lastOrNull ?? (names: const [], below: null);
+    final nodes = tree?.descend(location.names) ?? const <UsageNode>[];
     final names = [for (final node in nodes.skip(1)) node.name];
     final path = names.fold(mountPoint, UsageNode.childPath);
     final node = nodes.lastOrNull;
@@ -57,29 +67,77 @@ class VolumeUsageList extends HookConsumerWidget {
     // What the measure could not read, known once it is complete.
     final missing =
         node != null &&
-            nodes.length == 1 &&
+            visited.value.isEmpty &&
             usage.measuredAt != null &&
             used - node.size >= usageThreshold(used)
         ? used - node.size
         : 0;
-    final total = (node?.size ?? 0) + missing;
+    final below = names.length == location.names.length ? location.below : null;
+    final isWhole = names.isEmpty && below == null;
+    // Of the volume, what is used from the start: what counts as big does
+    // not change as the measure goes.
+    final whole = isWhole ? max(used, node?.size ?? 0) : node?.size ?? 0;
+    final big = usageBigSize(whole);
+    final UsageSummary summary;
+    if (node == null) {
+      summary = (items: const [], smaller: 0);
+    } else if (below != null) {
+      summary = usageRest(node, below);
+    } else {
+      final items = summarizeUsage(node, total: whole, byRoot: !isWhole);
+      // Nothing big in it: it is what it is made of.
+      summary = items.items.every((item) => item.isRest && item.names.isEmpty)
+          ? usageRest(node, node.size + 1)
+          : items;
+    }
+    final total =
+        summary.items.fold(summary.smaller, (sum, item) => sum + item.size) +
+        missing;
+
+    _UsageTile tile(UsageItem item) {
+      final itemPath = item.names.fold(path, UsageNode.childPath);
+      final parent = item.isRest
+          ? itemPath
+          : item.names
+                .take(item.names.length - 1)
+                .fold(path, UsageNode.childPath);
+      final name = itemPath
+          .split('/')
+          .lastWhere((part) => part.isNotEmpty, orElse: () => '/');
+      return _UsageTile(
+        key: ValueKey((itemPath, item.isRest)),
+        name: item.isRest ? l10n.usageRest(name) : name,
+        // Told unless it is where the list is.
+        // Relative to it, but for the volume's own list.
+        parent: parent == path
+            ? null
+            : path != mountPoint && parent.startsWith('$path/')
+            ? parent.substring(path.length + 1)
+            : parent,
+        kind: item.isDirectory ? FileKind.folder : fileKindForName(name),
+        isRest: item.isRest,
+        size: item.size,
+        total: total,
+        onTap: () => item.isDirectory
+            ? visited.value = [
+                ...visited.value,
+                (
+                  names: [...names, ...item.names],
+                  below: item.isRest ? big : null,
+                ),
+              ]
+            : onShow(parent),
+      );
+    }
+
     final rows = [
-      if (node != null)
-        for (final child in node.children)
-          _UsageTile(
-            key: ValueKey(child.name),
-            name: child.name,
-            kind: child.isDirectory
-                ? FileKind.folder
-                : fileKindForName(child.name),
-            size: child.size,
-            total: total,
-            onTap: () => child.isDirectory
-                ? entered.value = [...names, child.name]
-                : onShow(path),
-          ),
-      if (node != null && node.smaller > 0)
-        _UsageTile(name: l10n.usageSmaller, size: node.smaller, total: total),
+      for (final item in summary.items) tile(item),
+      if (summary.smaller > 0)
+        _UsageTile(
+          name: l10n.usageSmaller,
+          size: summary.smaller,
+          total: total,
+        ),
       if (missing > 0)
         _UsageTile(name: l10n.usageNotAccessible, size: missing, total: total),
     ];
@@ -97,7 +155,7 @@ class VolumeUsageList extends HookConsumerWidget {
           // them: the card has no room for it yet while it opens.
           child: CustomScrollView(
             // Another directory starts from its top.
-            key: ValueKey(path),
+            key: ValueKey((path, below)),
             shrinkWrap: true,
             slivers: [
               PinnedHeaderSliver(
@@ -105,9 +163,12 @@ class VolumeUsageList extends HookConsumerWidget {
                   color: background,
                   child: _UsageHeader(
                     usage: usage,
-                    path: names.isEmpty ? null : path,
-                    onBack: () =>
-                        entered.value = names.sublist(0, names.length - 1),
+                    path: visited.value.isEmpty ? null : path,
+                    isRest: below != null,
+                    onBack: () => visited.value = visited.value.sublist(
+                      0,
+                      visited.value.length - 1,
+                    ),
                     onShow: () => onShow(path),
                     onMeasure: () => usages.measure(volume),
                   ),
@@ -140,6 +201,7 @@ class _UsageHeader extends StatelessWidget {
   const _UsageHeader({
     required this.usage,
     required this.path,
+    required this.isRest,
     required this.onBack,
     required this.onShow,
     required this.onMeasure,
@@ -149,6 +211,9 @@ class _UsageHeader extends StatelessWidget {
 
   /// `null` for the volume itself.
   final String? path;
+
+  /// Whether it is on what remains of [path].
+  final bool isRest;
   final VoidCallback onBack;
   final VoidCallback onShow;
   final VoidCallback onMeasure;
@@ -160,7 +225,7 @@ class _UsageHeader extends StatelessWidget {
     final path = this.path;
     final String text;
     if (path != null) {
-      text = path;
+      text = isRest ? l10n.usageRest(path) : path;
     } else if (usage.isMeasuring) {
       // A measure taken again only tells when it is complete.
       text = l10n.usageMeasuring(
@@ -239,7 +304,9 @@ class _UsageTile extends StatelessWidget {
     required this.name,
     required this.size,
     required this.total,
+    this.parent,
     this.kind,
+    this.isRest = false,
     this.onTap,
     super.key,
   });
@@ -247,13 +314,18 @@ class _UsageTile extends StatelessWidget {
   final String name;
   final int size;
   final int total;
+
+  /// The directory it is in, or of a rest, the one it is of.
+  final String? parent;
   final FileKind? kind;
+  final bool isRest;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final kind = this.kind;
+    final parent = this.parent;
     final color = onTap == null ? theme.colorScheme.onSurfaceVariant : null;
     return InkWell(
       onTap: onTap,
@@ -263,6 +335,11 @@ class _UsageTile extends StatelessWidget {
           children: [
             if (kind == null)
               ShellIcon(MdiIcons.dotsHorizontal, color: color)
+            else if (isRest)
+              ShellIcon(
+                MdiIcons.folderOutline,
+                color: colorForFileKind(kind, theme.colorScheme),
+              )
             else
               FileKindIcon(kind: kind),
             const SizedBox(width: 16),
@@ -294,6 +371,13 @@ class _UsageTile extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (parent != null)
+                    _PathText(
+                      parent,
+                      style: theme.textTheme.bodySmall!.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   LinearProgressIndicator(
                     value: total <= 0 ? 0 : (size / total).clamp(0, 1),
                     minHeight: 4,
@@ -317,5 +401,55 @@ class _UsageTile extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// A path on one line, without its first directories when it is too long: the
+/// last ones tell more.
+class _PathText extends StatelessWidget {
+  const _PathText(this.path, {required this.style});
+
+  final String path;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: path,
+    child: LayoutBuilder(
+      builder: (context, constraints) => Text(
+        _fit(context, constraints.maxWidth),
+        style: style,
+        // A path reads the same in every language.
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    ),
+  );
+
+  String _fit(BuildContext context, double width) {
+    final painter = TextPainter(
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    bool fits(String text) {
+      painter
+        ..text = TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        )
+        ..layout();
+      return painter.width <= width;
+    }
+
+    var text = path;
+    final parts = path.split('/').where((part) => part.isNotEmpty).toList();
+    while (parts.length > 1 && !fits(text)) {
+      parts.removeAt(0);
+      text = '…/${parts.join('/')}';
+    }
+    painter.dispose();
+    return text;
   }
 }

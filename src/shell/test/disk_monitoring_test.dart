@@ -4,12 +4,12 @@ import 'dart:io';
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/file_explorer/provider/file_explorer_state.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/udisks_objects.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_node.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_summary.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume_request.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/disk_activity.dart';
@@ -24,8 +24,6 @@ import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/volu
 import 'package:shell/overview/model/search_mode.dart';
 import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
-
-import 'support/finders.dart';
 
 const _gib = 1024 * 1024 * 1024;
 
@@ -476,6 +474,109 @@ void main() {
     });
   });
 
+  group('Usage summary', () {
+    UsageNode directory(
+      String name,
+      List<UsageNode> children, [
+      int rest = 0,
+    ]) => UsageNode(
+      name: name,
+      size: children.fold(rest, (sum, child) => sum + child.size),
+      isDirectory: true,
+      children: children,
+      smaller: rest,
+    );
+    List<String> lines(UsageSummary summary) => [
+      for (final item in summary.items)
+        '${item.names.join('/')} ${item.size}${item.isRest ? ' rest' : ''}',
+      'smaller ${summary.smaller}',
+    ];
+
+    final root = directory('/', [
+      directory('home', [
+        directory('me', [
+          const UsageNode(name: 'film', size: 400),
+          // Spread: its one big item does not explain it.
+          directory('work', [
+            const UsageNode(name: 'build', size: 100),
+            for (var i = 0; i < 20; i++) UsageNode(name: 'p$i', size: 9),
+          ]),
+        ], 50),
+      ], 1),
+      const UsageNode(name: 'swap', size: 200),
+    ], 2);
+
+    test('goes as deep as big items explain, and counts all once', () {
+      final summary = summarizeUsage(root, total: 1000);
+      expect(lines(summary), [
+        'home/me/film 400',
+        'home/me/work 280',
+        'swap 200',
+        'home/me 50 rest',
+        'smaller 3',
+      ]);
+      expect(
+        summary.items.fold(summary.smaller, (sum, item) => sum + item.size),
+        root.size,
+      );
+    });
+
+    test('the directory itself is always opened', () {
+      final work = root.descend(['home', 'me', 'work']).last;
+      expect(lines(summarizeUsage(work, total: 1000)), [
+        ' 180 rest',
+        'build 100',
+        'smaller 0',
+      ]);
+    });
+
+    test('groups the items of a directory, unless it is most of it', () {
+      final tree = directory('/', [
+        directory('home', [
+          directory('a', [
+            directory('b', [
+              const UsageNode(name: 'x', size: 100),
+              const UsageNode(name: 'y', size: 80),
+            ]),
+          ]),
+          directory('c', [
+            directory('d', [const UsageNode(name: 'z', size: 320)]),
+          ]),
+          const UsageNode(name: 'e', size: 100),
+        ]),
+        const UsageNode(name: 'swap', size: 200),
+      ]);
+      // The deepest that has them all.
+      expect(lines(summarizeUsage(tree, total: 800)), [
+        'home/c/d/z 320',
+        'swap 200',
+        'home/a/b 180',
+        'home/e 100',
+        'smaller 0',
+      ]);
+      // As the root folder, even for one.
+      expect(
+        lines(summarizeUsage(tree.children.first, total: 600, byRoot: true)),
+        ['c/d/z 320', 'a 180', 'e 100', 'smaller 0'],
+        reason: 'c is more than half',
+      );
+      expect(
+        lines(summarizeUsage(tree.children.first, total: 700, byRoot: true)),
+        ['c 320', 'a 180', 'e 100', 'smaller 0'],
+      );
+    });
+
+    test('a rest is what it is made of', () {
+      final work = root.descend(['home', 'me', 'work']).last;
+      final rest = usageRest(work, 10);
+      expect(rest.items, hasLength(20));
+      expect(
+        rest.items.fold(rest.smaller, (sum, item) => sum + item.size),
+        180,
+      );
+    });
+  });
+
   group('Card', () {
     const spaces = <String, DiskSpace>{
       '/': (total: 100 * _gib, used: 94 * _gib, available: 2 * _gib),
@@ -526,9 +627,11 @@ void main() {
       await _unpump(tester);
     });
 
-    testWidgets('a tap shows the volume in the Files', (tester) async {
+    testWidgets('the folder button shows the volume in the Files', (
+      tester,
+    ) async {
       final container = await _pump(tester, _Service(), spaces: spaces);
-      await tester.tap(find.text('Ultra'));
+      await tester.tap(find.byTooltip('Open folder').last);
       // Held until the pane, which is not there yet, can take it over.
       await Future<void>.value();
       final files = container.listen(
@@ -578,24 +681,34 @@ void main() {
       }
     });
 
-    const tree = UsageNode(
+    final tree = UsageNode(
       name: '/',
       size: 60 * _gib,
       isDirectory: true,
       smaller: 5 * _gib,
       children: [
-        UsageNode(
+        const UsageNode(
           name: 'home',
           size: 40 * _gib,
           isDirectory: true,
           children: [UsageNode(name: 'film.mkv', size: 40 * _gib)],
         ),
-        UsageNode(name: 'usr', size: 15 * _gib, isDirectory: true),
+        // Many small ones, which do not explain it.
+        UsageNode(
+          name: 'usr',
+          size: 15 * _gib,
+          isDirectory: true,
+          smaller: 10 * _gib,
+          children: [
+            for (var i = 0; i < 10; i++)
+              UsageNode(name: 'lib$i', size: _gib ~/ 2),
+          ],
+        ),
       ],
     );
 
     Future<void> open(WidgetTester tester) async {
-      await tester.tap(findIcon(MdiIcons.chevronDown).first);
+      await tester.tap(find.text('System'));
       // Not settled: a measure going on spins.
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
@@ -614,22 +727,31 @@ void main() {
       );
       await open(tester);
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
-      expect(top('home'), lessThan(top('usr')));
-      expect(top('usr'), lessThan(top('Smaller items')));
+      expect(top('film.mkv'), lessThan(top('usr')));
+      expect(top('usr'), lessThan(top('Rest of /')));
+      expect(find.text('home'), findsNothing);
+      expect(find.text('/home'), findsOneWidget, reason: 'where it is');
       expect(find.text('34 GiB'), findsOneWidget, reason: 'not accessible');
       expect(find.text('60 GiB'), findsOneWidget);
 
-      await tester.tap(find.text('home'));
+      await tester.tap(find.text('usr'));
       await tester.pumpAndSettle();
-      expect(find.text('usr'), findsNothing);
-      expect(find.text('/home'), findsOneWidget);
+      expect(find.text('film.mkv'), findsNothing);
+      expect(find.text('/usr'), findsOneWidget);
+      expect(find.text('lib0'), findsOneWidget);
+      // What is listed is not in the rest.
+      await tester.tap(find.text('Rest of usr'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rest of /usr'), findsOneWidget);
+      expect(find.text('lib0'), findsNothing);
+      expect(find.text('Smaller items'), findsOneWidget);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.text('usr'), findsOneWidget);
+      expect(find.text('lib0'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
 
       // A file is shown where it is.
-      await tester.tap(find.text('home'));
-      await tester.pumpAndSettle();
       final files = container.listen(
         fileExplorerStateProvider('screen'),
         (_, _) {},
@@ -659,7 +781,7 @@ void main() {
       scan.add(tree);
       await tester.pump();
       await tester.pump();
-      expect(find.text('home'), findsOneWidget);
+      expect(find.text('film.mkv'), findsOneWidget);
       expect(find.text('Measuring… 60 GiB'), findsOneWidget);
       expect(find.text('Not accessible'), findsNothing);
       unawaited(scan.close());
@@ -667,11 +789,11 @@ void main() {
       expect(find.text('Not accessible'), findsOneWidget);
       expect(scans, 1);
 
-      await tester.tap(findIcon(MdiIcons.chevronUp));
+      await tester.tap(find.text('System').last);
       await tester.pumpAndSettle();
       await open(tester);
       expect(scans, 1, reason: 'measured lately');
-      expect(find.text('home'), findsOneWidget);
+      expect(find.text('film.mkv'), findsOneWidget);
       await _unpump(tester);
     });
 

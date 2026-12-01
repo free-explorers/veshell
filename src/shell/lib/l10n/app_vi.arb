@@ -568,5 +568,6 @@
   "usageMeasureAgain": "Đo lại",
   "usageOpenFolder": "Mở thư mục",
   "usageSmaller": "Các mục nhỏ hơn",
-  "usageNotAccessible": "Không truy cập được"
+  "usageNotAccessible": "Không truy cập được",
+  "usageRest": "Phần còn lại của {name}"
 }

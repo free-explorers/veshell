@@ -662,5 +662,7 @@
   "usageOpenFolder": "Open folder",
   "usageSmaller": "Smaller items",
   "usageNotAccessible": "Not accessible",
-  "@usageNotAccessible": {"description": "The space of a volume taken by what the user may not read"}
+  "@usageNotAccessible": {"description": "The space of a volume taken by what the user may not read"},
+  "usageRest": "Rest of {name}",
+  "@usageRest": {"description": "What remains of a directory without its big items, which are listed apart", "placeholders": {"name": {"type": "String"}}}
 }

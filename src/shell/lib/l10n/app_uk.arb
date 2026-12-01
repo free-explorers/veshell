@@ -567,5 +567,6 @@
   "usageMeasureAgain": "Виміряти знову",
   "usageOpenFolder": "Відкрити теку",
   "usageSmaller": "Менші елементи",
-  "usageNotAccessible": "Недоступно"
+  "usageNotAccessible": "Недоступно",
+  "usageRest": "Решта в {name}"
 }
