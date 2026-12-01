@@ -23,6 +23,14 @@ abstract class ResumeContext with _$ResumeContext {
     /// as the source of arguments/documents when it still exists.
     @Default(<String>[]) List<String> argv,
 
+    /// Whether this tile started the process [argv] was captured from.
+    ///
+    /// Otherwise another tile of the same single-instance application did, and
+    /// the documents in [argv] are that tile's. The command is kept whole all
+    /// the same: without a desktop entry, it is all there is to start the
+    /// application with (`electron /usr/lib/app/app.asar`).
+    @Default(true) bool ownsCommand,
+
     /// Resolved executable (`/proc/<pid>/exe`) or argv[0].
     String? executable,
 

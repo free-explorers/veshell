@@ -17,6 +17,7 @@ import 'package:shell/window/model/window_base.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
 import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/process_command_owners.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
 import 'package:shell/window/provider/window_manager/matching_utils.dart';
@@ -139,6 +140,13 @@ mixin WindowProviderMixin<T extends Window> {
     // A native window was attributed to this tile: its launch is no longer a
     // pending startup that closing the tile may cancel.
     ref.read(appLaunchProvider.notifier).markProducedWindow(state.windowId);
+    ref
+        .read(processCommandOwnersProvider.notifier)
+        .claim(
+          ref.read(metaWindowStateProvider(metaWindowId)).pid,
+          state.windowId,
+          metaWindowId,
+        );
     if (_launchOrigin) {
       _everOwnedWindow = true;
       if (!ref.read(metaWindowStateProvider(metaWindowId)).isFixedSized) {

@@ -36,6 +36,7 @@ ResumeLaunchPlan? plan({
     savedTitle: savedTitle,
     environment: const {'SHELL': '/usr/bin/bash', 'PATH': '/usr/bin'},
     pathExists: existing.contains,
+    isDirectory: (path) => path.endsWith('/profile'),
     isExecutable: isExecutable ?? (_) => true,
   );
 }
@@ -66,27 +67,114 @@ void main() {
     )!;
 
     expect(result.config.workingDirectory, '/home/user/project');
-    expect(result.config.argv, [
-      'app',
-      'file:///home/user/project/report.pdf',
-      '--new-window',
-    ]);
+    expect(result.config.argv, ['app', 'file:///home/user/project/report.pdf']);
     expect(result.config.command, isNull);
   });
 
-  test('keeps non-file argument order when the template has no field code', () {
+  group("the entry's own arguments", () {
+    const webApp =
+        '"/usr/lib/firefox/firefox" "-taskbar-tab" "0c1c" "-new-window" '
+        '"https://discord.com" "-profile" "/home/user/profile" '
+        '"-container" "0"';
+    const webAppArgv = [
+      '/usr/lib/firefox/firefox',
+      '-taskbar-tab',
+      '0c1c',
+      '-new-window',
+      'https://discord.com',
+      '-profile',
+      '/home/user/profile',
+      '-container',
+      '0',
+    ];
+
+    test('are a complete command without a field code', () {
+      final result = plan(
+        execTemplate: webApp,
+        argv: [...webAppArgv, '-taskbar-tab', '2f2d', 'https://example.org'],
+        existing: {'/home/user', '/home/user/profile'},
+      )!;
+
+      expect(result.config.argv, webAppArgv);
+    });
+
+    test('are not repeated by each resume', () {
+      final result = plan(
+        execTemplate: 'app --writer /home/user/base.odt %U',
+        argv: [
+          'app',
+          '--writer',
+          '/home/user/base.odt',
+          '--writer',
+          '/home/user/base.odt',
+          '/home/user/a.odt',
+        ],
+        existing: {'/home/user', '/home/user/base.odt', '/home/user/a.odt'},
+      )!;
+
+      expect(result.config.argv, [
+        'app',
+        '--writer',
+        '/home/user/base.odt',
+        'file:///home/user/a.odt',
+      ]);
+    });
+
+    test('keep the file after one of them', () {
+      final result = plan(
+        execTemplate: 'app --writer %U',
+        argv: ['app', '--other', '--writer', '/home/user/a.odt'],
+        existing: {'/home/user', '/home/user/a.odt'},
+      )!;
+
+      expect(result.config.argv, [
+        'app',
+        '--writer',
+        'file:///home/user/a.odt',
+      ]);
+    });
+
+    test("a web application's never reach its browser", () {
+      for (final exec in ['/usr/lib/firefox/firefox %u', 'app -- %U']) {
+        final result = plan(
+          execTemplate: exec,
+          argv: [...webAppArgv],
+          existing: {'/home/user', '/home/user/profile'},
+        )!;
+
+        expect(
+          result.config.argv,
+          exec.startsWith('app') ? ['app', '--'] : ['/usr/lib/firefox/firefox'],
+        );
+      }
+    });
+  });
+
+  test('URIs other than files are not replayed', () {
     final result = plan(
-      execTemplate: 'app --new-window',
-      argv: ['app', '--flag', '/home/user/doc.txt', '--last'],
-      existing: {'/home/user', '/home/user/doc.txt'},
+      argv: ['app', 'https://example.org', 'discord://x', 'mailto:a@b.c'],
+      existing: {'/home/user'},
     )!;
 
-    expect(result.config.argv, [
-      'app',
-      '--new-window',
-      '--flag',
-      '/home/user/doc.txt',
-      '--last',
+    expect(result.config.argv, ['app']);
+  });
+
+  test("another tile's documents are not reopened", () {
+    ResumeLaunchPlan resume(String? execTemplate) => buildResumeLaunchPlan(
+      context: const ResumeContext(
+        argv: ['electron', '/usr/lib/app.asar', '/home/user/a.pdf'],
+        ownsCommand: false,
+      ),
+      execTemplate: execTemplate,
+      pathExists: (_) => true,
+    )!;
+
+    expect(resume('electron %U').config.argv, ['electron']);
+    // Without an entry, the command is all that starts the application.
+    expect(resume(null).config.argv, [
+      'electron',
+      '/usr/lib/app.asar',
+      '/home/user/a.pdf',
     ]);
   });
 
@@ -149,11 +237,16 @@ void main() {
     test('an env prefix still compares the program itself', () {
       final result = plan(
         execTemplate: 'env FOO=1 app %U',
-        argv: ['/usr/bin/app', '--flag'],
-        existing: {'/home/user'},
+        argv: ['/usr/bin/app', '/usr/share/doc/a.pdf'],
+        existing: {'/home/user', '/usr/share/doc/a.pdf'},
       )!;
 
-      expect(result.config.argv, ['env', 'FOO=1', 'app', '--flag']);
+      expect(result.config.argv, [
+        'env',
+        'FOO=1',
+        'app',
+        'file:///usr/share/doc/a.pdf',
+      ]);
     });
 
     test('the fallback still replays the captured process as it ran', () {
@@ -174,7 +267,7 @@ void main() {
       existing: {'/home/user'},
     )!;
 
-    expect(result.config.argv, ['app', '--flag']);
+    expect(result.config.argv, ['app']);
   });
 
   test('falls back to home when the saved directory is gone', () {

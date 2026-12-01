@@ -18,6 +18,7 @@ import 'package:shell/systemd/provider/session_guard.dart';
 import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/process_command_owners.dart';
 
 /// A launched process whose exit the test decides.
 class _FakeProcess implements Process {
@@ -200,6 +201,56 @@ void main() {
 
     final persisted = persistedData();
     expect(persisted['resumeContext'], isA<Map<String, dynamic>>());
+  });
+
+  group('the command of a process another tile started', () {
+    final info = ProcessInfoMessage(
+      pid: 12,
+      cmdline: const ['/usr/lib/firefox/firefox', 'https://discord.com'],
+      cwd: '/home/user',
+      exe: '/usr/lib/firefox/firefox',
+    );
+
+    void claimForAnotherTile() => container
+        .read(processCommandOwnersProvider.notifier)
+        .claim(12, const PersistentWindowId('other'), '1');
+
+    List<String>? argv() => container
+        .read(persistentWindowStateProvider(windowId))
+        .resumeContext
+        ?.argv;
+
+    bool? owns() => container
+        .read(persistentWindowStateProvider(windowId))
+        .resumeContext
+        ?.ownsCommand;
+
+    test('is kept as not its own', () {
+      claimForAnotherTile();
+      notifier().captureResumeContext(info);
+      expect(argv(), info.cmdline);
+      expect(owns(), isFalse);
+    });
+
+    test('leaves the command the tile was saved with', () {
+      const command = ['/usr/lib/firefox/firefox', 'https://example.org'];
+      notifier().captureResumeContext(
+        ProcessInfoMessage(pid: 11, cmdline: command, exe: command.first),
+      );
+      claimForAnotherTile();
+      notifier().captureResumeContext(info);
+      expect(argv(), command);
+      expect(owns(), isTrue);
+    });
+
+    test('is captured for the tile that started it', () {
+      container
+          .read(processCommandOwnersProvider.notifier)
+          .claim(12, windowId, '1');
+      notifier().captureResumeContext(info);
+      expect(argv(), info.cmdline);
+      expect(owns(), isTrue);
+    });
   });
 
   test('capture does not rewrite an unchanged context', () async {

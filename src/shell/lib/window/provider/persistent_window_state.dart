@@ -26,6 +26,7 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
+import 'package:shell/window/provider/process_command_owners.dart';
 import 'package:shell/window/provider/resume_context_capture.dart';
 import 'package:shell/window/provider/window_close_requests.dart';
 import 'package:shell/window/provider/window_manager/matching_utils.dart';
@@ -308,10 +309,16 @@ class PersistentWindowState extends _$PersistentWindowState
 
   /// Captures process facts into the tile's resume context.
   void captureResumeContext(ProcessInfoMessage? info) {
-    if (_isSessionLeaving) {
+    if (_isSessionLeaving || info == null) {
       return;
     }
-    final next = captureResumeContextFromProcessInfo(info);
+    final ownsCommand = ref
+        .read(processCommandOwnersProvider.notifier)
+        .owns(info, state.windowId, state.metaWindowId);
+    final captured = captureResumeContextFromProcessInfo(info);
+    final next = captured == null || ownsCommand
+        ? captured
+        : withForeignCommand(captured, saved: state.resumeContext);
     if (next == null || sameResumeContext(state.resumeContext, next)) {
       return;
     }

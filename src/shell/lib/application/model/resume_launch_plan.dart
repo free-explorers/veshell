@@ -41,8 +41,8 @@ class ResumeLaunchPlan {
 ///    has a custom exec: a Proton game's captured argv is a Windows command
 ///    line, and a native game expects Steam's runtime and client;
 /// 2. the tile's custom exec, else the desktop entry's `Exec`, is parsed as
-///    an `Exec` line and its document field codes are filled from the saved
-///    context;
+///    an `Exec` line and its document field code is filled with the files the
+///    tile was opened with ([resumedDocuments]);
 /// 3. when there is neither, a program plain Wine ran is run again through
 ///    the same Wine build and configuration;
 /// 4. otherwise the saved argv/executable is the fallback.
@@ -61,6 +61,7 @@ ResumeLaunchPlan? buildResumeLaunchPlan({
   String? savedTitle,
   Map<String, String>? environment,
   bool Function(String path)? pathExists,
+  bool Function(String path)? isDirectory,
   bool Function(String path)? isExecutable,
 }) {
   final exists = pathExists ?? _entityExists;
@@ -102,53 +103,17 @@ ResumeLaunchPlan? buildResumeLaunchPlan({
   // entry's, and it resumes exactly like one.
   final template = hasCustomExec ? customExec : execTemplate;
 
-  // A terminal's own argv describes the emulator (its flags and server mode),
-  // not work to replay. The terminal context supplies the cwd; the desktop
-  // entry supplies the command. Keep the captured argv only for the fallback
-  // when the entry is gone.
-  final arguments = saved.terminal != null ? const <String>[] : saved.arguments;
-  var classified = _classifyArguments(arguments, workingDirectory, exists);
-  if (template != null &&
-      classified.isNotEmpty &&
-      !_entryRunsCapturedProgram(saved, template)) {
-    // The window's process is not the entry's program (a wrapper script exec'd
-    // another binary, or a flatpak/snap/shell wrapper hides it). Its flags
-    // belong to that inner program's interface, not to the entry's, and some
-    // of its paths are the program's own files: only the user's documents
-    // carry over.
-    classified = classified
-        .where(
-          (argument) =>
-              argument.isDocument && !saved.isProgramFile(argument.value),
-        )
-        .toList();
-    matchingLog.info(
-      'Captured process "${saved.argv.firstOrNull}" is not the entry\'s '
-      'program; keeping only its documents',
-    );
-  }
-  final documents = classified
-      .whereType<_ClassifiedArgument>()
-      .where((argument) => argument.isDocument && argument.exists)
-      .map((argument) => argument.value)
-      .toList();
-  final nonDocuments = classified
-      .whereType<_ClassifiedArgument>()
-      .where((argument) => !argument.isDocument)
-      .map((argument) => argument.value)
-      .toList();
-
   if (template != null && template.trim().isNotEmpty) {
     final exec = DesktopExec.parse(template);
     final argv = _expandExec(
       exec,
-      documents: documents,
-      nonDocumentArguments: nonDocuments,
-      preservedArguments: classified
-          .whereType<_ClassifiedArgument>()
-          .where((argument) => !argument.isDocument || argument.exists)
-          .map((argument) => argument.value)
-          .toList(),
+      documents: resumedDocuments(
+        saved,
+        exec,
+        workingDirectory: workingDirectory,
+        exists: exists,
+        isDirectory: isDirectory,
+      ),
       entryName: entryName,
       entryIcon: entryIcon,
     );
@@ -299,17 +264,18 @@ const _wineLoaderNames = {
   'wine64',
 };
 
-/// Whether the `Exec` line starts the captured process directly,
-/// so that the captured arguments speak the entry's command-line interface.
+/// Whether the `Exec` line starts the captured process directly, so that a
+/// path in the captured arguments is the user's and not a launcher's.
 ///
 /// Compared by basename against argv[0] and the resolved executable. A
 /// command hidden behind `flatpak run`, `snap run` or a shell cannot be
 /// compared and is treated as a different program.
-bool _entryRunsCapturedProgram(ResumeContext saved, String execTemplate) {
-  final program = _execProgram(DesktopExec.parse(execTemplate).tokens);
-  if (program == null) {
+bool _entryRunsCapturedProgram(ResumeContext saved, DesktopExec exec) {
+  final index = _execProgramIndex(exec.tokens);
+  if (index == null) {
     return false;
   }
+  final program = exec.tokens[index];
   final name = path.basename(program);
   if (_opaqueLaunchers.contains(name)) {
     return false;
@@ -323,8 +289,8 @@ bool _entryRunsCapturedProgram(ResumeContext saved, String execTemplate) {
 /// Launchers whose own argv does not name the program they end up running.
 const _opaqueLaunchers = {'flatpak', 'snap', 'sh', 'bash', 'dash', 'zsh'};
 
-/// The program an `Exec` command line runs, skipping an `env` prefix.
-String? _execProgram(List<String> tokens) {
+/// Where the program an `Exec` command line runs is, after an `env` prefix.
+int? _execProgramIndex(List<String> tokens) {
   var index = 0;
   if (index < tokens.length && path.basename(tokens[index]) == 'env') {
     index++;
@@ -334,7 +300,7 @@ String? _execProgram(List<String> tokens) {
       index++;
     }
   }
-  return index < tokens.length ? tokens[index] : null;
+  return index < tokens.length ? index : null;
 }
 
 String? _resolveWorkingDirectory(
@@ -433,11 +399,83 @@ bool _documentExists(
   return exists(resolved);
 }
 
+/// The files [exec] is started with again.
+///
+/// Everything else in the captured command is left out: an `Exec` line is how
+/// its application starts, and the application decides what it restores. A
+/// saved option is an internal one or the line's own, a URL is what a browser
+/// was first asked to show or a one-shot action (`discord://`, a login's
+/// callback), and none says what the window holds now.
+///
+/// A file is reopened when it still exists and:
+///
+/// - the line takes documents (without a field code it is complete: a web
+///   application's, `java -jar ...`);
+/// - the tile started the process ([ResumeContext.ownsCommand]);
+/// - it is neither the line's own argument, nor a directory after an option
+///   the line does not have (`-profile <directory>`; a plain file there is as
+///   likely a document after a flag), nor, when the process is not the line's
+///   program, a file of that other program.
+///
+/// A terminal's arguments describe the emulator, not work to resume.
+List<String> resumedDocuments(
+  ResumeContext saved,
+  DesktopExec exec, {
+  required String? workingDirectory,
+  required bool Function(String path) exists,
+  bool Function(String path)? isDirectory,
+}) {
+  if (!exec.hasFileFieldCode || !saved.ownsCommand || saved.terminal != null) {
+    return const [];
+  }
+  final programIndex = _execProgramIndex(exec.tokens) ?? 0;
+  final own = exec.tokens
+      .skip(programIndex + 1)
+      .where((token) => !isFileFieldCode(token))
+      .map((token) => token.replaceAll('%%', '%'))
+      .toSet();
+  final runsProgram = _entryRunsCapturedProgram(saved, exec);
+
+  final directory = isDirectory ?? FileSystemEntity.isDirectorySync;
+
+  final documents = <String>[];
+  var mayBeValue = false;
+  for (final argument in saved.arguments) {
+    if (own.contains(argument)) {
+      mayBeValue = false;
+      continue;
+    }
+    if (argument.startsWith('-')) {
+      mayBeValue = argument != '--' && !argument.contains('=');
+      continue;
+    }
+    final isValue = mayBeValue;
+    mayBeValue = false;
+    if (!_isLocalFile(argument) ||
+        !_looksLikeDocument(argument, workingDirectory, exists) ||
+        (isValue && directory(argument)) ||
+        (!runsProgram && saved.isProgramFile(argument))) {
+      continue;
+    }
+    if (!_documentExists(argument, workingDirectory, exists)) {
+      matchingLog.info('Saved document "$argument" is gone; skipping it');
+      continue;
+    }
+    documents.add(argument);
+  }
+  return documents;
+}
+
+/// Whether [argument] can name a local file, as opposed to a remote or
+/// application URI.
+bool _isLocalFile(String argument) {
+  final uri = Uri.tryParse(argument);
+  return uri == null || !uri.hasScheme || uri.scheme == 'file';
+}
+
 List<String> _expandExec(
   DesktopExec exec, {
   required List<String> documents,
-  required List<String> nonDocumentArguments,
-  required List<String> preservedArguments,
   String? entryName,
   String? entryIcon,
 }) {
@@ -445,13 +483,9 @@ List<String> _expandExec(
   for (final token in exec.tokens) {
     switch (token) {
       case '%f':
-        if (documents.isNotEmpty) {
-          argv.add(_asFileArgument(documents.first));
-        }
+        argv.addAll(documents.take(1).map(_asFileArgument));
       case '%u':
-        if (documents.isNotEmpty) {
-          argv.add(_asUriArgument(documents.first));
-        }
+        argv.addAll(documents.take(1).map(_asUriArgument));
       case '%F':
         argv.addAll(documents.map(_asFileArgument));
       case '%U':
@@ -480,9 +514,6 @@ List<String> _expandExec(
         argv.add(token.replaceAll('%%', '%'));
     }
   }
-  argv.addAll(
-    exec.hasFileFieldCode ? nonDocumentArguments : preservedArguments,
-  );
   return argv;
 }
 
