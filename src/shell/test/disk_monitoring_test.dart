@@ -4,12 +4,13 @@ import 'dart:io';
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/file_explorer/provider/file_explorer_state.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/udisks_objects.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_node.dart';
-import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_summary.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_rows.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume_request.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/disk_activity.dart';
@@ -24,6 +25,8 @@ import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/volu
 import 'package:shell/overview/model/search_mode.dart';
 import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
+
+import 'support/finders.dart';
 
 const _gib = 1024 * 1024 * 1024;
 
@@ -474,106 +477,106 @@ void main() {
     });
   });
 
-  group('Usage summary', () {
+  group('Usage rows', () {
     UsageNode directory(
       String name,
       List<UsageNode> children, [
-      int rest = 0,
+      int smaller = 0,
     ]) => UsageNode(
       name: name,
-      size: children.fold(rest, (sum, child) => sum + child.size),
+      size: children.fold(smaller, (sum, child) => sum + child.size),
       isDirectory: true,
       children: children,
-      smaller: rest,
+      smaller: smaller,
     );
-    List<String> lines(UsageSummary summary) => [
-      for (final item in summary.items)
-        '${item.names.join('/')} ${item.size}${item.isRest ? ' rest' : ''}',
-      'smaller ${summary.smaller}',
+    List<String> lines(UsageNode root, {int? total}) => [
+      for (final row in usageRows(root, total: total ?? root.size))
+        '${'  ' * row.level}${row.names.join('/')} ${row.size}',
     ];
 
-    final root = directory('/', [
-      directory('home', [
-        directory('me', [
-          const UsageNode(name: 'film', size: 400),
-          // Spread: its one big item does not explain it.
-          directory('work', [
-            const UsageNode(name: 'build', size: 100),
-            for (var i = 0; i < 20; i++) UsageNode(name: 'p$i', size: 9),
-          ]),
-        ], 50),
-      ], 1),
-      const UsageNode(name: 'swap', size: 200),
-    ], 2);
-
-    test('goes as deep as big items explain, and counts all once', () {
-      final summary = summarizeUsage(root, total: 1000);
-      expect(lines(summary), [
-        'home/me/film 400',
-        'home/me/work 280',
-        'swap 200',
-        'home/me 50 rest',
-        'smaller 3',
-      ]);
-      expect(
-        summary.items.fold(summary.smaller, (sum, item) => sum + item.size),
-        root.size,
-      );
-    });
-
-    test('the directory itself is always opened', () {
-      final work = root.descend(['home', 'me', 'work']).last;
-      expect(lines(summarizeUsage(work, total: 1000)), [
-        ' 180 rest',
-        'build 100',
-        'smaller 0',
-      ]);
-    });
-
-    test('groups the items of a directory, unless it is most of it', () {
-      final tree = directory('/', [
+    test('what is in a row is under it, the greediest first', () {
+      final root = directory('/', [
         directory('home', [
-          directory('a', [
-            directory('b', [
-              const UsageNode(name: 'x', size: 100),
-              const UsageNode(name: 'y', size: 80),
+          directory('me', [
+            directory('work', [
+              const UsageNode(name: 'a', size: 100),
+              const UsageNode(name: 'b', size: 80),
+              const UsageNode(name: 'tiny', size: 2),
             ]),
-          ]),
-          directory('c', [
-            directory('d', [const UsageNode(name: 'z', size: 320)]),
-          ]),
-          const UsageNode(name: 'e', size: 100),
-        ]),
+            const UsageNode(name: 'film', size: 150),
+          ], 20),
+        ], 5),
         const UsageNode(name: 'swap', size: 200),
+        const UsageNode(name: 'boot', size: 3),
       ]);
-      // The deepest that has them all.
-      expect(lines(summarizeUsage(tree, total: 800)), [
-        'home/c/d/z 320',
+      expect(lines(root), [
+        'home/me 357',
+        '  work 182',
+        '    a 100',
+        '    b 80',
+        '  film 150',
         'swap 200',
-        'home/a/b 180',
-        'home/e 100',
-        'smaller 0',
+        // Directly in it: listed however small.
+        'boot 3',
       ]);
-      // As the root folder, even for one.
-      expect(
-        lines(summarizeUsage(tree.children.first, total: 600, byRoot: true)),
-        ['c/d/z 320', 'a 180', 'e 100', 'smaller 0'],
-        reason: 'c is more than half',
-      );
-      expect(
-        lines(summarizeUsage(tree.children.first, total: 700, byRoot: true)),
-        ['c 320', 'a 180', 'e 100', 'smaller 0'],
-      );
     });
 
-    test('a rest is what it is made of', () {
-      final work = root.descend(['home', 'me', 'work']).last;
-      final rest = usageRest(work, 10);
-      expect(rest.items, hasLength(20));
-      expect(
-        rest.items.fold(rest.smaller, (sum, item) => sum + item.size),
-        180,
-      );
+    test('directories nearly alone in each other are one row', () {
+      final root = directory('/', [
+        directory('niri', [
+          directory('target', [
+            directory('debug', [
+              const UsageNode(name: 'x', size: 50),
+              const UsageNode(name: 'y', size: 45),
+            ]),
+          ], 4),
+        ], 1),
+        // A file is a row of its own.
+        directory('films', [const UsageNode(name: 'film', size: 90)]),
+        // All of it together is under the share.
+        directory('c', [
+          directory('d', [
+            directory('e', [const UsageNode(name: 'f', size: 70)], 4),
+          ], 8),
+        ], 2),
+      ]);
+      expect(lines(root), [
+        'niri/target/debug 100',
+        '  x 50',
+        '  y 45',
+        'films 90',
+        '  film 90',
+        'c/d 84',
+        '  e 74',
+        '    f 70',
+      ]);
+      final rows = usageRows(root, total: root.size);
+      expect(rows[1].parent, ['niri', 'target', 'debug']);
+    });
+
+    test('there are as many as fit, besides its own', () {
+      final root = directory('/', [
+        for (var i = 0; i < 5; i++)
+          directory('d$i', [
+            for (var j = 0; j < 10; j++) UsageNode(name: 'f$j', size: 10),
+          ]),
+      ]);
+      final rows = usageRows(root, total: root.size);
+      expect(rows, hasLength(usageRowCount));
+      expect(rows.where((row) => row.level == 0), hasLength(5));
+      final wide = directory('/', [
+        for (var i = 0; i < 30; i++) UsageNode(name: 'f$i', size: 10),
+      ]);
+      expect(usageRows(wide, total: wide.size), hasLength(30));
+    });
+
+    test('they only go so deep', () {
+      UsageNode nest(int depth) => directory('d$depth', [
+        if (depth < 8) nest(depth + 1),
+        UsageNode(name: 'f$depth', size: 100),
+      ]);
+      final rows = usageRows(nest(0), total: 1000);
+      expect(rows.map((row) => row.level), everyElement(lessThan(4)));
     });
   });
 
@@ -631,7 +634,13 @@ void main() {
       tester,
     ) async {
       final container = await _pump(tester, _Service(), spaces: spaces);
-      await tester.tap(find.byTooltip('Open folder').last);
+      // On its trailing button, or anywhere on the row.
+      await tester.tap(findIcon(MdiIcons.chevronDown).last);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(findIcon(MdiIcons.chevronUp), findsOneWidget);
+      await tester.tap(find.byTooltip('Open folder'));
       // Held until the pane, which is not there yet, can take it over.
       await Future<void>.value();
       final files = container.listen(
@@ -727,10 +736,14 @@ void main() {
       );
       await open(tester);
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      // Under what it is in.
+      expect(top('home'), lessThan(top('film.mkv')));
       expect(top('film.mkv'), lessThan(top('usr')));
-      expect(top('usr'), lessThan(top('Rest of /')));
-      expect(find.text('home'), findsNothing);
-      expect(find.text('/home'), findsOneWidget, reason: 'where it is');
+      expect(top('usr'), lessThan(top('Smaller items')));
+      expect(
+        tester.getTopLeft(find.text('film.mkv')).dx,
+        greaterThan(tester.getTopLeft(find.text('home')).dx),
+      );
       expect(find.text('34 GiB'), findsOneWidget, reason: 'not accessible');
       expect(find.text('60 GiB'), findsOneWidget);
 
@@ -738,15 +751,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('film.mkv'), findsNothing);
       expect(find.text('/usr'), findsOneWidget);
-      expect(find.text('lib0'), findsOneWidget);
-      // What is listed is not in the rest.
-      await tester.tap(find.text('Rest of usr'));
-      await tester.pumpAndSettle();
-      expect(find.text('Rest of /usr'), findsOneWidget);
-      expect(find.text('lib0'), findsNothing);
-      expect(find.text('Smaller items'), findsOneWidget);
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
       expect(find.text('lib0'), findsOneWidget);
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
@@ -761,6 +765,38 @@ void main() {
       expect(files.read().path.path, '/home');
       expect(find.text('film.mkv'), findsNothing);
       files.close();
+      await _unpump(tester);
+    });
+
+    testWidgets('a row too long is cut in its middle', (tester) async {
+      final names = ['first', for (var i = 0; i < 8; i++) 'middle$i', 'last'];
+      var node = UsageNode(name: names.last, size: _gib, isDirectory: true);
+      for (final name in names.reversed.skip(1)) {
+        node = UsageNode(
+          name: name,
+          size: _gib,
+          isDirectory: true,
+          children: [node],
+        );
+      }
+      await _pump(
+        tester,
+        _Service(),
+        spaces: spaces,
+        scanner: (_, _) => Stream.value(
+          UsageNode(name: '/', size: _gib, isDirectory: true, children: [node]),
+        ),
+      );
+      await open(tester);
+      final text = find.textContaining('first/…/');
+      expect(tester.widget<Text>(text).data, endsWith('/last'));
+      expect(
+        find.ancestor(
+          of: text,
+          matching: find.byTooltip('/${names.join('/')}'),
+        ),
+        findsOneWidget,
+      );
       await _unpump(tester);
     });
 

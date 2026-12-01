@@ -568,6 +568,5 @@
   "usageMeasureAgain": "Zmierz ponownie",
   "usageOpenFolder": "Otwórz folder",
   "usageSmaller": "Mniejsze elementy",
-  "usageNotAccessible": "Niedostępne",
-  "usageRest": "Reszta: {name}"
+  "usageNotAccessible": "Niedostępne"
 }

@@ -568,6 +568,5 @@
   "usageMeasureAgain": "Volver a medir",
   "usageOpenFolder": "Abrir carpeta",
   "usageSmaller": "Elementos más pequeños",
-  "usageNotAccessible": "No accesible",
-  "usageRest": "Resto de {name}"
+  "usageNotAccessible": "No accesible"
 }

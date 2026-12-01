@@ -8,7 +8,7 @@ import 'package:shell/file_explorer/model/file_kind.dart';
 import 'package:shell/file_explorer/widget/file_entry_icon.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_node.dart';
-import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_summary.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_rows.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volume_usages.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/reader/usage_scan.dart';
@@ -18,13 +18,12 @@ import 'package:shell/shared/widget/shell_icon.dart';
 /// How tall the list gets before it scrolls, like an opened monitoring card.
 const _maxHeight = 400.0;
 
-/// What the list shows: a directory, or only what remains of it without its
-/// items of at least [below] bytes.
-typedef _Location = ({List<String> names, int? below});
+/// The room each level of rows takes.
+const _indent = 16.0;
 
-/// What takes a volume's space, under its opened row, the greediest first
-/// (see [summarizeUsage]). A directory opens on what takes its own, what
-/// remains of one on what it is made of, and a file is shown where it is.
+/// What takes a volume's space, under its opened row, as a tree (see
+/// [usageRows]). A directory opens on its own, and a file is shown where it
+/// is.
 ///
 /// Flexible: it is a direct child of the opened row's column.
 class VolumeUsageList extends HookConsumerWidget {
@@ -46,7 +45,7 @@ class VolumeUsageList extends HookConsumerWidget {
       return null;
     }, [volume.id, volume.mountPoint]);
     // Where the list went through.
-    final visited = useState(const <_Location>[]);
+    final visited = useState(const <List<String>>[]);
 
     final usage = ref.watch(
       volumeUsagesProvider.select((usages) => usages[volume.id]),
@@ -57,8 +56,9 @@ class VolumeUsageList extends HookConsumerWidget {
       return const Flexible(child: SizedBox.shrink());
     }
     final l10n = context.l10n;
-    final location = visited.value.lastOrNull ?? (names: const [], below: null);
-    final nodes = tree?.descend(location.names) ?? const <UsageNode>[];
+    final nodes =
+        tree?.descend(visited.value.lastOrNull ?? const []) ??
+        const <UsageNode>[];
     final names = [for (final node in nodes.skip(1)) node.name];
     final path = names.fold(mountPoint, UsageNode.childPath);
     final node = nodes.lastOrNull;
@@ -72,74 +72,53 @@ class VolumeUsageList extends HookConsumerWidget {
             used - node.size >= usageThreshold(used)
         ? used - node.size
         : 0;
-    final below = names.length == location.names.length ? location.below : null;
-    final isWhole = names.isEmpty && below == null;
-    // Of the volume, what is used from the start: what counts as big does
-    // not change as the measure goes.
-    final whole = isWhole ? max(used, node?.size ?? 0) : node?.size ?? 0;
-    final big = usageBigSize(whole);
-    final UsageSummary summary;
-    if (node == null) {
-      summary = (items: const [], smaller: 0);
-    } else if (below != null) {
-      summary = usageRest(node, below);
-    } else {
-      final items = summarizeUsage(node, total: whole, byRoot: !isWhole);
-      // Nothing big in it: it is what it is made of.
-      summary = items.items.every((item) => item.isRest && item.names.isEmpty)
-          ? usageRest(node, node.size + 1)
-          : items;
-    }
-    final total =
-        summary.items.fold(summary.smaller, (sum, item) => sum + item.size) +
-        missing;
+    final total = (node?.size ?? 0) + missing;
 
-    _UsageTile tile(UsageItem item) {
-      final itemPath = item.names.fold(path, UsageNode.childPath);
-      final parent = item.isRest
-          ? itemPath
-          : item.names
-                .take(item.names.length - 1)
-                .fold(path, UsageNode.childPath);
-      final name = itemPath
-          .split('/')
-          .lastWhere((part) => part.isNotEmpty, orElse: () => '/');
+    _UsageTile tile(UsageRow row) {
+      final parent = row.parent.fold(path, UsageNode.childPath);
+      final rowPath = row.names.fold(parent, UsageNode.childPath);
       return _UsageTile(
-        key: ValueKey((itemPath, item.isRest)),
-        name: item.isRest ? l10n.usageRest(name) : name,
-        // Told unless it is where the list is.
-        // Relative to it, but for the volume's own list.
-        parent: parent == path
-            ? null
-            : path != mountPoint && parent.startsWith('$path/')
-            ? parent.substring(path.length + 1)
-            : parent,
-        kind: item.isDirectory ? FileKind.folder : fileKindForName(name),
-        isRest: item.isRest,
-        size: item.size,
+        key: ValueKey((parent, row.names.first)),
+        names: row.names,
+        path: rowPath,
+        kind: row.isDirectory
+            ? FileKind.folder
+            : fileKindForName(row.names.last),
+        size: row.size,
         total: total,
-        onTap: () => item.isDirectory
+        level: row.level,
+        // On the first of its directories, which has all that the row counts.
+        onTap: () => row.isDirectory
             ? visited.value = [
                 ...visited.value,
-                (
-                  names: [...names, ...item.names],
-                  below: item.isRest ? big : null,
-                ),
+                [...names, ...row.parent, row.names.first],
               ]
             : onShow(parent),
       );
     }
 
     final rows = [
-      for (final item in summary.items) tile(item),
-      if (summary.smaller > 0)
+      if (node != null) ...[
+        // Of the volume, out of what is used: what is worth a row does not
+        // change as the measure goes.
+        for (final row in usageRows(
+          node,
+          total: visited.value.isEmpty ? max(used, node.size) : node.size,
+        ))
+          tile(row),
+        if (node.smaller > 0)
+          _UsageTile(
+            names: [l10n.usageSmaller],
+            size: node.smaller,
+            total: total,
+          ),
+      ],
+      if (missing > 0)
         _UsageTile(
-          name: l10n.usageSmaller,
-          size: summary.smaller,
+          names: [l10n.usageNotAccessible],
+          size: missing,
           total: total,
         ),
-      if (missing > 0)
-        _UsageTile(name: l10n.usageNotAccessible, size: missing, total: total),
     ];
     final isEmpty = rows.isEmpty && node != null && !usage.isMeasuring;
 
@@ -155,7 +134,7 @@ class VolumeUsageList extends HookConsumerWidget {
           // them: the card has no room for it yet while it opens.
           child: CustomScrollView(
             // Another directory starts from its top.
-            key: ValueKey((path, below)),
+            key: ValueKey(path),
             shrinkWrap: true,
             slivers: [
               PinnedHeaderSliver(
@@ -164,7 +143,6 @@ class VolumeUsageList extends HookConsumerWidget {
                   child: _UsageHeader(
                     usage: usage,
                     path: visited.value.isEmpty ? null : path,
-                    isRest: below != null,
                     onBack: () => visited.value = visited.value.sublist(
                       0,
                       visited.value.length - 1,
@@ -201,7 +179,6 @@ class _UsageHeader extends StatelessWidget {
   const _UsageHeader({
     required this.usage,
     required this.path,
-    required this.isRest,
     required this.onBack,
     required this.onShow,
     required this.onMeasure,
@@ -211,9 +188,6 @@ class _UsageHeader extends StatelessWidget {
 
   /// `null` for the volume itself.
   final String? path;
-
-  /// Whether it is on what remains of [path].
-  final bool isRest;
   final VoidCallback onBack;
   final VoidCallback onShow;
   final VoidCallback onMeasure;
@@ -225,7 +199,7 @@ class _UsageHeader extends StatelessWidget {
     final path = this.path;
     final String text;
     if (path != null) {
-      text = isRest ? l10n.usageRest(path) : path;
+      text = path;
     } else if (usage.isMeasuring) {
       // A measure taken again only tells when it is complete.
       text = l10n.usageMeasuring(
@@ -267,14 +241,13 @@ class _UsageHeader extends StatelessWidget {
               ),
             ),
           ),
-          if (path != null)
-            IconButton(
-              tooltip: l10n.usageOpenFolder,
-              visualDensity: VisualDensity.compact,
-              iconSize: 20,
-              onPressed: onShow,
-              icon: const ShellIcon(MdiIcons.folderOpen),
-            ),
+          IconButton(
+            tooltip: l10n.usageOpenFolder,
+            visualDensity: VisualDensity.compact,
+            iconSize: 20,
+            onPressed: onShow,
+            icon: const ShellIcon(MdiIcons.folderOpen),
+          ),
           if (usage.isMeasuring)
             const Padding(
               padding: EdgeInsets.all(10),
@@ -297,137 +270,157 @@ class _UsageHeader extends StatelessWidget {
   }
 }
 
-/// One of what takes space, over the share it takes of all that is listed.
-/// One that cannot be opened is dimmed.
+/// One of what takes space, over the share it takes of all that is listed,
+/// under what it is part of. One that cannot be opened is dimmed.
 class _UsageTile extends StatelessWidget {
   const _UsageTile({
-    required this.name,
+    required this.names,
     required this.size,
     required this.total,
-    this.parent,
+    this.path,
     this.kind,
-    this.isRest = false,
+    this.level = 0,
     this.onTap,
     super.key,
   });
 
-  final String name;
+  /// Several when they are directories in each other.
+  final List<String> names;
   final int size;
   final int total;
-
-  /// The directory it is in, or of a rest, the one it is of.
-  final String? parent;
+  final String? path;
   final FileKind? kind;
-  final bool isRest;
+  final int level;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final kind = this.kind;
-    final parent = this.parent;
     final color = onTap == null ? theme.colorScheme.onSurfaceVariant : null;
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
-        child: Row(
-          children: [
-            if (kind == null)
-              ShellIcon(MdiIcons.dotsHorizontal, color: color)
-            else if (isRest)
-              ShellIcon(
-                MdiIcons.folderOutline,
-                color: colorForFileKind(kind, theme.colorScheme),
-              )
-            else
-              FileKindIcon(kind: kind),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 4,
-                children: [
-                  Row(
-                    spacing: 8,
+      child: Stack(
+        children: [
+          // From a row down to what is in it, under its icon.
+          for (var above = 0; above < level; above++)
+            PositionedDirectional(
+              top: 0,
+              bottom: 0,
+              start: 16 + 10 + _indent * above - 0.5,
+              width: 1,
+              child: ColoredBox(color: theme.colorScheme.outlineVariant),
+            ),
+          Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              16 + _indent * level,
+              6,
+              12,
+              6,
+            ),
+            child: Row(
+              children: [
+                if (kind == null)
+                  ShellIcon(MdiIcons.dotsHorizontal, size: 20, color: color)
+                else
+                  FileKindIcon(kind: kind, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 4,
                     children: [
-                      Expanded(
-                        child: Text(
-                          name,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: color,
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(
+                            child: _PathText(
+                              names,
+                              path: path,
+                              style: theme.textTheme.bodyMedium!.copyWith(
+                                color: color,
+                              ),
+                            ),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                          Text(
+                            formatBytes(context, size),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: color,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        formatBytes(context, size),
-                        style: theme.textTheme.bodySmall?.copyWith(
+                      // As long for a share at every level.
+                      Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          end: _indent * (usageRowLevels - 1 - level),
+                        ),
+                        child: LinearProgressIndicator(
+                          value: total <= 0 ? 0 : (size / total).clamp(0, 1),
+                          minHeight: 4,
+                          borderRadius: BorderRadius.circular(2),
                           color: color,
-                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
                   ),
-                  if (parent != null)
-                    _PathText(
-                      parent,
-                      style: theme.textTheme.bodySmall!.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  LinearProgressIndicator(
-                    value: total <= 0 ? 0 : (size / total).clamp(0, 1),
-                    minHeight: 4,
-                    borderRadius: BorderRadius.circular(2),
-                    color: color,
-                  ),
-                ],
-              ),
+                ),
+                // Its room is kept, so that all sizes end at the same place.
+                SizedBox(
+                  width: 28,
+                  child: kind == FileKind.folder
+                      ? const Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: ShellIcon(MdiIcons.chevronRight, size: 20),
+                        )
+                      : null,
+                ),
+              ],
             ),
-            // Its room is kept, so that all bars end at the same place.
-            SizedBox(
-              width: 28,
-              child: kind == FileKind.folder
-                  ? const Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: ShellIcon(MdiIcons.chevronRight, size: 20),
-                    )
-                  : null,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// A path on one line, without its first directories when it is too long: the
-/// last ones tell more.
+/// Names of directories in each other on one line, without those in the middle
+/// when it is too long: the first and the last ones tell more.
 class _PathText extends StatelessWidget {
-  const _PathText(this.path, {required this.style});
+  const _PathText(this.names, {required this.style, this.path});
 
-  final String path;
+  final List<String> names;
   final TextStyle style;
+  final String? path;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: path,
-    child: LayoutBuilder(
-      builder: (context, constraints) => Text(
-        _fit(context, constraints.maxWidth),
-        style: style,
-        // A path reads the same in every language.
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final (text, isCut) = _fit(context, constraints.maxWidth);
+      // Told only then: it would cover the next row for nothing.
+      return Tooltip(
+        message: isCut ? path ?? '' : '',
+        child: Text(
+          text,
+          style: style,
+          // A path reads the same in every language.
+          textDirection: names.length > 1 ? TextDirection.ltr : null,
+          textAlign: Directionality.of(context) == TextDirection.rtl
+              ? TextAlign.right
+              : TextAlign.left,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    },
   );
 
-  String _fit(BuildContext context, double width) {
+  /// What to show in [width], and whether it is not all of it.
+  (String, bool) _fit(BuildContext context, double width) {
     final painter = TextPainter(
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
@@ -443,13 +436,16 @@ class _PathText extends StatelessWidget {
       return painter.width <= width;
     }
 
-    var text = path;
-    final parts = path.split('/').where((part) => part.isNotEmpty).toList();
-    while (parts.length > 1 && !fits(text)) {
-      parts.removeAt(0);
-      text = '…/${parts.join('/')}';
+    final full = names.join('/');
+    var text = full;
+    final rest = names.sublist(1);
+    var isFitting = fits(text);
+    while (!isFitting && rest.length > 1) {
+      rest.removeAt(0);
+      text = '${names.first}/…/${rest.join('/')}';
+      isFitting = fits(text);
     }
     painter.dispose();
-    return text;
+    return (text, !isFitting || text != full);
   }
 }

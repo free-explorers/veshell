@@ -568,6 +568,5 @@
   "usageMeasureAgain": "القياس مجددًا",
   "usageOpenFolder": "فتح المجلد",
   "usageSmaller": "عناصر أصغر",
-  "usageNotAccessible": "لا يمكن الوصول إليه",
-  "usageRest": "بقية {name}"
+  "usageNotAccessible": "لا يمكن الوصول إليه"
 }

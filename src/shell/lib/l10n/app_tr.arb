@@ -568,6 +568,5 @@
   "usageMeasureAgain": "Yeniden ölç",
   "usageOpenFolder": "Klasörü aç",
   "usageSmaller": "Daha küçük ögeler",
-  "usageNotAccessible": "Erişilemiyor",
-  "usageRest": "{name} içinde kalanlar"
+  "usageNotAccessible": "Erişilemiyor"
 }

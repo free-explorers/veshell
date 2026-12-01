@@ -179,7 +179,7 @@ The space reads "X free of Y", free being what a user may write. The bar is as
 full as `df` says, of what a user may use (without what is reserved for root),
 amber from 85 % and red from 95 %.
 
-A tap opens a mounted volume on what takes its space, and its folder button
+A tap opens a mounted volume on what takes its space, where a folder button
 shows it in the overview's Files. The other actions go through UDisks, which
 may ask for authorization:
 
@@ -196,27 +196,22 @@ reads them but may not act.
 
 ### What takes the space
 
-A mounted volume opens, as a card over its row, on what takes its space, the
-greediest first, each item over its share of what is listed.
+A mounted volume opens, as a card over its row, on what takes its space, as a
+tree: what is in a row is under it, the greediest first, each over its share of
+all that is listed.
 
-Rather than the top directories, the list has the items that tell where the
-space goes (`model/usage_summary.dart`). A big item takes at least 1 % of what
-is listed. From the top:
+The rows (`model/usage_rows.dart`) are found from the greediest one down, each
+bringing what is in it along, as `dust` does, until there are 20. They go 4
+levels deep, and what takes less than 1 % of what is listed is left to its
+directory's own list. What is directly in the directory listed always shows, so
+that everything can be reached. A row's size includes the rows under it.
 
-- a directory is replaced by its big items when they make up 75 % of it or
-  more, and so on; under that, its space is spread over many small ones, and
-  the directory is the row;
-- several rows of a directory are grouped as it, unless it takes more than half
-  of what is listed. In a directory's own list, they are grouped by its root
-  folders, even when one has a single row.
+A directory and the one that makes up 90 % of it or more are one row
+(`niri/target/debug`), without the middle names when they do not fit. Its size
+is that of the first.
 
-What remains of a replaced directory is a "Rest of" row when it is big too, and
-otherwise goes to "Smaller items": everything counts, once. An item's path
-shows under its name.
-
-A directory opens on the same list for itself, or on its plain contents when
-it has no big items. "Rest of" opens on what that rest is made of. A directory
-can be shown in the Files; a file is shown in the Files where it is.
+A directory opens on its own list, and can be shown in the Files; a file is
+shown in the Files where it is.
 
 Opening measures the volume, unless it was in the last 10 minutes; Measure
 again does it anyway. Reading a whole disk may take minutes, so:

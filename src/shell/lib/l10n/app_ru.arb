@@ -568,6 +568,5 @@
   "usageMeasureAgain": "Измерить снова",
   "usageOpenFolder": "Открыть папку",
   "usageSmaller": "Элементы поменьше",
-  "usageNotAccessible": "Недоступно",
-  "usageRest": "Остальное в {name}"
+  "usageNotAccessible": "Недоступно"
 }

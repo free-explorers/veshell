@@ -38,7 +38,7 @@ Color? volumeBarColor(ThemeData theme, double share) {
 /// or ejecting it. One that is not mounted is dimmed.
 ///
 /// A tap opens a mounted one as a card of its own on what takes its space,
-/// and its trailing button shows it in the overview's Files.
+/// from which the overview's Files show it.
 class VolumeRow extends StatelessWidget {
   const VolumeRow(this.volume, {super.key});
 
@@ -70,12 +70,7 @@ class VolumeRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _VolumeTile(
-                volume,
-                isExpanded: isExpanded,
-                onShow: show,
-                onToggle: row.toggle,
-              ),
+              _VolumeTile(volume, isExpanded: isExpanded, onToggle: row.toggle),
               if (isExpanded) VolumeUsageList(volume, onShow: show),
             ],
           );
@@ -89,13 +84,11 @@ class _VolumeTile extends ConsumerWidget {
   const _VolumeTile(
     this.volume, {
     required this.isExpanded,
-    required this.onShow,
     required this.onToggle,
   });
 
   final Volume volume;
   final bool isExpanded;
-  final void Function(String path) onShow;
   final VoidCallback onToggle;
 
   @override
@@ -186,16 +179,6 @@ class _VolumeTile extends ConsumerWidget {
                           ),
                         ),
                         ?_action(context, ref, request),
-                        if (mountPoint != null)
-                          IconButton.filledTonal(
-                            tooltip: l10n.usageOpenFolder,
-                            onPressed: () => onShow(mountPoint),
-                            icon: const ShellIcon(MdiIcons.folderOpen),
-                            style: IconButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                          ),
                       ],
                     ),
                   ),
@@ -215,6 +198,15 @@ class _VolumeTile extends ConsumerWidget {
                 ],
               ),
             ),
+            if (isExpanded || volume.isMounted)
+              IconButton.filledTonal(
+                onPressed: onToggle,
+                icon: ShellIcon(
+                  isExpanded ? MdiIcons.chevronUp : MdiIcons.chevronDown,
+                ),
+                style: IconButton.styleFrom(padding: EdgeInsets.zero),
+                visualDensity: VisualDensity.compact,
+              ),
           ],
         ),
       ),

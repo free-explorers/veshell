@@ -568,6 +568,5 @@
   "usageMeasureAgain": "다시 측정",
   "usageOpenFolder": "폴더 열기",
   "usageSmaller": "더 작은 항목",
-  "usageNotAccessible": "접근할 수 없음",
-  "usageRest": "{name}의 나머지"
+  "usageNotAccessible": "접근할 수 없음"
 }

@@ -568,6 +568,5 @@
   "usageMeasureAgain": "Medir novamente",
   "usageOpenFolder": "Abrir pasta",
   "usageSmaller": "Itens menores",
-  "usageNotAccessible": "Não acessível",
-  "usageRest": "Resto de {name}"
+  "usageNotAccessible": "Não acessível"
 }

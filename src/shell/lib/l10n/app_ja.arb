@@ -568,6 +568,5 @@
   "usageMeasureAgain": "再計測",
   "usageOpenFolder": "フォルダーを開く",
   "usageSmaller": "その他の小さな項目",
-  "usageNotAccessible": "アクセス不可",
-  "usageRest": "{name} の残り"
+  "usageNotAccessible": "アクセス不可"
 }
