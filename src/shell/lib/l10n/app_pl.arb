@@ -586,5 +586,7 @@
   "usageMeasureAgain": "Zmierz ponownie",
   "usageOpenFolder": "Otwórz folder",
   "usageSmaller": "Mniejsze elementy",
-  "usageNotAccessible": "Niedostępne"
+  "usageNotAccessible": "Niedostępne",
+  "diskRead": "Odczyt",
+  "diskWritten": "Zapis"
 }

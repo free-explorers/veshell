@@ -586,5 +586,7 @@
   "usageMeasureAgain": "再計測",
   "usageOpenFolder": "フォルダーを開く",
   "usageSmaller": "その他の小さな項目",
-  "usageNotAccessible": "アクセス不可"
+  "usageNotAccessible": "アクセス不可",
+  "diskRead": "読み取り",
+  "diskWritten": "書き込み"
 }

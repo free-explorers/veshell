@@ -586,5 +586,7 @@
   "usageMeasureAgain": "다시 측정",
   "usageOpenFolder": "폴더 열기",
   "usageSmaller": "더 작은 항목",
-  "usageNotAccessible": "접근할 수 없음"
+  "usageNotAccessible": "접근할 수 없음",
+  "diskRead": "읽기",
+  "diskWritten": "쓰기"
 }

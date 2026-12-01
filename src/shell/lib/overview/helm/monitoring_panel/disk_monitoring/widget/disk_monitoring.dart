@@ -32,11 +32,13 @@ class DiskMonitoringWidget extends ConsumerWidget {
       title: context.l10n.disks,
       badges: [
         MonitoringBadge(
-          icon: MdiIcons.arrowDown,
+          icon: MdiIcons.bookOpenVariant,
+          tooltip: context.l10n.diskRead,
           text: transferRate(context, rates?.read ?? 0),
         ),
         MonitoringBadge(
-          icon: MdiIcons.arrowUp,
+          icon: MdiIcons.pencil,
+          tooltip: context.l10n.diskWritten,
           text: transferRate(context, rates?.written ?? 0),
           secondary: true,
         ),

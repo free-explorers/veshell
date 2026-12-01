@@ -586,5 +586,7 @@
   "usageMeasureAgain": "Yeniden ölç",
   "usageOpenFolder": "Klasörü aç",
   "usageSmaller": "Daha küçük ögeler",
-  "usageNotAccessible": "Erişilemiyor"
+  "usageNotAccessible": "Erişilemiyor",
+  "diskRead": "Okuma",
+  "diskWritten": "Yazma"
 }

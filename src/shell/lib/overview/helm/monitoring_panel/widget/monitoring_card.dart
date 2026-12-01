@@ -170,6 +170,7 @@ class MonitoringBadge extends StatelessWidget {
   const MonitoringBadge({
     required this.text,
     this.icon,
+    this.tooltip,
     this.secondary = false,
     super.key,
   });
@@ -179,6 +180,9 @@ class MonitoringBadge extends StatelessWidget {
 
   /// Shown before the value, e.g. an arrow for a direction.
   final IconData? icon;
+
+  /// What the value is.
+  final String? tooltip;
 
   /// Whether to use the tertiary colours, matching a second series.
   final bool secondary;
@@ -198,7 +202,7 @@ class MonitoringBadge extends StatelessWidget {
       fontWeight: FontWeight.bold,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    return Card(
+    final badge = Card(
       color: background,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 56, minHeight: 32),
@@ -210,7 +214,7 @@ class MonitoringBadge extends StatelessWidget {
             children: [
               if (icon != null) ...[
                 ShellIcon(icon, size: 16, color: foreground),
-                const SizedBox(width: 2),
+                const SizedBox(width: 4),
               ],
               Text(text, style: style, maxLines: 1),
             ],
@@ -218,6 +222,8 @@ class MonitoringBadge extends StatelessWidget {
         ),
       ),
     );
+    final tooltip = this.tooltip;
+    return tooltip == null ? badge : Tooltip(message: tooltip, child: badge);
   }
 }
 

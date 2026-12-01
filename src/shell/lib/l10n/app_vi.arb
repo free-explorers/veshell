@@ -586,5 +586,7 @@
   "usageMeasureAgain": "Đo lại",
   "usageOpenFolder": "Mở thư mục",
   "usageSmaller": "Các mục nhỏ hơn",
-  "usageNotAccessible": "Không truy cập được"
+  "usageNotAccessible": "Không truy cập được",
+  "diskRead": "Đọc",
+  "diskWritten": "Ghi"
 }

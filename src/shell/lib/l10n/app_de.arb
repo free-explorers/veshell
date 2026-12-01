@@ -586,5 +586,7 @@
   "usageMeasureAgain": "Erneut ermitteln",
   "usageOpenFolder": "Ordner öffnen",
   "usageSmaller": "Kleinere Elemente",
-  "usageNotAccessible": "Nicht zugänglich"
+  "usageNotAccessible": "Nicht zugänglich",
+  "diskRead": "Gelesen",
+  "diskWritten": "Geschrieben"
 }

@@ -586,5 +586,7 @@
   "usageMeasureAgain": "重新测量",
   "usageOpenFolder": "打开文件夹",
   "usageSmaller": "较小的项目",
-  "usageNotAccessible": "无法访问"
+  "usageNotAccessible": "无法访问",
+  "diskRead": "读取",
+  "diskWritten": "写入"
 }

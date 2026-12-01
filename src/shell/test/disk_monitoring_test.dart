@@ -25,6 +25,7 @@ import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/volu
 import 'package:shell/overview/model/search_mode.dart';
 import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
+import 'package:shell/settings/provider/state/optimized_overview_setting.dart';
 
 import 'support/finders.dart';
 
@@ -600,6 +601,39 @@ void main() {
       expect(volumeBarColor(theme, 0.5), isNull);
       expect(volumeBarColor(theme, 0.9), isNot(theme.colorScheme.error));
       expect(volumeBarColor(theme, 0.97), theme.colorScheme.error);
+      await _unpump(tester);
+    });
+
+    testWidgets('its speeds say which they are', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            udisksServiceProvider.overrideWithValue(_Service()),
+            mountInfoReaderProvider.overrideWithValue(() async => ''),
+            optimizedOverviewSettingProvider.overrideWithValue(true),
+            diskActivityProvider.overrideWithBuild(
+              (_, _) => (read: 1000, written: 2000),
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: shellLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SizedBox(width: 446, child: DiskMonitoringWidget()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      for (final (label, icon) in [
+        ('Read', MdiIcons.bookOpenVariant),
+        ('Written', MdiIcons.pencil),
+      ]) {
+        expect(
+          find.descendant(of: find.byTooltip(label), matching: findIcon(icon)),
+          findsOneWidget,
+        );
+      }
       await _unpump(tester);
     });
 

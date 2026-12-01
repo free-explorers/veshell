@@ -586,5 +586,7 @@
   "usageMeasureAgain": "重新測量",
   "usageOpenFolder": "開啟資料夾",
   "usageSmaller": "較小的項目",
-  "usageNotAccessible": "無法存取"
+  "usageNotAccessible": "無法存取",
+  "diskRead": "讀取",
+  "diskWritten": "寫入"
 }

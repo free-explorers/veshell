@@ -586,5 +586,7 @@
   "usageMeasureAgain": "Измерить снова",
   "usageOpenFolder": "Открыть папку",
   "usageSmaller": "Элементы поменьше",
-  "usageNotAccessible": "Недоступно"
+  "usageNotAccessible": "Недоступно",
+  "diskRead": "Чтение",
+  "diskWritten": "Запись"
 }

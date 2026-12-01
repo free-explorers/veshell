@@ -586,5 +586,7 @@
   "usageMeasureAgain": "फिर से मापें",
   "usageOpenFolder": "फ़ोल्डर खोलें",
   "usageSmaller": "छोटे आइटम",
-  "usageNotAccessible": "पहुँच योग्य नहीं"
+  "usageNotAccessible": "पहुँच योग्य नहीं",
+  "diskRead": "पढ़ना",
+  "diskWritten": "लिखना"
 }

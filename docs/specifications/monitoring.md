@@ -160,7 +160,8 @@ list; the aggregate trend is.
 
 ## Volumes
 
-Under its chart (reads filled, writes as a line, 1 MiB/s floor), the disks card
+Under its chart (reads filled, writes as a line, 1 MiB/s floor; a book and a
+pencil on their speeds), the disks card
 lists volumes: the filesystems the user can keep files on, neither disks nor
 partitions. A filesystem mounted several times (bind mounts, btrfs subvolumes)
 or spread over several devices is one volume, at its shortest mount path.

@@ -680,5 +680,9 @@
   "usageOpenFolder": "Open folder",
   "usageSmaller": "Smaller items",
   "usageNotAccessible": "Not accessible",
-  "@usageNotAccessible": {"description": "The space of a volume taken by what the user may not read"}
+  "@usageNotAccessible": {"description": "The space of a volume taken by what the user may not read"},
+  "diskRead": "Read",
+  "@diskRead": {"description": "The speed at which the disks are read"},
+  "diskWritten": "Written",
+  "@diskWritten": {"description": "The speed at which the disks are written"}
 }

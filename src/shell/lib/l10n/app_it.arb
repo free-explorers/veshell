@@ -586,5 +586,7 @@
   "usageMeasureAgain": "Misura di nuovo",
   "usageOpenFolder": "Apri cartella",
   "usageSmaller": "Elementi più piccoli",
-  "usageNotAccessible": "Non accessibile"
+  "usageNotAccessible": "Non accessibile",
+  "diskRead": "Lettura",
+  "diskWritten": "Scrittura"
 }

@@ -586,5 +586,7 @@
   "usageMeasureAgain": "Medir novamente",
   "usageOpenFolder": "Abrir pasta",
   "usageSmaller": "Itens menores",
-  "usageNotAccessible": "Não acessível"
+  "usageNotAccessible": "Não acessível",
+  "diskRead": "Leitura",
+  "diskWritten": "Gravação"
 }

@@ -586,5 +586,7 @@
   "usageMeasureAgain": "دوبارہ پیمائش کریں",
   "usageOpenFolder": "فولڈر کھولیں",
   "usageSmaller": "چھوٹے آئٹمز",
-  "usageNotAccessible": "قابل رسائی نہیں"
+  "usageNotAccessible": "قابل رسائی نہیں",
+  "diskRead": "پڑھنا",
+  "diskWritten": "لکھنا"
 }

@@ -586,5 +586,7 @@
   "usageMeasureAgain": "Mesurer à nouveau",
   "usageOpenFolder": "Ouvrir le dossier",
   "usageSmaller": "Éléments plus petits",
-  "usageNotAccessible": "Non accessible"
+  "usageNotAccessible": "Non accessible",
+  "diskRead": "Lecture",
+  "diskWritten": "Écriture"
 }
