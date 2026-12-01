@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,10 +7,14 @@ import 'package:nm/nm.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/network/ethernet/widget/ethernet_control.dart';
 import 'package:shell/overview/helm/control_panel/network/widget/network_output_menu.dart';
+import 'package:shell/overview/helm/control_panel/network/wifi/provider/wifi_manager.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/available_access_point_list.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/wifi_control_icon.dart';
 import 'package:shell/overview/helm/widget/card_header.dart';
+import 'package:shell/overview/helm/widget/helm_card_anchor.dart';
+import 'package:shell/overview/model/helm_card.dart';
+import 'package:shell/shared/nm/provider/nm_client.dart';
 import 'package:shell/shared/nm/provider/nm_device.dart';
 import 'package:shell/shared/nm/provider/nm_devices.dart';
 import 'package:shell/shared/widget/expandable_container.dart';
@@ -24,7 +30,7 @@ Widget? networkSection(WidgetRef ref) {
       (address, ref.read(nmDeviceProvider(address)).deviceType),
   ]);
   if (devices.isEmpty) return null;
-  return NetworkControl(devices);
+  return HelmCardAnchor(card: HelmCard.network, child: NetworkControl(devices));
 }
 
 /// The devices the Network card shows, wired ones first.
@@ -116,7 +122,7 @@ class NetworkControl extends StatelessWidget {
 
 /// A wireless device's [row], opening alone as a card of its own over it,
 /// the device's networks in range under it.
-class WifiExpandableRow extends StatelessWidget {
+class WifiExpandableRow extends ConsumerWidget {
   const WifiExpandableRow(this.address, {required this.row, super.key});
 
   final String address;
@@ -130,16 +136,28 @@ class WifiExpandableRow extends StatelessWidget {
   row;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return ExpandableRow(
       builder: (context, {required isExpanded}) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          row(
-            context,
-            isExpanded: isExpanded,
-            onOpen: () => ExpandableContainer.of(context).expand(),
+          HelmCardAnchor(
+            card: HelmCard.wifi,
+            // With the radio off, there is nothing to list.
+            onReveal: () {
+              if (!context.mounted) return false;
+              final client = ref.read(nmClientProvider).value;
+              if (!(client?.wirelessEnabled ?? false)) return false;
+              ExpandableContainer.of(context).expand();
+              unawaited(ref.read(wifiManagerProvider(address).notifier).scan());
+              return true;
+            },
+            child: row(
+              context,
+              isExpanded: isExpanded,
+              onOpen: () => ExpandableContainer.of(context).expand(),
+            ),
           ),
           // Flexible: a direct child of the opened card's column, so the
           // screen's bounds reach it.

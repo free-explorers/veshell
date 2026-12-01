@@ -12,10 +12,15 @@ const wheelPixelsPerNotch = 53.0;
 /// How far two fingers travel on a touchpad for one step.
 const touchpadPixelsPerStep = 80.0;
 
+/// The [ScrollStepper] answering each touchpad scroll, by pointer.
+final _panOwners = <int, Object>{};
+
 /// Turns scrolling over [child] into steps: 1 down or right, -1 up or left.
 ///
 /// A wheel notch is one step, whatever the configured wheel speed and however
 /// many events a high-resolution wheel splits it into.
+///
+/// Nested, only the innermost under the pointer steps.
 class ScrollStepper extends HookConsumerWidget {
   const ScrollStepper({required this.onStep, required this.child, super.key});
 
@@ -26,6 +31,7 @@ class ScrollStepper extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // The part of a step scrolled so far.
     final remainder = useRef<double>(0);
+    final token = useMemoized(Object.new);
 
     void scroll(Offset delta, double pixelsPerStep) {
       final distance = delta.dx.abs() > delta.dy.abs() ? delta.dx : delta.dy;
@@ -55,10 +61,17 @@ class ScrollStepper extends HookConsumerWidget {
           );
         });
       },
-      onPointerPanZoomStart: (_) => remainder.value = 0,
-      // The pan follows the content, which moves opposite to the scroll.
-      onPointerPanZoomUpdate: (event) =>
-          scroll(-event.localPanDelta, touchpadPixelsPerStep),
+      onPointerPanZoomStart: (event) {
+        remainder.value = 0;
+        // The innermost listener gets the event first.
+        _panOwners.putIfAbsent(event.pointer, () => token);
+      },
+      onPointerPanZoomUpdate: (event) {
+        if (_panOwners[event.pointer] != token) return;
+        // The pan follows the content, which moves opposite to the scroll.
+        scroll(-event.localPanDelta, touchpadPixelsPerStep);
+      },
+      onPointerPanZoomEnd: (event) => _panOwners.remove(event.pointer),
       child: child,
     );
   }

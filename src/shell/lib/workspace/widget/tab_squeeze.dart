@@ -68,7 +68,6 @@ class TabRowLayout {
   List<Object> _keys = const [];
   int _selectedIndex = 0;
   double _width = 0;
-  double _endPadding = 0;
 
   /// The row width the tabs were last laid out for; null before the first.
   double? _laidOutWidth;
@@ -77,24 +76,20 @@ class TabRowLayout {
 
   double get _progress => Curves.easeInOut.transform(_controller.value);
 
-  /// Describes the row: its tabs in order, the selected one, and its [width],
-  /// of which [endPadding] is held at its end.
+  /// Describes the row: its tabs in order, the selected one, and its [width].
   void configure({
     required List<Object> keys,
     required int selectedIndex,
     required double width,
-    required double endPadding,
   }) {
     if (listEquals(keys, _keys) &&
         selectedIndex == _selectedIndex &&
-        width == _width &&
-        endPadding == _endPadding) {
+        width == _width) {
       return;
     }
     _keys = keys;
     _selectedIndex = selectedIndex;
     _width = width;
-    _endPadding = endPadding;
     _scheduleUpdate();
   }
 
@@ -145,7 +140,7 @@ class TabRowLayout {
     }
     final maxWidth = squeezedTabWidth([
       for (final key in keys) _naturalWidths[key]!,
-    ], _width - _endPadding);
+    ], _width);
     final from = {
       for (final key in keys) key: _widthsOf(key, _naturalWidths[key]!).width,
     };
@@ -175,17 +170,17 @@ class TabRowLayout {
     _controller.forward(from: 0);
   }
 
-  /// The scroll nearest to [pixels] showing the whole selected tab, clear of
-  /// the end padding, once the tabs have [widths].
+  /// The scroll nearest to [pixels] showing the whole selected tab, once the
+  /// tabs have [widths].
   double _revealingScroll(double pixels, Map<Object, double> widths) {
     var start = 0.0;
-    var total = _endPadding;
+    var total = 0.0;
     for (final (index, key) in _keys.indexed) {
       if (index < _selectedIndex) start += widths[key]!;
       total += widths[key]!;
     }
     final selected = _keys.elementAtOrNull(_selectedIndex);
-    final end = start + (widths[selected] ?? 0) + _endPadding - _width;
+    final end = start + (widths[selected] ?? 0) - _width;
     // A tab wider than the room left shows its start.
     final revealing = end > start ? start : clampDouble(pixels, end, start);
     return clampDouble(revealing, 0, math.max(0, total - _width));
