@@ -74,11 +74,17 @@ Fingers swipe as they do on a touchpad, and reach the shell as the same
 | 4 | up, down | Opens or closes the overview |
 
 It is a swipe once the fingers travelled 24 px together, each of them going that
-way (a pinch or a resting hand is not one). They must land on one monitor within
-400 ms. Until then they are ordinary touches; the swipe then cancels them, in the
-shell and for clients, and no client sees the rest. It ends with the first
+way (a pinch or a resting hand is not one). They must land on one monitor. The
+swipe cancels them in the shell and for clients, and no client sees
+the rest. It ends with the first
 finger lifted. A fourth finger that lands during a three-finger swipe cancels it
 and may start its own.
+
+One or two fingers go to the client at once. A third interrupts them: from then
+on its events are kept back, so it does not scroll or zoom with the swipe, which
+cancels what it saw. When the fingers make no swipe, the client is sent what was
+kept, in its order: after 700 ms, once they went another way (a pinch), or when
+one is lifted (a tap).
 
 There is no swipe in a locked session, a screenshot selection, a floating move
 or resize a finger drives, a drag and drop, or gaming mode, where any number of

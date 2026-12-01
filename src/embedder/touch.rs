@@ -58,6 +58,9 @@ const EDGE_TRAVEL: f64 = 100.0;
 /// How long an edge touch that does not move is kept from the game.
 const EDGE_HOLD: Duration = Duration::from_millis(250);
 
+/// How long a whole hand that does not swipe is kept from a client.
+const HAND_HOLD: Duration = Duration::from_millis(700);
+
 /// A surface and its origin in global compositor space.
 type Focus = (PointerFocusTarget, Point<f64, Logical>);
 
@@ -118,6 +121,26 @@ struct Target {
     /// Its id, when the compositor may place it: it can then move under the
     /// touch (see [`State::moved_touch_location`]).
     surface_id: Option<u64>,
+}
+
+/// What a client is sent of its touches.
+#[derive(Debug)]
+enum ClientEvent {
+    Down(Focus, DownEvent),
+    Motion(Focus, MotionEvent),
+    Up(TouchSlot, InputTime),
+    Frame,
+}
+
+/// Client events kept back while the fingers may be making a swipe, which
+/// clients must see nothing of: they would scroll or zoom with it.
+#[derive(Debug)]
+struct Hold {
+    events: Vec<ClientEvent>,
+    /// How many fingers it waits with.
+    fingers: usize,
+    /// Tells a hold from the next ones, for its timer.
+    generation: u64,
 }
 
 /// Who a touch belongs to.
@@ -291,6 +314,10 @@ pub struct TouchState {
     touched_surface: Option<u64>,
     /// Whether the touches make a shell gesture.
     swipe: SwipeRecognizer,
+    hold: Option<Hold>,
+    /// Where clients last saw each of their touches.
+    sent: HashMap<TouchSlot, Point<f64, Logical>>,
+    hold_generation: u64,
     /// Client events wait for the end of their frame.
     frame_pending: bool,
 }
@@ -538,6 +565,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         };
         let ended = self.touch.swipe.up(id, false);
         self.on_swipe_event(ended, time);
+        self.update_hold();
         self.send_touch(id, FlutterPointerPhase_kUp);
         self.send_touch(id, FlutterPointerPhase_kRemove);
         self.end_touch_gesture(id);
@@ -556,23 +584,8 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         };
         self.touch.points.end(device, slot, time);
         if let Some(slot) = client_slot {
-            self.send_client_up(slot, time);
+            self.send_client_event(ClientEvent::Up(slot, time));
         }
-    }
-
-    fn send_client_up(&mut self, slot: TouchSlot, time: InputTime) {
-        let Some(touch) = self.seat.get_touch() else {
-            return;
-        };
-        let implicit = touch
-            .with_grab(|_, grab| grab.downcast_ref::<TouchDownGrab<Self>>().is_some())
-            .unwrap_or(true);
-        touch.up(self, &up_event(slot, time));
-        if !implicit {
-            self.touch.swallowed_ups.push((slot, time));
-        }
-        self.touch.frame_pending = true;
-        self.send_swallowed_ups();
     }
 
     /// Sends the ups a drag and drop kept to itself, once it is over. Without
@@ -599,6 +612,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         };
         let ended = self.touch.swipe.up(id, true);
         self.on_swipe_event(ended, InputTime::now());
+        self.update_hold();
         self.send_touch(id, FlutterPointerPhase_kCancel);
         self.send_touch(id, FlutterPointerPhase_kRemove);
         self.end_touch_gesture(id);
@@ -620,8 +634,9 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         time: InputTime,
     ) -> bool {
         let swiping = self.touch.swipe.is_swiping();
-        let ended = self.touch.swipe.down(id, view_id, location, time.millis());
+        let ended = self.touch.swipe.down(id, view_id, location);
         self.on_swipe_event(ended, time);
+        self.update_hold();
         swiping
     }
 
@@ -630,11 +645,113 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         let event = self.touch.swipe.motion(id, location);
         if matches!(event, Some(SwipeEvent::Begin { .. })) && !self.swipe_allowed() {
             self.touch.swipe.reject();
+            self.update_hold();
             return false;
         }
         let taken = event.is_some();
         self.on_swipe_event(event, time);
+        self.update_hold();
         taken
+    }
+
+    /// Starts or ends keeping client events back, as the fingers may or may
+    /// not be making a swipe.
+    fn update_hold(&mut self) {
+        let fingers = self
+            .touch
+            .swipe
+            .undecided()
+            .filter(|_| self.swipe_allowed());
+        let Some(fingers) = fingers else {
+            self.release_hold();
+            return;
+        };
+        if self
+            .touch
+            .hold
+            .as_ref()
+            .is_some_and(|hold| hold.fingers == fingers)
+        {
+            return;
+        }
+        self.touch.hold_generation += 1;
+        let generation = self.touch.hold_generation;
+        let hold = self.touch.hold.get_or_insert_with(|| Hold {
+            events: Vec::new(),
+            fingers,
+            generation,
+        });
+        hold.fingers = fingers;
+        hold.generation = generation;
+        let timer = self.loop_handle.insert_source(
+            Timer::from_duration(HAND_HOLD),
+            move |_, _, state: &mut State<BackendData>| {
+                let current = state
+                    .touch
+                    .hold
+                    .as_ref()
+                    .is_some_and(|hold| hold.generation == generation);
+                if current {
+                    // The client has the hand now: it is not taken back.
+                    state.touch.swipe.reject();
+                    state.release_hold();
+                }
+                TimeoutAction::Drop
+            },
+        );
+        if let Err(error) = timer {
+            warn!("cannot time held touches: {error}");
+            self.release_hold();
+        }
+    }
+
+    /// Sends the client events kept back, in their order.
+    fn release_hold(&mut self) {
+        let Some(hold) = self.touch.hold.take() else {
+            return;
+        };
+        for event in hold.events {
+            self.send_client_event(event);
+        }
+    }
+
+    /// Sends a client event, or keeps it back with the others.
+    fn send_client_event(&mut self, event: ClientEvent) {
+        if let Some(hold) = self.touch.hold.as_mut() {
+            hold.events.push(event);
+            return;
+        }
+        let Some(touch) = self.seat.get_touch() else {
+            return;
+        };
+        match event {
+            ClientEvent::Down(focus, mut event) => {
+                // Serials follow the order things are sent in.
+                event.serial = SERIAL_COUNTER.next_serial();
+                self.send_swallowed_ups();
+                self.touch.sent.insert(event.slot, event.location);
+                touch.down(self, Some(focus), &event);
+                self.touch.frame_pending = true;
+            }
+            ClientEvent::Motion(focus, event) => {
+                self.touch.sent.insert(event.slot, event.location);
+                touch.motion(self, Some(focus), &event);
+                self.touch.frame_pending = true;
+            }
+            ClientEvent::Up(slot, time) => {
+                self.touch.sent.remove(&slot);
+                let implicit = touch
+                    .with_grab(|_, grab| grab.downcast_ref::<TouchDownGrab<Self>>().is_some())
+                    .unwrap_or(true);
+                touch.up(self, &up_event(slot, time));
+                if !implicit {
+                    self.touch.swallowed_ups.push((slot, time));
+                }
+                self.touch.frame_pending = true;
+                self.send_swallowed_ups();
+            }
+            ClientEvent::Frame => self.send_pending_frame(),
+        }
     }
 
     /// Whether a swipe may take the touches: nothing else is being done with
@@ -795,6 +912,19 @@ impl<BackendData: Backend + 'static> State<BackendData> {
 
     /// The end of a set of events that belong together.
     pub(crate) fn on_touch_frame(&mut self) {
+        let framed = match &self.touch.hold {
+            // Nothing held waits for a frame; what was sent before may.
+            Some(hold) => matches!(hold.events.last(), None | Some(ClientEvent::Frame)),
+            None => false,
+        };
+        if framed {
+            self.send_pending_frame();
+        } else {
+            self.send_client_event(ClientEvent::Frame);
+        }
+    }
+
+    fn send_pending_frame(&mut self) {
         if !std::mem::take(&mut self.touch.frame_pending) {
             return;
         }
@@ -805,6 +935,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
 
     /// Cancels every touch clients hold: a `wl_touch` cancel has no id.
     pub(crate) fn cancel_client_touches(&mut self) {
+        self.touch.hold = None;
         let points = self.touch.points.client_points();
         let Some(touch) = self.seat.get_touch() else {
             return;
@@ -813,14 +944,16 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             return;
         }
         // Smithay only cancels the touches something happened to since the
-        // last frame.
+        // last frame: they stay where the client saw them last, or it would
+        // follow them there before the cancel.
+        let sent = std::mem::take(&mut self.touch.sent);
         for (id, slot, location, target) in points {
             touch.motion(
                 self,
                 Some(target.focus),
                 &MotionEvent {
                     slot,
-                    location,
+                    location: sent.get(&slot).copied().unwrap_or(location),
                     time: InputTime::now(),
                 },
             );
@@ -894,11 +1027,6 @@ impl<BackendData: Backend + 'static> State<BackendData> {
     /// Sends a client touch `id` as far as it went, and the rest of it as it
     /// comes.
     fn give_touch_to_client(&mut self, id: i32, focus: Focus, surface_id: Option<u64>) {
-        let Some(touch) = self.seat.get_touch() else {
-            return;
-        };
-        self.send_swallowed_ups();
-        self.on_touch_frame();
         // While a client holds a touch, its surface has the others too.
         let target = self
             .touch
@@ -916,17 +1044,15 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         point.owner = Owner::Client { slot, target };
         let (start, started) = (point.start, point.started);
         let (location, moved, ended) = (point.location, point.moved, point.ended);
-        touch.down(
-            self,
-            Some(focus),
-            &DownEvent {
+        self.send_client_event(ClientEvent::Down(
+            focus,
+            DownEvent {
                 slot,
                 location: start,
                 serial: SERIAL_COUNTER.next_serial(),
                 time: started,
             },
-        );
-        self.touch.frame_pending = true;
+        ));
         self.on_touch_frame();
         if location != start && !self.touch_drives_floating_gesture() {
             self.send_client_motion_at(id, moved);
@@ -934,7 +1060,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         }
         if let Some(time) = ended {
             self.touch.points.remove(id);
-            self.send_client_up(slot, time);
+            self.send_client_event(ClientEvent::Up(slot, time));
         }
         self.on_touch_frame();
     }
@@ -962,11 +1088,8 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         };
         // The focus is where a drag and drop the client started drops: its own
         // surface, the only one known to be under the touch.
-        let focus = Some(target.focus.clone());
-        if let Some(touch) = self.seat.get_touch() {
-            touch.motion(self, focus, &event);
-            self.touch.frame_pending = true;
-        }
+        let focus = target.focus.clone();
+        self.send_client_event(ClientEvent::Motion(focus, event));
     }
 
     /// Where a touch is for a surface that may have moved since it was given

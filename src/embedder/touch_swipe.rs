@@ -3,10 +3,6 @@
 
 use smithay::utils::{Logical, Point};
 
-/// How long after the first finger the others may land (ms). Later ones are
-/// separate touches, not a hand put down for a swipe.
-const LANDING_MS: u32 = 400;
-
 /// How far the fingers travel together before it is a swipe (logical pixels).
 const SLOP: f64 = 24.0;
 
@@ -57,14 +53,20 @@ enum Phase {
 #[derive(Debug, Default)]
 pub struct SwipeRecognizer {
     fingers: Vec<Finger>,
-    /// When the first finger landed, and on which view.
-    landed: Option<(u32, i64)>,
+    /// The view the first finger landed on.
+    view_id: Option<i64>,
     phase: Phase,
 }
 
 impl SwipeRecognizer {
     pub fn is_swiping(&self) -> bool {
         self.phase == Phase::Swiping
+    }
+
+    /// How many fingers there are when they may be starting a swipe.
+    pub fn undecided(&self) -> Option<usize> {
+        let count = self.fingers.len();
+        (self.phase == Phase::Possible && count >= MIN_FINGERS).then_some(count)
     }
 
     /// The fingers of the swipe.
@@ -86,17 +88,15 @@ impl SwipeRecognizer {
         id: i32,
         view_id: i64,
         location: Point<f64, Logical>,
-        time: u32,
     ) -> Option<SwipeEvent> {
-        let (landed, first_view) = *self.landed.get_or_insert((time, view_id));
+        let first_view = *self.view_id.get_or_insert(view_id);
         let ended = self.is_swiping();
         self.fingers.push(Finger {
             id,
             start: location,
             location,
         });
-        let late = time.wrapping_sub(landed) > LANDING_MS;
-        if late || view_id != first_view || self.fingers.len() > MAX_FINGERS {
+        if view_id != first_view || self.fingers.len() > MAX_FINGERS {
             self.phase = Phase::Over;
         } else if ended {
             self.phase = Phase::Possible;
@@ -181,7 +181,7 @@ mod tests {
     fn land(recognizer: &mut SwipeRecognizer, count: i32) {
         for id in 0..count {
             let location = (100.0 * f64::from(id), 100.0).into();
-            assert_eq!(recognizer.down(id, 0, location, 10 * id as u32), None);
+            assert_eq!(recognizer.down(id, 0, location), None);
         }
     }
 
@@ -227,6 +227,17 @@ mod tests {
     }
 
     #[test]
+    fn a_hand_is_undecided_until_it_swipes() {
+        let mut recognizer = SwipeRecognizer::default();
+        land(&mut recognizer, 2);
+        assert_eq!(recognizer.undecided(), None);
+        recognizer.down(2, 0, (200.0, 100.0).into());
+        assert_eq!(recognizer.undecided(), Some(3));
+        slide(&mut recognizer, 40.0, 0.0);
+        assert_eq!(recognizer.undecided(), None);
+    }
+
+    #[test]
     fn two_fingers_do_not_swipe() {
         let mut recognizer = SwipeRecognizer::default();
         land(&mut recognizer, 2);
@@ -254,18 +265,20 @@ mod tests {
     }
 
     #[test]
-    fn fingers_that_land_late_do_not_swipe() {
+    fn a_third_finger_turns_a_scroll_into_a_swipe() {
         let mut recognizer = SwipeRecognizer::default();
         land(&mut recognizer, 2);
-        recognizer.down(2, 0, (200.0, 100.0).into(), 1000);
-        assert_eq!(slide(&mut recognizer, 100.0, 0.0), []);
+        assert_eq!(slide(&mut recognizer, 0.0, 300.0), []);
+        recognizer.down(2, 0, (200.0, 400.0).into());
+        let events = slide(&mut recognizer, 0.0, 40.0);
+        assert!(matches!(events[0], SwipeEvent::Begin { fingers: 3, .. }));
     }
 
     #[test]
     fn fingers_on_two_views_do_not_swipe() {
         let mut recognizer = SwipeRecognizer::default();
         land(&mut recognizer, 2);
-        recognizer.down(2, 1, (200.0, 100.0).into(), 30);
+        recognizer.down(2, 1, (200.0, 100.0).into());
         assert_eq!(slide(&mut recognizer, 100.0, 0.0), []);
     }
 
@@ -276,7 +289,7 @@ mod tests {
         slide(&mut recognizer, 40.0, 0.0);
         assert!(recognizer.is_swiping());
         assert_eq!(
-            recognizer.down(3, 0, (300.0, 100.0).into(), 200),
+            recognizer.down(3, 0, (300.0, 100.0).into()),
             Some(SwipeEvent::End { cancelled: true })
         );
         let events = slide(&mut recognizer, 0.0, -40.0);
