@@ -64,6 +64,9 @@ class ExpandableContainerState extends State<ExpandableContainer> {
   Widget buildHeroContainer(BuildContext context, {required bool isExpanded}) {
     return Hero(
       tag: uuid,
+      // Straight: along the default arc, the container is at times smaller
+      // than it was closed, and its content overflows.
+      createRectTween: (begin, end) => RectTween(begin: begin, end: end),
       child: _ExpandableContainerScope(
         expandableContainerState: this,
         child: Builder(

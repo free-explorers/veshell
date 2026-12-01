@@ -40,6 +40,10 @@ abstract class MprisTrack with _$MprisTrack {
   /// The primary line shown for the track: its title, falling back to its URL.
   String? get displayTitle => title ?? url;
 
+  /// Whether the metadata names nothing: no title, no URL. A player clears
+  /// its metadata between two tracks (Brave while the next page loads).
+  bool get isEmpty => (title?.isEmpty ?? true) && (url?.isEmpty ?? true);
+
   /// The secondary line: the artists, falling back to the album.
   String get displaySubtitle {
     if (artists.isNotEmpty) {

@@ -106,6 +106,28 @@ neutral music glyph as fallback for missing or broken art. The card is a plain
 `Card` (not an `ExpandableCard`), so its controls stay directly reachable in the
 overview.
 
+The art fills the card, blurred (players send small art, Brave 150 px, which
+the card stretches several times over), under a scrim darker under the text
+than towards play/pause. The scrim is drawn in pieces at most 200 px wide:
+Impeller's GLES gradient shader can run in half precision, and on such a
+driver a gradient overflows once the distance along it times its length
+passes 65504, taking its last colour beyond (a hard edge about 120 px into
+the card).
+
+The card keeps its height from one track to the next: a track without a
+length (a live stream) keeps the seek bar's room, the bar hidden, and a
+missing title or artist leaves the row as tall as play/pause.
+
+While the seek bar is dragged, the position it is dragged to and the track's
+length take the place of previous and next, in exactly their room: the bar
+does not move under the pointer. The buttons come back once it is let go, or
+when the track or the player changes under the drag.
+
+A player clears its metadata between two tracks (Brave while the next page
+loads): while it names no track (no title, no URL), the card keeps showing
+the last track it named, for up to 2 seconds, rather than flashing "Nothing
+playing" without art. Another player's track is never kept.
+
 ## Keyboard media keys
 
 The hardware media keys are bound to the active player through the shell hotkey

@@ -36,28 +36,48 @@ privileged helper is involved.
 | CPU | `/proc/stat` | Aggregate `cpu` line for the badge; per-process `utime + stime` from `/proc/<pid>/stat` |
 | Memory | `/proc/meminfo` | Used prefers `MemAvailable`; fallback is the `htop` formula |
 | Per-process RSS | `/proc/<pid>/statm` | Resident pages × system page size |
-| Disk | `universal_disk_space` (shells out to `df`) | Physical filesystems only, `/boot` hidden; rescanned every 5 s while the panel is open |
+| Disk activity | `/proc/diskstats` | Summed over the disks with a `device` in `/sys/block`; what is stacked on them (LUKS, LVM, RAID) is not counted twice |
+| Volumes | `/proc/self/mountinfo`, `statvfs`, UDisks | See "Volumes" below |
+| What takes a volume's space | A walk of its directories (`statx`) | See "What takes the space" below |
 | GPU | `/sys/class/drm/card*/device/*` | Vendor-dependent, see below |
 
-## Power
+## Battery
 
-The power card is the exception to the `/proc` rule: it reads the system UPower
-daemon over D-Bus (`upower` package, `power_management/`). It shows the system
-battery, when there is one, plus every peripheral power device — wireless
-keyboards, mice, headsets.
+The battery card is the exception to the `/proc` rule: it reads the system
+UPower daemon over D-Bus (`upower` package, `power_management/`). It shows the
+battery powering the machine, and is omitted without one: its charge, what it
+is doing (the time left or until full, charging, fully charged) and the power
+it gives or takes. What UPower does not know yet is left out.
 
 UPower reports the same `Type` (`battery`) for the system battery and for a
 peripheral whose driver it cannot classify, so the discriminator is the
-`PowerSupply` flag: only the device powering the machine has it set. The system
-battery row comes from a `battery`-typed device with `PowerSupply`; every other
-device that is not `linePower` is listed as a peripheral. UPower's
-`DisplayDevice` is not part of `EnumerateDevices` and is not a row.
+`PowerSupply` flag: only the device powering the machine has it set. With
+several such batteries, the card shows UPower's composite `DisplayDevice`.
 
-The card can only list what UPower exposes, which in turn is what the kernel
-exposes as a power supply. A peripheral whose kernel driver reports no battery
-(some wireless receivers do not implement the Logitech DJ/HID++ interface) has
-nothing to read and therefore cannot be shown; this is a kernel limitation, not
-a card one.
+### Power profile
+
+Under the charge, the card has the active power profile's name and a button
+per profile the daemon offers; nothing without a daemon, or with a single
+profile. The Power and Idle settings have the same choice (`idle.powerProfile`)
+on every machine, with or without a battery, and say when there is no daemon.
+
+The profiles are those of power-profiles-daemon, or a service with its
+interface (tuned-ppd), under `org.freedesktop.UPower.PowerProfiles` or else its
+former name, `net.hadess.PowerProfiles`. The daemon owns the choice, which is
+not written to Veshell's settings: both places follow a change made elsewhere.
+Activating a profile releases what applications asked for, and may ask for
+authorization; one that is refused leaves the active profile, and says so.
+
+A line says why the performance profile is held back (on a lap, too hot), or
+which application asked for the active one.
+
+### Peripherals
+
+Every other battery belongs to a device of the [Devices](devices.md) card. It
+can only show what UPower exposes, which in turn is what the kernel (or BlueZ)
+reports. A peripheral whose kernel driver reports no battery (some wireless
+receivers do not implement the Logitech DJ/HID++ interface) has nothing to
+read; this is a kernel limitation, not the card's.
 
 ## Sampling lifecycle
 
@@ -102,12 +122,13 @@ for the whole session.
   until the next sample arrives, the shell then renders at 60 fps for as long
   as the panel is visible. Either way the chart repaints inside its own
   `RepaintBoundary`.
-- **Disk is polled slower.** `DiskSpaceState` rescans every 5 s while the panel
-  is open; a `df` subprocess is far more expensive than the `/proc` reads. Its
-  last reading lives in the keep-alive `DiskSpaceCache`, so a reopened card
-  shows it on the first frame while the next scan runs.
+- **Volumes are polled slower.** `Volumes` reads the mounts and their space
+  every 5 s while the panel is open, and as soon as UDisks says that something
+  changed. `statvfs` runs on an isolate of its own: a filesystem may not answer
+  at once. The last reading lives in the keep-alive `VolumesCache`, so a
+  reopened card shows it on the first frame while the next one runs.
 
-The per-process samplers and the disk scan use the poller
+The per-process samplers and the volumes use the poller
 (`sampling/proc_files.dart`) on the UI isolate. It samples once immediately, so
 a freshly opened card is populated before the first interval elapses, then
 schedules the
@@ -137,6 +158,84 @@ below 0.01 %, which keeps them focused on applications. Kernel threads can
 still consume CPU, so a softirq or workqueue bottleneck is not visible in the
 list; the aggregate trend is.
 
+## Volumes
+
+Under its chart (reads filled, writes as a line, 1 MiB/s floor), the disks card
+lists volumes: the filesystems the user can keep files on, neither disks nor
+partitions. A filesystem mounted several times (bind mounts, btrfs subvolumes)
+or spread over several devices is one volume, at its shortest mount path.
+The system's (`/`) comes first, then the other mounted ones by path, then
+those that are not, dimmed.
+
+Left out: what UDisks hints to ignore (EFI, recovery), `/boot` and `/efi`,
+loop devices (images, snaps), network and virtual filesystems, and locked
+encrypted partitions, which need a passphrase.
+
+A volume is named after its label, else where it is mounted (but under
+`/run/media` and `/media`), else its drive's model; `/` is the system. Its
+tooltip has the mount path, the drive, the filesystem and the device.
+
+The space reads "X free of Y", free being what a user may write. The bar is as
+full as `df` says, of what a user may use (without what is reserved for root),
+amber from 85 % and red from 95 %.
+
+A tap opens a mounted volume on what takes its space, where a folder button
+shows it in the overview's Files. The other actions go through UDisks, which
+may ask for authorization:
+
+| Volume | Action |
+| --- | --- |
+| Not mounted | Mount |
+| On a removable drive | Eject: everything on the drive is unmounted, its unlocked encrypted partitions locked, then its medium ejected, or the drive turned off |
+| Mounted under `/run/media` or `/media` | Unmount |
+
+Nothing on the drive the system runs from can be ejected. A failure is named
+under the row until the next request. Without UDisks, only what is mounted
+shows, without actions. An instance isolated by the [probe](veshell_probe.md)
+reads them but may not act.
+
+### What takes the space
+
+A mounted volume opens, as a card over its row, on what takes its space, as a
+tree: what is in a row is under it, the greediest first, each over its share of
+all that is listed.
+
+The rows (`model/usage_rows.dart`) are found from the greediest one down, each
+bringing what is in it along, as `dust` does, until there are 20. They go 4
+levels deep, and what takes less than 1 % of what is listed is left to its
+directory's own list. What is directly in the directory listed always shows, so
+that everything can be reached. A row's size includes the rows under it.
+
+A directory and the one that makes up 90 % of it or more are one row
+(`niri/target/debug`), without the middle names when they do not fit. Its size
+is that of the first.
+
+A directory opens on its own list, and can be shown in the Files; a file is
+shown in the Files where it is.
+
+Opening measures the volume, unless it was in the last 10 minutes; Measure
+again does it anyway. Reading a whole disk may take minutes, so:
+
+- the first measure fills the list as it goes; a later one replaces the
+  previous list once complete;
+- it goes on when the card or the overview closes, and its result is kept for
+  the session;
+- unmounting or ejecting the volume from the card stops it first, as a
+  directory being read keeps the volume busy.
+
+The walk (`reader/usage_scan.dart`) runs on an isolate of its own. Like `du`,
+it counts allocated blocks, a file with several names once, follows no symbolic
+link and stays on the filesystem; mount points are told from
+`/proc/self/mountinfo`, as asking a network mount what it is may block. What
+is mounted twice is counted once, while the other mounted subvolumes of a btrfs
+volume are counted with it. Those that are not mounted (snapshots) are not.
+
+What takes less than 1/10000 of the used space (and than 1 MiB) is not listed,
+but added up as "Smaller items". Once the measure is complete, what the
+filesystem uses beyond what was measured shows as "Not accessible": mostly what
+the user may not read, but also deleted files still open, snapshots, and the
+filesystem's own structures.
+
 ## Adding a metric
 
 A new metric is a `cpu_monitoring/`-shaped folder plus a card contributed to
@@ -145,7 +244,7 @@ A new metric is a `cpu_monitoring/`-shaped folder plus a card contributed to
 and the pure parsers in `sampling/proc_parsing.dart`, and build the card from
 the shared `MonitoringCard` / `MonitoringChart` / `ProcessMetricList`. A card
 whose hardware is absent should be omitted from the section entirely, the way
-the battery card is gated on `anyUpowerDeviceProvider`.
+the battery card is gated on `systemBatteryProvider`.
 
 ### GPU
 

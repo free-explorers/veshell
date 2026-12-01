@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/notification/provider/notification_list.dart';
 import 'package:shell/overview/helm/control_panel/audio/widget/audio_control.dart';
-import 'package:shell/overview/helm/control_panel/bluetooth/widget/bluetooth_control.dart';
+import 'package:shell/overview/helm/control_panel/devices/widget/devices_control.dart';
+import 'package:shell/overview/helm/control_panel/display/widget/display_control.dart';
 import 'package:shell/overview/helm/control_panel/media_player/widget/media_player_control.dart';
 import 'package:shell/overview/helm/control_panel/network/widget/network_control.dart';
 import 'package:shell/overview/helm/control_panel/system_tray/widget/system_tray_control.dart';
@@ -21,7 +22,10 @@ const _minPanelWidth = 380.0;
 ///
 /// The layout adapts to the available space:
 ///  * wide enough for three columns: control, monitoring and notifications
-///    side by side;
+///    side by side. The Background Apps card opens the monitoring column:
+///    almost every card that comes and goes (media, tray, network devices)
+///    used to pile up in the control column, which overflowed on most machines
+///    while the monitoring column stayed short;
 ///  * tighter: control and monitoring are merged into a single column next to
 ///    notifications, with the session controls pinned at the bottom;
 ///  * narrow (small or split screens, portrait): a tab bar switches between the
@@ -74,17 +78,19 @@ class _ThreeColumnLayout extends StatelessWidget {
               footer: const SessionControls(),
               sections: [
                 mediaPlayerSection,
-                systemTraySection,
+                displaySection,
                 _card(const AudioControl()),
                 networkSection,
-                _card(const BluetoothControl()),
+                devicesSection,
               ],
             ),
           ),
         ),
         const SizedBox(width: panelGap),
         Expanded(
-          child: _column(const PanelColumn(sections: [monitoringSection])),
+          child: _column(
+            const PanelColumn(sections: [systemTraySection, monitoringSection]),
+          ),
         ),
         const SizedBox(width: panelGap),
         Expanded(child: _column(const NotificationPanel())),
@@ -107,9 +113,10 @@ class _MergedLayout extends StatelessWidget {
               sections: [
                 mediaPlayerSection,
                 systemTraySection,
+                displaySection,
                 _card(const AudioControl()),
                 networkSection,
-                _card(const BluetoothControl()),
+                devicesSection,
                 monitoringSection,
               ],
             ),
@@ -173,9 +180,10 @@ class _TabbedLayout extends ConsumerWidget {
                     sections: [
                       mediaPlayerSection,
                       systemTraySection,
+                      displaySection,
                       _card(const AudioControl()),
                       networkSection,
-                      _card(const BluetoothControl()),
+                      devicesSection,
                       monitoringSection,
                     ],
                   ),

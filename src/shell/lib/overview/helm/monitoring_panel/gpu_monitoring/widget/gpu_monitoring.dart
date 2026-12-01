@@ -23,7 +23,7 @@ class GpuMonitoringWidget extends ConsumerWidget {
     return MonitoringCard(
       icon: MdiIcons.expansionCard,
       title: context.l10n.gpu,
-      badge: context.l10n.percentValue(stats.load),
+      badges: [MonitoringBadge(text: context.l10n.percentValue(stats.load))],
       series: [
         MonitoringSeries(spots: loadSpots, color: scheme.primary, filled: true),
         if (stats.vramTotalMb > 0)

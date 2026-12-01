@@ -24,6 +24,7 @@ import 'package:shell/settings/provider/state/monitor_setting_state.dart';
 import 'package:shell/settings/provider/util/config_directory.dart';
 import 'package:shell/settings/provider/util/configured_settings_json.dart';
 import 'package:shell/settings/provider/util/default_settings_json.dart';
+import 'package:shell/settings/provider/util/monitor_setting_path.dart';
 import 'package:shell/settings/widget/environment/environment_variables_editor.dart';
 import 'package:shell/settings/widget/expandable_search_result.dart';
 import 'package:shell/settings/widget/keyboard/keyboard_layouts_editor.dart';
@@ -38,6 +39,8 @@ import 'package:shell/settings/widget/monitor/monitor_resolution_editor.dart';
 import 'package:shell/settings/widget/monitor/monitor_resolution_value.dart';
 import 'package:shell/settings/widget/monitor/monitor_transform_editor.dart';
 import 'package:shell/settings/widget/monitor/monitor_transform_value.dart';
+import 'package:shell/settings/widget/night_light/night_light_editor.dart';
+import 'package:shell/settings/widget/power/power_profile_editor.dart';
 import 'package:shell/settings/widget/primitive/setting_property_choice_editor.dart';
 import 'package:shell/settings/widget/theme/cursor_theme_editor.dart';
 import 'package:shell/settings/widget/theme/focus_indicator_editor.dart';
@@ -114,8 +117,8 @@ class SettingsProperties extends _$SettingsProperties {
           ),
         },
       ),
-      'monitors': SettingGroup(
-        name: l10n.monitors,
+      'display': SettingGroup(
+        name: l10n.display,
         description: null,
         icon: MdiIcons.monitor,
         children: {
@@ -210,6 +213,43 @@ class SettingsProperties extends _$SettingsProperties {
                 ),
               },
             ),
+          'antialiasing': SettingProperty<String>(
+            name: l10n.antialiasing,
+            description: l10n.antialiasingDescription,
+            buildSearchResult: (context, path, property) =>
+                ExpandableSearchResult<String>(
+                  path: path,
+                  property: property,
+                  buildValue: (context, value, {required isExpanded}) =>
+                      SettingPropertyChoiceValue(
+                        path: path,
+                        choices: antialiasingChoices,
+                        defaultValue: antialiasingFallback,
+                        label: antialiasingLabel,
+                      ),
+                  buildEditor: (context, {required isExpanded}) =>
+                      SettingPropertyChoiceEditor(
+                        path: path,
+                        property: property,
+                        choices: antialiasingChoices,
+                        defaultValue: antialiasingFallback,
+                        label: antialiasingLabel,
+                      ),
+                ),
+          ),
+          'nightLight': SettingProperty<void>(
+            name: l10n.nightLight,
+            description: l10n.nightLightDescription,
+            buildSearchResult: (context, path, property) =>
+                ExpandableSearchResult<void>(
+                  path: path,
+                  property: property,
+                  buildValue: (context, value, {required isExpanded}) =>
+                      const NightLightValue(),
+                  buildEditor: (context, {required isExpanded}) =>
+                      const NightLightEditor(),
+                ),
+          ),
         },
       ),
       'keyboard': SettingGroup(
@@ -568,6 +608,19 @@ class SettingsProperties extends _$SettingsProperties {
         description: null,
         icon: MdiIcons.lightningBolt,
         children: {
+          'powerProfile': SettingProperty<void>(
+            name: l10n.powerProfile,
+            description: l10n.powerProfileDescription,
+            buildSearchResult: (context, path, property) =>
+                ExpandableSearchResult<void>(
+                  path: path,
+                  property: property,
+                  buildValue: (context, value, {required isExpanded}) =>
+                      const PowerProfileValue(),
+                  buildEditor: (context, {required isExpanded}) =>
+                      const PowerProfileEditor(),
+                ),
+          ),
           'dimTimeoutSeconds': SettingProperty<int>(
             name: l10n.dimAfter,
             description: l10n.dimAfterDescription,
@@ -726,30 +779,6 @@ class SettingsProperties extends _$SettingsProperties {
             name: l10n.optimizedOverview,
             description: l10n.optimizedOverviewDescription,
           ),
-          'antialiasing': SettingProperty<String>(
-            name: l10n.antialiasing,
-            description: l10n.antialiasingDescription,
-            buildSearchResult: (context, path, property) =>
-                ExpandableSearchResult<String>(
-                  path: path,
-                  property: property,
-                  buildValue: (context, value, {required isExpanded}) =>
-                      SettingPropertyChoiceValue(
-                        path: path,
-                        choices: antialiasingChoices,
-                        defaultValue: antialiasingFallback,
-                        label: antialiasingLabel,
-                      ),
-                  buildEditor: (context, {required isExpanded}) =>
-                      SettingPropertyChoiceEditor(
-                        path: path,
-                        property: property,
-                        choices: antialiasingChoices,
-                        defaultValue: antialiasingFallback,
-                        label: antialiasingLabel,
-                      ),
-                ),
-          ),
           'statusBar': SettingProperty<String>(
             name: l10n.statusBar,
             description: l10n.statusBarDescription,
@@ -830,12 +859,13 @@ class SettingsProperties extends _$SettingsProperties {
   }
 
   void updateProperty(String path, dynamic newValue) {
-    final parts = path.split('.');
-    if (parts.first == 'monitors') {
+    final monitorPath = parseMonitorSettingPath(path);
+    if (monitorPath != null) {
       return ref
-          .read(monitorSettingStateProvider(parts[1]).notifier)
-          .updateByPath(parts.sublist(2).join('.'), newValue);
+          .read(monitorSettingStateProvider(monitorPath.monitor).notifier)
+          .updateByPath(monitorPath.property, newValue);
     }
+    final parts = path.split('.');
 
     final defaultJson = ref.read(defaultSettingsJsonProvider);
     final json = ref.read(configuredSettingsJsonProvider);

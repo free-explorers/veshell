@@ -638,10 +638,10 @@ packages:
     dependency: "direct main"
     description:
       name: pulseaudio
-      sha256: fef26138fb87ebd462342b3890044c7ce02ed070c56d37256c4f68cba485067c
+      sha256: dee0c7edd34fd0fa8fb6915e1d13e5b0800bb5dfa097ad1bab82fbbe65d2455a
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.11"
+    version: "0.0.12"
   riverpod:
     dependency: transitive
     description:
@@ -808,22 +808,6 @@ packages:
       url: "https://github.com/free-explorers/ubuntu_session.dart"
     source: git
     version: "0.0.4"
-  universal_disk_space:
-    dependency: "direct main"
-    description:
-      name: universal_disk_space
-      sha256: "210d94e2da6c568770e4f0df83ad36a49c2d3314e8ce4e91b6ac7e6bfa6862af"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.2.3"
-  universal_io:
-    dependency: transitive
-    description:
-      name: universal_io
-      sha256: f63cbc48103236abf48e345e07a03ce5757ea86285ed313a6a032596ed9301e2
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.3.1"
   upower:
     dependency: "direct main"
     description:

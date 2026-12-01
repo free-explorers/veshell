@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/reader/disk_stats.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/model/gpu_stats.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/provider/gpu_device.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/reader/gpu_device.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/reader/gpu_stats_reader.dart';
 import 'package:shell/overview/helm/monitoring_panel/gpu_monitoring/reader/process_gpu.dart';
+import 'package:shell/overview/helm/monitoring_panel/network_monitoring/reader/net_dev.dart';
 import 'package:shell/overview/helm/monitoring_panel/sampling/proc_files.dart';
 import 'package:shell/shared/util/logger.dart';
 
@@ -25,6 +27,10 @@ class MachineSample {
     this.memInfo,
     this.gpu,
     this.gpuEngines,
+    this.netDev,
+    this.networkInterfaces,
+    this.diskStats,
+    this.disks,
   });
 
   /// When the reading was taken, for rates computed between two readings.
@@ -48,9 +54,23 @@ class MachineSample {
   /// Engine times of the monitored GPU's clients, on Intel only: its reader
   /// has no busy counter, so the load is taken from these instead.
   final DeviceEngineSample? gpuEngines;
+
+  /// Contents of `/proc/net/dev`.
+  final String? netDev;
+
+  /// The physical network interfaces the traffic is summed over (see
+  /// `physicalNetworkInterfaces`).
+  final Set<String>? networkInterfaces;
+
+  /// Contents of `/proc/diskstats`.
+  final String? diskStats;
+
+  /// The disks their activity is summed over (see `physicalDisks`).
+  final Set<String>? disks;
 }
 
-/// The whole-machine readings behind the CPU, memory and GPU charts.
+/// The whole-machine readings behind the CPU, memory, GPU, network and disk
+/// charts.
 ///
 /// These samplers run for the whole session, so the charts describe the
 /// recent past when the overview opens. They read on a background isolate,
@@ -212,6 +232,10 @@ void _runSampler((SendPort, GpuDevice?) arguments) {
           gpuEngines: device?.vendor == GpuVendor.intel
               ? walkDeviceClients(device!)
               : null,
+          netDev: readTextFileSync('/proc/net/dev'),
+          networkInterfaces: physicalNetworkInterfaces(),
+          diskStats: readTextFileSync('/proc/diskstats'),
+          disks: physicalDisks(),
         ),
       );
     } on Object catch (error, stackTrace) {

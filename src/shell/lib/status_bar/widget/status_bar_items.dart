@@ -7,7 +7,7 @@ import 'package:nm/nm.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/access_point_icon.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/provider/upower_battery_device.dart';
-import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_indicator.dart';
+import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_card.dart';
 import 'package:shell/settings/model/keyboard_layout.dart';
 import 'package:shell/settings/provider/util/json_value_by_path.dart';
 import 'package:shell/shared/nm/provider/nm_device.dart';
