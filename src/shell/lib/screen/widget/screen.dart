@@ -13,6 +13,7 @@ import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
+import 'package:shell/screen/widget/focus_follows_mouse.dart';
 import 'package:shell/screen/widget/screen_panel.dart';
 import 'package:shell/screen/widget/zen_collapse.dart';
 import 'package:shell/theme/provider/theme.dart';
@@ -117,192 +118,211 @@ class ScreenWidget extends HookConsumerWidget {
             },
           ),
         },
-        // The pointer entering a screen only records where the user is
-        // looking (for what surfaces on its own); the keyboard moves on a
-        // click. A press anywhere on the screen focuses it, panels and empty
-        // space included.
+        // The pointer entering a screen records where the user is looking (for
+        // what surfaces on its own); the keyboard moves on a click, unless the
+        // focus follows the pointer. A press anywhere on the screen focuses
+        // it, panels and empty space included.
         child: MouseRegion(
-          onEnter: (event) {
+          onEnter: (_) {
             ref.read(pointerScreenProvider.notifier).set(screenId);
           },
-          child: Listener(
-            onPointerDown: (event) {
+          child: FocusFollowsMouse(
+            onFocus: () {
               if (screenFocusScopeNode.hasFocus) {
                 return;
               }
-              // The focused screen is set as state, not only asked of
-              // Flutter's focus: a focus request alone can lose to a widget
-              // that takes focus during the same press (a text field on
-              // another screen unfocuses on a press outside it, handing focus
-              // to its own scope). The state opens this screen's workspace,
-              // whose selected tile then takes the keyboard.
-              ref
-                  .read(focusedScreenProvider.notifier)
-                  .setFocusedScreen(screenId);
+              ref.read(focusedScreenProvider.notifier).takeKeyboard(screenId);
               screenFocusScopeNode.requestFocus();
-              focusLog.info('screen $screenId: requestFocus on press');
+              focusLog.info('screen $screenId: requestFocus on pointer enter');
             },
-            child: FocusScope(
-              node: screenFocusScopeNode,
-              onFocusChange: (value) {
-                focusLog.info('screen $screenId: onFocusChange $value');
-                if (value) {
+            child: TilesFollowMouse(
+              child: Listener(
+                onPointerDown: (event) {
+                  if (screenFocusScopeNode.hasFocus) {
+                    return;
+                  }
+                  // The focused screen is set as state, not only asked of
+                  // Flutter's focus: a focus request alone can lose to a widget
+                  // that takes focus during the same press (a text field on
+                  // another screen unfocuses on a press outside it, handing focus
+                  // to its own scope). The state opens this screen's workspace,
+                  // whose selected tile then takes the keyboard.
                   ref
                       .read(focusedScreenProvider.notifier)
                       .setFocusedScreen(screenId);
-                }
-              },
-              // Marks the screen under a held tile, which Super+WASD navigates.
-              child: MetaData(
-                metaData: TileGrabScreenMarker(screenId),
-                behavior: HitTestBehavior.translucent,
-                child: Stack(
-                  children: [
-                    // Screen-level notification popups (workspace buttons,
-                    // screen panel) are hosted in an Overlay below the
-                    // overview. An OverlayPortal would otherwise land in the
-                    // root overlay and float above the overview. Composed
-                    // through `OverviewBlurTarget` so the overview owns the
-                    // blur it applies to the rest of the screen while open.
-                    OverviewBlurTarget(
-                      screenId: screenId,
-                      child: Overlay.wrap(
-                        child: Actions(
-                          actions: {
-                            // The screen owns the vertical axis: workspaces are
-                            // stacked per screen. Horizontal navigation is
-                            // owned by the focused workspace, whose handler
-                            // sits closer to focus, so the screen leaves it
-                            // alone.
-                            NavigateIntent: CallbackAction<NavigateIntent>(
-                              onInvoke: (intent) {
-                                final notifier = ref.read(
-                                  screenStateProvider(screenId).notifier,
-                                );
-                                switch (intent.direction) {
-                                  case NavigationDirection.up:
-                                    notifier.selectAdjacentWorkspace(-1);
-                                  case NavigationDirection.down:
-                                    notifier.selectAdjacentWorkspace(1);
-                                  case NavigationDirection.left:
-                                  case NavigationDirection.right:
-                                    break;
-                                }
-                                return null;
-                              },
-                            ),
-                            // Vertically, a move sends the selected tile to the
-                            // workspace above/below; horizontal reordering is
-                            // owned by the workspace itself (its handler is
-                            // closer to focus and delegates up here).
-                            MoveIntent: CallbackAction<MoveIntent>(
-                              onInvoke: (intent) {
-                                final notifier = ref.read(
-                                  screenStateProvider(screenId).notifier,
-                                );
-                                switch (intent.direction) {
-                                  case NavigationDirection.up:
-                                    notifier.moveSelectedTileableToWorkspace(
-                                      -1,
+                  screenFocusScopeNode.requestFocus();
+                  focusLog.info('screen $screenId: requestFocus on press');
+                },
+                child: FocusScope(
+                  node: screenFocusScopeNode,
+                  onFocusChange: (value) {
+                    focusLog.info('screen $screenId: onFocusChange $value');
+                    if (value) {
+                      ref
+                          .read(focusedScreenProvider.notifier)
+                          .setFocusedScreen(screenId);
+                    }
+                  },
+                  // Marks the screen under a held tile, which Super+WASD navigates.
+                  child: MetaData(
+                    metaData: TileGrabScreenMarker(screenId),
+                    behavior: HitTestBehavior.translucent,
+                    child: Stack(
+                      children: [
+                        // Screen-level notification popups (workspace buttons,
+                        // screen panel) are hosted in an Overlay below the
+                        // overview. An OverlayPortal would otherwise land in the
+                        // root overlay and float above the overview. Composed
+                        // through `OverviewBlurTarget` so the overview owns the
+                        // blur it applies to the rest of the screen while open.
+                        OverviewBlurTarget(
+                          screenId: screenId,
+                          child: Overlay.wrap(
+                            child: Actions(
+                              actions: {
+                                // The screen owns the vertical axis: workspaces are
+                                // stacked per screen. Horizontal navigation is
+                                // owned by the focused workspace, whose handler
+                                // sits closer to focus, so the screen leaves it
+                                // alone.
+                                NavigateIntent: CallbackAction<NavigateIntent>(
+                                  onInvoke: (intent) {
+                                    final notifier = ref.read(
+                                      screenStateProvider(screenId).notifier,
                                     );
-                                  case NavigationDirection.down:
-                                    notifier.moveSelectedTileableToWorkspace(1);
-                                  case NavigationDirection.left:
-                                  case NavigationDirection.right:
-                                    break;
-                                }
-                                return null;
+                                    switch (intent.direction) {
+                                      case NavigationDirection.up:
+                                        notifier.selectAdjacentWorkspace(-1);
+                                      case NavigationDirection.down:
+                                        notifier.selectAdjacentWorkspace(1);
+                                      case NavigationDirection.left:
+                                      case NavigationDirection.right:
+                                        break;
+                                    }
+                                    return null;
+                                  },
+                                ),
+                                // Vertically, a move sends the selected tile to the
+                                // workspace above/below; horizontal reordering is
+                                // owned by the workspace itself (its handler is
+                                // closer to focus and delegates up here).
+                                MoveIntent: CallbackAction<MoveIntent>(
+                                  onInvoke: (intent) {
+                                    final notifier = ref.read(
+                                      screenStateProvider(screenId).notifier,
+                                    );
+                                    switch (intent.direction) {
+                                      case NavigationDirection.up:
+                                        notifier
+                                            .moveSelectedTileableToWorkspace(
+                                              -1,
+                                            );
+                                      case NavigationDirection.down:
+                                        notifier
+                                            .moveSelectedTileableToWorkspace(1);
+                                      case NavigationDirection.left:
+                                      case NavigationDirection.right:
+                                        break;
+                                    }
+                                    return null;
+                                  },
+                                ),
                               },
-                            ),
-                          },
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            textDirection: TextDirection.rtl,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    // The top panel style of the status bar
-                                    // lays the workspaces out below it.
-                                    if (ref.watch(
-                                      statusBarSettingsProvider.select(
-                                        (settings) => settings.showsTopPanel,
-                                      ),
-                                    ))
-                                      ZenCollapse(
-                                        collapsed: screenState.zenMode,
-                                        axis: Axis.vertical,
-                                        extent: StatusTopPanel.height,
-                                        alignment: Alignment.bottomCenter,
-                                        visibleExtent: 0,
-                                        child: const StatusTopPanel(),
-                                      ),
-                                    Expanded(
-                                      child: Stack(
-                                        children: [
-                                          Positioned.fill(
-                                            child: SlidingContainer(
-                                              direction: Axis.vertical,
-                                              // Switching workspaces back and
-                                              // forth reuses them rather than
-                                              // building each one again.
-                                              keepsPagesAlive: true,
-                                              index: screenState.selectedIndex,
-                                              onIndexChanged: (newIndex) {
-                                                ref
-                                                    .read(
-                                                      screenStateProvider(
-                                                        screenId,
-                                                      ).notifier,
-                                                    )
-                                                    .selectWorkspace(newIndex);
-                                              },
-                                              isSwipeEnabled:
-                                                  screenId ==
-                                                      ref.watch(
-                                                        placementScreenProvider,
-                                                      ) &&
-                                                  !overviewDisplayed,
-                                              children: workspacePages.values
-                                                  .toList(),
-                                            ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                textDirection: TextDirection.rtl,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        // The top panel style of the status bar
+                                        // lays the workspaces out below it.
+                                        if (ref.watch(
+                                          statusBarSettingsProvider.select(
+                                            (settings) =>
+                                                settings.showsTopPanel,
                                           ),
-                                          // Hung from the top of the screen,
-                                          // above the workspaces sliding
-                                          // under it.
-                                          _PlacedStatusNotch(
-                                            screenId: screenId,
+                                        ))
+                                          ZenCollapse(
+                                            collapsed: screenState.zenMode,
+                                            axis: Axis.vertical,
+                                            extent: StatusTopPanel.height,
+                                            alignment: Alignment.bottomCenter,
+                                            visibleExtent: 0,
+                                            child: const StatusTopPanel(),
                                           ),
-                                        ],
-                                      ),
+                                        Expanded(
+                                          child: Stack(
+                                            children: [
+                                              Positioned.fill(
+                                                child: SlidingContainer(
+                                                  direction: Axis.vertical,
+                                                  // Switching workspaces back and
+                                                  // forth reuses them rather than
+                                                  // building each one again.
+                                                  keepsPagesAlive: true,
+                                                  index:
+                                                      screenState.selectedIndex,
+                                                  onIndexChanged: (newIndex) {
+                                                    ref
+                                                        .read(
+                                                          screenStateProvider(
+                                                            screenId,
+                                                          ).notifier,
+                                                        )
+                                                        .selectWorkspace(
+                                                          newIndex,
+                                                        );
+                                                  },
+                                                  isSwipeEnabled:
+                                                      screenId ==
+                                                          ref.watch(
+                                                            placementScreenProvider,
+                                                          ) &&
+                                                      !overviewDisplayed,
+                                                  children: workspacePages
+                                                      .values
+                                                      .toList(),
+                                                ),
+                                              ),
+                                              // Hung from the top of the screen,
+                                              // above the workspaces sliding
+                                              // under it.
+                                              _PlacedStatusNotch(
+                                                screenId: screenId,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  // Its selection line is on its inner, right
+                                  // edge, which zen mode leaves in view.
+                                  ZenCollapse(
+                                    collapsed: screenState.zenMode,
+                                    axis: Axis.horizontal,
+                                    extent: panelSize,
+                                    alignment: Alignment.centerRight,
+                                    child: const Material(
+                                      elevation: 4,
+                                      child: ScreenPanel(),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              // Its selection line is on its inner, right
-                              // edge, which zen mode leaves in view.
-                              ZenCollapse(
-                                collapsed: screenState.zenMode,
-                                axis: Axis.horizontal,
-                                extent: panelSize,
-                                alignment: Alignment.centerRight,
-                                child: const Material(
-                                  elevation: 4,
-                                  child: ScreenPanel(),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
+                        const CoversFollowedTiles(child: OverviewWidget()),
+                        if (ref.watch(devToolsEnabledProvider))
+                          const DevToolsOverview(),
+                      ],
                     ),
-                    const OverviewWidget(),
-                    if (ref.watch(devToolsEnabledProvider))
-                      const DevToolsOverview(),
-                  ],
+                  ),
                 ),
               ),
             ),

@@ -86,7 +86,10 @@ use crate::flutter_engine::wayland_messages::{
 };
 use crate::flutter_engine::FlutterEngine;
 use crate::keyboard::handle_keyboard_event;
-use crate::settings::{self, AccelerationProfile, MonitorConfiguration, MouseAndTouchpadSettings};
+use crate::settings::{
+    self, AccelerationProfile, ClickMethod, MonitorConfiguration, MouseAndTouchpadSettings,
+    TouchpadEnabled,
+};
 use crate::state;
 use crate::{flutter_engine::EmbedderChannels, send_frames_surface_tree, State};
 
@@ -1328,6 +1331,45 @@ fn is_touchpad(device: &input::Device) -> bool {
             input::ScrollMethod::TwoFinger | input::ScrollMethod::Edge
         )
     })
+}
+
+/// Sets what makes a press of a touchpad a right or middle click.
+///
+/// Touchpads with separate buttons offer no click method and are left alone.
+/// The default is written too, so that leaving another choice restores it.
+fn apply_click_method(device: &mut input::Device, click_method: ClickMethod) {
+    let available = device.config_click_methods();
+    let method = match click_method {
+        ClickMethod::Default => device.config_click_default_method(),
+        ClickMethod::Areas => Some(input::ClickMethod::ButtonAreas),
+        ClickMethod::Fingers => Some(input::ClickMethod::Clickfinger),
+    };
+    let Some(method) = method.filter(|method| available.contains(method)) else {
+        return;
+    };
+    if let Err(err) = device.config_click_set_method(method) {
+        warn!(?err, ?method, device = %device.name(), "Failed to set the click method");
+    }
+}
+
+/// Sets whether a touchpad is used.
+///
+/// A mode the device does not offer (following the mice connected, for an
+/// external touchpad) leaves it enabled.
+fn apply_touchpad_enabled(device: &mut input::Device, enabled: TouchpadEnabled) {
+    let mode = match enabled {
+        TouchpadEnabled::Always => input::SendEventsMode::ENABLED,
+        TouchpadEnabled::WithoutMouse => input::SendEventsMode::DISABLED_ON_EXTERNAL_MOUSE,
+        TouchpadEnabled::Never => input::SendEventsMode::DISABLED,
+    };
+    let mode = if device.config_send_events_modes().contains(mode) {
+        mode
+    } else {
+        input::SendEventsMode::ENABLED
+    };
+    if let Err(err) = device.config_send_events_set_mode(mode) {
+        warn!(?err, ?mode, device = %device.name(), "Failed to enable or disable the touchpad");
+    }
 }
 
 /// Sets a libinput device's pointer acceleration profile.
@@ -2797,11 +2839,24 @@ impl State<DrmBackend> {
             }
         }
         if touchpad {
+            apply_touchpad_enabled(device, config.touchpad_enabled);
+            apply_click_method(device, config.touchpad_click_method);
             // Tap-to-click is a touchpad-only capability; libinput reports the
             // supported finger count (zero when the hardware cannot tap).
             if device.config_tap_finger_count() > 0 {
                 if let Err(err) = device.config_tap_set_enabled(config.touchpad_tap_to_click) {
                     warn!(?err, device = %device.name(), "Failed to set tap-to-click");
+                }
+                if let Err(err) = device.config_tap_set_drag_enabled(config.touchpad_tap_and_drag) {
+                    warn!(?err, device = %device.name(), "Failed to set tap-and-drag");
+                }
+                let drag_lock = if config.touchpad_drag_lock {
+                    input::DragLockState::EnabledTimeout
+                } else {
+                    input::DragLockState::Disabled
+                };
+                if let Err(err) = device.config_tap_set_drag_lock_enabled(drag_lock) {
+                    warn!(?err, device = %device.name(), "Failed to set drag lock");
                 }
             }
             if device.config_dwt_is_available() {

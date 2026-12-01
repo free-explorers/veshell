@@ -8,7 +8,8 @@ part 'pointer_screen.g.dart';
 
 /// The screen the pointer last entered, or `null` before it entered any.
 ///
-/// The keyboard follows a click, not the pointer ([focusedScreenProvider]).
+/// The keyboard follows a click, not the pointer unless the focus follows it
+/// ([focusedScreenProvider]).
 /// What surfaces without being asked for (a new window, an unresolved
 /// notification, a system prompt) goes where the user is looking instead,
 /// which [placementScreenProvider] derives from this, and the shell's Super

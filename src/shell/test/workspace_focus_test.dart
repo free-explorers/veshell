@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -16,12 +19,20 @@ import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
+import 'package:shell/screen/widget/focus_follows_mouse.dart';
+import 'package:shell/settings/provider/state/focus_follows_mouse_setting.dart';
 import 'package:shell/settings/provider/state/focus_indicator_setting.dart';
 import 'package:shell/status_bar/provider/status_bar_settings.dart';
 import 'package:shell/shortcut_manager/model/navigation_intents.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_manager_state.serializable.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
+import 'package:shell/application/provider/icon_file_from_query.dart';
+import 'package:shell/application/provider/localized_desktop_entries.dart';
+import 'package:shell/monitor/widget/current_screen_id.dart' as monitor;
+import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/window_properties.serializable.dart';
+import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/tileable/persistent_application_launcher/persistent_application_launcher.dart';
@@ -72,6 +83,34 @@ class _FakeWorkspaceState extends WorkspaceState {
     tileableWindowList: <PersistentWindowId>[].lock,
     selectedIndex: 0,
     visibleLength: 1,
+  );
+}
+
+class _FakeWindowState extends PersistentWindowState {
+  @override
+  PersistentWindow build(PersistentWindowId windowId) => PersistentWindow(
+    windowId: windowId,
+    properties: const WindowProperties(appId: 'Alpha', title: 'Alpha'),
+  );
+}
+
+class _NoLocalizedEntry extends LocalizedDesktopEntryForId {
+  @override
+  Future<LocalizedDesktopEntry?> build(String appId) async => null;
+}
+
+/// A window's tile and the launcher, side by side.
+class _TwoTilesWorkspaceState extends WorkspaceState {
+  _TwoTilesWorkspaceState(this.windowId);
+
+  final PersistentWindowId windowId;
+
+  @override
+  Workspace build(WorkspaceId workspaceId) => Workspace(
+    workspaceId: workspaceId,
+    tileableWindowList: [windowId].lock,
+    selectedIndex: 0,
+    visibleLength: 2,
   );
 }
 
@@ -460,9 +499,130 @@ void main() {
     await tester.pumpAndSettle();
     expect(_focusIsInSearchField(), isFalse);
 
+    // The keyboard goes to another monitor and back: it returns to the open
+    // overview, which the workspace under it must not take it from.
+    moveKeyboardTo(8, screenScopeB);
+    await tester.pumpAndSettle();
+    expect(_focusedWorkspaceId(), workspaceB);
+    FocusManager.instance.rootScope.requestScopeFocus();
+    screenScopeA.requestScopeFocus();
+    container.read(platformFocusedViewIdProvider.notifier).set(7);
+    await tester.pumpAndSettle();
+    expect(_focusedWorkspaceId(), isNull);
+
     container.read(overviewStateProvider(screenA).notifier).hide();
     await tester.pumpAndSettle();
     expect(_focusedWorkspaceId(), workspaceA);
     expect(_focusIsInSearchField(), isTrue);
+
+    // A prompt over the screens: its monitor taking the keyboard back gives it
+    // to the prompt, and closing it hands it to the selected tile.
+    final promptNode = FocusNode(debugLabel: 'prompt');
+    addTearDown(promptNode.dispose);
+    final context = tester.element(find.byType(WorkspaceWidget).first);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => Material(
+          child: Focus(focusNode: promptNode, child: const Text('')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    promptNode.requestFocus();
+    await tester.pumpAndSettle();
+    moveKeyboardTo(8, screenScopeB);
+    await tester.pumpAndSettle();
+    expect(_focusedWorkspaceId(), workspaceB);
+    FocusManager.instance.rootScope.requestScopeFocus();
+    promptNode.requestFocus();
+    container.read(platformFocusedViewIdProvider.notifier).set(7);
+    await tester.pumpAndSettle();
+    expect(promptNode.hasPrimaryFocus, isTrue);
+
+    Navigator.of(context, rootNavigator: true).pop();
+    await tester.pumpAndSettle();
+    expect(_focusedWorkspaceId(), workspaceA);
+    expect(_focusIsInSearchField(), isTrue);
+  });
+
+  testWidgets('crossing into a tile selects it, in a selected workspace only', (
+    tester,
+  ) async {
+    const windowA = PersistentWindowId('a');
+    tester.view
+      ..physicalSize = const Size(2000, 1200)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final isSelected in [true, false]) {
+      final container = ProviderContainer(
+        overrides: [
+          screenManagerProvider.overrideWithValue(
+            ScreenManagerState(screenIds: {_screen}.lock),
+          ),
+          monitorByViewIdProvider(1).overrideWithValue('M'),
+          screenForViewProvider(1).overrideWithValue(_screen),
+          windowManagerProvider.overrideWith(_FakeWindowManager.new),
+          focusFollowsMouseSettingProvider.overrideWithValue(true),
+          focusIndicatorSettingProvider.overrideWithValue(
+            FocusIndicator.border,
+          ),
+          statusBarSettingsProvider.overrideWithValue(
+            statusBarSettingsFallback,
+          ),
+          screenStateProvider.overrideWith(_FixedScreenState.new),
+          workspaceStateProvider(
+            _workspace,
+          ).overrideWith(() => _TwoTilesWorkspaceState(windowA)),
+          persistentWindowStateProvider.overrideWith2(
+            (_) => _FakeWindowState(),
+          ),
+          localizedDesktopEntryForIdProvider.overrideWith2(
+            (_) => _NoLocalizedEntry(),
+          ),
+          iconFileFromQueryProvider.overrideWith((ref, query) async => null),
+          appDrawerFilteredDesktopEntriesProvider(
+            '',
+          ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+        ],
+      );
+      container.read(platformFocusedViewIdProvider.notifier).set(1);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          key: ValueKey(isSelected),
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: CurrentScreenId(
+              screenId: _screen,
+              child: Scaffold(
+                body: TilesFollowMouse(
+                  child: monitor.CurrentMonitorName(
+                    name: 'M',
+                    child: WorkspaceWidget(
+                      workspaceId: _workspace,
+                      isSelected: isSelected,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(200, 400));
+      await mouse.moveTo(const Offset(201, 400));
+      await mouse.moveTo(const Offset(1500, 400));
+      expect(
+        container.read(workspaceStateProvider(_workspace)).selectedIndex,
+        isSelected ? 1 : 0,
+      );
+      await mouse.removePointer();
+      await tester.pumpWidget(const SizedBox());
+      container.dispose();
+    }
   });
 }

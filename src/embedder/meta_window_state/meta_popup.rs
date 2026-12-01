@@ -103,6 +103,8 @@ pub enum MetaPopupPatch {
         id: String,
         value: Option<MyRectangle<i32, Logical>>,
     },
+    /// The client asked for the input while the popup is open.
+    UpdateGrabbed { id: String, value: bool },
 }
 
 impl<BackendData: Backend + 'static> State<BackendData> {
@@ -142,6 +144,8 @@ impl<BackendData: Backend + 'static> State<BackendData> {
                     meta_popup.position = value.clone();
                 }
             }
+            // Only the shell uses it, to keep the focus on the popup's window.
+            MetaPopupPatch::UpdateGrabbed { .. } => {}
             MetaPopupPatch::UpdateGeometry { id, value } => {
                 if let Some(meta_popup) = self.meta_window_state.meta_popups.get_mut(&id) {
                     meta_popup.geometry = value.clone();

@@ -444,6 +444,10 @@ class _AppDrawerTextField extends StatelessWidget {
     return TextField(
       controller: controller,
       focusNode: focusNode,
+      // The keyboard leaving and coming back (another screen or tile taking it
+      // for a moment) must not leave the search selected, for the next key to
+      // replace.
+      selectAllOnFocus: false,
       onChanged: (_) => onChanged(),
       onSubmitted: (_) => onSubmitted(),
       // Without it `Enter` also unfocuses the field, taking the keyboard out

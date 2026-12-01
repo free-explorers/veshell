@@ -16,6 +16,7 @@ import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/widget/tile_popup_host.dart';
 import 'package:shell/platform/model/request/release_texture/release_texture.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
+import 'package:shell/screen/util/keyboard_hold.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
@@ -266,84 +267,91 @@ class PersistentWindowTileable extends Tileable {
       chooserVisible: chooserVisible,
     );
 
-    return CompositedTransformTarget(
-      link: launchMorph?.link ?? idleLink,
-      child: TileGrabRegion(
-        windowId: windowId,
-        // A game tile hands the pointer straight to the client.
-        enabled: window.displayMode != DisplayMode.game,
-        child: ClipRect(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Always wrapped, so the morph's end does not remount the tile.
-              Opacity(
-                opacity: launchMorph == null ? 1 : 0,
-                child: IgnorePointer(
-                  ignoring: launchMorph != null,
-                  child: Listener(
-                    onPointerDown: (event) {
-                      final currentWorkspaceId = CurrentWorkspaceId.of(context);
-                      ref
-                          .read(
-                            workspaceStateProvider(currentWorkspaceId).notifier,
-                          )
-                          .selectWindow(windowId);
-                      // A press on the tile that is already selected changes
-                      // no selection, so the effect above does not run; the
-                      // compositor hands the window the keyboard on the press,
-                      // and the shell's focus must follow, or keys a client
-                      // expects (Tab, arrows) move the shell's focus instead.
-                      // Requests made by widgets under the press come first
-                      // and are kept: they are the scope's focused child.
-                      if (isSelected &&
-                          workspaceCanFocus &&
-                          !persistentFocusNode.hasFocus) {
-                        focusTile();
-                      }
-                    },
-                    child: FocusScope(
-                      node: persistentFocusNode,
-                      autofocus: true,
-                      onFocusChange: (value) {
-                        // In game mode the overlay never builds
-                        // `primaryFocusNode`, so it is detached.
-                        // Re-autofocusing it here would reparent it and make
-                        // the defunct node the primary focus again, which
-                        // breaks the shell's hotkeys while the pause overlay
-                        // shows.
-                        if (value && window.displayMode != DisplayMode.game) {
-                          persistentFocusNode.autofocus(
-                            window.displayMode == DisplayMode.floating
-                                ? floatingFocusNode
-                                : primaryFocusNode,
-                          );
+    return TilePopupOwner(
+      metaWindowIds: popupMetaWindowIds,
+      child: CompositedTransformTarget(
+        link: launchMorph?.link ?? idleLink,
+        child: TileGrabRegion(
+          windowId: windowId,
+          // A game tile hands the pointer straight to the client.
+          enabled: window.displayMode != DisplayMode.game,
+          child: ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Always wrapped, so the morph's end does not remount the tile.
+                Opacity(
+                  opacity: launchMorph == null ? 1 : 0,
+                  child: IgnorePointer(
+                    ignoring: launchMorph != null,
+                    child: Listener(
+                      onPointerDown: (event) {
+                        final currentWorkspaceId = CurrentWorkspaceId.of(
+                          context,
+                        );
+                        ref
+                            .read(
+                              workspaceStateProvider(
+                                currentWorkspaceId,
+                              ).notifier,
+                            )
+                            .selectWindow(windowId);
+                        // A press on the tile that is already selected changes
+                        // no selection, so the effect above does not run; the
+                        // compositor hands the window the keyboard on the press,
+                        // and the shell's focus must follow, or keys a client
+                        // expects (Tab, arrows) move the shell's focus instead.
+                        // Requests made by widgets under the press come first
+                        // and are kept: they are the scope's focused child.
+                        if (isSelected &&
+                            workspaceCanFocus &&
+                            !persistentFocusNode.hasFocus) {
+                          focusTile();
                         }
                       },
-                      // The dialog area owns the tile's dialogs and the trusted
-                      // file chooser: it presents them as a tabbed panel over a
-                      // blurred tile and keeps the selection. Native dialogs
-                      // stay out of the area in game mode (the overlay must not
-                      // be covered). Floating tiles bypass it entirely and
-                      // float every native child instead.
-                      child: RepaintBoundary(key: frameKey, child: area),
+                      child: FocusScope(
+                        node: persistentFocusNode,
+                        autofocus: true,
+                        onFocusChange: (value) {
+                          // In game mode the overlay never builds
+                          // `primaryFocusNode`, so it is detached.
+                          // Re-autofocusing it here would reparent it and make
+                          // the defunct node the primary focus again, which
+                          // breaks the shell's hotkeys while the pause overlay
+                          // shows.
+                          if (value && window.displayMode != DisplayMode.game) {
+                            persistentFocusNode.autofocus(
+                              window.displayMode == DisplayMode.floating
+                                  ? floatingFocusNode
+                                  : primaryFocusNode,
+                            );
+                          }
+                        },
+                        // The dialog area owns the tile's dialogs and the trusted
+                        // file chooser: it presents them as a tabbed panel over a
+                        // blurred tile and keeps the selection. Native dialogs
+                        // stay out of the area in game mode (the overlay must not
+                        // be covered). Floating tiles bypass it entirely and
+                        // float every native child instead.
+                        child: RepaintBoundary(key: frameKey, child: area),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Positioned.fill(
-                child: TilePopupHost(metaWindowIds: popupMetaWindowIds),
-              ),
-              if (closing != null)
                 Positioned.fill(
-                  key: ObjectKey(closing),
-                  child: WindowCloseTransition(
-                    image: closing.image,
-                    texture: closing.texture,
-                    onDone: closing.done,
-                  ),
+                  child: TilePopupHost(metaWindowIds: popupMetaWindowIds),
                 ),
-            ],
+                if (closing != null)
+                  Positioned.fill(
+                    key: ObjectKey(closing),
+                    child: WindowCloseTransition(
+                      image: closing.image,
+                      texture: closing.texture,
+                      onDone: closing.done,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

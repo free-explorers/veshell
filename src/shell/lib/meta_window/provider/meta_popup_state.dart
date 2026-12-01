@@ -54,6 +54,8 @@ class MetaPopupState extends _$MetaPopupState {
         state = state.copyWith(scaleRatio: patch.value);
       case UpdateGeometry():
         state = state.copyWith(geometry: patch.value);
+      case UpdateGrabbed():
+        state = state.copyWith(grabbed: patch.value);
     }
 
     if (propagate) {
