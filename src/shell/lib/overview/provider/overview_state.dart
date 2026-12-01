@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/file_explorer/model/file_entry.dart';
 import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
+import 'package:shell/overview/model/helm_card.dart';
 import 'package:shell/overview/model/overview.dart';
 import 'package:shell/overview/model/overview_content.dart';
 import 'package:shell/overview/model/search_mode.dart';
@@ -34,7 +35,23 @@ class OverviewState extends _$OverviewState {
       isDisplayed: isDisplayed,
       // A hidden overview shows no preview slot, so drop the stale selection.
       selectedIndex: isDisplayed ? state.selectedIndex : null,
+      revealedCard: null,
     );
+  }
+
+  /// Shows the overview on the Helm, with [card] in view.
+  void showHelmCard(HelmCard card) {
+    state = state.copyWith(
+      isDisplayed: true,
+      selectedContentId: helmContentId,
+      selectedIndex: null,
+      revealedCard: card,
+    );
+  }
+
+  /// The Helm has brought the requested card into view.
+  void cardRevealed() {
+    state = state.copyWith(revealedCard: null);
   }
 
   /// Shows the overview focused on [windowId], bringing it into view.
@@ -55,7 +72,11 @@ class OverviewState extends _$OverviewState {
     if (!state.isDisplayed) {
       return;
     }
-    state = state.copyWith(isDisplayed: false, selectedIndex: null);
+    state = state.copyWith(
+      isDisplayed: false,
+      selectedIndex: null,
+      revealedCard: null,
+    );
   }
 
   /// Switches the search engine to [searchMode], clearing the selection (the

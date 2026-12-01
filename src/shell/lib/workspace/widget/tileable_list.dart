@@ -18,38 +18,22 @@ Object _panelKey(Tileable tileable) => tileable is PersistentWindowTileable
     : const ValueKey('application-launcher');
 
 class TileableListView extends StatelessWidget {
-  const TileableListView({
-    required this.tileableList,
-    this.endPadding = 0,
-    super.key,
-  });
+  const TileableListView({required this.tileableList, super.key});
   final List<Tileable> tileableList;
-
-  /// The room held after the last tile, so the list scrolls as soon as a
-  /// tile would pass under what floats over its end.
-  final double endPadding;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => _TileableTabs(
-      tileableList: tileableList,
-      endPadding: endPadding,
-      width: constraints.maxWidth,
-    ),
+    builder: (context, constraints) =>
+        _TileableTabs(tileableList: tileableList, width: constraints.maxWidth),
   );
 }
 
 class _TileableTabs extends HookConsumerWidget {
-  const _TileableTabs({
-    required this.tileableList,
-    required this.endPadding,
-    required this.width,
-  });
+  const _TileableTabs({required this.tileableList, required this.width});
 
   final List<Tileable> tileableList;
-  final double endPadding;
 
-  /// The width the tabs are shown in, [endPadding] included.
+  /// The width the tabs are shown in.
   final double width;
 
   @override
@@ -101,7 +85,6 @@ class _TileableTabs extends HookConsumerWidget {
       keys: [for (final tileable in tileableList) _panelKey(tileable)],
       selectedIndex: workspaceState.selectedIndex,
       width: width,
-      endPadding: endPadding,
     );
 
     Widget buildItem(BuildContext context, Tileable tileable) {
@@ -170,7 +153,6 @@ class _TileableTabs extends HookConsumerWidget {
         physics: const NeverScrollableScrollPhysics(),
         // Every tab is built, so any of them can be revealed.
         scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
-        padding: EdgeInsetsDirectional.only(end: endPadding),
         itemKey: (tileable) => tileable is PersistentWindowTileable
             ? ValueKey(tileable.windowId)
             : const ValueKey('application-launcher'),

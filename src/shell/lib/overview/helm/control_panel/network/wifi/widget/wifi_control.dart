@@ -45,7 +45,8 @@ class WifiDeviceRow extends ConsumerWidget {
   }
 }
 
-const Set<NetworkManagerDeviceState> _activatingStates = {
+/// The states of a device that is joining a network.
+const Set<NetworkManagerDeviceState> activatingDeviceStates = {
   NetworkManagerDeviceState.prepare,
   NetworkManagerDeviceState.config,
   NetworkManagerDeviceState.needAuth,
@@ -63,7 +64,7 @@ String deviceSummary(AppLocalizations l10n, NetworkManagerDevice device) {
     if (device.state == NetworkManagerDeviceState.activated) {
       return decodeSsid(ssid);
     }
-    if (_activatingStates.contains(device.state)) {
+    if (activatingDeviceStates.contains(device.state)) {
       return l10n.connectingTo(decodeSsid(ssid));
     }
   }

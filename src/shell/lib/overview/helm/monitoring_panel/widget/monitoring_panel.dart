@@ -10,10 +10,12 @@ import 'package:shell/overview/helm/monitoring_panel/network_monitoring/widget/n
 import 'package:shell/overview/helm/monitoring_panel/power_management/provider/system_battery.dart';
 import 'package:shell/overview/helm/monitoring_panel/power_management/widget/battery_card.dart';
 import 'package:shell/overview/helm/monitoring_panel/sampling/provider/machine_sampler.dart';
+import 'package:shell/overview/helm/widget/helm_card_anchor.dart';
 import 'package:shell/overview/helm/widget/panel_column.dart';
+import 'package:shell/overview/model/helm_card.dart';
 
-/// The monitoring cards: the machine's battery (when it has one), CPU, memory, GPU (when a
-/// supported card is present), network traffic (when there is a network
+/// The monitoring cards: the machine's battery (when it has one), CPU, memory,
+/// GPU (when a supported card is present), network traffic (when there is a network
 /// interface) and disk.
 ///
 /// The cards are grouped in a [Column] with the shared [panelGap] so they keep
@@ -28,7 +30,7 @@ Widget monitoringSection(WidgetRef ref) {
     spacing: panelGap,
     children: [
       if (ref.watch(systemBatteryProvider).value case final battery?)
-        BatteryCard(battery),
+        HelmCardAnchor(card: HelmCard.battery, child: BatteryCard(battery)),
       const CpuMonitoringWidget(),
       const MemoryMonitoringWidget(),
       if (ref.watch(gpuDeviceProvider) != null) const GpuMonitoringWidget(),

@@ -25,7 +25,6 @@ import 'package:shell/shortcut_manager/model/layout_intents.dart';
 import 'package:shell/shortcut_manager/model/navigation_intents.dart';
 import 'package:shell/shortcut_manager/model/screen_shortcuts.dart';
 import 'package:shell/status_bar/provider/status_bar_settings.dart';
-import 'package:shell/status_bar/provider/status_notch_geometry.dart';
 import 'package:shell/status_bar/widget/status_notch.dart';
 import 'package:shell/status_bar/widget/status_top_panel.dart';
 import 'package:shell/theme/provider/theme.dart';
@@ -368,8 +367,8 @@ class _TileScrollStepper extends ConsumerWidget {
   );
 }
 
-/// The status notch, placed right before the workspace panels' visible tile
-/// picker, reaching over its rounded end. Hidden until the panel is measured.
+/// The status notch, placed right after the workspace panels' visible tile
+/// picker, reaching over its rounded end.
 class _PlacedStatusNotch extends ConsumerWidget {
   const _PlacedStatusNotch({required this.screenId});
 
@@ -377,9 +376,6 @@ class _PlacedStatusNotch extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final trailingWidth = ref.watch(
-      workspacePanelTrailingWidthProvider(screenId),
-    );
     if (!ref.watch(statusBarSettingsProvider.select((s) => s.showsNotch))) {
       return const SizedBox.shrink();
     }
@@ -389,19 +385,16 @@ class _PlacedStatusNotch extends ConsumerWidget {
     );
     return PositionedDirectional(
       top: 0,
-      end: trailingWidth - StatusNotch.pickerOverlap,
-      child: Visibility.maintain(
-        visible: trailingWidth > 0,
-        child: IgnorePointer(
-          ignoring: zenMode,
-          child: AnimatedSlide(
-            offset: zenMode ? const Offset(0, -1) : Offset.zero,
-            duration: Durations.medium2,
-            curve: Curves.easeInOutCubic,
-            child: _TileScrollStepper(
-              screenId: screenId,
-              child: const StatusNotch(),
-            ),
+      end: 0,
+      child: IgnorePointer(
+        ignoring: zenMode,
+        child: AnimatedSlide(
+          offset: zenMode ? const Offset(0, -1) : Offset.zero,
+          duration: Durations.medium2,
+          curve: Curves.easeInOutCubic,
+          child: _TileScrollStepper(
+            screenId: screenId,
+            child: const StatusNotch(),
           ),
         ),
       ),
