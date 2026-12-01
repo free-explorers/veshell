@@ -563,5 +563,10 @@
   "ejectDrive": "Çıkar",
   "volumeBusy": "Bir uygulama kullanıyor",
   "pairedDevices": "Eşleştirilmiş",
-  "availableDevices": "Kullanılabilir"
+  "availableDevices": "Kullanılabilir",
+  "usageMeasuring": "Ölçülüyor… {size}",
+  "usageMeasureAgain": "Yeniden ölç",
+  "usageOpenFolder": "Klasörü aç",
+  "usageSmaller": "Daha küçük ögeler",
+  "usageNotAccessible": "Erişilemiyor"
 }

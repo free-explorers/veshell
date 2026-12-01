@@ -562,5 +562,10 @@
   "ejectDrive": "Вийняти",
   "volumeBusy": "Використовується програмою",
   "pairedDevices": "Спарені",
-  "availableDevices": "Доступні"
+  "availableDevices": "Доступні",
+  "usageMeasuring": "Вимірювання… {size}",
+  "usageMeasureAgain": "Виміряти знову",
+  "usageOpenFolder": "Відкрити теку",
+  "usageSmaller": "Менші елементи",
+  "usageNotAccessible": "Недоступно"
 }

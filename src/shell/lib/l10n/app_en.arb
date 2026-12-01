@@ -655,5 +655,12 @@
   "ejectDrive": "Eject",
   "volumeBusy": "In use by an application",
   "pairedDevices": "Paired",
-  "availableDevices": "Available"
+  "availableDevices": "Available",
+  "usageMeasuring": "Measuring… {size}",
+  "@usageMeasuring": {"description": "What takes a volume's space is being measured, and how much was so far", "placeholders": {"size": {"type": "String"}}},
+  "usageMeasureAgain": "Measure again",
+  "usageOpenFolder": "Open folder",
+  "usageSmaller": "Smaller items",
+  "usageNotAccessible": "Not accessible",
+  "@usageNotAccessible": {"description": "The space of a volume taken by what the user may not read"}
 }

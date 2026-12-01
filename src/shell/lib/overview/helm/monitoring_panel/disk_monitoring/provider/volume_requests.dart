@@ -3,6 +3,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume_request.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/udisks.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volume_usages.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volumes.dart';
 
 part 'volume_requests.g.dart';
 
@@ -22,6 +24,8 @@ class VolumeRequests extends _$VolumeRequests {
     state = state.add(id, const VolumeRequest());
     VolumeFailure? failure;
     try {
+      if (volume.action != VolumeAction.mount) await _release(volume);
+      if (!ref.mounted) return;
       switch (volume.action) {
         case VolumeAction.mount:
           await service.mount(block);
@@ -39,5 +43,17 @@ class VolumeRequests extends _$VolumeRequests {
     state = failure == null
         ? state.remove(id)
         : state.add(id, VolumeRequest(failure: failure));
+  }
+
+  /// Stops what reads [volume], and the others its drive is ejected with.
+  Future<void> _release(Volume volume) async {
+    final usages = ref.read(volumeUsagesProvider.notifier);
+    final ids = {
+      volume.id,
+      if (volume.action == VolumeAction.eject)
+        for (final other in ref.read(volumesCacheProvider))
+          if (other.drive == volume.drive) other.id,
+    };
+    await Future.wait(ids.map(usages.release));
   }
 }

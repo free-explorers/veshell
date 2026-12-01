@@ -563,5 +563,10 @@
   "ejectDrive": "Wysuń",
   "volumeBusy": "Używany przez aplikację",
   "pairedDevices": "Sparowane",
-  "availableDevices": "Dostępne"
+  "availableDevices": "Dostępne",
+  "usageMeasuring": "Mierzenie… {size}",
+  "usageMeasureAgain": "Zmierz ponownie",
+  "usageOpenFolder": "Otwórz folder",
+  "usageSmaller": "Mniejsze elementy",
+  "usageNotAccessible": "Niedostępne"
 }

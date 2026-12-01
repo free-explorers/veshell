@@ -563,5 +563,10 @@
   "ejectDrive": "Auswerfen",
   "volumeBusy": "Wird von einer Anwendung verwendet",
   "pairedDevices": "Gekoppelt",
-  "availableDevices": "Verfügbar"
+  "availableDevices": "Verfügbar",
+  "usageMeasuring": "Wird ermittelt… {size}",
+  "usageMeasureAgain": "Erneut ermitteln",
+  "usageOpenFolder": "Ordner öffnen",
+  "usageSmaller": "Kleinere Elemente",
+  "usageNotAccessible": "Nicht zugänglich"
 }

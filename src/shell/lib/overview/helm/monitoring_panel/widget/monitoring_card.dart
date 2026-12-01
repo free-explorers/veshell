@@ -77,81 +77,84 @@ class MonitoringCard extends StatelessWidget {
   }
 
   Widget _build(BuildContext context) {
-    return ExpandableCard(
-      builder: (context, isExpanded) {
-        return ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: isExpanded ? 400 : double.infinity,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    if (expandedBody != null) return ExpandableCard(builder: _content);
+    // Not a hero, so that what is in its body may expand.
+    return Card(
+      elevation: 0,
+      surfaceTintColor: Theme.of(context).colorScheme.surfaceTint,
+      clipBehavior: Clip.antiAlias,
+      child: _content(context, false),
+    );
+  }
+
+  Widget _content(BuildContext context, bool isExpanded) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: isExpanded ? 400 : double.infinity,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Stack(
             children: [
-              Stack(
-                children: [
-                  Positioned.fill(
-                    // The sparklines animate on their own; keep that repaint
-                    // inside the card so it does not re-record the whole helm.
-                    child: RepaintBoundary(
-                      child: Consumer(
-                        builder: (context, ref, _) => MonitoringChart(
-                          series: series,
-                          stepSamples: ref.watch(
-                            optimizedOverviewSettingProvider,
-                          ),
-                        ),
+              Positioned.fill(
+                // The sparklines animate on their own; keep that repaint
+                // inside the card so it does not re-record the whole helm.
+                child: RepaintBoundary(
+                  child: Consumer(
+                    builder: (context, ref, _) => MonitoringChart(
+                      series: series,
+                      stepSamples: ref.watch(optimizedOverviewSettingProvider),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    ShellIcon(
+                      icon,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        ShellIcon(
-                          icon,
-                          color: Theme.of(context).colorScheme.primary,
+                    for (final (index, badge) in badges.indexed) ...[
+                      if (index > 0) const SizedBox(width: 8),
+                      badge,
+                    ],
+                    if (expandedBody != null) ...[
+                      const SizedBox(width: 8),
+                      IconButton.filledTonal(
+                        onPressed: () {
+                          ExpandableCard.of(context).toggle();
+                        },
+                        icon: ShellIcon(
+                          isExpanded
+                              ? MdiIcons.chevronUp
+                              : MdiIcons.chevronDown,
                         ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ),
-                        for (final (index, badge) in badges.indexed) ...[
-                          if (index > 0) const SizedBox(width: 8),
-                          badge,
-                        ],
-                        if (expandedBody != null) ...[
-                          const SizedBox(width: 8),
-                          IconButton.filledTonal(
-                            onPressed: () {
-                              ExpandableCard.of(context).toggle();
-                            },
-                            icon: ShellIcon(
-                              isExpanded
-                                  ? MdiIcons.chevronUp
-                                  : MdiIcons.chevronDown,
-                            ),
-                            style: IconButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+                        style: IconButton.styleFrom(padding: EdgeInsets.zero),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              ?body,
-              if (isExpanded) const Divider(height: 2),
-              if (isExpanded && expandedBody != null)
-                Expanded(child: expandedBody!),
             ],
           ),
-        );
-      },
+          ?body,
+          if (isExpanded) const Divider(height: 2),
+          if (isExpanded && expandedBody != null)
+            Expanded(child: expandedBody!),
+        ],
+      ),
     );
   }
 }

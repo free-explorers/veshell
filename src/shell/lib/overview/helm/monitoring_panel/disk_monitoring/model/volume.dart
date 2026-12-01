@@ -106,8 +106,8 @@ Mount? _parseMount(String line) {
   final dash = fields.indexOf('-', 6);
   if (dash < 0 || fields.length < dash + 3) return null;
   return (
-    path: _unescape(fields[4]),
-    source: _unescape(fields[dash + 2]),
+    path: unescapeMountField(fields[4]),
+    source: unescapeMountField(fields[dash + 2]),
     type: fields[dash + 1],
   );
 }
@@ -118,7 +118,7 @@ bool _isBoot(String path) => const [
 ].any((boot) => path == boot || path.startsWith('$boot/'));
 
 /// Undoes the kernel's escapes: `\040` for a space.
-String _unescape(String field) {
+String unescapeMountField(String field) {
   if (!field.contains(r'\')) return field;
   final bytes = utf8.encode(field);
   final result = <int>[];

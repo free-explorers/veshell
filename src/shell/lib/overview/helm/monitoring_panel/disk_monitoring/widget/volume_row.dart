@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,11 +8,15 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume_request.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volume_requests.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volumes.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/reader/space.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/volume_usage_list.dart';
 import 'package:shell/overview/helm/widget/usage_bar.dart';
 import 'package:shell/overview/widget/overview_shortcuts.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/util/format_bytes.dart';
+import 'package:shell/shared/widget/expandable_container.dart';
+import 'package:shell/shared/widget/expandable_row.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// How full a volume is when its bar warns, and when it alarms.
@@ -32,10 +37,66 @@ Color? volumeBarColor(ThemeData theme, double share) {
 /// A volume of the disks card: its name, its space, and mounting, unmounting
 /// or ejecting it. A tap opens a mounted one in the overview's Files. One
 /// that is not mounted is dimmed.
-class VolumeRow extends ConsumerWidget {
+///
+/// A mounted one opens as a card of its own on what takes its space.
+class VolumeRow extends StatelessWidget {
   const VolumeRow(this.volume, {super.key});
 
   final Volume volume;
+
+  @override
+  Widget build(BuildContext context) {
+    final screenId = CurrentScreenId.of(context);
+    return ExpandableRow(
+      builder: (context, {required isExpanded}) => Consumer(
+        builder: (context, ref, _) {
+          // The opened card is not built again with this row.
+          final volume =
+              ref.watch(
+                volumesProvider.select(
+                  (volumes) => volumes.firstWhereOrNull(
+                    (volume) => volume.id == this.volume.id,
+                  ),
+                ),
+              ) ??
+              this.volume;
+          final row = ExpandableContainer.of(context);
+          void show(String path) {
+            row.collapse();
+            openOverviewDirectory(ref, screenId, path);
+          }
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _VolumeTile(
+                volume,
+                isExpanded: isExpanded,
+                onShow: show,
+                onToggle: row.toggle,
+              ),
+              if (isExpanded) VolumeUsageList(volume, onShow: show),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _VolumeTile extends ConsumerWidget {
+  const _VolumeTile(
+    this.volume, {
+    required this.isExpanded,
+    required this.onShow,
+    required this.onToggle,
+  });
+
+  final Volume volume;
+  final bool isExpanded;
+  final void Function(String path) onShow;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,13 +123,7 @@ class VolumeRow extends ConsumerWidget {
     }
 
     return InkWell(
-      onTap: mountPoint == null
-          ? null
-          : () => openOverviewDirectory(
-              ref,
-              CurrentScreenId.of(context),
-              mountPoint,
-            ),
+      onTap: mountPoint == null ? null : () => onShow(mountPoint),
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 4),
         child: Row(
@@ -131,6 +186,19 @@ class VolumeRow extends ConsumerWidget {
                           ),
                         ),
                         ?_action(context, ref, request),
+                        if (isExpanded || volume.isMounted)
+                          IconButton.filledTonal(
+                            onPressed: onToggle,
+                            icon: ShellIcon(
+                              isExpanded
+                                  ? MdiIcons.chevronUp
+                                  : MdiIcons.chevronDown,
+                            ),
+                            style: IconButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
                       ],
                     ),
                   ),

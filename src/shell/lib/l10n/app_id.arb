@@ -563,5 +563,10 @@
   "ejectDrive": "Keluarkan",
   "volumeBusy": "Sedang dipakai aplikasi",
   "pairedDevices": "Dipasangkan",
-  "availableDevices": "Tersedia"
+  "availableDevices": "Tersedia",
+  "usageMeasuring": "Mengukur… {size}",
+  "usageMeasureAgain": "Ukur lagi",
+  "usageOpenFolder": "Buka folder",
+  "usageSmaller": "Item yang lebih kecil",
+  "usageNotAccessible": "Tidak dapat diakses"
 }

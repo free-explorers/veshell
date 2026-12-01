@@ -563,5 +563,10 @@
   "ejectDrive": "退出",
   "volumeBusy": "應用程式正在使用",
   "pairedDevices": "已配對",
-  "availableDevices": "可用"
+  "availableDevices": "可用",
+  "usageMeasuring": "正在測量… {size}",
+  "usageMeasureAgain": "重新測量",
+  "usageOpenFolder": "開啟資料夾",
+  "usageSmaller": "較小的項目",
+  "usageNotAccessible": "無法存取"
 }

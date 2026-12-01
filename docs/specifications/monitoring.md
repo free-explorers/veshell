@@ -38,6 +38,7 @@ privileged helper is involved.
 | Per-process RSS | `/proc/<pid>/statm` | Resident pages × system page size |
 | Disk activity | `/proc/diskstats` | Summed over the disks with a `device` in `/sys/block`; what is stacked on them (LUKS, LVM, RAID) is not counted twice |
 | Volumes | `/proc/self/mountinfo`, `statvfs`, UDisks | See "Volumes" below |
+| What takes a volume's space | A walk of its directories (`statx`) | See "What takes the space" below |
 | GPU | `/sys/class/drm/card*/device/*` | Vendor-dependent, see below |
 
 ## Battery
@@ -191,6 +192,36 @@ Nothing on the drive the system runs from can be ejected. A failure is named
 under the row until the next request. Without UDisks, only what is mounted
 shows, without actions. An instance isolated by the [probe](veshell_probe.md)
 reads them but may not act.
+
+### What takes the space
+
+A mounted volume opens, as a card over its row, on what takes its space: files
+and directories, the greediest first, each over its share of what is listed. A
+directory opens on what is in it, and can be shown in the Files; a file is
+shown in the Files where it is.
+
+Opening measures the volume, unless it was in the last 10 minutes; Measure
+again does it anyway. Reading a whole disk may take minutes, so:
+
+- the first measure fills the list as it goes; a later one replaces the
+  previous list once complete;
+- it goes on when the card or the overview closes, and its result is kept for
+  the session;
+- unmounting or ejecting the volume from the card stops it first, as a
+  directory being read keeps the volume busy.
+
+The walk (`reader/usage_scan.dart`) runs on an isolate of its own. Like `du`,
+it counts allocated blocks, a file with several names once, follows no symbolic
+link and stays on the filesystem; mount points are told from
+`/proc/self/mountinfo`, as asking a network mount what it is may block. What
+is mounted twice is counted once, while the other mounted subvolumes of a btrfs
+volume are counted with it. Those that are not mounted (snapshots) are not.
+
+What takes less than 1/10000 of the used space (and than 1 MiB) is not listed,
+but added up as "Smaller items". Once the measure is complete, what the
+filesystem uses beyond what was measured shows as "Not accessible": mostly what
+the user may not read, but also deleted files still open, snapshots, and the
+filesystem's own structures.
 
 ## Adding a metric
 

@@ -563,5 +563,10 @@
   "ejectDrive": "বের করুন",
   "volumeBusy": "একটি অ্যাপ ব্যবহার করছে",
   "pairedDevices": "পেয়ার করা",
-  "availableDevices": "উপলভ্য"
+  "availableDevices": "উপলভ্য",
+  "usageMeasuring": "পরিমাপ চলছে… {size}",
+  "usageMeasureAgain": "আবার পরিমাপ করুন",
+  "usageOpenFolder": "ফোল্ডার খুলুন",
+  "usageSmaller": "ছোট আইটেম",
+  "usageNotAccessible": "অ্যাক্সেসযোগ্য নয়"
 }

@@ -563,5 +563,10 @@
   "ejectDrive": "꺼내기",
   "volumeBusy": "애플리케이션에서 사용 중",
   "pairedDevices": "페어링됨",
-  "availableDevices": "사용 가능"
+  "availableDevices": "사용 가능",
+  "usageMeasuring": "측정 중… {size}",
+  "usageMeasureAgain": "다시 측정",
+  "usageOpenFolder": "폴더 열기",
+  "usageSmaller": "더 작은 항목",
+  "usageNotAccessible": "접근할 수 없음"
 }

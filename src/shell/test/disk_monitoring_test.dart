@@ -4,22 +4,28 @@ import 'dart:io';
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/file_explorer/provider/file_explorer_state.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/udisks_objects.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/usage_node.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume_request.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/disk_activity.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/udisks.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volume_usages.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volumes.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/reader/disk_stats.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/reader/space.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/reader/usage_scan.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/disk_monitoring.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/widget/volume_row.dart';
 import 'package:shell/overview/model/search_mode.dart';
 import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
+
+import 'support/finders.dart';
 
 const _gib = 1024 * 1024 * 1024;
 
@@ -134,6 +140,7 @@ Future<ProviderContainer> _pump(
   Map<String, DiskSpace> spaces = const {},
   double width = 380,
   Locale locale = const Locale('en'),
+  Stream<UsageNode> Function(String, int)? scanner,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -141,6 +148,9 @@ Future<ProviderContainer> _pump(
         udisksServiceProvider.overrideWithValue(service),
         mountInfoReaderProvider.overrideWithValue(() async => _mountInfo),
         spaceReaderProvider.overrideWithValue((paths) async => spaces),
+        usageScannerProvider.overrideWithValue(
+          scanner ?? (_, _) => const Stream.empty(),
+        ),
       ],
       child: MaterialApp(
         locale: locale,
@@ -369,6 +379,103 @@ void main() {
     });
   });
 
+  group('Usage scan', () {
+    const mebibyte = 1024 * 1024;
+    late Directory root;
+
+    setUp(() => root = Directory.systemTemp.createTempSync('veshell-usage-'));
+    tearDown(() => root.deleteSync(recursive: true));
+
+    void write(String path, int size) => File('${root.path}/$path')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(List.filled(size, 1));
+
+    UsageNode scan({String mountInfo = ''}) {
+      final scan = UsageScan(
+        root.path,
+        mountInfo: mountInfo,
+        threshold: mebibyte,
+      );
+      addTearDown(scan.dispose);
+      while (scan.step()) {}
+      return scan.snapshot();
+    }
+
+    List<String> names(UsageNode node) => [
+      for (final child in node.children) child.name,
+    ];
+
+    test('lists the greediest first, and adds the rest up', () {
+      write('small/a', 2 * mebibyte);
+      write('big/deep/b', 3 * mebibyte);
+      write('big/é', mebibyte);
+      write('file', 5 * mebibyte);
+      write('tiny', 100);
+      write('few/tiny', 100);
+      final tree = scan();
+      expect(names(tree), ['file', 'big', 'small']);
+      expect(tree.smaller, inInclusiveRange(200, mebibyte));
+      expect(tree.size, greaterThanOrEqualTo(11 * mebibyte));
+      final big = tree.children[1];
+      expect(names(big), ['deep', 'é']);
+      expect(big.size, inInclusiveRange(4 * mebibyte, 5 * mebibyte));
+      expect(names(tree.descend(['big', 'deep']).last), ['b']);
+      expect(tree.descend(['big', 'gone']).last, big);
+    });
+
+    test('counts a file once, and follows no link', () {
+      write('a', 2 * mebibyte);
+      Process.runSync('ln', ['${root.path}/a', '${root.path}/b']);
+      Link('${root.path}/loop').createSync(root.path);
+      expect(scan().size, lessThan(3 * mebibyte));
+    });
+
+    test('does not enter what is mounted under it', () {
+      write('mine/a', 2 * mebibyte);
+      write('other/b', 3 * mebibyte);
+      final mountInfo =
+          '1 0 8:1 / ${root.path} rw - ext4 /dev/sda1 rw\n'
+          '2 1 0:9 / ${root.path}/other rw - nfs server:/ rw';
+      expect(names(scan(mountInfo: mountInfo)), ['mine']);
+    });
+
+    test('a missing directory is empty', () {
+      final scan = UsageScan('/no/such', mountInfo: '', threshold: 1);
+      addTearDown(scan.dispose);
+      expect(scan.step(), isFalse);
+      expect(scan.snapshot().size, 0);
+    });
+
+    test('subvolumes are read, and bind mounts are not', () {
+      const mountInfo = '''
+1 0 0:30 /@ / rw - btrfs /dev/sda rw
+2 1 0:30 /@home /home rw - btrfs /dev/sda rw
+3 1 0:30 /@home/me /srv/me rw - btrfs /dev/sda rw
+4 1 0:30 /@/var /mnt/var rw - btrfs /dev/sda rw
+5 1 8:1 / /mnt/other rw - ext4 /dev/sdb rw
+''';
+      final roots = usageRoots(
+        mountInfo,
+        '/',
+        (path) => switch (path) {
+          '/home' || '/srv/me' => 2,
+          _ => 1,
+        },
+      );
+      expect(roots.others, ['/home']);
+      expect(roots.mountPoints, contains('/mnt/other'));
+    });
+
+    test('runs off the isolate, and stops', () async {
+      write('a', 2 * mebibyte);
+      final nodes = await scanUsage(root.path, 0).toList();
+      expect(names(nodes.last), ['a']);
+      final first = scanUsage('/', 0).listen((_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await first.cancel().timeout(const Duration(seconds: 10));
+    });
+  });
+
   group('Card', () {
     const spaces = <String, DiskSpace>{
       '/': (total: 100 * _gib, used: 94 * _gib, available: 2 * _gib),
@@ -469,6 +576,148 @@ void main() {
         expect(tester.takeException(), isNull, reason: '$locale');
         await _unpump(tester);
       }
+    });
+
+    const tree = UsageNode(
+      name: '/',
+      size: 60 * _gib,
+      isDirectory: true,
+      smaller: 5 * _gib,
+      children: [
+        UsageNode(
+          name: 'home',
+          size: 40 * _gib,
+          isDirectory: true,
+          children: [UsageNode(name: 'film.mkv', size: 40 * _gib)],
+        ),
+        UsageNode(name: 'usr', size: 15 * _gib, isDirectory: true),
+      ],
+    );
+
+    Future<void> open(WidgetTester tester) async {
+      await tester.tap(findIcon(MdiIcons.chevronDown).first);
+      // Not settled: a measure going on spins.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    testWidgets('opens on what takes the space', (tester) async {
+      final container = await _pump(
+        tester,
+        _Service(),
+        spaces: spaces,
+        scanner: (mountPoint, used) {
+          expect((mountPoint, used), ('/', 94 * _gib));
+          return Stream.value(tree);
+        },
+      );
+      await open(tester);
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('home'), lessThan(top('usr')));
+      expect(top('usr'), lessThan(top('Smaller items')));
+      expect(find.text('34 GiB'), findsOneWidget, reason: 'not accessible');
+      expect(find.text('60 GiB'), findsOneWidget);
+
+      await tester.tap(find.text('home'));
+      await tester.pumpAndSettle();
+      expect(find.text('usr'), findsNothing);
+      expect(find.text('/home'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('usr'), findsOneWidget);
+
+      // A file is shown where it is.
+      await tester.tap(find.text('home'));
+      await tester.pumpAndSettle();
+      final files = container.listen(
+        fileExplorerStateProvider('screen'),
+        (_, _) {},
+      );
+      await tester.tap(find.text('film.mkv'));
+      await tester.pumpAndSettle();
+      expect(files.read().path.path, '/home');
+      expect(find.text('film.mkv'), findsNothing);
+      files.close();
+      await _unpump(tester);
+    });
+
+    testWidgets('lists what is measured so far, and once', (tester) async {
+      var scans = 0;
+      final scan = StreamController<UsageNode>();
+      await _pump(
+        tester,
+        _Service(),
+        spaces: spaces,
+        scanner: (_, _) {
+          scans++;
+          return scan.stream;
+        },
+      );
+      await open(tester);
+      expect(find.textContaining('Measuring'), findsOneWidget);
+      scan.add(tree);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('home'), findsOneWidget);
+      expect(find.text('Measuring… 60 GiB'), findsOneWidget);
+      expect(find.text('Not accessible'), findsNothing);
+      unawaited(scan.close());
+      await tester.pumpAndSettle();
+      expect(find.text('Not accessible'), findsOneWidget);
+      expect(scans, 1);
+
+      await tester.tap(findIcon(MdiIcons.chevronUp));
+      await tester.pumpAndSettle();
+      await open(tester);
+      expect(scans, 1, reason: 'measured lately');
+      expect(find.text('home'), findsOneWidget);
+      await _unpump(tester);
+    });
+
+    testWidgets('says that a measure failed', (tester) async {
+      await _pump(
+        tester,
+        _Service(),
+        spaces: spaces,
+        scanner: (_, _) => Stream.error(StateError('no')),
+      );
+      await open(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Measure again'), findsOneWidget);
+      await _unpump(tester);
+    });
+
+    testWidgets('stops measuring before it ejects', (tester) async {
+      final service = _Service();
+      final stopped = Completer<void>();
+      var isCancelled = false;
+      final scan = StreamController<UsageNode>(
+        onCancel: () {
+          isCancelled = true;
+          return stopped.future;
+        },
+      );
+      final container = await _pump(
+        tester,
+        service,
+        spaces: spaces,
+        scanner: (_, _) => scan.stream,
+      );
+      container
+          .read(volumeUsagesProvider.notifier)
+          .measure(container.read(volumesProvider)[1]);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Eject'));
+      await tester.pump();
+      expect(isCancelled, isTrue);
+      expect(service.calls, isEmpty);
+      stopped.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(service.calls, ['eject /drives/usb']);
+      expect(container.read(volumeUsagesProvider), isEmpty);
+      await _unpump(tester);
     });
   });
 }

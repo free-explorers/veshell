@@ -563,5 +563,10 @@
   "ejectDrive": "إخراج",
   "volumeBusy": "قيد الاستخدام من تطبيق",
   "pairedDevices": "المقترنة",
-  "availableDevices": "المتاحة"
+  "availableDevices": "المتاحة",
+  "usageMeasuring": "جارٍ القياس… {size}",
+  "usageMeasureAgain": "القياس مجددًا",
+  "usageOpenFolder": "فتح المجلد",
+  "usageSmaller": "عناصر أصغر",
+  "usageNotAccessible": "لا يمكن الوصول إليه"
 }

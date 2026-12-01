@@ -563,5 +563,10 @@
   "ejectDrive": "Извлечь",
   "volumeBusy": "Используется приложением",
   "pairedDevices": "Сопряжённые",
-  "availableDevices": "Доступные"
+  "availableDevices": "Доступные",
+  "usageMeasuring": "Измерение… {size}",
+  "usageMeasureAgain": "Измерить снова",
+  "usageOpenFolder": "Открыть папку",
+  "usageSmaller": "Элементы поменьше",
+  "usageNotAccessible": "Недоступно"
 }

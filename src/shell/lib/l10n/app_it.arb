@@ -563,5 +563,10 @@
   "ejectDrive": "Espelli",
   "volumeBusy": "In uso da un’applicazione",
   "pairedDevices": "Associati",
-  "availableDevices": "Disponibili"
+  "availableDevices": "Disponibili",
+  "usageMeasuring": "Misurazione… {size}",
+  "usageMeasureAgain": "Misura di nuovo",
+  "usageOpenFolder": "Apri cartella",
+  "usageSmaller": "Elementi più piccoli",
+  "usageNotAccessible": "Non accessibile"
 }

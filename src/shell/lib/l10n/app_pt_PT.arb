@@ -563,5 +563,10 @@
   "ejectDrive": "Ejetar",
   "volumeBusy": "Em uso por uma aplicação",
   "pairedDevices": "Emparelhados",
-  "availableDevices": "Disponíveis"
+  "availableDevices": "Disponíveis",
+  "usageMeasuring": "A medir… {size}",
+  "usageMeasureAgain": "Medir novamente",
+  "usageOpenFolder": "Abrir pasta",
+  "usageSmaller": "Itens mais pequenos",
+  "usageNotAccessible": "Não acessível"
 }

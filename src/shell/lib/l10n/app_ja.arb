@@ -563,5 +563,10 @@
   "ejectDrive": "取り出す",
   "volumeBusy": "アプリケーションが使用中",
   "pairedDevices": "ペアリング済み",
-  "availableDevices": "利用可能"
+  "availableDevices": "利用可能",
+  "usageMeasuring": "計測中… {size}",
+  "usageMeasureAgain": "再計測",
+  "usageOpenFolder": "フォルダーを開く",
+  "usageSmaller": "その他の小さな項目",
+  "usageNotAccessible": "アクセス不可"
 }

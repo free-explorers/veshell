@@ -563,5 +563,10 @@
   "ejectDrive": "निकालें",
   "volumeBusy": "किसी ऐप द्वारा उपयोग में",
   "pairedDevices": "पेयर किए गए",
-  "availableDevices": "उपलब्ध"
+  "availableDevices": "उपलब्ध",
+  "usageMeasuring": "मापा जा रहा है… {size}",
+  "usageMeasureAgain": "फिर से मापें",
+  "usageOpenFolder": "फ़ोल्डर खोलें",
+  "usageSmaller": "छोटे आइटम",
+  "usageNotAccessible": "पहुँच योग्य नहीं"
 }

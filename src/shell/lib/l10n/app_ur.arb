@@ -563,5 +563,10 @@
   "ejectDrive": "نکالیں",
   "volumeBusy": "ایک ایپ کے زیرِ استعمال",
   "pairedDevices": "جوڑے گئے",
-  "availableDevices": "دستیاب"
+  "availableDevices": "دستیاب",
+  "usageMeasuring": "پیمائش جاری ہے… {size}",
+  "usageMeasureAgain": "دوبارہ پیمائش کریں",
+  "usageOpenFolder": "فولڈر کھولیں",
+  "usageSmaller": "چھوٹے آئٹمز",
+  "usageNotAccessible": "قابل رسائی نہیں"
 }
