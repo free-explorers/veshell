@@ -1,4 +1,6 @@
 import 'package:path/path.dart' as path;
+import 'package:shell/application/model/desktop_exec.dart';
+import 'package:shell/application/model/resume_launch_plan.dart';
 import 'package:shell/window/model/resume_context.serializable.dart';
 
 /// Describes what clicking a placeholder will resume.
@@ -9,11 +11,16 @@ import 'package:shell/window/model/resume_context.serializable.dart';
 /// used: most applications ignore it on a fresh launch, and applications such
 /// as IDEs restore their own workspace instead.
 ///
+/// With an [execTemplate] (the tile's command or its entry's), a document is
+/// only named when the launch will open it. Without one, the saved command
+/// itself is what runs.
+///
 /// Examples: `~/src/veshell — nvim`, `report.pdf`, or the last window title.
 String? resumeContextSummary(
   ResumeContext? context, {
   String? title,
   String? homeDirectory,
+  String? execTemplate,
 }) {
   if (context != null) {
     final terminal = context.terminal;
@@ -37,7 +44,14 @@ String? resumeContextSummary(
       }
     }
 
-    final document = _firstDocument(context);
+    final document = execTemplate == null || execTemplate.trim().isEmpty
+        ? _firstDocument(context)
+        : resumedDocuments(
+            context,
+            DesktopExec.parse(execTemplate),
+            workingDirectory: null,
+            exists: (_) => true,
+          ).firstOrNull;
     if (document != null) {
       return path.basename(document);
     }

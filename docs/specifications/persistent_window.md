@@ -77,6 +77,7 @@ by helper surfaces). It stores:
 
 - the saved working directory;
 - the captured argv (fallback command line);
+- whether this tile started the process the argv was captured from;
 - the executable identity;
 - the tracked-launch cgroup, used to find sibling tiles;
 - terminal shell/working directory and the foreground program to replay;
@@ -96,6 +97,17 @@ descendant and its foreground job. Capture never blocks a launch; unreadable
 Windows started outside the shell are captured the same way: the displayed
 process is the source of truth, not the fact that this shell launched it.
 
+A command line belongs to one tile: the first one that receives a window of the
+process, which is the one that started it (a launch's windows are gathered by
+its tile before they are redistributed). A single-instance application (Firefox,
+VS Code) shows the windows of every later launch from its first process, whose
+arguments say nothing about the other tiles: those keep the command they were
+saved with when it ran the same program, else store this one as not their own
+(`ownsCommand`). The launch
+cgroup is not used for this: a program started from a terminal tile shares that
+tile's. Once the owning tile is gone, its command goes to the tile its window
+moved to (an ephemeral window made persistent), and to no other.
+
 ### Relaunch
 
 1. A custom exec is the tile's own `Exec` line and resumes exactly like the
@@ -104,18 +116,29 @@ process is the source of truth, not the fact that this shell launched it.
    syntax needs an explicit `sh -c '...'`, as in a desktop entry. The editor
    keeps an edit when the user clicks elsewhere (on Resume), not only on
    Enter or ✓.
-2. Otherwise the desktop entry's `Exec` is parsed into argv, `%f/%F/%u/%U` are
-   filled from saved documents, `%i/%c` are expanded, and non-document
-   arguments are appended. Arguments and paths are never interpolated into a
-   shell string; `systemd-run` receives them as discrete argv elements.
-   The captured arguments only speak the entry's interface when the captured
-   process is the entry's program (same basename as argv[0] or the
-   executable). A wrapper that exec'd another binary (Zotero's `zotero`
-   script runs `zotero-bin -app /usr/lib/zotero/application.ini`), or a
-   `flatpak run`/`snap run`/shell launcher that hides it, keeps only the
-   user's documents: the inner program's flags and its own installation files
-   (next to the executable or under `/usr`, `/opt`, `/app`, ...) are dropped.
-3. If the desktop entry is gone, the captured argv/executable is used.
+2. Otherwise the desktop entry's `Exec` is parsed into argv, `%i/%c` are
+   expanded and `%f/%F/%u/%U` are filled with the local files the tile was
+   opened with. Arguments and paths are never interpolated into a shell string;
+   `systemd-run` receives them as discrete argv elements.
+   Nothing else of the captured command is replayed: the line is how the
+   application starts, and the application decides what it restores. Captured
+   options are the line's own, or internal (Electron's, Steam's); a URL is what
+   a browser was first asked to show, or a one-shot action (`discord://`, a
+   login's callback). Options the user wants belong in the custom exec.
+   A file is reopened when it still exists, the line has a document field code
+   (a line without one, as a Firefox web application's, is complete), the
+   captured command is the tile's own, and the file is neither one of the line's
+   arguments, nor a directory after an option the line does not have
+   (`-profile <directory>`; a plain file there is as likely a document after a
+   flag), nor, when the captured process is not the line's
+   program, a file of that program: a wrapper that exec'd another binary
+   (Zotero's `zotero` script runs `zotero-bin -app
+   /usr/lib/zotero/application.ini`), or a `flatpak run`/`snap run`/shell
+   launcher that hides it, has its own installation files (next to the
+   executable or under `/usr`, `/opt`, `/app`, ...) among its arguments.
+3. If the desktop entry is gone, the captured argv/executable is used whole, by
+   every tile of the process: nothing else identifies the application
+   (`electron /usr/lib/app/app.asar`).
 4. A saved cwd that is gone falls back to `$HOME` (then the compositor cwd);
    a tile with no captured context keeps the compositor cwd. A missing
    document is dropped, and an unusable command leaves the tile as a
@@ -152,6 +175,8 @@ the tile does not hide the command it will actually run.
 The resume summary only names facts that describe resumable work: a terminal's
 directory and foreground program, an opened document, or the last window title.
 A file of the program's own installation is never named as the document.
+With a desktop entry or a custom exec, a document is only named when the launch
+will open it.
 A non-terminal application's working directory is not shown: most applications
 ignore it on launch, and applications such as IDEs restore their own workspace
 or project instead.

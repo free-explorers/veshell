@@ -300,6 +300,21 @@ void main() {
       expect(summary, 'report.pdf');
     });
 
+    test('only names what the launch will open', () {
+      const context = ResumeContext(
+        argv: ['firefox', 'https://discord.com', '/home/user/a.pdf'],
+      );
+      String? summary(ResumeContext context, String exec) =>
+          resumeContextSummary(context, title: 'Tab', execTemplate: exec);
+
+      expect(summary(context, 'firefox %u'), 'a.pdf');
+      expect(summary(context, 'firefox'), 'Tab');
+      expect(
+        summary(context.copyWith(ownsCommand: false), 'firefox %u'),
+        'Tab',
+      );
+    });
+
     test("never names the program's own installation files", () {
       final summary = resumeContextSummary(
         const ResumeContext(

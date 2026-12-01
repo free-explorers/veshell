@@ -137,6 +137,9 @@ class WindowPlaceholder extends HookConsumerWidget {
             window.resumeContext,
             title: window.properties.title,
             homeDirectory: Platform.environment['HOME'],
+            execTemplate:
+                window.customExec ??
+                entry?.desktopEntry.entries[DesktopEntryKey.exec.string]?.value,
           );
     final primaryLabel = switch ((window.resumeContext, resumeSummary)) {
       (null, _) => startLabel,

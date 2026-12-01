@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:path/path.dart' as path;
 import 'package:shell/application/model/terminal_program_policy.dart';
 import 'package:shell/platform/model/event/process_info/process_info.serializable.dart';
 import 'package:shell/shared/util/logger.dart';
@@ -98,6 +99,25 @@ ForegroundProgram? _safeForeground(
     program: resolved,
     arguments: descriptor.cmdline.skip(1).toList(),
   );
+}
+
+/// [captured] from a process another tile started.
+///
+/// The tile keeps the command it was [saved] with when that ran the same
+/// program (a document it asked the running instance to open).
+ResumeContext withForeignCommand(
+  ResumeContext captured, {
+  required ResumeContext? saved,
+}) {
+  final savedProgram = saved?.argv.firstOrNull;
+  final sameProgram =
+      savedProgram != null &&
+      [captured.argv.firstOrNull, captured.executable].whereType<String>().any(
+        (program) => path.basename(program) == path.basename(savedProgram),
+      );
+  return sameProgram
+      ? captured.copyWith(argv: saved!.argv, ownsCommand: saved.ownsCommand)
+      : captured.copyWith(ownsCommand: false);
 }
 
 /// Compares contexts while ignoring the capture timestamp.
