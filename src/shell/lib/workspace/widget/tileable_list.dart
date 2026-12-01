@@ -7,6 +7,7 @@ import 'package:shell/notification/widget/notification_area.dart';
 import 'package:shell/shared/widget/cross_reorderable_list.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/current_workspace_id.dart';
+import 'package:shell/workspace/widget/tab_squeeze.dart';
 import 'package:shell/workspace/widget/tileable/persistent_window/persistent_window.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 
@@ -16,7 +17,7 @@ Object _panelKey(Tileable tileable) => tileable is PersistentWindowTileable
     ? tileable.windowId
     : const ValueKey('application-launcher');
 
-class TileableListView extends HookConsumerWidget {
+class TileableListView extends StatelessWidget {
   const TileableListView({
     required this.tileableList,
     this.endPadding = 0,
@@ -27,6 +28,30 @@ class TileableListView extends HookConsumerWidget {
   /// The room held after the last tile, so the list scrolls as soon as a
   /// tile would pass under what floats over its end.
   final double endPadding;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => _TileableTabs(
+      tileableList: tileableList,
+      endPadding: endPadding,
+      width: constraints.maxWidth,
+    ),
+  );
+}
+
+class _TileableTabs extends HookConsumerWidget {
+  const _TileableTabs({
+    required this.tileableList,
+    required this.endPadding,
+    required this.width,
+  });
+
+  final List<Tileable> tileableList;
+  final double endPadding;
+
+  /// The width the tabs are shown in, [endPadding] included.
+  final double width;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final workspaceId = CurrentWorkspaceId.of(context);
@@ -64,6 +89,21 @@ class TileableListView extends HookConsumerWidget {
 
     final listKey = useMemoized(GlobalKey.new);
 
+    // The tabs squeeze to fit before the list scrolls, and the list follows
+    // the selection: scrolling over it selects tiles.
+    final scrollController = useScrollController();
+    final vsync = useSingleTickerProvider();
+    final layout = useMemoized(
+      () => TabRowLayout(vsync: vsync, scrollController: scrollController),
+    );
+    useEffect(() => layout.dispose, [layout]);
+    layout.configure(
+      keys: [for (final tileable in tileableList) _panelKey(tileable)],
+      selectedIndex: workspaceState.selectedIndex,
+      width: width,
+      endPadding: endPadding,
+    );
+
     Widget buildItem(BuildContext context, Tileable tileable) {
       final index = tileableList.indexOf(tileable);
       return HookBuilder(
@@ -78,25 +118,29 @@ class TileableListView extends HookConsumerWidget {
                 )
               : panelWidget;
           final tileableMenuChildren = tileable.buildMenuChildren(context, ref);
-          return SizedBox(
-            height: double.infinity,
-            child: InkWell(
-              mouseCursor: WidgetStateMouseCursor.clickable,
-              onTap: index < 0
-                  ? null
-                  : () => ref
-                        .read(workspaceStateProvider(workspaceId).notifier)
-                        .setSelectedIndex(index),
-              onLongPress: menuController.open,
-              onSecondaryTap: menuController.open,
-              child: MenuAnchor(
-                controller: menuController,
-                // The workspace hosts a local Overlay for notification popups;
-                // keep the tile context menu on the root overlay so it is not
-                // clipped by the workspace.
-                useRootOverlay: true,
-                menuChildren: tileableMenuChildren,
-                child: tileableWidget,
+          return SqueezableTab(
+            layout: layout,
+            tabKey: _panelKey(tileable),
+            child: SizedBox(
+              height: double.infinity,
+              child: InkWell(
+                mouseCursor: WidgetStateMouseCursor.clickable,
+                onTap: index < 0
+                    ? null
+                    : () => ref
+                          .read(workspaceStateProvider(workspaceId).notifier)
+                          .setSelectedIndex(index),
+                onLongPress: menuController.open,
+                onSecondaryTap: menuController.open,
+                child: MenuAnchor(
+                  controller: menuController,
+                  // The workspace hosts a local Overlay for notification popups;
+                  // keep the tile context menu on the root overlay so it is not
+                  // clipped by the workspace.
+                  useRootOverlay: true,
+                  menuChildren: tileableMenuChildren,
+                  child: tileableWidget,
+                ),
               ),
             ),
           );
@@ -107,6 +151,8 @@ class TileableListView extends HookConsumerWidget {
     return CustomPaint(
       painter: TileableIndicatorPainter(
         controller: animationController,
+        scrollController: scrollController,
+        layoutAnimation: layout.animation,
         index: workspaceState.selectedIndex,
         tileableKeyList: tileableKeyList,
         listKey: listKey,
@@ -120,6 +166,10 @@ class TileableListView extends HookConsumerWidget {
       child: CrossReorderableList<Tileable>(
         key: listKey,
         scrollDirection: Axis.horizontal,
+        controller: scrollController,
+        physics: const NeverScrollableScrollPhysics(),
+        // Every tab is built, so any of them can be revealed.
+        scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
         padding: EdgeInsetsDirectional.only(end: endPadding),
         itemKey: (tileable) => tileable is PersistentWindowTileable
             ? ValueKey(tileable.windowId)
@@ -262,12 +312,20 @@ class TileableIndicatorPainter extends CustomPainter {
     required this.index,
     required this.length,
     required this.controller,
+    required this.scrollController,
+    required this.layoutAnimation,
     required this.indicator,
     required this.tileableKeyList,
     required this.listKey,
     required this.offsetMap,
     this.disabled = false,
-  }) : super(repaint: controller.view);
+  }) : super(
+         repaint: Listenable.merge([
+           controller,
+           scrollController,
+           layoutAnimation,
+         ]),
+       );
 
   /// The index of the tab that is currently selected.
   final int index;
@@ -277,6 +335,12 @@ class TileableIndicatorPainter extends CustomPainter {
 
   /// The animation controller animating the selected tab indicator.
   final AnimationController controller;
+
+  /// The scroll of the list, which moves the indicator with its tab.
+  final ScrollController scrollController;
+
+  /// Ticks while the tabs change widths.
+  final Listenable layoutAnimation;
 
   /// The decoration of the selected tab indicator.
   final Decoration indicator;
@@ -331,8 +395,8 @@ class TileableIndicatorPainter extends CustomPainter {
       fromBox = null;
     }
     final fromRelativeOffset =
-        offsetMap.get(fromKey) ??
         fromBox?.localToGlobal(Offset.zero, ancestor: listBox) ??
+        offsetMap.get(fromKey) ??
         Offset.zero;
     final fromRect = Rect.fromLTWH(
       fromRelativeOffset.dx,
@@ -350,8 +414,8 @@ class TileableIndicatorPainter extends CustomPainter {
       toBox = null;
     }
     final toRelativeOffset =
-        offsetMap.get(toKey) ??
         toBox?.localToGlobal(Offset.zero, ancestor: listBox) ??
+        offsetMap.get(toKey) ??
         Offset.zero;
     final toRect = Rect.fromLTWH(
       toRelativeOffset.dx,
@@ -365,6 +429,7 @@ class TileableIndicatorPainter extends CustomPainter {
 
     final configuration = ImageConfiguration(size: _currentRect!.size);
 
+    canvas.clipRect(Offset.zero & size);
     _painter!.paint(canvas, _currentRect!.topLeft, configuration);
   }
 

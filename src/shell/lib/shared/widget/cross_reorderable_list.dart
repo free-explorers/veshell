@@ -142,6 +142,9 @@ class CrossReorderableList<T extends Object> extends StatefulWidget {
     this.feedbackBuilder,
     this.itemKey,
     this.padding,
+    this.controller,
+    this.physics,
+    this.scrollCacheExtent,
     super.key,
   });
 
@@ -162,6 +165,13 @@ class CrossReorderableList<T extends Object> extends StatefulWidget {
 
   /// The room left around the items, inside the scrolled extent.
   final EdgeInsetsGeometry? padding;
+
+  final ScrollController? controller;
+
+  final ScrollPhysics? physics;
+
+  /// How far outside its view the list builds its items.
+  final ScrollCacheExtent? scrollCacheExtent;
 
   /// Callback function that is called when the list has changed
   final void Function(List<T> dataList)? onListChanged;
@@ -299,6 +309,9 @@ class _CrossReorderableListState<T extends Object>
           return ListView.custom(
             scrollDirection: widget.scrollDirection,
             padding: widget.padding,
+            controller: widget.controller,
+            physics: widget.physics,
+            scrollCacheExtent: widget.scrollCacheExtent,
             childrenDelegate: SliverChildBuilderDelegate(
               (context, index) {
                 final data = localDataList[index];

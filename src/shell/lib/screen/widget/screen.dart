@@ -18,6 +18,7 @@ import 'package:shell/screen/widget/screen_panel.dart';
 import 'package:shell/screen/widget/zen_collapse.dart';
 import 'package:shell/theme/provider/theme.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/shared/widget/scroll_stepper.dart';
 import 'package:shell/shared/widget/sliding_container.dart';
 import 'package:shell/shortcut_manager/model/layout_intents.dart';
 import 'package:shell/shortcut_manager/model/navigation_intents.dart';
@@ -252,7 +253,10 @@ class ScreenWidget extends HookConsumerWidget {
                                             extent: StatusTopPanel.height,
                                             alignment: Alignment.bottomCenter,
                                             visibleExtent: 0,
-                                            child: const StatusTopPanel(),
+                                            child: _TileScrollStepper(
+                                              screenId: screenId,
+                                              child: const StatusTopPanel(),
+                                            ),
                                           ),
                                         Expanded(
                                           child: Stack(
@@ -333,6 +337,30 @@ class ScreenWidget extends HookConsumerWidget {
   }
 }
 
+/// Scrolling over the status bar selects the tiles of the selected workspace,
+/// like the workspace panel it extends.
+class _TileScrollStepper extends ConsumerWidget {
+  const _TileScrollStepper({required this.screenId, required this.child});
+
+  final ScreenId screenId;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ScrollStepper(
+    onStep: (direction) {
+      final screen = ref.read(screenStateProvider(screenId));
+      ref
+          .read(
+            workspaceStateProvider(
+              screen.workspaceList[screen.selectedIndex],
+            ).notifier,
+          )
+          .selectAdjacentTileable(direction);
+    },
+    child: child,
+  );
+}
+
 /// The status notch, placed right before the workspace panels' visible tile
 /// picker, reaching over its rounded end. Hidden until the panel is measured.
 class _PlacedStatusNotch extends ConsumerWidget {
@@ -363,7 +391,10 @@ class _PlacedStatusNotch extends ConsumerWidget {
             offset: zenMode ? const Offset(0, -1) : Offset.zero,
             duration: Durations.medium2,
             curve: Curves.easeInOutCubic,
-            child: const StatusNotch(),
+            child: _TileScrollStepper(
+              screenId: screenId,
+              child: const StatusNotch(),
+            ),
           ),
         ),
       ),

@@ -4,6 +4,16 @@
 
 a panel used to represent the current state of a [Screen](screen.md) displaying the list of workspace
 
+## Scrolling
+
+Scrolling over the panel selects the workspace above or below: one per wheel
+notch, whatever the wheel speed, or per 80 px of touchpad travel. It stops at
+both ends of the list, and is ignored while an item is dragged to reorder it.
+Scrolling does not move the keyboard to another screen.
+
+The list follows its selection: the selected workspace is brought into view
+when there are too many to show.
+
 ## Workspace icons
 
 Each workspace button shows an icon chosen by the `theme.workspaceIcon`

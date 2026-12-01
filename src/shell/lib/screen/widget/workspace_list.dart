@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -41,8 +44,36 @@ class WorkspaceListView extends HookConsumerWidget {
       );
       return null;
     }, [screenState.selectedIndex]);
+    // The list follows the selection: scrolling over it selects workspaces.
+    final scrollController = useScrollController();
+    void revealSelected() {
+      if (!scrollController.hasClients) return;
+      final position = scrollController.position;
+      final top = screenState.selectedIndex * panelSize;
+      final offset = position.pixels
+          .clamp(
+            math.min<double>(top, top + panelSize - position.viewportDimension),
+            top,
+          )
+          .clamp(position.minScrollExtent, position.maxScrollExtent);
+      unawaited(
+        position.animateTo(
+          offset,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeInOut,
+        ),
+      );
+    }
+
+    useEffect(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) revealSelected();
+      });
+      return null;
+    }, [screenState.selectedIndex, screenState.workspaceList.length]);
     return CustomPaint(
       painter: WorkspaceIndicatorPainter(
+        scrollController: scrollController,
         controller: animationController,
         index: screenState.selectedIndex.toDouble(),
         length: screenState.workspaceList.length,
@@ -51,46 +82,53 @@ class WorkspaceListView extends HookConsumerWidget {
         ),
         disabled: dropInProgressState.value,
       ),
-      child: CrossReorderableList<WorkspaceId>(
-        onDropInProgress: (dropInProgress) =>
-            dropInProgressState.value = dropInProgress,
-        itemBuilder: (context, workspaceId) {
-          return WorkspaceListButton(
-            workspaceId: workspaceId,
-            screenId: screenId,
-          );
-        },
-        dataList: screenState.workspaceList.toList(),
-        onListChanged: (workspaceList) {
-          if (workspaceList.length < screenState.workspaceList.length) {
-            final removedWorkspaceList = screenState.workspaceList
-                .where((element) => !workspaceList.contains(element))
-                .toList();
-            for (final workspaceId in removedWorkspaceList) {
+      // No scrollbar over the buttons each time the list follows.
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: CrossReorderableList<WorkspaceId>(
+          controller: scrollController,
+          physics: const NeverScrollableScrollPhysics(),
+          onDropInProgress: (dropInProgress) =>
+              dropInProgressState.value = dropInProgress,
+          itemBuilder: (context, workspaceId) {
+            return WorkspaceListButton(
+              workspaceId: workspaceId,
+              screenId: screenId,
+            );
+          },
+          dataList: screenState.workspaceList.toList(),
+          onListChanged: (workspaceList) {
+            if (workspaceList.length < screenState.workspaceList.length) {
+              final removedWorkspaceList = screenState.workspaceList
+                  .where((element) => !workspaceList.contains(element))
+                  .toList();
+              for (final workspaceId in removedWorkspaceList) {
+                ref
+                    .read(screenStateProvider(screenId).notifier)
+                    .removeWorkspace(workspaceId);
+              }
+            } else if (workspaceList.length >
+                screenState.workspaceList.length) {
+              final addedWorkspaceList = workspaceList
+                  .where(
+                    (element) => !screenState.workspaceList.contains(element),
+                  )
+                  .toList();
+              for (final workspaceId in addedWorkspaceList) {
+                ref
+                    .read(screenStateProvider(screenId).notifier)
+                    .insertWorkspace(
+                      workspaceId,
+                      workspaceList.indexOf(workspaceId),
+                    );
+              }
+            } else {
               ref
                   .read(screenStateProvider(screenId).notifier)
-                  .removeWorkspace(workspaceId);
+                  .updateWorkspaceList(workspaceList.toIList());
             }
-          } else if (workspaceList.length > screenState.workspaceList.length) {
-            final addedWorkspaceList = workspaceList
-                .where(
-                  (element) => !screenState.workspaceList.contains(element),
-                )
-                .toList();
-            for (final workspaceId in addedWorkspaceList) {
-              ref
-                  .read(screenStateProvider(screenId).notifier)
-                  .insertWorkspace(
-                    workspaceId,
-                    workspaceList.indexOf(workspaceId),
-                  );
-            }
-          } else {
-            ref
-                .read(screenStateProvider(screenId).notifier)
-                .updateWorkspaceList(workspaceList.toIList());
-          }
-        },
+          },
+        ),
       ),
     );
   }
@@ -143,12 +181,14 @@ class WorkspaceIndicatorPainter extends CustomPainter {
     required this.index,
     required this.length,
     required this.controller,
+    required this.scrollController,
     required this.indicator,
     this.disabled = false,
-  }) : super(repaint: controller.view);
+  }) : super(repaint: Listenable.merge([controller, scrollController]));
   final double index;
   final int length;
   final AnimationController controller;
+  final ScrollController scrollController;
   final Decoration indicator;
   final bool disabled;
 
@@ -180,13 +220,17 @@ class WorkspaceIndicatorPainter extends CustomPainter {
       length,
     ); // ignore_clamp_double_lint
 
-    final fromRect = Rect.fromLTWH(0, panelSize * from, panelSize, panelSize);
-    final toRect = Rect.fromLTWH(0, panelSize * to, panelSize, panelSize);
+    final scrolled = scrollController.hasClients ? scrollController.offset : 0;
+    Rect rectOf(int index) =>
+        Rect.fromLTWH(0, panelSize * index - scrolled, panelSize, panelSize);
+    final fromRect = rectOf(from);
+    final toRect = rectOf(to);
     _currentRect = Rect.lerp(fromRect, toRect, (value - from).abs());
     assert(_currentRect != null);
 
     final configuration = ImageConfiguration(size: _currentRect!.size);
 
+    canvas.clipRect(Offset.zero & size);
     _painter!.paint(canvas, _currentRect!.topLeft, configuration);
   }
 

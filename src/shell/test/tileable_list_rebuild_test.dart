@@ -52,6 +52,14 @@ class _WindowTab extends PersistentWindowTileable {
   List<Widget> buildMenuChildren(BuildContext context, WidgetRef ref) => [];
 }
 
+class _WideTab extends _WindowTab {
+  const _WideTab(super.id);
+
+  @override
+  Widget buildPanelWidget(BuildContext context, WidgetRef ref) =>
+      SizedBox(key: ValueKey(windowId.uuid), width: 300);
+}
+
 class _LauncherTab extends Tileable {
   const _LauncherTab() : super(isSelected: false);
 
@@ -110,5 +118,66 @@ void main() {
     await tester.pump();
 
     expect(_panelMounts, 1);
+  });
+
+  testWidgets('tabs squeeze before the list overflows', (tester) async {
+    const windows = [
+      PersistentWindowId('w1'),
+      PersistentWindowId('w2'),
+      PersistentWindowId('w3'),
+    ];
+    await tester.pumpWidget(
+      _wrap([
+        for (final window in windows) _WideTab(window),
+        const _LauncherTab(),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    // (600 - 48) / 3
+    for (final window in windows) {
+      expect(tester.getSize(find.byKey(ValueKey(window.uuid))).width, 184);
+    }
+    expect(tester.getRect(find.text('launcher')).left, 552);
+
+    // One more tab, past the minimum width, grows in without a jump: the
+    // others do not move on the frame it appears.
+    final before = tester.getRect(find.byKey(const ValueKey('w3')));
+    await tester.pumpWidget(
+      _wrap([
+        for (final window in windows) _WideTab(window),
+        const _WideTab(PersistentWindowId('w4')),
+        const _LauncherTab(),
+      ]),
+    );
+    expect(tester.getRect(find.byKey(const ValueKey('w3'))), before);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('w4'))).width, 180);
+
+    // Closing some gives their room back to the others.
+    await tester.pumpWidget(
+      _wrap([_WideTab(windows.first), const _LauncherTab()]),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('w1'))).width, 300);
+  });
+
+  testWidgets('a row that fits never overflows while a tab is added', (
+    tester,
+  ) async {
+    Widget row(int count) => _wrap([
+      for (var i = 1; i <= count; i++) _WideTab(PersistentWindowId('w$i')),
+      const _LauncherTab(),
+    ]);
+    await tester.pumpWidget(row(2));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(row(3));
+    for (var i = 0; i < 20; i++) {
+      final launcher = tester.getRect(find.text('launcher'));
+      expect(launcher.left, lessThanOrEqualTo(552.01), reason: 'frame $i');
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(tester.getRect(find.text('launcher')).left, 552);
   });
 }
