@@ -41,10 +41,7 @@ pub fn get_environment_variables<BackendData: Backend + 'static>(
     // the user settings without fighting the borrow checker over `data`.
     let wayland_socket_name = data.wayland_socket_name.clone();
 
-    let xwayland_display = data
-        .xwayland_state
-        .as_mut()
-        .map(|state| format!(":{}", state.display));
+    let x11_display = data.x11_display.map(|display| format!(":{display}"));
 
     let user_variables = data.settings_manager.get_settings().environment.variables;
 
@@ -72,7 +69,7 @@ pub fn get_environment_variables<BackendData: Backend + 'static>(
     // session environment, so these values must be forwarded explicitly.
     let mut environment_variables = HashMap::from([
         ("WAYLAND_DISPLAY", wayland_socket_name.as_deref()),
-        ("DISPLAY", xwayland_display.as_deref()),
+        ("DISPLAY", x11_display.as_deref()),
         ("PATH", path.as_deref()),
         ("XCURSOR_THEME", Some(cursor_theme.as_str())),
         ("XCURSOR_SIZE", Some(cursor_size.as_str())),

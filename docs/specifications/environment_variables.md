@@ -96,6 +96,10 @@ socket and XWayland display this compositor actually owns, so a user value is
 ignored: overriding them would leave every launched application unable to
 connect. They are therefore always reported from the live session.
 
+`DISPLAY` is set as soon as Xwayland is spawned, before it is ready: its sockets
+are bound by then, and an early client waits for the server. The session's
+import follows, so systemd and D-Bus started applications receive it as well.
+
 ## Scope and timing
 
 - Changes affect applications and services started **after** the setting is
