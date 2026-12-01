@@ -55,12 +55,18 @@
         }
     },
     "mouseAndTouchpad": {
+        "focusFollowsMouse": false,
         "mouseNaturalScrolling": false,
         "touchpadNaturalScrolling": true,
+        "touchpadEnabled": "always",
         "wheelScrollFactor": 1.0,
+        "touchpadScrollFactor": 1.0,
         "mouseAccelerationProfile": "default",
         "touchpadAccelerationProfile": "default",
         "touchpadTapToClick": true,
+        "touchpadTapAndDrag": true,
+        "touchpadDragLock": false,
+        "touchpadClickMethod": "default",
         "touchpadDisableWhileTyping": true,
         "mouseSpeed": 0.0,
         "touchpadSpeed": 0.0

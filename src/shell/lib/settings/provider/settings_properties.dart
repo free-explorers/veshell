@@ -532,6 +532,10 @@ class SettingsProperties extends _$SettingsProperties {
         description: null,
         icon: MdiIcons.mouse,
         children: {
+          'focusFollowsMouse': SettingProperty<bool>(
+            name: l10n.focusFollowsMouse,
+            description: l10n.focusFollowsMouseDescription,
+          ),
           'mouseNaturalScrolling': SettingProperty<bool>(
             name: l10n.mouseNaturalScrolling,
             description: l10n.mouseNaturalScrollingDescription,
@@ -544,17 +548,46 @@ class SettingsProperties extends _$SettingsProperties {
             name: l10n.wheelScrollFactor,
             description: l10n.wheelScrollFactorDescription,
           ),
-          'mouseAccelerationProfile': _accelerationProfileProperty(
+          'touchpadScrollFactor': SettingProperty<double>(
+            name: l10n.touchpadScrollFactor,
+            description: l10n.touchpadScrollFactorDescription,
+          ),
+          'touchpadEnabled': _choiceProperty(
+            name: l10n.touchpadEnabled,
+            description: l10n.touchpadEnabledDescription,
+            choices: touchpadEnabledChoices,
+            label: touchpadEnabledLabel,
+            defaultValue: 'always',
+          ),
+          'mouseAccelerationProfile': _choiceProperty(
             name: l10n.mouseAccelerationProfile,
             description: l10n.mouseAccelerationProfileDescription,
+            choices: accelerationProfiles,
+            label: accelerationProfileLabel,
           ),
-          'touchpadAccelerationProfile': _accelerationProfileProperty(
+          'touchpadAccelerationProfile': _choiceProperty(
             name: l10n.touchpadAccelerationProfile,
             description: l10n.touchpadAccelerationProfileDescription,
+            choices: accelerationProfiles,
+            label: accelerationProfileLabel,
           ),
           'touchpadTapToClick': SettingProperty<bool>(
             name: l10n.touchpadTapToClick,
             description: l10n.touchpadTapToClickDescription,
+          ),
+          'touchpadTapAndDrag': SettingProperty<bool>(
+            name: l10n.touchpadTapAndDrag,
+            description: l10n.touchpadTapAndDragDescription,
+          ),
+          'touchpadDragLock': SettingProperty<bool>(
+            name: l10n.touchpadDragLock,
+            description: l10n.touchpadDragLockDescription,
+          ),
+          'touchpadClickMethod': _choiceProperty(
+            name: l10n.touchpadClickMethod,
+            description: l10n.touchpadClickMethodDescription,
+            choices: touchpadClickMethods,
+            label: touchpadClickMethodLabel,
           ),
           'touchpadDisableWhileTyping': SettingProperty<bool>(
             name: l10n.touchpadDisableWhileTyping,
@@ -923,11 +956,13 @@ String _fractionalScaleDescription(AppLocalizations l10n, Monitor monitor) {
   return lines.join('\n');
 }
 
-/// A pointer acceleration profile setting, picked among
-/// [accelerationProfiles].
-SettingProperty<String> _accelerationProfileProperty({
+/// A pointer setting picked among [choices], [defaultValue] when unset.
+SettingProperty<String> _choiceProperty({
   required String name,
   required String description,
+  required List<String> choices,
+  required ChoiceLabel label,
+  String defaultValue = 'default',
 }) => SettingProperty<String>(
   name: name,
   description: description,
@@ -938,17 +973,17 @@ SettingProperty<String> _accelerationProfileProperty({
         buildValue: (context, value, {required isExpanded}) =>
             SettingPropertyChoiceValue(
               path: path,
-              choices: accelerationProfiles,
-              defaultValue: 'default',
-              label: accelerationProfileLabel,
+              choices: choices,
+              defaultValue: defaultValue,
+              label: label,
             ),
         buildEditor: (context, {required isExpanded}) =>
             SettingPropertyChoiceEditor(
               path: path,
               property: property,
-              choices: accelerationProfiles,
-              defaultValue: 'default',
-              label: accelerationProfileLabel,
+              choices: choices,
+              defaultValue: defaultValue,
+              label: label,
             ),
       ),
 );

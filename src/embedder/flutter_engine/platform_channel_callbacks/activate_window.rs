@@ -2,6 +2,7 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::SERIAL_COUNTER;
 use smithay::wayland::compositor::with_states;
+use smithay::wayland::seat::WaylandFocus;
 use smithay::wayland::shell::xdg;
 use smithay::wayland::xwayland_shell::XWAYLAND_SHELL_ROLE;
 
@@ -56,9 +57,11 @@ pub fn activate_window<BackendData: Backend + 'static>(
     // re-activate/raise the parent. Raising the parent puts it above its
     // popup, so the popup's client sees the press as "outside" itself and
     // dismisses the menu on mouse-down instead of activating the item on
-    // mouse-up. A window is already active whenever one of its popups is
-    // shown, so the press is inert for the parent.
-    if payload.activate && pointer_over_popup(data) {
+    // mouse-up. Such a press is inert for a parent that holds the keyboard;
+    // one that does not (the pointer entered the tile over its popup) only
+    // takes the keyboard, without being raised.
+    let over_popup = payload.activate && pointer_over_popup(data);
+    if over_popup && holds_keyboard(data, payload.surface_id) {
         tracing::info!("activate_window: ignored, pointer is over a popup");
         result.success(None);
         return;
@@ -74,7 +77,7 @@ pub fn activate_window<BackendData: Backend + 'static>(
     };
 
     if payload.activate {
-        return match focus_surface(data, &wl_surface) {
+        return match focus_surface_stacked(data, &wl_surface, !over_popup) {
             Ok(()) => result.success(None),
             Err((code, message)) => result.error(code.to_string(), message, None),
         };
@@ -175,6 +178,15 @@ pub(crate) fn focus_surface<BackendData: Backend + 'static>(
     data: &mut State<BackendData>,
     wl_surface: &WlSurface,
 ) -> Result<(), (&'static str, String)> {
+    focus_surface_stacked(data, wl_surface, true)
+}
+
+/// [`focus_surface`], raising an X11 window only when `raise`.
+fn focus_surface_stacked<BackendData: Backend + 'static>(
+    data: &mut State<BackendData>,
+    wl_surface: &WlSurface,
+    raise: bool,
+) -> Result<(), (&'static str, String)> {
     let surface_id = get_surface_id(wl_surface);
     let serial = SERIAL_COUNTER.next_serial();
     let keyboard = data.keyboard.clone();
@@ -227,14 +239,16 @@ pub(crate) fn focus_surface<BackendData: Backend + 'static>(
             x11_surface.set_activated(true).unwrap();
 
             if !x11_surface.is_override_redirect() {
-                let _ = data
-                    .xwayland_state
-                    .as_mut()
-                    .unwrap()
-                    .xwm
-                    .as_mut()
-                    .unwrap()
-                    .raise_window(&x11_surface);
+                if raise {
+                    let _ = data
+                        .xwayland_state
+                        .as_mut()
+                        .unwrap()
+                        .xwm
+                        .as_mut()
+                        .unwrap()
+                        .raise_window(&x11_surface);
+                }
 
                 set_keyboard_focus(
                     data,
@@ -255,6 +269,17 @@ pub(crate) fn focus_surface<BackendData: Backend + 'static>(
             format!("Surface {surface_id} has an invalid role"),
         )),
     }
+}
+
+/// Whether the client surface `surface_id` has the keyboard.
+fn holds_keyboard<BackendData: Backend + 'static>(
+    data: &State<BackendData>,
+    surface_id: u64,
+) -> bool {
+    data.keyboard
+        .current_focus()
+        .and_then(|focus| focus.wl_surface().map(|surface| get_surface_id(&surface)))
+        == Some(surface_id)
 }
 
 /// Whether the seat pointer is currently focused on a popup: an X11

@@ -20,6 +20,10 @@ class SearchInput extends StatelessWidget {
       controller: searchController,
       focusNode: searchFocusNode,
       autofocus: true,
+      // The keyboard leaving and coming back (another screen or tile taking it
+      // for a moment) must not leave the search selected, for the next key to
+      // replace.
+      selectAllOnFocus: false,
       // Keep the keyboard focus on the search field when the user clicks
       // anywhere else in the overview (a file row, the preview, a mode
       // button), so typing continues without an extra click. The overview

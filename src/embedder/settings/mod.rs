@@ -346,6 +346,13 @@ pub struct MouseAndTouchpadSettings {
     /// This mirrors the `scroll_factor` knobs in KWin, Hyprland and labwc.
     #[serde(default = "default_wheel_scroll_factor")]
     pub wheel_scroll_factor: f64,
+    /// Multiplier applied to the touchpad's scroll distance, for the shell and
+    /// client apps alike. `1.0` is the neutral default; libinput has none.
+    #[serde(default = "default_touchpad_scroll_factor")]
+    pub touchpad_scroll_factor: f64,
+    /// When touchpads are used.
+    #[serde(default, deserialize_with = "deserialize_touchpad_enabled")]
+    pub touchpad_enabled: TouchpadEnabled,
     /// libinput pointer acceleration profile for mice.
     #[serde(default, deserialize_with = "deserialize_acceleration_profile")]
     pub mouse_acceleration_profile: AccelerationProfile,
@@ -359,6 +366,19 @@ pub struct MouseAndTouchpadSettings {
     /// no way to turn it off.
     #[serde(default = "default_touchpad_tap_to_click")]
     pub touchpad_tap_to_click: bool,
+    /// Touching again after a tap and moving drags. Only while tapping clicks.
+    ///
+    /// Defaults on, like libinput and GNOME.
+    #[serde(default = "default_touchpad_tap_and_drag")]
+    pub touchpad_tap_and_drag: bool,
+    /// A tap and drag goes on when the finger briefly leaves the touchpad.
+    ///
+    /// Defaults off, like libinput and GNOME.
+    #[serde(default)]
+    pub touchpad_drag_lock: bool,
+    /// What makes a press of the touchpad a right or middle click.
+    #[serde(default, deserialize_with = "deserialize_click_method")]
+    pub touchpad_click_method: ClickMethod,
     /// Ignore touchpad input while typing (libinput disable-while-typing).
     ///
     /// Defaults on, like libinput and GNOME.
@@ -382,8 +402,42 @@ fn default_touchpad_tap_to_click() -> bool {
     true
 }
 
+fn default_touchpad_tap_and_drag() -> bool {
+    true
+}
+
+fn default_touchpad_scroll_factor() -> f64 {
+    1.0
+}
+
 fn default_touchpad_disable_while_typing() -> bool {
     true
+}
+
+/// When touchpads are used, like the `send-events` key of GNOME and the
+/// `events` option of Sway.
+#[derive(Serialize, Clone, Copy, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum TouchpadEnabled {
+    #[default]
+    Always,
+    /// Only while no mouse is connected.
+    WithoutMouse,
+    Never,
+}
+
+/// Reads a [`TouchpadEnabled`], falling back to the default for an unknown
+/// value so a hand-edited `settings.json` cannot take the settings load down.
+fn deserialize_touchpad_enabled<'de, D>(deserializer: D) -> Result<TouchpadEnabled, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<String>::deserialize(deserializer)?;
+    Ok(match value.as_deref() {
+        Some("withoutMouse") => TouchpadEnabled::WithoutMouse,
+        Some("never") => TouchpadEnabled::Never,
+        _ => TouchpadEnabled::Always,
+    })
 }
 
 /// How libinput turns device movement into pointer movement, like the
@@ -400,6 +454,36 @@ pub enum AccelerationProfile {
     /// A constant factor regardless of speed: no acceleration curve, as
     /// usually preferred for games.
     Flat,
+}
+
+/// What makes a press of a touchpad without separate buttons a right or middle
+/// click, like the `click-method` key of GNOME and the `click_method` option
+/// of Sway.
+#[derive(Serialize, Clone, Copy, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum ClickMethod {
+    /// The device's own libinput default (areas for most touchpads).
+    #[default]
+    Default,
+    /// The place pressed: the bottom right corner is a right click, the bottom
+    /// middle a middle click.
+    Areas,
+    /// The number of fingers: two are a right click, three a middle click.
+    Fingers,
+}
+
+/// Reads a [`ClickMethod`], falling back to the default for an unknown value
+/// so a hand-edited `settings.json` cannot take the settings load down.
+fn deserialize_click_method<'de, D>(deserializer: D) -> Result<ClickMethod, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<String>::deserialize(deserializer)?;
+    Ok(match value.as_deref() {
+        Some("areas") => ClickMethod::Areas,
+        Some("fingers") => ClickMethod::Fingers,
+        _ => ClickMethod::Default,
+    })
 }
 
 /// Reads an [`AccelerationProfile`], falling back to the default for an
@@ -1637,6 +1721,71 @@ mod mouse_and_touchpad_settings_tests {
             unknown.touchpad_acceleration_profile,
             AccelerationProfile::Default
         );
+    }
+
+    #[test]
+    fn touchpad_click_method_falls_back_to_the_device_default() {
+        let click_method = |json: &str| {
+            serde_json::from_str::<MouseAndTouchpadSettings>(json)
+                .unwrap()
+                .touchpad_click_method
+        };
+        assert_eq!(click_method("{}"), ClickMethod::Default);
+        assert_eq!(
+            click_method(r#"{"touchpadClickMethod":"areas"}"#),
+            ClickMethod::Areas
+        );
+        assert_eq!(
+            click_method(r#"{"touchpadClickMethod":"fingers"}"#),
+            ClickMethod::Fingers
+        );
+        for unknown in [
+            r#"{"touchpadClickMethod":"custom"}"#,
+            r#"{"touchpadClickMethod":null}"#,
+        ] {
+            assert_eq!(click_method(unknown), ClickMethod::Default);
+        }
+    }
+
+    #[test]
+    fn touchpad_enabled_falls_back_to_always() {
+        let enabled = |json: &str| {
+            serde_json::from_str::<MouseAndTouchpadSettings>(json)
+                .unwrap()
+                .touchpad_enabled
+        };
+        assert_eq!(
+            enabled(r#"{"touchpadEnabled":"withoutMouse"}"#),
+            TouchpadEnabled::WithoutMouse
+        );
+        assert_eq!(
+            enabled(r#"{"touchpadEnabled":"never"}"#),
+            TouchpadEnabled::Never
+        );
+        for other in [
+            "{}",
+            r#"{"touchpadEnabled":"always"}"#,
+            r#"{"touchpadEnabled":"custom"}"#,
+            r#"{"touchpadEnabled":null}"#,
+        ] {
+            assert_eq!(enabled(other), TouchpadEnabled::Always);
+        }
+    }
+
+    #[test]
+    fn touchpad_drag_and_scroll_options_are_read() {
+        let defaulted: MouseAndTouchpadSettings = serde_json::from_str("{}").unwrap();
+        assert!(defaulted.touchpad_tap_and_drag);
+        assert!(!defaulted.touchpad_drag_lock);
+        assert_eq!(defaulted.touchpad_scroll_factor, 1.0);
+
+        let custom: MouseAndTouchpadSettings = serde_json::from_str(
+            r#"{"touchpadTapAndDrag":false,"touchpadDragLock":true,"touchpadScrollFactor":0.5}"#,
+        )
+        .unwrap();
+        assert!(!custom.touchpad_tap_and_drag);
+        assert!(custom.touchpad_drag_lock);
+        assert_eq!(custom.touchpad_scroll_factor, 0.5);
     }
 
     #[test]

@@ -28,6 +28,11 @@ sealed class MetaPopupPatchMessage
     @RectConverter() required Rect value,
   }) = UpdateGeometry;
 
+  const factory MetaPopupPatchMessage.updateGrabbed({
+    required String id,
+    required bool value,
+  }) = UpdateGrabbed;
+
   factory MetaPopupPatchMessage.fromJson(Map<String, dynamic> json) =>
       _$MetaPopupPatchMessageFromJson(json);
 }

@@ -144,6 +144,7 @@ pub struct State<BackendData: Backend + 'static> {
     /// Refreshed by [`Self::apply_veshell_settings`] so scroll events do not
     /// re-read and parse `settings.json`.
     pub wheel_scroll_factor: f64,
+    pub touchpad_scroll_factor: f64,
     /// Names of the user's `environment.variables` currently applied to this
     /// process's environment. Kept so a variable removed from the settings can
     /// be unset, and so a no-op change does not trigger a session re-import.
@@ -436,6 +437,11 @@ impl<BackendData: Backend + 'static> DndGrabHandler for State<BackendData> {}
 /// forwards it to clients. A zero factor is allowed but stops wheel scrolling.
 fn effective_wheel_scroll_factor(settings: &VeshellSettings) -> f64 {
     settings.mouse_and_touchpad.wheel_scroll_factor.max(0.0)
+}
+
+/// The configured touchpad scroll factor, clamped to non-negative.
+fn effective_touchpad_scroll_factor(settings: &VeshellSettings) -> f64 {
+    settings.mouse_and_touchpad.touchpad_scroll_factor.max(0.0)
 }
 
 /// Applies the user's `environment.variables` to this process's environment.
@@ -752,6 +758,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             repeat_rate,
             swap_alt_and_win: settings.keyboard.swap_alt_and_win,
             wheel_scroll_factor: effective_wheel_scroll_factor(&settings),
+            touchpad_scroll_factor: effective_touchpad_scroll_factor(&settings),
             applied_environment_variables,
             key_repeater,
             wayland_socket_name: Some(socket_name),
@@ -898,6 +905,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             }
         }
         self.wheel_scroll_factor = effective_wheel_scroll_factor(settings);
+        self.touchpad_scroll_factor = effective_touchpad_scroll_factor(settings);
         crate::idle::apply_idle_settings(self, &settings.idle);
         crate::night_light::apply_settings(self, &settings.display.night_light);
         let environment_changed = apply_environment_variables(

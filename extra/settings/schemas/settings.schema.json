@@ -310,6 +310,10 @@
         "mouseAndTouchpad": {
             "type": "object",
             "properties": {
+                "focusFollowsMouse": {
+                    "type": "boolean",
+                    "description": "Whether the keyboard follows the pointer onto the screen and the tile it enters, without a click"
+                },
                 "mouseNaturalScrolling": {
                     "type": "boolean"
                 },
@@ -319,6 +323,19 @@
                 "wheelScrollFactor": {
                     "type": "number",
                     "minimum": 0
+                },
+                "touchpadScrollFactor": {
+                    "type": "number",
+                    "minimum": 0
+                },
+                "touchpadEnabled": {
+                    "type": "string",
+                    "enum": [
+                        "always",
+                        "withoutMouse",
+                        "never"
+                    ],
+                    "description": "When touchpads are used: always, only while no mouse is connected, or never"
                 },
                 "mouseAccelerationProfile": {
                     "type": "string",
@@ -338,6 +355,23 @@
                 },
                 "touchpadTapToClick": {
                     "type": "boolean"
+                },
+                "touchpadTapAndDrag": {
+                    "type": "boolean",
+                    "description": "Whether touching again after a tap and moving drags; needs touchpadTapToClick"
+                },
+                "touchpadDragLock": {
+                    "type": "boolean",
+                    "description": "Whether a tap and drag goes on when the finger briefly leaves the touchpad; needs touchpadTapAndDrag"
+                },
+                "touchpadClickMethod": {
+                    "type": "string",
+                    "enum": [
+                        "default",
+                        "areas",
+                        "fingers"
+                    ],
+                    "description": "What makes a touchpad press a right or middle click: the place pressed (areas) or the number of fingers (fingers)"
                 },
                 "touchpadDisableWhileTyping": {
                     "type": "boolean"
