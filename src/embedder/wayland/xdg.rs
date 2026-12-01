@@ -266,8 +266,9 @@ pub mod xdg {
             // the compositor tracks the move and publishes the new box origin.
             // Tiled windows keep the legacy notification-only path.
             if meta_window.is_floating() {
-                let pointer = self.pointer.current_location();
-                self.start_floating_move(meta_window.id.clone(), pointer);
+                if let Some(press) = self.begin_press_gesture(Some(surface.wl_surface())) {
+                    self.start_floating_move(meta_window.id.clone(), press);
+                }
                 // A floating window has exactly one move path: the compositor
                 // tracks the pointer and publishes the placement. Do not also
                 // notify Flutter's local drag machinery.
@@ -329,8 +330,9 @@ pub mod xdg {
             let resize_edge = MetaResizeEdge::from(edges);
             info!("resize_request Resize edge: {:?}", resize_edge);
             if meta_window.is_floating() {
-                let pointer = self.pointer.current_location();
-                self.start_floating_resize(meta_window.id.clone(), resize_edge, pointer);
+                if let Some(press) = self.begin_press_gesture(Some(surface.wl_surface())) {
+                    self.start_floating_resize(meta_window.id.clone(), resize_edge, press);
+                }
                 // Floating windows have exactly one resize path. Even when the
                 // gesture is rejected (fixed size, missing placement), never
                 // fall back to Flutter's local resize: that would desynchronise

@@ -307,6 +307,7 @@
   "clickToEnter": "点击进入",
   "gamingModeDescription": "此模式让游戏直接访问屏幕和输入，并优化性能与延迟。",
   "exitGamingHint": "按 Ctrl+Esc 退出",
+  "exitGamingTouchHint": "或从上边缘或下边缘滑入",
   "allowCapture": "允许捕获？",
   "colorCaptureRequest": "{app} 想要选取颜色。",
   "screenshotRequest": "{app} 想要截取整个屏幕。",

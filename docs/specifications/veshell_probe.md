@@ -98,7 +98,7 @@ and hands each request to the event loop.
 - **`capture_output`**: the composited output, application windows included,
   written as a PNG to the path the request gives (the capture module's own
   full-output path).
-- **`inject`**: pointer motion, buttons and wheel through the compositor's own
+- **`inject`**: pointer motion, buttons and wheel, and touches, through the compositor's own
   input handlers, from a probe `InputBackend` whose events implement Smithay's
   traits, and keys through the keyboard handler: focus, Super chords, Flutter
   and Wayland clients see them as real input. Gamepad buttons go through the
@@ -173,6 +173,7 @@ tool of the same name returns the same, with images inline.
 | `find TARGET` | Rects, visible part, opacity of the matches (`TARGET`: `type=…`, `key=…`, `text=…`). |
 | `screenshot [TARGET] [--compositor]` | What a view painted, or (`--compositor`) the composited output with application windows; cropped to a widget's region. |
 | `tap TARGET` / `tap --x X --y Y` | A tap on a widget's visible center, or on a point. |
+| `touch TARGET` / `touch --x X --y Y` `[--to X,Y] [--hold MS]` | A finger on a widget's visible center or a point, held for MS, then slid to X,Y, through the compositor only. Injected touches are already located: the choice of a touchscreen's output is not exercised (see [Touchscreen](touch.md)). |
 | `key CHORD` / `type TEXT` | A key chord (`Enter`, `Arrow Down`, `Super+Q`); text into the focused field. Input goes through the compositor as a device's would (`--via compositor`, the default when the instance has the control socket) or straight into Flutter (`--via flutter`). |
 | `gamepad CHORD [--hold MS]` | A gamepad chord by logical button names (`south`, `leftShoulder+dpadLeft`), pressed, held for MS (a tap by default) and released, through the compositor only. |
 | `animate --for MS [--tap T \| --press C \| --type X] [--frames N] [--slowdown F] [--track T…]` | Play the action slowed down and capture N evenly spaced frames: a contact sheet, each frame, and the tracked widgets' geometry per frame. |
@@ -223,11 +224,13 @@ expect:
   - golden: tile
 ```
 
-- **Steps**: `tap`, `key`, `type`, `wait` (ms), `wait_for` (a `find`
+- **Steps**: `tap`, `touch`, `client` (a command: a Wayland client started in
+  the instance, its protocol recorded), `key`, `type`, `wait` (ms), `wait_for` (a `find`
   condition, polled until it holds), `settle` (until the shell is idle),
   `animate`, `screenshot` (settled first unless `settle: false`;
   `compositor: true` for the composited output).
-- **Expectations**: `find` (`count`, `visible`, `painted`); frames of an
+- **Expectations**: `find` (`count`, `visible`, `painted`); `client` (regular
+  expressions the clients' recorded protocol matches, in order); frames of an
   `animate` step (`frames`: `all`, `first`, `last`, `N`, `A-B`; `visible`,
   `painted`, `unchanged` coordinates of a tracked widget); `golden` (a
   screenshot against its reference, `tolerance` the share of pixels allowed to

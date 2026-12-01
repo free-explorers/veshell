@@ -307,6 +307,7 @@
   "clickToEnter": "Zum Starten klicken",
   "gamingModeDescription": "Dieser Modus gibt dem Spiel direkten Zugriff auf Bildschirm und Eingabe und optimiert Leistung und Latenz.",
   "exitGamingHint": "Ctrl+Esc zum Beenden",
+  "exitGamingTouchHint": "Oder vom oberen oder unteren Rand wischen",
   "allowCapture": "Aufnahme erlauben?",
   "colorCaptureRequest": "{app} möchte eine Farbe auswählen.",
   "screenshotRequest": "{app} möchte ein Bildschirmfoto des gesamten Bildschirms aufnehmen.",

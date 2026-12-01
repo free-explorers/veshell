@@ -131,11 +131,19 @@ Future<void> _pumpResizable(
 }
 
 /// Emits the compositor's three-finger swipe events into [events].
-void _swipeBegin(StreamController<PlatformEvent> events, {int fingers = 3}) {
+void _swipeBegin(
+  StreamController<PlatformEvent> events, {
+  int fingers = 3,
+  bool direct = false,
+}) {
   events.add(
     GestureSwipeBeginEvent(
       method: 'gesture_swipe_begin',
-      message: GestureSwipeBeginMessage(time: 0, fingers: fingers),
+      message: GestureSwipeBeginMessage(
+        time: 0,
+        fingers: fingers,
+        direct: direct,
+      ),
     ),
   );
 }
@@ -592,6 +600,40 @@ void main() {
 
       expect(harness.picked, isEmpty);
       expect(_page(tester), 0);
+    });
+
+    testWidgets('the row stays under fingers on the screen', (tester) async {
+      final harness = await _pumpSwipeContainer(
+        tester,
+        visible: 1,
+        width: 1200,
+      );
+      _swipeBegin(harness.events, direct: true);
+      _swipeSteps(harness.events, dx: 100, count: 4, intervalMs: 100);
+      await tester.pump();
+      expect(_page(tester), closeTo(400 / 1200, 0.01));
+
+      // Slower than a flick, and short of half a page: back to the start.
+      _swipeUpdate(harness.events, dx: 1, dy: 0, time: 900);
+      _swipeEnd(harness.events, time: 1000);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(harness.picked, isEmpty);
+      expect(_page(tester), 0);
+    });
+
+    testWidgets('a flick on the screen turns a wide page', (tester) async {
+      final harness = await _pumpSwipeContainer(
+        tester,
+        visible: 1,
+        width: 2400,
+      );
+      _swipeBegin(harness.events, direct: true);
+      _swipeSteps(harness.events, dx: 30, count: 6, intervalMs: 20);
+      _swipeEnd(harness.events, time: 110);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(harness.picked, [1]);
     });
 
     testWidgets('a cancelled swipe snaps back without changing the tile', (

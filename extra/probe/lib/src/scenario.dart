@@ -134,7 +134,11 @@ Future<Map<String, Object?>> runScenario(
       'scenario-${p.basenameWithoutExtension(scenario.file)}',
     );
     final run = _ScenarioRun(probe, scenario, directory);
-    await run.playSteps();
+    try {
+      await run.playSteps();
+    } finally {
+      await run.stopClients();
+    }
     final results = [
       for (final expectation in scenario.expectations)
         if (skipGoldens && expectation.containsKey('golden'))
@@ -174,6 +178,20 @@ Future<Map<String, Object?>> runScenario(
   }
 }
 
+/// The first of [patterns] that no line of [log] matches, after the lines
+/// matching the patterns before it; null when all are found.
+String? firstUnmatched(List<String> log, List<String> patterns) {
+  var line = 0;
+  for (final pattern in patterns) {
+    final expression = RegExp(pattern);
+    while (line < log.length && !expression.hasMatch(log[line])) {
+      line++;
+    }
+    if (line++ >= log.length) return pattern;
+  }
+  return null;
+}
+
 class _ScenarioRun {
   _ScenarioRun(this.probe, this.scenario, this.directory);
 
@@ -182,6 +200,50 @@ class _ScenarioRun {
   final Directory directory;
   final Map<String, String> screenshots = {};
   final List<Map<String, Object?>> animations = [];
+  final List<Process> _clients = [];
+
+  /// What the clients exchanged with the compositor, as `WAYLAND_DEBUG`
+  /// prints it, and what they printed themselves.
+  final List<String> clientLog = [];
+
+  /// Starts a Wayland client in the instance, recording its protocol.
+  Future<void> _startClient(String command) async {
+    final socket = await probe.waylandSocket();
+    final arguments = command.split(' ');
+    final Process client;
+    try {
+      client = await Process.start(
+        arguments.first,
+        arguments.sublist(1),
+        environment: {
+          'WAYLAND_DISPLAY': socket,
+          'WAYLAND_DEBUG': 'client',
+          'DISPLAY': '',
+        },
+      );
+    } on ProcessException catch (error) {
+      throw ProbeError('Cannot start the client "$command": ${error.message}');
+    }
+    _clients.add(client);
+    for (final stream in [client.stdout, client.stderr]) {
+      stream
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .transform(const LineSplitter())
+          .listen(clientLog.add);
+    }
+  }
+
+  Future<void> stopClients() async {
+    for (final client in _clients) {
+      client.kill(ProcessSignal.sigkill);
+      await client.exitCode;
+    }
+    if (clientLog.isNotEmpty) {
+      File(
+        p.join(directory.path, 'client.log'),
+      ).writeAsStringSync('${clientLog.join('\n')}\n');
+    }
+  }
 
   Future<void> playSteps() async {
     for (final (index, step) in scenario.steps.indexed) {
@@ -199,6 +261,8 @@ class _ScenarioRun {
     final via = step['via'] as String? ?? scenario.via;
     if (step['wait_for'] case final Map<String, Object?> condition) {
       await _waitFor(condition);
+    } else if (step['client'] case final String command) {
+      await _startClient(command);
     } else if (step.containsKey('settle')) {
       await probe.settle();
     } else if (step.containsKey('wait')) {
@@ -247,7 +311,7 @@ class _ScenarioRun {
       final action = _action(step);
       if (action == null) {
         throw ProbeError(
-          'A step is tap, key, type, wait, screenshot or animate: ${jsonEncode(step)}',
+          'A step is tap, touch, client, key, type, wait, screenshot or animate: ${jsonEncode(step)}',
         );
       }
       await probe.act(action, via: via);
@@ -286,6 +350,14 @@ class _ScenarioRun {
       };
       return {'action': 'tap', ...target};
     }
+    if (step['touch'] case final Object touch) {
+      final target = switch (touch) {
+        final String spec => WidgetQuery.parse(spec).toParams(),
+        final Map<String, Object?> fields => fields,
+        _ => throw ProbeError('touch is a target ("key=…") or a map'),
+      };
+      return {'action': 'touch', ...target};
+    }
     if (step['key'] case final String chord) {
       return {'action': 'key', 'key': chord};
     }
@@ -322,10 +394,20 @@ class _ScenarioRun {
       if (expectation.containsKey('find')) {
         return await _checkFind(expectation);
       }
+      if (expectation['client'] case final List<Object?> patterns) {
+        return _result(
+          expectation,
+          firstUnmatched(clientLog, patterns.cast<String>()) == null,
+          switch (firstUnmatched(clientLog, patterns.cast<String>())) {
+            null => 'every line found, in order',
+            final missing => 'no line matches "$missing" after the ones before',
+          },
+        );
+      }
       return _result(
         expectation,
         false,
-        'An expectation is find, frames or golden',
+        'An expectation is find, frames, client or golden',
       );
     } on ProbeError catch (error) {
       return _result(expectation, false, error.message);

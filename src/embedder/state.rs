@@ -178,6 +178,8 @@ pub struct State<BackendData: Backend + 'static> {
     pub floating_move: Option<FloatingMove>,
     /// An in-progress compositor-owned resize of a floating window.
     pub floating_resize: Option<FloatingResize>,
+    /// Touchscreen input (see `crate::touch`).
+    pub touch: crate::touch::TouchState,
     pub surfaces: HashMap<u64, WlSurface>,
     pub subsurfaces: HashMap<u64, WlSurface>,
     pub texture_ids_per_surface_id: HashMap<u64, Vec<(i64, Size<i32, BufferCoords>)>>,
@@ -798,6 +800,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             cursor_position_hint: None,
             floating_move: None,
             floating_resize: None,
+            touch: Default::default(),
             cursor_state: CursorState::new(CursorStateInner::new(
                 &settings.theme.cursor_theme,
                 settings.theme.cursor_size,

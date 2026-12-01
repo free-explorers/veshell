@@ -26,7 +26,8 @@ use smithay::backend::drm::{
 use smithay::backend::egl::context::ContextPriority;
 use smithay::backend::egl::{EGLDevice, EGLDisplay};
 use smithay::backend::input::{
-    Event, GestureBeginEvent, GestureEndEvent, InputEvent, KeyboardKeyEvent,
+    AbsolutePositionEvent, Event, GestureBeginEvent, GestureEndEvent, InputEvent, KeyboardKeyEvent,
+    TouchEvent,
 };
 use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
 use smithay::backend::renderer::element::texture::TextureRenderElement;
@@ -636,6 +637,108 @@ fn acquire_primary_gpu(state: &mut State<DrmBackend>, node: DrmNode) {
 /// Where the kernel lists DRM devices and their connectors.
 const SYSFS_DRM: &str = "/sys/class/drm";
 
+/// Whether `connector` (`eDP-1`) is a laptop's or tablet's own panel.
+fn is_builtin_panel(connector: &str) -> bool {
+    ["eDP-", "LVDS-", "DSI-"]
+        .iter()
+        .any(|panel| connector.starts_with(panel))
+}
+
+/// Whether the machine has a built-in panel, on or off. Read once: it cannot
+/// be unplugged.
+fn has_builtin_panel() -> bool {
+    static HAS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HAS.get_or_init(|| {
+        std::fs::read_dir(SYSFS_DRM)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|entry| {
+                // `card<N>-<type>-<index>`.
+                let name = entry.file_name();
+                name.to_str()
+                    .and_then(|name| name.split_once('-'))
+                    .is_some_and(|(_, kind)| is_builtin_panel(kind))
+                    && std::fs::read_to_string(entry.path().join("status"))
+                        .is_ok_and(|status| status.trim() == "connected")
+            })
+    })
+}
+
+/// How far a touchscreen's size may be from its panel's, in millimetres: both
+/// are reported by the hardware, and neither exactly.
+const TOUCH_SIZE_TOLERANCE: f64 = 10.0;
+
+/// The output a touchscreen covers, among `outputs` (each with its connector
+/// name and physical size): the one it is configured for (udev's `WL_OUTPUT`),
+/// and no other; else the one of its size; else the built-in panel, and no
+/// other on a machine that has one (`builtin_panel`); else the first output.
+fn touch_output_index(
+    outputs: &[(String, (f64, f64))],
+    builtin_panel: bool,
+    configured: Option<&str>,
+    size: Option<(f64, f64)>,
+) -> Option<usize> {
+    if let Some(configured) = configured {
+        return outputs.iter().position(|(name, _)| name == configured);
+    }
+    let builtin = outputs.iter().position(|(name, _)| is_builtin_panel(name));
+    let distance = |(width, height): (f64, f64)| {
+        let (touch_width, touch_height) = size?;
+        (width > 0.0 && height > 0.0)
+            .then(|| {
+                (width - touch_width)
+                    .abs()
+                    .max((height - touch_height).abs())
+            })
+            .filter(|distance| *distance <= TOUCH_SIZE_TOLERANCE)
+    };
+    // The built-in panel wins over a monitor of the same size.
+    if let Some(builtin) = builtin.filter(|index| distance(outputs[*index].1).is_some()) {
+        return Some(builtin);
+    }
+    outputs
+        .iter()
+        .enumerate()
+        .filter_map(|(index, (_, size))| Some((index, distance(*size)?)))
+        .min_by(|(_, a), (_, b)| a.total_cmp(b))
+        .map(|(index, _)| index)
+        .or(builtin)
+        // The panel is off: its touches are not for another monitor.
+        .or_else(|| (!builtin_panel && !outputs.is_empty()).then_some(0))
+}
+
+/// Where a touch is, in global compositor space: on the output its device
+/// covers, which the touchscreen turns with.
+fn touch_location<E>(data: &State<DrmBackend>, event: &E) -> Option<Point<f64, Logical>>
+where
+    E: AbsolutePositionEvent<LibinputInputBackend>,
+{
+    let device = event.device();
+    let outputs: Vec<&Output> = data.space.outputs().collect();
+    let candidates: Vec<(String, (f64, f64))> = outputs
+        .iter()
+        .map(|output| {
+            let size = output.physical_properties().size;
+            (output.name(), (f64::from(size.w), f64::from(size.h)))
+        })
+        .collect();
+    let index = touch_output_index(
+        &candidates,
+        has_builtin_panel(),
+        device.output_name().as_deref(),
+        device.size(),
+    )?;
+    let output = outputs[index];
+    let geometry = data.space.output_geometry(output)?;
+    let transform = output.current_transform();
+    let size = transform.invert().transform_size(geometry.size);
+    Some(
+        transform.transform_point_in(event.position_transformed(size), &size.to_f64())
+            + geometry.loc.to_f64(),
+    )
+}
+
 /// The GPU among `gpus` (`/dev/dri/card*` paths) that drives a connected
 /// built-in panel (eDP, LVDS or DSI), read from the connectors `sysfs_drm`
 /// lists as `card<N>-<type>-<index>/status`.
@@ -659,9 +762,7 @@ fn gpu_with_builtin_panel(
                 else {
                     return false;
                 };
-                ["eDP-", "LVDS-", "DSI-"]
-                    .iter()
-                    .any(|panel| kind.starts_with(panel))
+                is_builtin_panel(kind)
                     && std::fs::read_to_string(sysfs_drm.join(connector).join("status"))
                         .is_ok_and(|status| status.trim() == "connected")
             })
@@ -1049,6 +1150,9 @@ pub fn run_drm_backend(real_session: bool) {
             match event {
                 InputEvent::DeviceAdded { mut device } => {
                     data.input_devices.insert(device.clone());
+                    if device.has_capability(input::DeviceCapability::Touch) {
+                        data.add_touch();
+                    }
                     let settings = data.settings_manager.get_settings();
                     State::<DrmBackend>::apply_libinput_settings(
                         &settings.mouse_and_touchpad,
@@ -1061,6 +1165,13 @@ pub fn run_drm_backend(real_session: bool) {
                 }
                 InputEvent::DeviceRemoved { device } => {
                     data.input_devices.remove(&device);
+                    if !data
+                        .input_devices
+                        .iter()
+                        .any(|device| device.has_capability(input::DeviceCapability::Touch))
+                    {
+                        data.remove_touch();
+                    }
                 }
                 InputEvent::Keyboard { event } => {
                     handle_keyboard_event(
@@ -1108,6 +1219,7 @@ pub fn run_drm_backend(real_session: bool) {
                                 natural_scroll: event
                                     .device()
                                     .config_scroll_natural_scroll_enabled(),
+                                direct: false,
                             }))),
                             None,
                         );
@@ -1176,11 +1288,27 @@ pub fn run_drm_backend(real_session: bool) {
                 }
                 InputEvent::GestureHoldBegin { event: _ } => {}
                 InputEvent::GestureHoldEnd { event: _ } => {}
-                InputEvent::TouchDown { event: _ } => {}
-                InputEvent::TouchMotion { event: _ } => {}
-                InputEvent::TouchUp { event: _ } => {}
-                InputEvent::TouchCancel { event: _ } => {}
-                InputEvent::TouchFrame { event: _ } => {}
+                InputEvent::TouchDown { event } => {
+                    if let Some(location) = touch_location(data, &event) {
+                        let device = event.device().sysname().to_owned();
+                        data.on_touch_down(&device, event.slot(), location, event.time());
+                    }
+                }
+                InputEvent::TouchMotion { event } => {
+                    if let Some(location) = touch_location(data, &event) {
+                        let device = event.device().sysname().to_owned();
+                        data.on_touch_motion(&device, event.slot(), location, event.time());
+                    }
+                }
+                InputEvent::TouchUp { event } => {
+                    let device = event.device().sysname().to_owned();
+                    data.on_touch_up(&device, event.slot(), event.time());
+                }
+                InputEvent::TouchCancel { event } => {
+                    let device = event.device().sysname().to_owned();
+                    data.on_touch_cancel(&device, event.slot());
+                }
+                InputEvent::TouchFrame { event: _ } => data.on_touch_frame(),
                 InputEvent::TabletToolAxis { event: _ } => {}
                 InputEvent::TabletToolProximity { event: _ } => {}
                 InputEvent::TabletToolTip { event: _ } => {}
@@ -1904,6 +2032,7 @@ impl State<DrmBackend> {
             .cloned();
 
         if let Some(view_id) = view_id {
+            self.cancel_touches_in_view(view_id);
             self.flutter_engine.as_mut().unwrap().remove_view(view_id);
         }
 
@@ -3477,6 +3606,33 @@ fn spawn_environment_import(names: &[String], completed: Option<channel::Sender<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_touchscreen_covers_its_own_output() {
+        let outputs = [
+            ("HDMI-A-1".to_owned(), (600.0, 340.0)),
+            ("eDP-1".to_owned(), (260.0, 174.0)),
+            ("DP-1".to_owned(), (260.0, 170.0)),
+        ];
+        let index = |configured, size| touch_output_index(&outputs, true, configured, size);
+        assert_eq!(index(Some("HDMI-A-1"), Some((260.0, 174.0))), Some(0));
+        // A configured output that is not there is not replaced.
+        assert_eq!(index(Some("DP-9"), Some((260.0, 174.0))), None);
+        assert_eq!(index(None, Some((598.0, 338.0))), Some(0));
+        assert_eq!(index(None, Some((261.0, 171.0))), Some(1));
+        assert_eq!(index(None, Some((100.0, 100.0))), Some(1));
+        assert_eq!(index(None, None), Some(1));
+        // The panel is off.
+        let monitor = &outputs[..1];
+        assert_eq!(touch_output_index(monitor, true, None, None), None);
+        assert_eq!(
+            touch_output_index(monitor, true, None, Some((600.0, 340.0))),
+            Some(0)
+        );
+        // A desktop.
+        assert_eq!(touch_output_index(monitor, false, None, None), Some(0));
+        assert_eq!(touch_output_index(&[], false, None, None), None);
+    }
 
     /// A fake `/sys/class/drm` with the given connectors and their status,
     /// removed when dropped.

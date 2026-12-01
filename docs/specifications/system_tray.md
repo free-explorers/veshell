@@ -85,7 +85,7 @@ or wrongly typed keeps its default, so an incomplete item is still shown.
 | Input | Call |
 |---|---|
 | Primary click | `Activate(x, y)`; the menu when `ItemIsMenu`, or when `Activate` fails (items that only offer a menu) |
-| Secondary click | the menu; `ContextMenu(x, y)` when the item exports none (or an empty one) |
+| Secondary click, long press | the menu; `ContextMenu(x, y)` when the item exports none (or an empty one) |
 | Middle click | `SecondaryActivate(x, y)` |
 | Scroll | `Scroll(delta, orientation)`: one step per wheel notch or per 50 px of touchpad travel, positive up and right |
 

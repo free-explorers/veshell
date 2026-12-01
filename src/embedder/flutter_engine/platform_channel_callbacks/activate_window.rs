@@ -289,7 +289,7 @@ fn holds_keyboard<BackendData: Backend + 'static>(
 /// variant, even for X11-backed surfaces, so resolve the wl_surface against
 /// the X11 associations before falling back to the xdg-popup list.
 fn pointer_over_popup<BackendData: Backend + 'static>(data: &State<BackendData>) -> bool {
-    match data.pointer_focus.as_ref().map(|(target, _)| target) {
+    match &data.press_target() {
         Some(PointerFocusTarget::X11Surface(surface)) => surface.is_override_redirect(),
         Some(PointerFocusTarget::WlSurface(surface)) => {
             if let Some(x11_surface) = data.x11_surface_per_wl_surface.get(surface) {

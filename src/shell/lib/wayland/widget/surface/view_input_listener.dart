@@ -158,6 +158,11 @@ class ViewInputListener extends HookConsumerWidget {
             rect: _clipToSurface(inputRegion, surfaceSize),
             child: ArenaListener(
               onPointerDown: (event) {
+                // The client has the touch: no drag or tap of the shell
+                // around it may take it too.
+                if (event.kind == PointerDeviceKind.touch) {
+                  return GestureDisposition.accepted;
+                }
                 if (TileGrabRegion.claims(context, event)) {
                   grabPointers.value.add(event.pointer);
                   return null;
@@ -189,6 +194,14 @@ class ViewInputListener extends HookConsumerWidget {
                 unawaited(_onLoseArena(ref, event));
               },
               child: Listener(
+                // Sent from here, the innermost listener, so it precedes the
+                // activation the listeners around send: the compositor must
+                // know the press is on a popup (see `activate_window`).
+                onPointerDown: (event) {
+                  if (event.kind == PointerDeviceKind.touch) {
+                    _touchDown(ref, event, globalOffsetForSurface());
+                  }
+                },
                 onPointerHover: (event) {
                   if (event.kind == PointerDeviceKind.mouse) {
                     _pointerMoved(ref, globalOffsetForSurface());
@@ -227,6 +240,24 @@ class ViewInputListener extends HookConsumerWidget {
     );
   }
 
+  void _touchDown(WidgetRef ref, PointerDownEvent event, Offset globalOffset) {
+    // A surface that is not painted has no on-screen origin.
+    if (!globalOffset.isFinite) return;
+    unawaited(
+      ref
+          .read(platformManagerProvider.notifier)
+          .request(
+            TouchDownRequest(
+              message: TouchDownMessage(
+                surfaceId: surfaceId,
+                touchId: event.device,
+                globalOffset: globalOffset,
+              ),
+            ),
+          ),
+    );
+  }
+
   Future<void> _onPointerDown(
     WidgetRef ref,
     PointerEvent event,
@@ -248,17 +279,6 @@ class ViewInputListener extends HookConsumerWidget {
         await _mouseButtonsChanged(ref, event.buttons);
         pointerFocusManager.startPotentialDrag();
       });
-    } else if (event.kind == PointerDeviceKind.touch) {
-      await ref
-          .read(platformManagerProvider.notifier)
-          .request(
-            TouchDownRequest(
-              message: TouchDownMessage(
-                surfaceId: surfaceId,
-                touchId: event.pointer,
-              ),
-            ),
-          );
     }
   }
 
@@ -272,14 +292,6 @@ class ViewInputListener extends HookConsumerWidget {
       // it's considered a move event, not a down event.
       _pointerMoved(ref, globalOffset);
       await _sendMouseButtonsToPlatform(ref, event.buttons);
-    } else if (event.kind == PointerDeviceKind.touch) {
-      await ref
-          .read(platformManagerProvider.notifier)
-          .request(
-            TouchMotionRequest(
-              message: TouchMotionMessage(touchId: event.pointer),
-            ),
-          );
     }
   }
 
@@ -292,12 +304,6 @@ class ViewInputListener extends HookConsumerWidget {
         await _mouseButtonsChanged(ref, event.buttons);
         pointerFocusManager.stopPotentialDrag();
       });
-    } else if (event.kind == PointerDeviceKind.touch) {
-      await ref
-          .read(platformManagerProvider.notifier)
-          .request(
-            TouchUpRequest(message: TouchIdMessage(touchId: event.pointer)),
-          );
     }
   }
 
@@ -313,14 +319,6 @@ class ViewInputListener extends HookConsumerWidget {
         await _mouseButtonsChanged(ref, 0);
         pointerFocusManager.stopPotentialDrag();
       });
-    } else if (lastPointerEvent.kind == PointerDeviceKind.touch) {
-      await ref
-          .read(platformManagerProvider.notifier)
-          .request(
-            TouchCancelRequest(
-              message: TouchIdMessage(touchId: lastPointerEvent.pointer),
-            ),
-          );
     }
   }
 

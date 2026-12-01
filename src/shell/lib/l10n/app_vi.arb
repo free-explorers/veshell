@@ -307,6 +307,7 @@
   "clickToEnter": "Nhấp để vào",
   "gamingModeDescription": "Chế độ này cho phép trò chơi truy cập trực tiếp vào màn hình và đầu vào, đồng thời tối ưu hiệu năng và độ trễ.",
   "exitGamingHint": "Nhấn Ctrl+Esc để thoát",
+  "exitGamingTouchHint": "Hoặc vuốt từ cạnh trên hoặc dưới",
   "allowCapture": "Cho phép chụp?",
   "colorCaptureRequest": "{app} muốn chọn một màu.",
   "screenshotRequest": "{app} muốn chụp ảnh toàn bộ màn hình.",

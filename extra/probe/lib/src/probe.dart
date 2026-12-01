@@ -175,6 +175,17 @@ class Probe {
     return _compositor;
   }
 
+  /// The Wayland socket of the instance, which its control socket is named
+  /// after.
+  Future<String> waylandSocket() async {
+    final path = (await _requireCompositor()).socketPath;
+    final match = RegExp(r'veshell-probe-(.+)\.sock$').firstMatch(path);
+    if (match == null) {
+      throw ProbeError('No Wayland socket in the control socket name $path');
+    }
+    return match[1]!;
+  }
+
   Future<CompositorControl> _requireCompositor() async =>
       await compositor() ??
       (throw ProbeError(
@@ -193,8 +204,10 @@ class Probe {
     final route =
         via ?? (await compositor() != null ? 'compositor' : 'flutter');
     if (route == 'flutter') {
-      if (params['action'] == 'gamepad') {
-        throw ProbeError('A gamepad reaches the shell only via the compositor');
+      if (params['action'] case 'gamepad' || 'touch') {
+        throw ProbeError(
+          'A ${params['action']} reaches the shell only via the compositor',
+        );
       }
       return (await connection.call('act', params))! as Map<String, Object?>;
     }
@@ -209,6 +222,32 @@ class Probe {
         return {
           'via': 'compositor',
           'tapped': {'x': point.x, 'y': point.y},
+        };
+      case 'touch':
+        final point = await _compositorPoint(params);
+        final to = switch ((params['toX'], params['toY'])) {
+          (final num x, final num y) => await _compositorPoint({
+            'x': x,
+            'y': y,
+            'viewId': params['viewId'],
+          }),
+          _ => null,
+        };
+        final events = touchEvents(point.x, point.y, toX: to?.x, toY: to?.y);
+        await control.inject(events.down);
+        final hold = (params['holdMs'] as num?)?.toInt() ?? 0;
+        if (hold > 0) {
+          await Future<void>.delayed(Duration(milliseconds: hold));
+        }
+        // One at a time, so frames come in between as in a real drag.
+        for (final event in events.rest) {
+          await control.inject([event]);
+          await Future<void>.delayed(const Duration(milliseconds: 16));
+        }
+        return {
+          'via': 'compositor',
+          'touched': {'x': point.x, 'y': point.y},
+          if (to != null) 'to': {'x': to.x, 'y': to.y},
         };
       case 'key':
         await control.inject(chordEvents('${params['key']}'));
@@ -236,7 +275,9 @@ class Probe {
         await control.inject(gamepadChordEvents(chord, pressed: false));
         return {'via': 'compositor', 'gamepad': chord, 'holdMs': hold};
       case final other:
-        throw ProbeError('Unknown action "$other": tap, key, type or gamepad');
+        throw ProbeError(
+          'Unknown action "$other": tap, touch, key, type or gamepad',
+        );
     }
   }
 

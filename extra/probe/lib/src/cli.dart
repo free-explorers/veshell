@@ -35,6 +35,9 @@ Commands:
                                   through the compositor, as a device, when it can).
   key CHORD                       Press a key chord: Enter, "Arrow Down", Control+Escape.
   type TEXT [--clear]             Type into the focused text field.
+  touch TARGET | --x X --y Y [--view ID] [--to X,Y] [--hold MS]
+                                  Touch a widget or a point with a finger, through the
+                                  compositor: held for MS, then slid to X,Y.
   gamepad CHORD [--hold MS]       Press a gamepad chord: south, leftShoulder+dpadLeft.
   animate --for MS [ACTION]       Play ACTION slowed down, capture frames over MS.
                                   ACTION: --tap TARGET | --press CHORD | --type TEXT
@@ -228,25 +231,35 @@ Map<String, Object?> _target(String? spec) {
           ),
         },
       );
-    case 'tap':
+    case 'tap' || 'touch':
       final results =
           (ArgParser()
                 ..addOption('x')
                 ..addOption('y')
                 ..addOption('view')
-                ..addOption('index'))
+                ..addOption('index')
+                ..addOption('to')
+                ..addOption('hold'))
               .parse(arguments);
+      if (command == 'tap' && (results['to'] ?? results['hold']) != null) {
+        throw const FormatException('--to and --hold are for touch');
+      }
+      final to = switch ((results['to'] as String?)?.split(',')) {
+        null => null,
+        [final x, final y] => (x: double.parse(x), y: double.parse(y)),
+        _ => throw const FormatException('--to takes X,Y'),
+      };
       final x = double.tryParse(results['x'] as String? ?? '');
       final y = double.tryParse(results['y'] as String? ?? '');
       if ((results['x'] != null || results['y'] != null) &&
           (x == null || y == null)) {
-        throw const FormatException('tap takes both --x and --y, as numbers');
+        throw FormatException('$command takes both --x and --y, as numbers');
       }
       return (
         'act',
         {
           'action': {
-            'tap': {
+            command: {
               if (x != null && y != null) ...{
                 'x': x,
                 'y': y,
@@ -254,6 +267,9 @@ Map<String, Object?> _target(String? spec) {
                 ..._target(positional(results)),
               'viewId': int.tryParse(results['view'] as String? ?? ''),
               'index': int.tryParse(results['index'] as String? ?? ''),
+              if (to != null) ...{'toX': to.x, 'toY': to.y},
+              if (results['hold'] case final String hold)
+                'holdMs': int.parse(hold),
             },
           },
         },

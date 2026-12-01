@@ -29,7 +29,8 @@ pub fn start_resize_window<BackendData: Backend + 'static>(
         result.success(None);
         return;
     };
-    let pointer = data.pointer.current_location();
-    data.start_floating_resize(payload.meta_window_id, edge, pointer);
+    if let Some(press) = data.begin_press_gesture(None) {
+        data.start_floating_resize(payload.meta_window_id, edge, press);
+    }
     result.success(None);
 }

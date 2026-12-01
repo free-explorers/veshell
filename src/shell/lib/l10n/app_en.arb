@@ -345,6 +345,7 @@
   "clickToEnter": "Click to enter",
   "gamingModeDescription": "This mode gives the game direct access to the screen and input, and optimizes performance and latency.",
   "exitGamingHint": "Press Ctrl+Esc to exit",
+  "exitGamingTouchHint": "Or swipe in from the top or bottom edge",
   "allowCapture": "Allow capture?",
   "colorCaptureRequest": "{app} wants to pick a color.",
   "@colorCaptureRequest": {"description": "Color picker permission prompt; app is an application name or the generic application label", "placeholders": {"app": {"type": "String"}}},

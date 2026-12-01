@@ -307,6 +307,7 @@
   "clickToEnter": "انقر للدخول",
   "gamingModeDescription": "يمنح هذا الوضع اللعبة وصولاً مباشرًا إلى الشاشة والإدخال، مع تحسين الأداء وزمن الاستجابة.",
   "exitGamingHint": "اضغط Ctrl+Esc للخروج",
+  "exitGamingTouchHint": "أو اسحب من الحافة العلوية أو السفلية",
   "allowCapture": "السماح بالالتقاط؟",
   "colorCaptureRequest": "يريد {app} اختيار لون.",
   "screenshotRequest": "يريد {app} التقاط صورة للشاشة بأكملها.",

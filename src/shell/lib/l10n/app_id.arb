@@ -307,6 +307,7 @@
   "clickToEnter": "Klik untuk masuk",
   "gamingModeDescription": "Mode ini memberi game akses langsung ke layar dan input, serta mengoptimalkan performa dan latensi.",
   "exitGamingHint": "Tekan Ctrl+Esc untuk keluar",
+  "exitGamingTouchHint": "Atau usap dari tepi atas atau bawah",
   "allowCapture": "Izinkan pengambilan?",
   "colorCaptureRequest": "{app} ingin memilih warna.",
   "screenshotRequest": "{app} ingin mengambil tangkapan seluruh layar.",
