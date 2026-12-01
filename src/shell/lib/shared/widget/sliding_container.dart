@@ -248,9 +248,11 @@ class SlidingContainer extends HookConsumerWidget {
     }
 
     // Finger travel, in normalized gesture units, that moves the row one page.
-    final pageSwipe = direction == Axis.horizontal
+    final touchpadPageSwipe = direction == Axis.horizontal
         ? _horizontalPageSwipe
         : _verticalPageSwipe;
+    // Whether the fingers are on the screen: the row then stays under them.
+    final swipeIsDirect = useRef(false);
 
     // The caller moved the leading tile itself, not to follow this container's
     // report: the pages before the view changed (a tile before it was
@@ -467,6 +469,7 @@ class SlidingContainer extends HookConsumerWidget {
             // one was disabled never reached it.
             swipeInProgress.value = false;
             swipePending.value = true;
+            swipeIsDirect.value = event.message.direct;
             swipeStartOffset.value = pageController.hasClients
                 ? pageController.offset
                 : null;
@@ -509,6 +512,10 @@ class SlidingContainer extends HookConsumerWidget {
             // The gesture is normalized to a fixed finger travel per page, not
             // to the page size: a full-width tile used to need a hand movement
             // as wide as the screen. The row follows the normalized progress.
+            // Fingers on the screen move what is under them.
+            final pageSwipe = swipeIsDirect.value
+                ? dimension
+                : touchpadPageSwipe;
             final progressDelta = delta / pageSwipe;
             swipeHistory.value.append(event.message.time, progressDelta);
 
@@ -558,11 +565,22 @@ class SlidingContainer extends HookConsumerWidget {
             final progress = start == null
                 ? 0.0
                 : (pageController.offset - start) / dimension;
+            final pageSwipe = swipeIsDirect.value
+                ? dimension
+                : touchpadPageSwipe;
             final flingSpeed = _flingThreshold / pageSwipe;
             final projected = velocity.abs() < flingSpeed
                 ? progress
                 : progress + velocity * _decelerationTime;
-            final steps = math.min(1, math.max(-1, projected.round()));
+            // A flick on the screen turns the page whatever its width: its
+            // speed would not carry the row half a wide tile further.
+            final flicked =
+                swipeIsDirect.value &&
+                velocity.abs() >= flingSpeed &&
+                velocity.sign == progress.sign;
+            final steps = flicked
+                ? velocity.sign.toInt()
+                : math.min(1, math.max(-1, projected.round()));
             gestureLog.info(
               '3-finger ${direction.name} swipe: '
               'progress=${progress.toStringAsFixed(2)} '

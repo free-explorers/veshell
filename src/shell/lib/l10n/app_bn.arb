@@ -307,6 +307,7 @@
   "clickToEnter": "প্রবেশ করতে ক্লিক করুন",
   "gamingModeDescription": "এই মোডে গেমটি সরাসরি স্ক্রিন ও ইনপুট ব্যবহার করতে পারে, যা কার্যক্ষমতা ও লেটেন্সি উন্নত করে।",
   "exitGamingHint": "বের হতে Ctrl+Esc চাপুন",
+  "exitGamingTouchHint": "অথবা উপরের বা নিচের প্রান্ত থেকে সোয়াইপ করুন",
   "allowCapture": "ক্যাপচারের অনুমতি দেবেন?",
   "colorCaptureRequest": "{app} একটি রং বেছে নিতে চায়।",
   "screenshotRequest": "{app} পুরো স্ক্রিনের স্ক্রিনশট নিতে চায়।",

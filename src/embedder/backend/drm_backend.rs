@@ -1219,6 +1219,7 @@ pub fn run_drm_backend(real_session: bool) {
                                 natural_scroll: event
                                     .device()
                                     .config_scroll_natural_scroll_enabled(),
+                                direct: false,
                             }))),
                             None,
                         );

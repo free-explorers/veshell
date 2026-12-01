@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import 'package:shell/monitor/widget/current_screen_id.dart';
 import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/overview/widget/overview.dart';
 import 'package:shell/overview/widget/overview_blur_target.dart';
+import 'package:shell/pointer/provider/touch_seen.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
@@ -16,7 +18,6 @@ import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/screen/widget/focus_follows_mouse.dart';
 import 'package:shell/screen/widget/screen_panel.dart';
 import 'package:shell/screen/widget/zen_collapse.dart';
-import 'package:shell/theme/provider/theme.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/scroll_stepper.dart';
 import 'package:shell/shared/widget/sliding_container.dart';
@@ -27,6 +28,7 @@ import 'package:shell/status_bar/provider/status_bar_settings.dart';
 import 'package:shell/status_bar/provider/status_notch_geometry.dart';
 import 'package:shell/status_bar/widget/status_notch.dart';
 import 'package:shell/status_bar/widget/status_top_panel.dart';
+import 'package:shell/theme/provider/theme.dart';
 import 'package:shell/tile_grab/model/tile_grab_marker.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/workspace.dart';
@@ -139,6 +141,11 @@ class ScreenWidget extends HookConsumerWidget {
             child: TilesFollowMouse(
               child: Listener(
                 onPointerDown: (event) {
+                  if (event.kind == PointerDeviceKind.touch) {
+                    // A finger does not enter a screen as the pointer does.
+                    ref.read(pointerScreenProvider.notifier).set(screenId);
+                    ref.read(touchSeenProvider.notifier).set();
+                  }
                   if (screenFocusScopeNode.hasFocus) {
                     return;
                   }

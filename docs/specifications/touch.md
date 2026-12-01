@@ -62,6 +62,46 @@ the activation, which must know whether the press is on a popup.
 The device cancelling a touch (a palm), or its monitor going away, cancels it in the shell. For a client,
 it cancels all touches the client holds, as `wl_touch.cancel` does.
 
+## Shell gestures
+
+Fingers swipe as they do on a touchpad, and reach the shell as the same
+`gesture_swipe_*` events, marked `direct`:
+
+| Fingers | Swipe | Does |
+| --- | --- | --- |
+| 3 | horizontal | Moves to the next or previous tile |
+| 3 | vertical | Moves to the next or previous workspace |
+| 4 | up, down | Opens or closes the overview |
+
+It is a swipe once the fingers travelled 24 px together, each of them going that
+way (a pinch or a resting hand is not one). They must land on one monitor within
+400 ms. Until then they are ordinary touches; the swipe then cancels them, in the
+shell and for clients, and no client sees the rest. It ends with the first
+finger lifted. A fourth finger that lands during a three-finger swipe cancels it
+and may start its own.
+
+There is no swipe in a locked session, a screenshot selection, a floating move
+or resize a finger drives, a drag and drop, or gaming mode, where any number of
+fingers belongs to the game.
+
+The row stays under the fingers: their travel is pixels of the row, where a
+touchpad's is normalized. A flick turns the page however wide it is.
+
+### Leaving gaming mode
+
+A finger that comes in from outside the screen, over the top or bottom edge,
+leaves gaming mode: a touch that starts within 16 px of the edge and goes 100 px
+in. It is known for a swipe in once it went 24 px, more inward than sideways; the
+game never sees it.
+
+Any other touch that starts there is the game's. It is given to it from its
+start once it went another way, was lifted, or stayed put for 250 ms.
+
+### The touched screen
+
+A touch makes its screen the one the user is on, as the pointer entering it
+does: swipes act there, and new windows open there.
+
 ## Pointer
 
 The pointer is hidden from a touch until it moves, scrolls or clicks again.
@@ -70,5 +110,4 @@ The pointer is hidden from a touch until it moves, scrolls or clicks again.
 
 - A drag and drop an application starts by touch can only be dropped on the
   surface it started from.
-- No pen, no touch gestures for the shell (edge swipes, a long press as a
-  secondary click) and no on-screen keyboard.
+- No pen and no on-screen keyboard.

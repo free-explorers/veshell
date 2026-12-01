@@ -42,8 +42,25 @@ class _FakeSystemTrayManager extends SystemTrayManager {
 
   final List<TrayItem> items;
 
+  /// The calls items got, by name.
+  final calls = <String>[];
+
   @override
   IList<TrayItem> build() => items.lock;
+
+  @override
+  TrayMenuClient? menuClient(String id) => null;
+
+  @override
+  Future<bool> activate(String id, Offset position) async {
+    calls.add('activate');
+    return true;
+  }
+
+  @override
+  Future<void> contextMenu(String id, Offset position) async {
+    calls.add('contextMenu');
+  }
 }
 
 void main() {
@@ -272,6 +289,27 @@ void main() {
         .widgetList<TrayItemButton>(find.byType(TrayItemButton))
         .map((button) => button.item.id)
         .toList();
+
+    testWidgets('a long press opens the menu, a tap activates', (tester) async {
+      final manager = _FakeSystemTrayManager([item(0)]);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [systemTrayManagerProvider.overrideWith(() => manager)],
+          child: MaterialApp(
+            home: Scaffold(body: TrayItemButton(item: item(0), iconSize: 24)),
+          ),
+        ),
+      );
+      await tester.longPress(find.byType(TrayItemButton));
+      await tester.pump();
+      expect(manager.calls, ['contextMenu']);
+      // The menu, not the tooltip a long press shows by default.
+      expect(find.text('Item 0'), findsNothing);
+
+      await tester.tap(find.byType(TrayItemButton));
+      await tester.pump();
+      expect(manager.calls, ['contextMenu', 'activate']);
+    });
 
     testWidgets('every item shows but the passive ones, left to the Helm', (
       tester,

@@ -9,6 +9,7 @@ import 'package:shell/meta_window/widget/meta_surface.dart';
 import 'package:shell/monitor/provider/monitor_placement.dart';
 import 'package:shell/monitor/widget/current_screen_id.dart';
 import 'package:shell/platform/model/event/meta_window_patches/meta_window_patches.serializable.dart';
+import 'package:shell/pointer/provider/touch_seen.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/frosted_surface.dart';
 import 'package:shell/wayland/model/wl_surface.dart';
@@ -346,6 +347,17 @@ class MetaSurfaceGamingOverlay extends HookConsumerWidget {
                               fontSize: 12,
                             ),
                           ),
+                          if (ref.watch(touchSeenProvider)) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              context.l10n.exitGamingTouchHint,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

@@ -20,7 +20,7 @@ const _scrollStepPixels = 50.0;
 ///
 /// * primary click: `Activate`, or the menu when the item is only a menu (or
 ///   does not implement `Activate`);
-/// * secondary click: the menu;
+/// * secondary click or long press: the menu;
 /// * middle click: `SecondaryActivate`;
 /// * scroll: `Scroll`.
 ///
@@ -47,6 +47,7 @@ class TrayItemButton extends HookConsumerWidget {
       item.menuPath,
     ]);
     final scrollRemainder = useRef(Offset.zero);
+    final lastDown = useRef(Offset.zero);
 
     Future<void> reloadMenu() async {
       final root = await client?.layout();
@@ -160,6 +161,9 @@ class TrayItemButton extends HookConsumerWidget {
                 if (!activated) await openMenu(details.globalPosition);
               },
               onTap: () {},
+              onTapDown: (details) => lastDown.value = details.globalPosition,
+              // What a finger has for a secondary click.
+              onLongPress: () => unawaited(openMenu(lastDown.value)),
               onSecondaryTapUp: (details) =>
                   unawaited(openMenu(details.globalPosition)),
               child: Padding(

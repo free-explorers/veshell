@@ -307,6 +307,7 @@
   "clickToEnter": "Клацніть, щоб увійти",
   "gamingModeDescription": "У цьому режимі гра отримує прямий доступ до екрана та введення, а продуктивність і затримку оптимізовано.",
   "exitGamingHint": "Натисніть Ctrl+Esc, щоб вийти",
+  "exitGamingTouchHint": "Або проведіть від верхнього чи нижнього краю",
   "allowCapture": "Дозволити захоплення?",
   "colorCaptureRequest": "{app} хоче вибрати колір.",
   "screenshotRequest": "{app} хоче зробити знімок усього екрана.",

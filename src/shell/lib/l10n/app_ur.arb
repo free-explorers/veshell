@@ -307,6 +307,7 @@
   "clickToEnter": "داخل ہونے کے لیے کلک کریں",
   "gamingModeDescription": "یہ موڈ گیم کو اسکرین اور ان پٹ تک براہ راست رسائی دیتا ہے اور کارکردگی اور تاخیر کو بہتر بناتا ہے۔",
   "exitGamingHint": "باہر نکلنے کے لیے Ctrl+Esc دبائیں",
+  "exitGamingTouchHint": "یا اوپری یا نچلے کنارے سے سوائپ کریں",
   "allowCapture": "کیپچر کی اجازت دیں؟",
   "colorCaptureRequest": "{app} ایک رنگ منتخب کرنا چاہتی ہے۔",
   "screenshotRequest": "{app} پوری اسکرین کا اسکرین شاٹ لینا چاہتی ہے۔",

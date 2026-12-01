@@ -328,6 +328,9 @@ pub struct GestureSwipeBeginEventMessage {
     /// then negated (content follows the fingers); a gesture that needs the
     /// physical finger direction undoes it with this flag.
     pub natural_scroll: bool,
+    /// Whether the fingers are on the screen itself: the deltas are logical
+    /// pixels, and the content follows the fingers.
+    pub direct: bool,
 }
 
 #[derive(Debug, Serialize)]

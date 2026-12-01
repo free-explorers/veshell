@@ -17,6 +17,10 @@ abstract class GestureSwipeBeginMessage
     /// Whether the touchpad has natural scrolling on, in which case the
     /// update deltas are negated (content follows the fingers).
     @Default(false) bool naturalScroll,
+
+    /// Whether the fingers are on the screen itself (a touchscreen): the
+    /// deltas are logical pixels, and the content follows the fingers.
+    @Default(false) bool direct,
   }) = _GestureSwipeBeginMessage;
 
   factory GestureSwipeBeginMessage.fromJson(Map<String, dynamic> json) =>

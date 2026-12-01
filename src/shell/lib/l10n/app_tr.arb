@@ -307,6 +307,7 @@
   "clickToEnter": "Girmek için tıklayın",
   "gamingModeDescription": "Bu mod, oyuna ekrana ve girişe doğrudan erişim verir; performansı ve gecikmeyi optimize eder.",
   "exitGamingHint": "Çıkmak için Ctrl+Esc",
+  "exitGamingTouchHint": "Ya da üst veya alt kenardan kaydırın",
   "allowCapture": "Yakalamaya izin verilsin mi?",
   "colorCaptureRequest": "{app} bir renk seçmek istiyor.",
   "screenshotRequest": "{app} tüm ekranın görüntüsünü almak istiyor.",

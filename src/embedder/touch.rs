@@ -6,9 +6,11 @@
 //! device's events, so nothing else has to cross the platform channel.
 
 use std::collections::{HashMap, VecDeque};
+use std::time::Duration;
 
 use smithay::backend::input::{InputTime, TouchSlot};
 use smithay::input::touch::{DownEvent, MotionEvent, TouchDownGrab, TouchHandle, UpEvent};
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::Resource;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
@@ -23,9 +25,13 @@ use crate::flutter_engine::embedder::{
     FlutterPointerPhase_kDown, FlutterPointerPhase_kMove, FlutterPointerPhase_kRemove,
     FlutterPointerPhase_kUp, FlutterPointerSignalKind_kFlutterPointerSignalKindNone,
 };
+use crate::flutter_engine::wayland_messages::{
+    GestureSwipeBeginEventMessage, GestureSwipeEndEventMessage, GestureSwipeUpdateEventMessage,
+};
 use crate::flutter_engine::FlutterEngine;
 use crate::focus::PointerFocusTarget;
 use crate::state::State;
+use crate::touch_swipe::{SwipeEvent, SwipeRecognizer};
 
 /// The button the screenshot selection reads a touch as.
 const BTN_LEFT: u32 = 0x110;
@@ -39,8 +45,70 @@ const FIRST_TOUCH_ID: i32 = 1 << 20;
 /// until an answer.
 const MAX_ENDED: usize = 16;
 
+/// How close to the top or bottom edge a touch starts when the finger came
+/// from outside the screen (logical pixels).
+const EDGE: f64 = 16.0;
+
+/// How far an edge touch goes before it is known for a swipe in or not.
+const EDGE_SLOP: f64 = 24.0;
+
+/// How far a swipe in from an edge goes to leave gaming mode.
+const EDGE_TRAVEL: f64 = 100.0;
+
+/// How long an edge touch that does not move is kept from the game.
+const EDGE_HOLD: Duration = Duration::from_millis(250);
+
 /// A surface and its origin in global compositor space.
 type Focus = (PointerFocusTarget, Point<f64, Logical>);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Edge {
+    Top,
+    Bottom,
+}
+
+/// What an edge touch turns out to be.
+#[derive(Debug, PartialEq)]
+enum EdgeTouch {
+    Unknown,
+    /// A touch of the game.
+    Game,
+    SwipeIn,
+    /// A swipe in that went far enough.
+    Leave,
+}
+
+/// The edge of an output of this height a touch at `y` starts from, if any.
+fn edge_at(y: f64, height: f64) -> Option<Edge> {
+    if y < EDGE {
+        Some(Edge::Top)
+    } else if y >= height - EDGE {
+        Some(Edge::Bottom)
+    } else {
+        None
+    }
+}
+
+/// What a touch is that started at `edge` and went this far. `swiping` when it
+/// was known for a swipe in already.
+fn edge_touch(edge: Edge, travel: Point<f64, Logical>, swiping: bool) -> EdgeTouch {
+    let inward = match edge {
+        Edge::Top => travel.y,
+        Edge::Bottom => -travel.y,
+    };
+    let vertical = inward > travel.x.abs();
+    if swiping || (vertical && inward >= EDGE_SLOP) {
+        if inward >= EDGE_TRAVEL {
+            EdgeTouch::Leave
+        } else {
+            EdgeTouch::SwipeIn
+        }
+    } else if travel.x.hypot(travel.y) >= EDGE_SLOP {
+        EdgeTouch::Game
+    } else {
+        EdgeTouch::Unknown
+    }
+}
 
 /// What a client's touches are relative to.
 #[derive(Debug, Clone)]
@@ -61,6 +129,9 @@ enum Owner {
     Client { slot: TouchSlot, target: Target },
     /// The screenshot selection.
     Capture,
+    /// An edge of a game's output: a swipe in from it leaves the game. Until
+    /// it is known for one, it may still be a touch of the game.
+    Edge { edge: Edge, swiping: bool },
     /// Nobody any more (a cancelled touch), until it is lifted.
     Nobody,
 }
@@ -218,6 +289,8 @@ pub struct TouchState {
     swallowed_ups: Vec<(TouchSlot, InputTime)>,
     /// The surface the latest touch was claimed for.
     touched_surface: Option<u64>,
+    /// Whether the touches make a shell gesture.
+    swipe: SwipeRecognizer,
     /// Client events wait for the end of their frame.
     frame_pending: bool,
 }
@@ -377,9 +450,24 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         if in_game {
             let id = self.touch.points.begin(device, slot, None, location, time);
             self.touch.latest = Some(id);
-            match self.gaming_pointer_focus() {
-                Some(focus) => self.give_touch_to_client(id, focus, None),
-                None => self.set_owner(id, Owner::Nobody),
+            let edge = self.geometry_for_view(view_id).and_then(|geometry| {
+                edge_at(
+                    location.y - f64::from(geometry.loc.y),
+                    f64::from(geometry.size.h),
+                )
+            });
+            match edge {
+                Some(edge) => {
+                    self.set_owner(
+                        id,
+                        Owner::Edge {
+                            edge,
+                            swiping: false,
+                        },
+                    );
+                    self.release_still_edge_touch(id);
+                }
+                None => self.give_touch_to_game(id),
             }
             return;
         }
@@ -392,6 +480,11 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             .points
             .begin(device, slot, Some(view_id), location, time);
         self.touch.latest = Some(id);
+        if self.swipe_down(id, view_id, location, time) {
+            // The hand is swiping, or was: the finger is not a touch.
+            self.take_touch(id);
+            return;
+        }
         self.send_touch(id, FlutterPointerPhase_kAdd);
         self.send_touch(id, FlutterPointerPhase_kDown);
     }
@@ -418,6 +511,12 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             capture::capture_pointer_motion_to(self, location);
             return;
         }
+        if self.edge_motion(id, location) {
+            return;
+        }
+        if self.swipe_motion(id, location, time) {
+            return;
+        }
         self.send_touch(id, FlutterPointerPhase_kMove);
 
         // The compositor owns a floating gesture: the client must not see it.
@@ -437,9 +536,15 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         let Some(id) = self.touch.points.id(device, slot) else {
             return;
         };
+        let ended = self.touch.swipe.up(id, false);
+        self.on_swipe_event(ended, time);
         self.send_touch(id, FlutterPointerPhase_kUp);
         self.send_touch(id, FlutterPointerPhase_kRemove);
         self.end_touch_gesture(id);
+        if self.is_undecided_edge_touch(id) {
+            // A tap on the edge.
+            self.give_touch_to_game(id);
+        }
 
         let client_slot = match self.touch.points.points.get(&id).map(|point| &point.owner) {
             Some(Owner::Client { slot, .. }) => Some(*slot),
@@ -492,6 +597,8 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         let Some(id) = self.touch.points.id(device, slot) else {
             return;
         };
+        let ended = self.touch.swipe.up(id, true);
+        self.on_swipe_event(ended, InputTime::now());
         self.send_touch(id, FlutterPointerPhase_kCancel);
         self.send_touch(id, FlutterPointerPhase_kRemove);
         self.end_touch_gesture(id);
@@ -501,6 +608,189 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             _ => {}
         }
         self.touch.points.forget(device, slot);
+    }
+
+    /// Adds a finger to the swipe recognizer. Returns whether a swipe already
+    /// has the hand.
+    fn swipe_down(
+        &mut self,
+        id: i32,
+        view_id: i64,
+        location: Point<f64, Logical>,
+        time: InputTime,
+    ) -> bool {
+        let swiping = self.touch.swipe.is_swiping();
+        let ended = self.touch.swipe.down(id, view_id, location, time.millis());
+        self.on_swipe_event(ended, time);
+        swiping
+    }
+
+    /// Follows a finger for the swipe. Returns whether a swipe has it.
+    fn swipe_motion(&mut self, id: i32, location: Point<f64, Logical>, time: InputTime) -> bool {
+        let event = self.touch.swipe.motion(id, location);
+        if matches!(event, Some(SwipeEvent::Begin { .. })) && !self.swipe_allowed() {
+            self.touch.swipe.reject();
+            return false;
+        }
+        let taken = event.is_some();
+        self.on_swipe_event(event, time);
+        taken
+    }
+
+    /// Whether a swipe may take the touches: nothing else is being done with
+    /// them, or with the touchpad.
+    fn swipe_allowed(&self) -> bool {
+        let dragging = self.seat.get_touch().is_some_and(|touch| {
+            touch
+                .with_grab(|_, grab| grab.downcast_ref::<TouchDownGrab<Self>>().is_none())
+                .unwrap_or(false)
+        });
+        self.shell_gestures_allowed()
+            && self.shell_swipe_fingers.is_none()
+            && !self.touch_drives_floating_gesture()
+            && !dragging
+    }
+
+    fn on_swipe_event(&mut self, event: Option<SwipeEvent>, time: InputTime) {
+        match event {
+            None => {}
+            Some(SwipeEvent::Begin { fingers, delta }) => {
+                for id in self.touch.swipe.ids() {
+                    self.send_touch(id, FlutterPointerPhase_kCancel);
+                    self.send_touch(id, FlutterPointerPhase_kRemove);
+                }
+                self.cancel_client_touches();
+                for id in self.touch.swipe.ids() {
+                    self.take_touch(id);
+                }
+                self.touch.touched_surface = None;
+                let fingers = fingers as u32;
+                self.shell_swipe_fingers = Some(fingers);
+                // As with a touchpad's natural scrolling: the content goes
+                // with the fingers.
+                self.send_swipe(
+                    "gesture_swipe_begin",
+                    serde_json::json!(GestureSwipeBeginEventMessage {
+                        time: time.millis(),
+                        fingers,
+                        natural_scroll: true,
+                        direct: true,
+                    }),
+                );
+                self.send_swipe_update(delta, time);
+            }
+            Some(SwipeEvent::Update { delta }) => self.send_swipe_update(delta, time),
+            Some(SwipeEvent::End { cancelled }) => {
+                let Some(fingers) = self.shell_swipe_fingers.take() else {
+                    return;
+                };
+                let cancelled = cancelled || !self.shell_gestures_allowed();
+                self.send_swipe(
+                    "gesture_swipe_end",
+                    serde_json::json!(GestureSwipeEndEventMessage {
+                        time: time.millis(),
+                        fingers,
+                        cancelled,
+                    }),
+                );
+            }
+        }
+    }
+
+    fn send_swipe_update(&mut self, delta: Point<f64, Logical>, time: InputTime) {
+        let Some(fingers) = self.shell_swipe_fingers else {
+            return;
+        };
+        if !self.shell_gestures_allowed() {
+            self.cancel_shell_swipe(time.millis());
+            return;
+        }
+        self.send_swipe(
+            "gesture_swipe_update",
+            serde_json::json!(GestureSwipeUpdateEventMessage {
+                time: time.millis(),
+                fingers,
+                delta_x: -delta.x,
+                delta_y: -delta.y,
+            }),
+        );
+    }
+
+    fn send_swipe(&mut self, method: &str, message: serde_json::Value) {
+        self.flutter_engine_mut()
+            .platform_method_channel
+            .invoke_method(method, Some(Box::new(message)), None);
+    }
+
+    fn give_touch_to_game(&mut self, id: i32) {
+        match self
+            .gaming_pointer_focus()
+            .filter(|_| self.gaming_input_active())
+        {
+            Some(focus) => self.give_touch_to_client(id, focus, None),
+            None => self.set_owner(id, Owner::Nobody),
+        }
+    }
+
+    fn is_undecided_edge_touch(&self, id: i32) -> bool {
+        self.touch
+            .points
+            .points
+            .get(&id)
+            .is_some_and(|point| matches!(point.owner, Owner::Edge { swiping: false, .. }))
+    }
+
+    /// Gives an edge touch that stays where it is to the game, soon enough for
+    /// a button held there.
+    fn release_still_edge_touch(&mut self, id: i32) {
+        let timer = self.loop_handle.insert_source(
+            Timer::from_duration(EDGE_HOLD),
+            move |_, _, state: &mut State<BackendData>| {
+                if state.is_undecided_edge_touch(id) {
+                    state.give_touch_to_game(id);
+                }
+                TimeoutAction::Drop
+            },
+        );
+        if let Err(error) = timer {
+            warn!("cannot time an edge touch: {error}");
+            self.give_touch_to_game(id);
+        }
+    }
+
+    /// Follows a touch that started at an edge of a game's output. Returns
+    /// whether it is still one.
+    fn edge_motion(&mut self, id: i32, location: Point<f64, Logical>) -> bool {
+        let Some(point) = self.touch.points.points.get_mut(&id) else {
+            return false;
+        };
+        let Owner::Edge { edge, swiping } = point.owner else {
+            return false;
+        };
+        match edge_touch(edge, location - point.start, swiping) {
+            EdgeTouch::Unknown => {}
+            EdgeTouch::SwipeIn => {
+                point.owner = Owner::Edge {
+                    edge,
+                    swiping: true,
+                }
+            }
+            EdgeTouch::Game => self.give_touch_to_game(id),
+            EdgeTouch::Leave => {
+                point.owner = Owner::Nobody;
+                self.cancel_client_touches();
+                crate::keyboard::leave_gaming_mode(self);
+            }
+        }
+        true
+    }
+
+    /// Takes a touch from whoever had it, until it is lifted.
+    fn take_touch(&mut self, id: i32) {
+        if let Some(point) = self.touch.points.points.get_mut(&id) {
+            point.owner = Owner::Nobody;
+            point.view_id = None;
+        }
     }
 
     /// The end of a set of events that belong together.
@@ -789,6 +1079,31 @@ fn up_event(slot: TouchSlot, time: InputTime) -> UpEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn touches_start_from_the_top_and_bottom_edges() {
+        assert_eq!(edge_at(0.0, 800.0), Some(Edge::Top));
+        assert_eq!(edge_at(15.9, 800.0), Some(Edge::Top));
+        assert_eq!(edge_at(16.0, 800.0), None);
+        assert_eq!(edge_at(783.9, 800.0), None);
+        assert_eq!(edge_at(799.9, 800.0), Some(Edge::Bottom));
+    }
+
+    #[test]
+    fn a_swipe_in_from_an_edge_leaves_the_game() {
+        let touch = |edge, x: f64, y: f64, swiping| edge_touch(edge, (x, y).into(), swiping);
+        assert_eq!(touch(Edge::Top, 2.0, 10.0, false), EdgeTouch::Unknown);
+        assert_eq!(touch(Edge::Top, 5.0, 30.0, false), EdgeTouch::SwipeIn);
+        assert_eq!(touch(Edge::Top, 5.0, 100.0, true), EdgeTouch::Leave);
+        assert_eq!(touch(Edge::Bottom, 5.0, -30.0, false), EdgeTouch::SwipeIn);
+        // A fast one.
+        assert_eq!(touch(Edge::Bottom, 5.0, -140.0, false), EdgeTouch::Leave);
+        // Along the edge, or mostly so.
+        assert_eq!(touch(Edge::Top, 30.0, 0.0, false), EdgeTouch::Game);
+        assert_eq!(touch(Edge::Bottom, 30.0, -25.0, false), EdgeTouch::Game);
+        // Known for a swipe: it stays one, back and forth.
+        assert_eq!(touch(Edge::Top, 40.0, 10.0, true), EdgeTouch::SwipeIn);
+    }
 
     fn slot(id: u32) -> TouchSlot {
         TouchSlot::from(Some(id))

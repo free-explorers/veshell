@@ -307,6 +307,7 @@
   "clickToEnter": "Kliknij, aby wejść",
   "gamingModeDescription": "Ten tryb daje grze bezpośredni dostęp do ekranu i danych wejściowych oraz optymalizuje wydajność i opóźnienia.",
   "exitGamingHint": "Naciśnij Ctrl+Esc, aby wyjść",
+  "exitGamingTouchHint": "Lub przesuń od górnej lub dolnej krawędzi",
   "allowCapture": "Zezwolić na przechwytywanie?",
   "colorCaptureRequest": "{app} chce wybrać kolor.",
   "screenshotRequest": "{app} chce zrobić zrzut całego ekranu.",
