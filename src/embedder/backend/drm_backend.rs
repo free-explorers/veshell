@@ -1230,6 +1230,7 @@ pub fn run_drm_backend(real_session: bool) {
         })
         .unwrap();
 
+    // Sets `DISPLAY`, so it must come before the environment import below.
     state::State::<DrmBackend>::start_xwayland(&mut state);
 
     // Let Flutter tasks and page flips run while the activation environment is

@@ -216,6 +216,10 @@ pub struct State<BackendData: Backend + 'static> {
     pub meta_window_state: MetaWindowState,
     pub xwayland_shell_state: xwayland_shell::XWaylandShellState,
     pub xwayland_state: Option<XWaylandState>,
+    /// The X display number, known from the moment Xwayland is spawned: its
+    /// sockets are bound by then, while [`Self::xwayland_state`] waits for the
+    /// server to be ready.
+    pub x11_display: Option<u32>,
     pub cursor_state: CursorState,
     pub cursor_image_status: Mutex<CursorImageStatus>,
     pub settings_manager: SettingsManager<BackendData>,
@@ -787,6 +791,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             window_previews: HashMap::new(),
             xwayland_shell_state,
             xwayland_state: None,
+            x11_display: None,
             space: Space::default(),
             pointer_focus: None,
             popup_pointer_grab: None,

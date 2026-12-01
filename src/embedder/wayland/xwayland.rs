@@ -173,6 +173,15 @@ pub mod xwayland {
             )
             .expect("failed to start XWayland");
 
+            // Published before the server is ready: its sockets are already
+            // bound, so an early client only waits for it. The session imports
+            // the environment before the event loop can report readiness, so a
+            // `DISPLAY` set on readiness would never reach the applications
+            // systemd and D-Bus start.
+            let display_number = xwayland.display_number();
+            data.x11_display = Some(display_number);
+            std::env::set_var("DISPLAY", format!(":{display_number}"));
+
             let ret = data
                 .loop_handle
                 .insert_source(xwayland, move |event, _, data| match event {
@@ -202,7 +211,6 @@ pub mod xwayland {
                         // cursor until an output change re-applied the scale.
                         data.refresh_xwayland_settings();
 
-                        std::env::set_var("DISPLAY", format!(":{}", display_number));
                         if let Some(flutter_engine) = data.flutter_engine.as_mut() {
                             flutter_engine.set_environment_variable(
                                 "DISPLAY",
@@ -212,6 +220,8 @@ pub mod xwayland {
                     }
                     XWaylandEvent::Error => {
                         data.xwayland_state = None;
+                        data.x11_display = None;
+                        std::env::remove_var("DISPLAY");
                         if let Some(flutter_engine) = data.flutter_engine.as_mut() {
                             flutter_engine.set_environment_variable("DISPLAY", None);
                         }
