@@ -1,7 +1,7 @@
 //! The daily window Night Light is scheduled in.
 
 /// Minutes in a day.
-const MINUTES_PER_DAY: u16 = 24 * 60;
+pub const MINUTES_PER_DAY: u16 = 24 * 60;
 
 /// Parses a `HH:MM` time of day (24-hour clock) into minutes after midnight.
 pub fn parse_time(value: &str) -> Option<u16> {

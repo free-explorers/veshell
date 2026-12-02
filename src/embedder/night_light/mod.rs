@@ -15,8 +15,9 @@
 //!
 //! The schedule is a daily window, set by hand or from sunset to sunrise at
 //! the time zone's location (see [`location`] and [`sun`]). A change the
-//! schedule makes fades in slowly, like dusk; a change the user makes fades in
-//! at once.
+//! schedule makes fades in slowly, like dusk, ending a fixed time after the
+//! window's edge on the wall clock (so a machine waking long after it is
+//! already there); a change the user makes fades in at once.
 //!
 //! See `docs/specifications/night_light.md`.
 
@@ -32,7 +33,7 @@ use crate::settings::{NightLightSchedule, NightLightSettings};
 use crate::state::State;
 
 use self::location::Coordinates;
-use self::schedule::Window;
+use self::schedule::{Window, MINUTES_PER_DAY};
 
 pub mod location;
 pub mod schedule;
@@ -216,6 +217,46 @@ impl NightLight {
         true
     }
 
+    /// Minutes since the scheduled window's last edge (its start while the
+    /// schedule says on, its end while it says off), or `None` when the window
+    /// has no edge.
+    fn minutes_since_transition(&self, minute: u16) -> Option<u16> {
+        let Window::Daily { from, to } = self.window else {
+            return None;
+        };
+        let edge = if self.scheduled { from } else { to };
+        Some((minute + MINUTES_PER_DAY - edge) % MINUTES_PER_DAY)
+    }
+
+    /// Keeps the tint on the schedule's fade at `minute`: the fade toward a
+    /// transition ends [`SCHEDULE_FADE`] after the window's edge on the wall
+    /// clock, not after the moment the transition is noticed. A machine that
+    /// sleeps through dawn wakes up already there (in a quick fade), and one
+    /// that slept mid-fade catches up instead of resuming where it stopped
+    /// (the monotonic clock of a fade stops during suspend). Leaves a user's
+    /// override alone. Returns whether a new fade started.
+    fn follow_schedule(&mut self, now: Instant, minute: u16) -> bool {
+        if self.user_override.is_some() {
+            return false;
+        }
+        let Some(since) = self.minutes_since_transition(minute) else {
+            return self.retarget(now, SCHEDULE_FADE);
+        };
+        let remaining = SCHEDULE_FADE
+            .saturating_sub(Duration::from_secs(60 * u64::from(since)))
+            .max(USER_FADE);
+        // The edge is known to the minute: only a fade ending more than a
+        // minute late is behind the schedule.
+        let deadline = now + remaining + Duration::from_secs(60);
+        if self
+            .fade
+            .is_some_and(|fade| fade.started + fade.duration > deadline)
+        {
+            self.fade = None;
+        }
+        self.retarget(now, remaining)
+    }
+
     /// Advances the fade to `now`. Returns whether it is still running.
     fn step_fade(&mut self, now: Instant) -> bool {
         let Some(fade) = self.fade else {
@@ -313,10 +354,39 @@ pub fn notify<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
     );
 }
 
+/// Brings Night Light to what the schedule says now, fading toward it as the
+/// schedule's fade would be by now, and tells the shell when that changed it.
+fn follow_clock<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
+    let was_active = state.night_light.is_active();
+    let (date, minute) = local_now();
+    let window_changed = state.night_light.evaluate_schedule(date, minute, &Local);
+    let active_changed = state.night_light.is_active() != was_active;
+    if state.night_light.follow_schedule(Instant::now(), minute) {
+        run_fade(state);
+    }
+    if active_changed || window_changed {
+        notify(state);
+    }
+}
+
+/// The system just resumed from suspend: the minute timer, whose monotonic
+/// clock stopped while the machine slept, may be most of a minute away, so
+/// catch up with the schedule at once, and re-arm the timer on the new
+/// minute.
+pub fn on_resume<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
+    if let Some(token) = state.night_light.schedule_token.take() {
+        state.loop_handle.remove(token);
+    } else {
+        return;
+    }
+    follow_clock(state);
+    sync_schedule_timer(state);
+}
+
 /// Arms the minute timer that follows the schedule, or removes it when there
-/// is no schedule. A monotonic timer stops during suspend; ticking every minute
-/// keeps a resumed machine at most a minute late, and follows wall-clock and
-/// DST changes without computing them.
+/// is no schedule. Ticking every minute follows wall-clock and DST changes
+/// without computing them. Its monotonic clock stops during suspend, so a
+/// resume catches up on its own (see [`on_resume`]).
 fn sync_schedule_timer<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
     let wanted = state.night_light.settings.schedule != NightLightSchedule::Off;
     match (wanted, state.night_light.schedule_token.is_some()) {
@@ -326,17 +396,7 @@ fn sync_schedule_timer<BackendData: Backend + 'static>(state: &mut State<Backend
                 .insert_source(
                     Timer::from_duration(until_next_minute()),
                     |_, _, state: &mut State<BackendData>| {
-                        let was_active = state.night_light.is_active();
-                        let (date, minute) = local_now();
-                        let window_changed =
-                            state.night_light.evaluate_schedule(date, minute, &Local);
-                        let active_changed = state.night_light.is_active() != was_active;
-                        if active_changed {
-                            start_fade(state, SCHEDULE_FADE);
-                        }
-                        if active_changed || window_changed {
-                            notify(state);
-                        }
+                        follow_clock(state);
                         TimeoutAction::ToDuration(until_next_minute())
                     },
                 )
@@ -355,13 +415,20 @@ fn sync_schedule_timer<BackendData: Backend + 'static>(state: &mut State<Backend
 /// Fades toward the current target over `duration`. A new fade replaces the
 /// timer of the one it interrupts, whose steps may be far apart.
 fn start_fade<BackendData: Backend + 'static>(state: &mut State<BackendData>, duration: Duration) {
-    if !state.night_light.retarget(Instant::now(), duration) {
-        return;
+    if state.night_light.retarget(Instant::now(), duration) {
+        run_fade(state);
     }
+}
+
+/// Runs the fade just set, replacing the timer of the one before it.
+fn run_fade<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
+    let Some(fade) = state.night_light.fade else {
+        return;
+    };
     if let Some(token) = state.night_light.fade_token.take() {
         state.loop_handle.remove(token);
     }
-    let step = fade_step(duration);
+    let step = fade_step(fade.duration);
     let token = state
         .loop_handle
         .insert_source(
@@ -605,6 +672,70 @@ mod tests {
         assert_eq!(light.fade.unwrap().duration, USER_FADE);
         assert!(!light.step_fade(start + SCHEDULE_FADE / 4 + USER_FADE));
         assert_eq!(light.applied_kelvin, 6500.0);
+    }
+
+    #[test]
+    fn a_transition_noticed_on_time_fades_like_dusk() {
+        let mut light = light(&manual("20:00", "06:00"), NOON);
+        let start = Instant::now();
+        evaluate(&mut light, 20 * 60);
+        assert!(light.follow_schedule(start, 20 * 60));
+        assert_eq!(light.fade.unwrap().duration, SCHEDULE_FADE);
+        // The next minutes keep the same fade.
+        let later = start + Duration::from_secs(60);
+        evaluate(&mut light, 20 * 60 + 1);
+        assert!(!light.follow_schedule(later, 20 * 60 + 1));
+        assert_eq!(light.fade.unwrap().started, start);
+    }
+
+    #[test]
+    fn waking_long_after_dawn_is_already_day() {
+        // Asleep with Night Light on, woken at 10:00, four hours after the
+        // window ended.
+        let mut light = light(&manual("20:00", "06:00"), NIGHT);
+        let wake = Instant::now();
+        evaluate(&mut light, 10 * 60);
+        assert!(!light.is_active());
+        assert!(light.follow_schedule(wake, 10 * 60));
+        assert_eq!(light.fade.unwrap().duration, USER_FADE);
+        assert!(!light.step_fade(wake + USER_FADE));
+        assert_eq!(light.gains(), [1.0; 3]);
+    }
+
+    #[test]
+    fn waking_mid_dawn_finishes_with_the_dawn() {
+        let mut light = light(&manual("20:00", "06:00"), NIGHT);
+        let wake = Instant::now();
+        evaluate(&mut light, 6 * 60 + 10);
+        assert!(light.follow_schedule(wake, 6 * 60 + 10));
+        assert_eq!(
+            light.fade.unwrap().duration,
+            SCHEDULE_FADE - Duration::from_secs(10 * 60)
+        );
+    }
+
+    #[test]
+    fn a_fade_interrupted_by_sleep_catches_up() {
+        let mut light = light(&manual("20:00", "06:00"), NIGHT);
+        let start = Instant::now();
+        evaluate(&mut light, 6 * 60);
+        assert!(light.follow_schedule(start, 6 * 60));
+        light.step_fade(start + SCHEDULE_FADE / 6);
+        // Suspended at 06:05: the monotonic clock stops, the wall clock does
+        // not. Woken at 09:00, five monotonic minutes later.
+        let wake = start + SCHEDULE_FADE / 6 + Duration::from_secs(1);
+        evaluate(&mut light, 9 * 60);
+        assert!(light.follow_schedule(wake, 9 * 60));
+        assert_eq!(light.fade.unwrap().duration, USER_FADE);
+        assert!(!light.step_fade(wake + USER_FADE));
+        assert_eq!(light.applied_kelvin, 6500.0);
+    }
+
+    #[test]
+    fn the_schedule_leaves_an_override_alone() {
+        let mut light = light(&manual("20:00", "06:00"), NOON);
+        light.set_user_choice(true);
+        assert!(!light.follow_schedule(Instant::now(), NOON));
     }
 
     #[test]

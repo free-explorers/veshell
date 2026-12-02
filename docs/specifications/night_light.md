@@ -19,6 +19,12 @@ The shell shows its state and sends the toggle.
   makes at most 200 updates, and at most ten a second, so a slow one updates
   every 9 seconds in steps too small to see. A toggle during a slow fade
   replaces it with a quick one.
+- **A scheduled fade follows the wall clock**: it ends 30 minutes after the
+  window's edge (its start, or its end), not 30 minutes after the compositor
+  notices the transition. A machine that slept through dawn wakes up already
+  in the day, in a quick fade; one that wakes mid-dawn finishes with the dawn;
+  a fade cut short by a suspend catches up instead of resuming where it
+  stopped (the fade's monotonic clock stops during suspend).
 - **Schedule.** `display.nightLight.schedule` is one of:
   - `off`: only the toggle turns Night Light on.
   - `manual`: on every day from `display.nightLight.from` to
@@ -29,8 +35,9 @@ The shell shows its state and sends the toggle.
     day off; without a location it never turns on, and the settings say why.
 
   The compositor re-evaluates the schedule at every local minute, which follows
-  wall-clock and DST changes and catches up within a minute of a resume from
-  sleep. No timer runs without a schedule.
+  wall-clock and DST changes, and at once on a resume from sleep (logind's
+  `PrepareForSleep(false)`), so a machine that wakes in the day leaves the
+  night tint within its two-second fade. No timer runs without a schedule.
 - **Location.** Sunset to sunrise uses the coordinates tzdata gives the
   system's time zone (`TZ`, else the `/etc/localtime` link, else
   `/etc/timezone`), from `zone1970.tab`, then `zone.tab`, then through the
