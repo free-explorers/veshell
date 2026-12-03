@@ -593,5 +593,12 @@
   "usageSmaller": "چھوٹے آئٹمز",
   "usageNotAccessible": "قابل رسائی نہیں",
   "diskRead": "پڑھنا",
-  "diskWritten": "لکھنا"
+  "diskWritten": "لکھنا",
+  "bluetoothModeHighQuality": "اعلیٰ معیار",
+  "bluetoothModeHeadset": "ہیڈسیٹ موڈ",
+  "bluetoothMicrophoneUsedBy": "مائیکروفون {applications} استعمال کر رہا ہے",
+  "bluetoothMicrophoneSwitchesMode": "اسے استعمال کرنے سے ہیڈسیٹ، ہیڈسیٹ موڈ میں چلا جاتا ہے",
+  "audioMono": "مونو",
+  "audioStereo": "سٹیریو",
+  "audioChannels": "{count} چینلز"
 }

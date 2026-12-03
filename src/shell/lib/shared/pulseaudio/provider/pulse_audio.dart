@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:pulseaudio/pulseaudio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -21,6 +23,34 @@ class PulseClient extends _$PulseClient {
 
   void setDefaultSink(String name) {
     state.value?.setDefaultSink(name);
+  }
+
+  /// Activates [profile] of [card] and makes the output it gives the
+  /// default.
+  ///
+  /// A profile replaces the card's outputs with new ones, so the default is
+  /// set on the first new output of the card, if one appears in time.
+  Future<void> setCardProfileAsOutput(
+    PulseAudioCard card,
+    PulseAudioCardProfile profile,
+  ) async {
+    final client = state.value;
+    if (client == null) return;
+    final previous = {
+      for (final sink in await client.getSinkList())
+        if (sink.card == card.index) sink.index,
+    };
+    final output = client.onSinkChanged
+        .firstWhere(
+          (sink) => sink.card == card.index && !previous.contains(sink.index),
+        )
+        .timeout(const Duration(seconds: 5));
+    await client.setCardProfile(card.name, profile.name);
+    try {
+      await client.setDefaultSink((await output).name);
+    } on TimeoutException {
+      // The profile gave no new output; the server keeps its default.
+    }
   }
 
   void setDefaultSource(String name) {

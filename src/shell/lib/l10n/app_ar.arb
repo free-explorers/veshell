@@ -593,5 +593,12 @@
   "usageSmaller": "عناصر أصغر",
   "usageNotAccessible": "لا يمكن الوصول إليه",
   "diskRead": "القراءة",
-  "diskWritten": "الكتابة"
+  "diskWritten": "الكتابة",
+  "bluetoothModeHighQuality": "جودة عالية",
+  "bluetoothModeHeadset": "وضع سماعة الرأس",
+  "bluetoothMicrophoneUsedBy": "الميكروفون مستخدم من قبل {applications}",
+  "bluetoothMicrophoneSwitchesMode": "استخدامه يحوّل سماعة الرأس إلى وضع سماعة الرأس",
+  "audioMono": "أحادي",
+  "audioStereo": "ستيريو",
+  "audioChannels": "{count} قنوات"
 }

@@ -593,5 +593,12 @@
   "usageSmaller": "더 작은 항목",
   "usageNotAccessible": "접근할 수 없음",
   "diskRead": "읽기",
-  "diskWritten": "쓰기"
+  "diskWritten": "쓰기",
+  "bluetoothModeHighQuality": "고음질",
+  "bluetoothModeHeadset": "헤드셋 모드",
+  "bluetoothMicrophoneUsedBy": "{applications}에서 마이크 사용 중",
+  "bluetoothMicrophoneSwitchesMode": "사용하면 헤드셋이 헤드셋 모드로 전환됩니다",
+  "audioMono": "모노",
+  "audioStereo": "스테레오",
+  "audioChannels": "{count}채널"
 }

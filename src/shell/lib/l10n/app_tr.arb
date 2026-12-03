@@ -593,5 +593,12 @@
   "usageSmaller": "Daha küçük ögeler",
   "usageNotAccessible": "Erişilemiyor",
   "diskRead": "Okuma",
-  "diskWritten": "Yazma"
+  "diskWritten": "Yazma",
+  "bluetoothModeHighQuality": "Yüksek kalite",
+  "bluetoothModeHeadset": "Kulaklık modu",
+  "bluetoothMicrophoneUsedBy": "mikrofonu kullanan: {applications}",
+  "bluetoothMicrophoneSwitchesMode": "Kullanmak kulaklığı kulaklık moduna geçirir",
+  "audioMono": "Mono",
+  "audioStereo": "Stereo",
+  "audioChannels": "{count} kanal"
 }

@@ -593,5 +593,12 @@
   "usageSmaller": "Các mục nhỏ hơn",
   "usageNotAccessible": "Không truy cập được",
   "diskRead": "Đọc",
-  "diskWritten": "Ghi"
+  "diskWritten": "Ghi",
+  "bluetoothModeHighQuality": "Chất lượng cao",
+  "bluetoothModeHeadset": "Chế độ tai nghe có mic",
+  "bluetoothMicrophoneUsedBy": "micrô đang được dùng bởi {applications}",
+  "bluetoothMicrophoneSwitchesMode": "Dùng nó sẽ chuyển tai nghe sang chế độ có mic",
+  "audioMono": "Mono",
+  "audioStereo": "Stereo",
+  "audioChannels": "{count} kênh"
 }

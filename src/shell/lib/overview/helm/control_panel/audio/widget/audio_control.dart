@@ -3,13 +3,18 @@ import 'dart:math';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pulseaudio/pulseaudio.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/audio/widget/device_slider.dart';
+import 'package:shell/shared/pulseaudio/model/audio_device_details.dart';
+import 'package:shell/shared/pulseaudio/model/bluetooth_audio_mode.dart';
 import 'package:shell/shared/pulseaudio/provider/default_sink.dart';
 import 'package:shell/shared/pulseaudio/provider/default_source.dart';
 import 'package:shell/shared/pulseaudio/provider/pulse_audio.dart';
+import 'package:shell/shared/pulseaudio/provider/pulse_card_list.dart';
 import 'package:shell/shared/pulseaudio/provider/pulse_sink_list.dart';
 import 'package:shell/shared/pulseaudio/provider/pulse_source_list.dart';
+import 'package:shell/shared/pulseaudio/provider/pulse_source_output_list.dart';
 import 'package:shell/shared/widget/expandable_container.dart';
 import 'package:shell/shared/widget/expandable_row.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -79,6 +84,10 @@ class AudioControl extends StatelessWidget {
 }
 
 /// The outputs to choose the default from, under the opened output row.
+///
+/// A Bluetooth headset says which mode it is in, and is followed by an entry
+/// for each other mode it can play in: choosing one switches the headset to
+/// it ([audioOutputEntries]).
 class AudioOutputList extends HookConsumerWidget {
   const AudioOutputList({super.key});
 
@@ -90,6 +99,8 @@ class AudioOutputList extends HookConsumerWidget {
         .requireValue
         .where((sink) => sink.available)
         .toList();
+    final cards = ref.watch(pulseCardListProvider).value ?? const [];
+    final entries = audioOutputEntries(sinkList, cards);
     // Flexible: a direct child of the opened row's column. A shade lighter
     // than the opened card; a Material, so the rows' ink paints on it.
     return Flexible(
@@ -97,21 +108,50 @@ class AudioOutputList extends HookConsumerWidget {
         color: Theme.of(context).colorScheme.surfaceContainer,
         child: ListView.builder(
           shrinkWrap: true,
-          itemBuilder: (context, index) {
-            final sink = sinkList[index];
-            return ListTile(
-              leading: sink == defaultSink
-                  ? const ShellIcon(MdiIcons.check)
-                  : null,
-              title: Text(sink.description),
+          itemBuilder: (context, index) => switch (entries[index]) {
+            SinkOutputEntry(:final sink, :final mode) => _AudioDeviceTile(
+              selected: sink == defaultSink,
+              title: sink.description,
+              details: audioDeviceDetails(
+                context.l10n,
+                name: sink.name,
+                properties: sink.properties,
+                channels: sink.channels,
+                sampleRate: sink.sampleRate,
+                volume: sink.volume,
+                mute: sink.mute,
+                mode: mode,
+                status: mode == BluetoothAudioMode.headset
+                    ? _headsetHolders(
+                        context,
+                        ref,
+                        cards.firstWhere((card) => card.index == sink.card),
+                      )
+                    : null,
+              ),
               onTap: () {
                 ref
                     .read(pulseClientProvider.notifier)
                     .setDefaultSink(sink.name);
               },
-            );
+            ),
+            ModeOutputEntry(:final card, :final profile, :final mode) =>
+              _AudioDeviceTile(
+                selected: false,
+                title: card.description ?? card.name,
+                details: audioDeviceDetails(
+                  context.l10n,
+                  name: card.name,
+                  properties: {if (card.bus != null) 'device.bus': card.bus!},
+                  mode: mode,
+                  codec: bluetoothProfileCodec(profile),
+                ),
+                onTap: () => ref
+                    .read(pulseClientProvider.notifier)
+                    .setCardProfileAsOutput(card, profile),
+              ),
           },
-          itemCount: sinkList.length,
+          itemCount: entries.length,
         ),
       ),
     );
@@ -130,6 +170,11 @@ class AudioInputList extends HookConsumerWidget {
         .requireValue
         .where((source) => source.available)
         .toList();
+    // A headset in high quality mode switches to headset mode once its
+    // microphone records: say so before it is chosen.
+    final highQualityHeadsets = (ref.watch(pulseCardListProvider).value ?? [])
+        .where((card) => card.activeMode == BluetoothAudioMode.highQuality)
+        .toList();
     // Flexible: a direct child of the opened row's column. A shade lighter
     // than the opened card; a Material, so the rows' ink paints on it.
     return Flexible(
@@ -139,11 +184,24 @@ class AudioInputList extends HookConsumerWidget {
           shrinkWrap: true,
           itemBuilder: (context, index) {
             final source = sourceList[index];
-            return ListTile(
-              leading: source == defaultSource
-                  ? const ShellIcon(MdiIcons.check)
-                  : null,
-              title: Text(source.description),
+            final switchesMode = highQualityHeadsets.any(
+              (card) => card.owns(cardIndex: source.card, name: source.name),
+            );
+            return _AudioDeviceTile(
+              selected: source == defaultSource,
+              title: source.description,
+              details: audioDeviceDetails(
+                context.l10n,
+                name: source.name,
+                properties: source.properties,
+                channels: source.channels,
+                sampleRate: source.sampleRate,
+                volume: source.volume,
+                mute: source.mute,
+                status: switchesMode
+                    ? context.l10n.bluetoothMicrophoneSwitchesMode
+                    : null,
+              ),
               onTap: () {
                 ref
                     .read(pulseClientProvider.notifier)
@@ -256,6 +314,53 @@ class AudioInputControl extends HookConsumerWidget {
         style: IconButton.styleFrom(padding: EdgeInsets.zero),
         visualDensity: VisualDensity.compact,
       ),
+    );
+  }
+}
+
+/// The applications holding [card] in headset mode, as its detail line says
+/// them; null when none records from its microphone.
+String? _headsetHolders(
+  BuildContext context,
+  WidgetRef ref,
+  PulseAudioCard card,
+) {
+  final applications = applicationsRecordingFrom(
+    card,
+    ref.watch(pulseSourceListProvider).value ?? const [],
+    ref.watch(pulseSourceOutputListProvider).value?.toList() ?? const [],
+  );
+  return applications.isEmpty
+      ? null
+      : context.l10n.bluetoothMicrophoneUsedBy(applications.join(', '));
+}
+
+/// A device of the audio pickers: its name on one line, its details on the
+/// next, and a check when it is the default. Every row has the check's room,
+/// so the names line up.
+class _AudioDeviceTile extends StatelessWidget {
+  const _AudioDeviceTile({
+    required this.selected,
+    required this.title,
+    required this.details,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final String title;
+  final String details;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: SizedBox.square(
+        dimension: 24,
+        child: selected ? const ShellIcon(MdiIcons.check) : null,
+      ),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(details, maxLines: 1, overflow: TextOverflow.ellipsis),
+      onTap: onTap,
     );
   }
 }

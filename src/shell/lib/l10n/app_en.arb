@@ -691,5 +691,19 @@
   "diskRead": "Read",
   "@diskRead": {"description": "The speed at which the disks are read"},
   "diskWritten": "Written",
-  "@diskWritten": {"description": "The speed at which the disks are written"}
+  "@diskWritten": {"description": "The speed at which the disks are written"},
+  "bluetoothModeHighQuality": "High quality",
+  "@bluetoothModeHighQuality": {"description": "Mode of a Bluetooth headset that plays in high quality, without its microphone (A2DP); shown under the headset in the list of outputs"},
+  "bluetoothModeHeadset": "Headset mode",
+  "@bluetoothModeHeadset": {"description": "Mode of a Bluetooth headset that plays in lower quality, with its microphone (HSP/HFP); shown under the headset in the list of outputs"},
+  "bluetoothMicrophoneUsedBy": "microphone used by {applications}",
+  "@bluetoothMicrophoneUsedBy": {"description": "Why a Bluetooth headset stays in headset mode: the applications recording from its microphone; follows the mode in a device's detail line", "placeholders": {"applications": {"type": "String", "example": "Firefox, Discord"}}},
+  "bluetoothMicrophoneSwitchesMode": "Using it switches the headset to headset mode",
+  "@bluetoothMicrophoneSwitchesMode": {"description": "Under a Bluetooth headset microphone in the list of inputs, while the headset is in high quality mode"},
+  "audioMono": "Mono",
+  "@audioMono": {"description": "A one-channel audio device, in the detail line of the audio device pickers"},
+  "audioStereo": "Stereo",
+  "@audioStereo": {"description": "A two-channel audio device, in the detail line of the audio device pickers"},
+  "audioChannels": "{count} channels",
+  "@audioChannels": {"description": "An audio device with more than two channels, in the detail line of the audio device pickers", "placeholders": {"count": {"type": "int"}}}
 }
