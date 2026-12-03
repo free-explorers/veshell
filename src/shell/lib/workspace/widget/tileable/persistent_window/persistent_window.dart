@@ -17,6 +17,7 @@ import 'package:shell/meta_window/widget/tile_popup_host.dart';
 import 'package:shell/platform/model/request/release_texture/release_texture.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/util/keyboard_hold.dart';
+import 'package:shell/shared/widget/ellipsized_text.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
@@ -391,75 +392,78 @@ class PersistentWindowTileable extends Tileable {
           child: MouseRegion(
             onEnter: (event) => isHoverState.value = true,
             onExit: (event) => isHoverState.value = false,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 16, right: 8),
-              child: Opacity(
-                opacity: isRunning ? 1 : 0.7,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 300),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: isRunning
-                            ? WindowIcon(window: window)
-                            : ColorFiltered(
-                                colorFilter: const ColorFilter.matrix(<double>[
-                                  0.2126, 0.7152, 0.0722, 0, 0, //
-                                  0.2126, 0.7152, 0.0722, 0, 0,
-                                  0.2126, 0.7152, 0.0722, 0, 0,
-                                  0, 0, 0, 1, 0,
-                                ]),
-                                child: WindowIcon(window: window),
-                              ),
-                      ),
-                      const SizedBox(width: 16),
-                      Flexible(
-                        child: Text(
-                          title ?? context.l10n.unknown,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (isRecording)
+            // The whole tab shows a cut title in full on hover.
+            child: EllipsizedText(
+              title ?? context.l10n.unknown,
+              builder: (context, label) => Padding(
+                padding: const EdgeInsets.only(left: 16, right: 8),
+                child: Opacity(
+                  opacity: isRunning ? 1 : 0.7,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         SizedBox(
-                          width: 32,
-                          child: IconButton(
-                            visualDensity: VisualDensity.compact,
-                            color: Colors.red,
-                            tooltip: context.l10n.stopRecording,
-                            onPressed: () {
-                              for (final session in recordingSessions) {
-                                ref
-                                    .read(screenCastIndicatorProvider.notifier)
-                                    .stop(session);
-                              }
-                            },
-                            icon: const ShellIcon(MdiIcons.stopCircleOutline),
-                          ),
+                          height: 24,
+                          width: 24,
+                          child: isRunning
+                              ? WindowIcon(window: window)
+                              : ColorFiltered(
+                                  colorFilter: const ColorFilter.matrix(
+                                    <double>[
+                                      0.2126, 0.7152, 0.0722, 0, 0, //
+                                      0.2126, 0.7152, 0.0722, 0, 0,
+                                      0.2126, 0.7152, 0.0722, 0, 0,
+                                      0, 0, 0, 1, 0,
+                                    ],
+                                  ),
+                                  child: WindowIcon(window: window),
+                                ),
                         ),
-                      SizedBox(
-                        width: 32,
-                        child: isSelected || isHoverState.value
-                            ? IconButton(
-                                visualDensity: VisualDensity.compact,
-                                iconSize: 16,
-                                onPressed: () {
+                        const SizedBox(width: 16),
+                        Flexible(child: label),
+                        const SizedBox(width: 8),
+                        if (isRecording)
+                          SizedBox(
+                            width: 32,
+                            child: IconButton(
+                              visualDensity: VisualDensity.compact,
+                              color: Colors.red,
+                              tooltip: context.l10n.stopRecording,
+                              onPressed: () {
+                                for (final session in recordingSessions) {
                                   ref
                                       .read(
-                                        persistentWindowStateProvider(
-                                          windowId,
-                                        ).notifier,
+                                        screenCastIndicatorProvider.notifier,
                                       )
-                                      .closeWindow();
-                                },
-                                icon: const ShellIcon(MdiIcons.close),
-                              )
-                            : null,
-                      ),
-                    ],
+                                      .stop(session);
+                                }
+                              },
+                              icon: const ShellIcon(MdiIcons.stopCircleOutline),
+                            ),
+                          ),
+                        SizedBox(
+                          width: 32,
+                          child: isSelected || isHoverState.value
+                              ? IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  iconSize: 16,
+                                  onPressed: () {
+                                    ref
+                                        .read(
+                                          persistentWindowStateProvider(
+                                            windowId,
+                                          ).notifier,
+                                        )
+                                        .closeWindow();
+                                  },
+                                  icon: const ShellIcon(MdiIcons.close),
+                                )
+                              : null,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
