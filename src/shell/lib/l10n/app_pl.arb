@@ -593,5 +593,12 @@
   "usageSmaller": "Mniejsze elementy",
   "usageNotAccessible": "Niedostępne",
   "diskRead": "Odczyt",
-  "diskWritten": "Zapis"
+  "diskWritten": "Zapis",
+  "bluetoothModeHighQuality": "Wysoka jakość",
+  "bluetoothModeHeadset": "Tryb zestawu słuchawkowego",
+  "bluetoothMicrophoneUsedBy": "mikrofon używany przez {applications}",
+  "bluetoothMicrophoneSwitchesMode": "Użycie przełącza słuchawki w tryb zestawu słuchawkowego",
+  "audioMono": "Mono",
+  "audioStereo": "Stereo",
+  "audioChannels": "Kanały: {count}"
 }

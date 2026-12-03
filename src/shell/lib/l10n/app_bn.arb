@@ -593,5 +593,12 @@
   "usageSmaller": "ছোট আইটেম",
   "usageNotAccessible": "অ্যাক্সেসযোগ্য নয়",
   "diskRead": "পড়া",
-  "diskWritten": "লেখা"
+  "diskWritten": "লেখা",
+  "bluetoothModeHighQuality": "উচ্চ মান",
+  "bluetoothModeHeadset": "হেডসেট মোড",
+  "bluetoothMicrophoneUsedBy": "মাইক্রোফোন ব্যবহার করছে {applications}",
+  "bluetoothMicrophoneSwitchesMode": "এটি ব্যবহার করলে হেডসেট হেডসেট মোডে চলে যায়",
+  "audioMono": "মোনো",
+  "audioStereo": "স্টেরিও",
+  "audioChannels": "{count}টি চ্যানেল"
 }

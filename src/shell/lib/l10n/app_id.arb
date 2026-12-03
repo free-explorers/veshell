@@ -593,5 +593,12 @@
   "usageSmaller": "Item yang lebih kecil",
   "usageNotAccessible": "Tidak dapat diakses",
   "diskRead": "Baca",
-  "diskWritten": "Tulis"
+  "diskWritten": "Tulis",
+  "bluetoothModeHighQuality": "Kualitas tinggi",
+  "bluetoothModeHeadset": "Mode headset",
+  "bluetoothMicrophoneUsedBy": "mikrofon digunakan oleh {applications}",
+  "bluetoothMicrophoneSwitchesMode": "Menggunakannya mengalihkan headset ke mode headset",
+  "audioMono": "Mono",
+  "audioStereo": "Stereo",
+  "audioChannels": "{count} saluran"
 }

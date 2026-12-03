@@ -592,5 +592,12 @@
   "usageSmaller": "Менші елементи",
   "usageNotAccessible": "Недоступно",
   "diskRead": "Читання",
-  "diskWritten": "Запис"
+  "diskWritten": "Запис",
+  "bluetoothModeHighQuality": "Висока якість",
+  "bluetoothModeHeadset": "Режим гарнітури",
+  "bluetoothMicrophoneUsedBy": "мікрофон використовує {applications}",
+  "bluetoothMicrophoneSwitchesMode": "Під час використання навушники перемикаються в режим гарнітури",
+  "audioMono": "Моно",
+  "audioStereo": "Стерео",
+  "audioChannels": "Каналів: {count}"
 }

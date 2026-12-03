@@ -593,5 +593,12 @@
   "usageSmaller": "較小的項目",
   "usageNotAccessible": "無法存取",
   "diskRead": "讀取",
-  "diskWritten": "寫入"
+  "diskWritten": "寫入",
+  "bluetoothModeHighQuality": "高音質",
+  "bluetoothModeHeadset": "耳機模式",
+  "bluetoothMicrophoneUsedBy": "麥克風正被 {applications} 使用",
+  "bluetoothMicrophoneSwitchesMode": "使用它會將耳機切換到耳機模式",
+  "audioMono": "單聲道",
+  "audioStereo": "立體聲",
+  "audioChannels": "{count} 聲道"
 }

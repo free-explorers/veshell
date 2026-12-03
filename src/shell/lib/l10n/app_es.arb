@@ -593,5 +593,12 @@
   "usageSmaller": "Elementos más pequeños",
   "usageNotAccessible": "No accesible",
   "diskRead": "Lectura",
-  "diskWritten": "Escritura"
+  "diskWritten": "Escritura",
+  "bluetoothModeHighQuality": "Alta calidad",
+  "bluetoothModeHeadset": "Modo auriculares con micrófono",
+  "bluetoothMicrophoneUsedBy": "micrófono usado por {applications}",
+  "bluetoothMicrophoneSwitchesMode": "Usarlo cambia los auriculares al modo auriculares con micrófono",
+  "audioMono": "Mono",
+  "audioStereo": "Estéreo",
+  "audioChannels": "{count} canales"
 }

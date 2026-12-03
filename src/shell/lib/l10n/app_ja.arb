@@ -593,5 +593,12 @@
   "usageSmaller": "その他の小さな項目",
   "usageNotAccessible": "アクセス不可",
   "diskRead": "読み取り",
-  "diskWritten": "書き込み"
+  "diskWritten": "書き込み",
+  "bluetoothModeHighQuality": "高音質",
+  "bluetoothModeHeadset": "ヘッドセットモード",
+  "bluetoothMicrophoneUsedBy": "{applications} がマイクを使用中",
+  "bluetoothMicrophoneSwitchesMode": "使用するとヘッドセットモードに切り替わります",
+  "audioMono": "モノラル",
+  "audioStereo": "ステレオ",
+  "audioChannels": "{count} チャンネル"
 }

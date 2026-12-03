@@ -593,5 +593,12 @@
   "usageSmaller": "Элементы поменьше",
   "usageNotAccessible": "Недоступно",
   "diskRead": "Чтение",
-  "diskWritten": "Запись"
+  "diskWritten": "Запись",
+  "bluetoothModeHighQuality": "Высокое качество",
+  "bluetoothModeHeadset": "Режим гарнитуры",
+  "bluetoothMicrophoneUsedBy": "микрофон использует {applications}",
+  "bluetoothMicrophoneSwitchesMode": "При использовании наушники переключаются в режим гарнитуры",
+  "audioMono": "Моно",
+  "audioStereo": "Стерео",
+  "audioChannels": "Каналов: {count}"
 }

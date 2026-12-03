@@ -45,6 +45,7 @@ answer. Each service specification records its exact split.
 - [SystemNotification](/specifications/system_notification.md)
 - [MediaPlayer](/specifications/media_player.md)
 - [Network](/specifications/network.md)
+- [Audio](/specifications/audio.md)
 - [SystemTray](/specifications/system_tray.md)
 - [Monitoring](/specifications/monitoring.md)
 - [StateManager](/specifications/state_manager.md)

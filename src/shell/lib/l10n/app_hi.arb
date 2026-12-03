@@ -593,5 +593,12 @@
   "usageSmaller": "छोटे आइटम",
   "usageNotAccessible": "पहुँच योग्य नहीं",
   "diskRead": "पढ़ना",
-  "diskWritten": "लिखना"
+  "diskWritten": "लिखना",
+  "bluetoothModeHighQuality": "उच्च गुणवत्ता",
+  "bluetoothModeHeadset": "हेडसेट मोड",
+  "bluetoothMicrophoneUsedBy": "माइक्रोफ़ोन {applications} द्वारा उपयोग में",
+  "bluetoothMicrophoneSwitchesMode": "इसका उपयोग करने से हेडसेट, हेडसेट मोड में चला जाता है",
+  "audioMono": "मोनो",
+  "audioStereo": "स्टीरियो",
+  "audioChannels": "{count} चैनल"
 }
