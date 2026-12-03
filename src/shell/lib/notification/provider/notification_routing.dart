@@ -14,6 +14,7 @@ import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
@@ -258,7 +259,17 @@ WindowId? _resolveFromMetaWindow(Ref ref, MetaWindowId metaWindowId) {
     if (windowId is PersistentWindowId || windowId is EphemeralWindowId) {
       return windowId;
     }
-    // A dialog (or a meta window not mapped yet): try its parent.
+    if (windowId is DialogWindowId) {
+      // The shell may attach a parentless toplevel to a tile as a dialog (a
+      // browser's new window, routed by its activation token): the tile that
+      // owns the dialog is the window on screen, whatever the client parent.
+      final owner = _dialogOwner(ref, windowId);
+      if (owner != null) {
+        return owner;
+      }
+    }
+    // A client-parented dialog (or a meta window not mapped yet): try its
+    // parent.
     final parent = _metaWindowParent(ref, current);
     if (parent == null) {
       return null;
@@ -266,6 +277,23 @@ WindowId? _resolveFromMetaWindow(Ref ref, MetaWindowId metaWindowId) {
     current = parent;
   }
   return null;
+}
+
+/// The persistent tile or ephemeral window that owns [dialogId], following
+/// nested dialogs, or `null` when the chain is not initialized.
+WindowId? _dialogOwner(Ref ref, DialogWindowId dialogId) {
+  WindowId current = dialogId;
+  final visited = <WindowId>{};
+  while (current is DialogWindowId && visited.add(current)) {
+    try {
+      current = ref.read(dialogWindowStateProvider(current)).parentWindowId;
+    } on Object catch (_) {
+      return null;
+    }
+  }
+  return current is PersistentWindowId || current is EphemeralWindowId
+      ? current
+      : null;
 }
 
 MetaWindowId? _metaWindowParent(Ref ref, MetaWindowId metaWindowId) {

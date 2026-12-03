@@ -10,6 +10,7 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_manager.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
+import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/meta_window/provider/pid_to_meta_window_id.dart';
 import 'package:shell/notification/model/dbus_notification.serializable.dart';
 import 'package:shell/notification/model/notification.serializable.dart';
@@ -30,6 +31,7 @@ import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/window_navigation.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 
@@ -238,7 +240,14 @@ class NotificationManager extends _$NotificationManager {
     }
     _attentionNotificationByWindow.remove(metaWindowId);
 
-    final targetWindowId = resolveShellWindowForMetaWindow(ref, metaWindowId);
+    final targetWindowId = await _awaitShellWindow(metaWindowId);
+    // The window may have gone away, or another request for it may have been
+    // synthesized, while it was being placed.
+    if (!ref.mounted ||
+        _readMetaWindow(metaWindowId) == null ||
+        _attentionNotificationByWindow.containsKey(metaWindowId)) {
+      return;
+    }
     final route = routeForWindow(
       targetWindowId,
       windowWorkspaceMap: ref.read(windowWorkspaceMapProvider),
@@ -290,6 +299,41 @@ class NotificationManager extends _$NotificationManager {
       '("$appName")',
     );
     _showPopup(notification);
+  }
+
+  /// How long an attention request waits for its window to be placed.
+  static const _attentionPlacementTimeout = Duration(seconds: 2);
+
+  /// The shell window showing [metaWindowId], waiting for it to be placed.
+  ///
+  /// A client may ask for attention on a window it has created but not mapped
+  /// yet: a browser activates its new window, opened from its own menu, before
+  /// the window's first map. Only the map places it (often as a dialog of the
+  /// tile in view), so deciding on the spot would read "unresolved" and pop a
+  /// notification for a window that lands right under the user's eyes. The
+  /// request waits for the placement, then one more turn of the event loop so
+  /// that a dialog reroute triggered by the same map can land.
+  Future<WindowId?> _awaitShellWindow(MetaWindowId metaWindowId) async {
+    final placed = resolveShellWindowForMetaWindow(ref, metaWindowId);
+    if (placed != null) {
+      return placed;
+    }
+    final mapped = Completer<void>();
+    final subscription = ref.listen(metaWindowWindowMapProvider, (_, next) {
+      if (next.containsKey(metaWindowId) && !mapped.isCompleted) {
+        mapped.complete();
+      }
+    });
+    try {
+      await mapped.future.timeout(_attentionPlacementTimeout, onTimeout: () {});
+    } finally {
+      subscription.close();
+    }
+    await Future<void>.delayed(Duration.zero);
+    if (!ref.mounted) {
+      return null;
+    }
+    return resolveShellWindowForMetaWindow(ref, metaWindowId);
   }
 
   /// Drops the live notification synthesized for [metaWindowId] when the
