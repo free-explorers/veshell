@@ -270,9 +270,29 @@ class SettingsProperties extends _$SettingsProperties {
                       KeyboardLayoutsEditor(path: path, property: property),
                 ),
           ),
-          'swapAltAndWin': SettingProperty<bool>(
-            name: l10n.swapAltAndWin,
-            description: l10n.swapAltAndWinDescription,
+          'superKey': SettingProperty<String>(
+            name: l10n.superKey,
+            description: l10n.superKeyDescription,
+            buildSearchResult: (context, path, property) =>
+                ExpandableSearchResult<String>(
+                  path: path,
+                  property: property,
+                  buildValue: (context, value, {required isExpanded}) =>
+                      SettingPropertyChoiceValue(
+                        path: path,
+                        choices: superKeys,
+                        defaultValue: 'leftSuper',
+                        label: superKeyLabel,
+                      ),
+                  buildEditor: (context, {required isExpanded}) =>
+                      SettingPropertyChoiceEditor(
+                        path: path,
+                        property: property,
+                        choices: superKeys,
+                        defaultValue: 'leftSuper',
+                        label: superKeyLabel,
+                      ),
+                ),
           ),
           'capsLock': SettingProperty<String>(
             name: l10n.capsLock,

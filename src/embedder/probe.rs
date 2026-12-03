@@ -315,9 +315,16 @@ fn inject_one<BackendData: Backend + 'static>(
         Some("key") => {
             let code = key_code(&event["key"])?;
             let pressed = pressed(&event["state"])?;
+            let mut key_code = Keycode::new(code + 8);
+            // A key given by name means what it does: press the device key
+            // that `keyboard.superKey` turns into it (the swap is its own
+            // inverse). A raw code is the device's.
+            if event["key"].is_string() {
+                key_code = crate::keyboard::swap_super_key(state, key_code);
+            }
             crate::keyboard::handle_keyboard_event(
                 state,
-                Keycode::new(code + 8),
+                key_code,
                 if pressed {
                     KeyState::Pressed
                 } else {

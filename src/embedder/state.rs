@@ -68,7 +68,7 @@ use crate::flutter_engine::wayland_messages::{SubsurfaceMessage, SurfaceMessage,
 use crate::flutter_engine::FlutterEngine;
 use crate::focus::{KeyboardFocusTarget, PointerFocusTarget};
 use crate::keyboard::key_repeater::KeyRepeater;
-use crate::keyboard::{handle_keyboard_event, swap_left_alt_and_meta, VeshellKeyEvent};
+use crate::keyboard::{handle_keyboard_event, swap_super_key, VeshellKeyEvent};
 use crate::meta_window_state::floating_move::{FloatingMove, FloatingResize};
 use crate::meta_window_state::meta_window::MetaWindowPatch;
 use crate::meta_window_state::MetaWindowState;
@@ -136,10 +136,10 @@ pub struct State<BackendData: Backend + 'static> {
     /// and converted into the shell repeater's interval by
     /// [`crate::keyboard::repeat_interval`].
     pub repeat_rate: u64,
-    /// Cached `keyboard.swapAltAndWin` setting. Read on the keyboard hot path,
+    /// Cached `keyboard.superKey` setting. Read on the keyboard hot path,
     /// so it is refreshed by [`Self::apply_veshell_settings`] instead of
     /// re-reading and parsing `settings.json` for every key event.
-    pub swap_alt_and_win: bool,
+    pub super_key: crate::settings::SuperKey,
     /// Cached `mouseAndTouchpad.wheelScrollFactor`, clamped to non-negative.
     /// Refreshed by [`Self::apply_veshell_settings`] so scroll events do not
     /// re-read and parse `settings.json`.
@@ -372,7 +372,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
     pub fn release_all_keys(&mut self) {
         let keyboard = self.keyboard.clone();
         for mut key_code in keyboard.pressed_keys() {
-            key_code = swap_left_alt_and_meta(self, key_code);
+            key_code = swap_super_key(self, key_code);
             // Focus loss is not a user key-up gesture, but Flutter still needs its key state cleared.
             handle_keyboard_event::<BackendData>(
                 self,
@@ -762,7 +762,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             keyboard,
             repeat_delay,
             repeat_rate,
-            swap_alt_and_win: settings.keyboard.swap_alt_and_win,
+            super_key: settings.keyboard.super_key,
             wheel_scroll_factor: effective_wheel_scroll_factor(&settings),
             touchpad_scroll_factor: effective_touchpad_scroll_factor(&settings),
             applied_environment_variables,
@@ -905,7 +905,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
     /// The nested (winit) backend ignores the result: it is not a session
     /// compositor and must not touch the host session's environment.
     pub fn apply_veshell_settings(&mut self, settings: &VeshellSettings) -> Option<Vec<String>> {
-        self.swap_alt_and_win = settings.keyboard.swap_alt_and_win;
+        self.super_key = settings.keyboard.super_key;
         if crate::gles_framebuffer_importer::set_antialiasing(settings.display.antialiasing) {
             // The engine renders on demand: show the change now.
             if let Some(flutter_engine) = self.flutter_engine.as_ref() {

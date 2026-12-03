@@ -23,7 +23,9 @@ type MonitorSettingsCallback<BackendData> = fn(&mut State<BackendData>, &str);
 #[serde(rename_all = "camelCase")]
 pub struct KeyboardSettings {
     pub layout: String,
-    pub swap_alt_and_win: bool,
+    /// The key that acts as Super, trading places with the left Super key.
+    #[serde(default, deserialize_with = "deserialize_super_key")]
+    pub super_key: SuperKey,
     /// What the Caps Lock key does, implemented as an xkb option.
     #[serde(default, deserialize_with = "deserialize_caps_lock_behavior")]
     pub caps_lock: CapsLockBehavior,
@@ -92,9 +94,47 @@ impl KeyboardSettings {
     }
 }
 
+/// The key that acts as Super: the shell's shortcuts, the overview toggle and
+/// the tile grab all follow it.
+///
+/// The chosen key and the left Super key trade places, as an event-level
+/// keycode swap applied before the keymap (see
+/// `crate::keyboard::swap_super_key`): every keyboard has a left Super key, so
+/// the chosen key's own role (AltGr for Right Alt) moves there rather than
+/// being lost. The shell and forwarded clients both see the swap.
+#[derive(Serialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum SuperKey {
+    /// The left Super key itself: nothing is swapped.
+    #[default]
+    LeftSuper,
+    LeftAlt,
+    RightAlt,
+    RightCtrl,
+    CapsLock,
+    Menu,
+}
+
+/// Reads a [`SuperKey`], falling back to the default for an unknown value so a
+/// hand-edited `settings.json` cannot take the settings load down.
+fn deserialize_super_key<'de, D>(deserializer: D) -> Result<SuperKey, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = String::deserialize(deserializer)?;
+    Ok(match value.as_str() {
+        "leftAlt" => SuperKey::LeftAlt,
+        "rightAlt" => SuperKey::RightAlt,
+        "rightCtrl" => SuperKey::RightCtrl,
+        "capsLock" => SuperKey::CapsLock,
+        "menu" => SuperKey::Menu,
+        _ => SuperKey::LeftSuper,
+    })
+}
+
 /// What the Caps Lock key does.
 ///
-/// Unlike [`KeyboardSettings::swap_alt_and_win`] — an event-level keycode swap —
+/// Unlike [`KeyboardSettings::super_key`] — an event-level keycode swap —
 /// this is applied through an xkb *option* on the seat keymap, so the remap is
 /// one-way and reaches both the shell and forwarded clients.
 #[derive(Serialize, Clone, Copy, Debug, Default, PartialEq)]
@@ -773,7 +813,7 @@ const MOVED_SETTINGS: &[(&[&str], &[&str])] = &[
 /// stores overrides. A value with no room at the new path (a parent there is
 /// not an object) stays where it is. Returns whether anything changed.
 fn migrate_legacy_settings(settings: &mut Value) -> bool {
-    let mut changed = false;
+    let mut changed = migrate_swap_alt_and_win(settings);
     for (old_path, new_path) in MOVED_SETTINGS {
         if !can_insert_path(settings, new_path) {
             continue;
@@ -785,6 +825,24 @@ fn migrate_legacy_settings(settings: &mut Value) -> bool {
         insert_path(settings, new_path, value);
     }
     changed
+}
+
+/// The `keyboard.swapAltAndWin` switch became one value of the
+/// `keyboard.superKey` choice: `true` is `leftAlt`, `false` the default. An
+/// explicit `superKey` wins. Returns whether anything changed.
+fn migrate_swap_alt_and_win(settings: &mut Value) -> bool {
+    const OLD: &[&str] = &["keyboard", "swapAltAndWin"];
+    const NEW: &[&str] = &["keyboard", "superKey"];
+    if !can_insert_path(settings, NEW) {
+        return false;
+    }
+    let Some(swap) = take_path(settings, OLD) else {
+        return false;
+    };
+    if swap.as_bool() == Some(true) {
+        insert_path(settings, NEW, Value::String("leftAlt".to_string()));
+    }
+    true
 }
 
 /// Whether [`insert_path`] can reach `path`: every parent on it is an object
@@ -1385,6 +1443,44 @@ mod moved_settings_tests {
     }
 
     #[test]
+    fn swap_alt_and_win_becomes_a_super_key() {
+        let mut swapped = json!({"keyboard": {"layout": "fr", "swapAltAndWin": true}});
+        assert!(migrate_legacy_settings(&mut swapped));
+        assert_eq!(
+            swapped,
+            json!({"keyboard": {"layout": "fr", "superKey": "leftAlt"}})
+        );
+
+        let mut unswapped = json!({"keyboard": {"swapAltAndWin": false}});
+        assert!(migrate_legacy_settings(&mut unswapped));
+        assert_eq!(unswapped, json!({}));
+
+        let mut chosen = json!({"keyboard": {"swapAltAndWin": true, "superKey": "capsLock"}});
+        assert!(migrate_legacy_settings(&mut chosen));
+        assert_eq!(chosen, json!({"keyboard": {"superKey": "capsLock"}}));
+    }
+
+    #[test]
+    fn super_key_reads_its_values() {
+        let read = |value: &str| {
+            serde_json::from_str::<KeyboardSettings>(&format!(
+                r#"{{"layout":"us","superKey":"{value}"}}"#
+            ))
+            .unwrap()
+            .super_key
+        };
+        assert_eq!(read("leftSuper"), SuperKey::LeftSuper);
+        assert_eq!(read("leftAlt"), SuperKey::LeftAlt);
+        assert_eq!(read("rightAlt"), SuperKey::RightAlt);
+        assert_eq!(read("rightCtrl"), SuperKey::RightCtrl);
+        assert_eq!(read("capsLock"), SuperKey::CapsLock);
+        assert_eq!(read("menu"), SuperKey::Menu);
+        assert_eq!(read("nonsense"), SuperKey::LeftSuper);
+        let missing: KeyboardSettings = serde_json::from_str(r#"{"layout":"us"}"#).unwrap();
+        assert_eq!(missing.super_key, SuperKey::LeftSuper);
+    }
+
+    #[test]
     fn current_files_are_untouched() {
         let mut settings = json!({"display": {"antialiasing": "2x"}, "theme": {"color": "x"}});
         let before = settings.clone();
@@ -1515,8 +1611,7 @@ mod keyboard_settings_tests {
     /// deserializing, defaulting to repetition enabled at 500 ms / 30 cps.
     #[test]
     fn legacy_keyboard_settings_default_repeat_fields() {
-        let settings: KeyboardSettings =
-            serde_json::from_str(r#"{"layout":"us","swapAltAndWin":false}"#).unwrap();
+        let settings: KeyboardSettings = serde_json::from_str(r#"{"layout":"us"}"#).unwrap();
         assert!(settings.repeat);
         assert_eq!(settings.repeat_delay_ms, 500);
         assert_eq!(settings.repeat_rate, 30);
@@ -1525,10 +1620,8 @@ mod keyboard_settings_tests {
 
     #[test]
     fn disabled_repeat_reports_a_zero_rate() {
-        let settings: KeyboardSettings = serde_json::from_str(
-            r#"{"layout":"us","swapAltAndWin":false,"repeat":false,"repeatRate":45}"#,
-        )
-        .unwrap();
+        let settings: KeyboardSettings =
+            serde_json::from_str(r#"{"layout":"us","repeat":false,"repeatRate":45}"#).unwrap();
         // The configured rate is remembered, but the effective one is disabled.
         assert_eq!(settings.repeat_rate, 45);
         assert_eq!(settings.effective_repeat_rate(), 0);
@@ -1536,10 +1629,8 @@ mod keyboard_settings_tests {
 
     #[test]
     fn negative_repeat_values_are_clamped() {
-        let settings: KeyboardSettings = serde_json::from_str(
-            r#"{"layout":"us","swapAltAndWin":false,"repeatDelayMs":-10,"repeatRate":-1}"#,
-        )
-        .unwrap();
+        let settings: KeyboardSettings =
+            serde_json::from_str(r#"{"layout":"us","repeatDelayMs":-10,"repeatRate":-1}"#).unwrap();
         assert_eq!(settings.repeat_delay_ms, 0);
         assert_eq!(settings.repeat_rate, 0);
     }
@@ -1547,8 +1638,7 @@ mod keyboard_settings_tests {
     /// A settings file written before the field existed keeps deserializing.
     #[test]
     fn caps_lock_defaults_when_missing() {
-        let settings: KeyboardSettings =
-            serde_json::from_str(r#"{"layout":"us","swapAltAndWin":false}"#).unwrap();
+        let settings: KeyboardSettings = serde_json::from_str(r#"{"layout":"us"}"#).unwrap();
         assert_eq!(settings.caps_lock, CapsLockBehavior::Default);
         assert_eq!(settings.caps_lock.xkb_option(), None);
     }
@@ -1566,10 +1656,9 @@ mod keyboard_settings_tests {
             ),
             ("disabled", CapsLockBehavior::Disabled, Some("caps:none")),
         ] {
-            let settings: KeyboardSettings = serde_json::from_str(&format!(
-                r#"{{"layout":"us","swapAltAndWin":false,"capsLock":"{value}"}}"#
-            ))
-            .unwrap();
+            let settings: KeyboardSettings =
+                serde_json::from_str(&format!(r#"{{"layout":"us","capsLock":"{value}"}}"#))
+                    .unwrap();
             assert_eq!(settings.caps_lock, behavior);
             assert_eq!(settings.caps_lock.xkb_option(), option);
         }
@@ -1577,8 +1666,7 @@ mod keyboard_settings_tests {
 
     #[test]
     fn compose_key_defaults_to_none() {
-        let settings: KeyboardSettings =
-            serde_json::from_str(r#"{"layout":"us","swapAltAndWin":false}"#).unwrap();
+        let settings: KeyboardSettings = serde_json::from_str(r#"{"layout":"us"}"#).unwrap();
         assert_eq!(settings.compose_key, ComposeKey::None);
         assert!(settings.options.is_empty());
         assert_eq!(settings.xkb_options(), None);
@@ -1588,7 +1676,7 @@ mod keyboard_settings_tests {
     fn compose_key_reads_each_value() {
         for key in ComposeKey::ALL {
             let settings: KeyboardSettings = serde_json::from_str(&format!(
-                r#"{{"layout":"us","swapAltAndWin":false,"composeKey":"{}"}}"#,
+                r#"{{"layout":"us","composeKey":"{}"}}"#,
                 key.name()
             ))
             .unwrap();
@@ -1607,10 +1695,9 @@ mod keyboard_settings_tests {
     #[test]
     fn unknown_or_null_compose_key_falls_back_to_none() {
         for value in [r#""nonsense""#, "null"] {
-            let settings: KeyboardSettings = serde_json::from_str(&format!(
-                r#"{{"layout":"us","swapAltAndWin":false,"composeKey":{value}}}"#
-            ))
-            .unwrap();
+            let settings: KeyboardSettings =
+                serde_json::from_str(&format!(r#"{{"layout":"us","composeKey":{value}}}"#))
+                    .unwrap();
             assert_eq!(settings.compose_key, ComposeKey::None);
         }
     }
@@ -1618,8 +1705,7 @@ mod keyboard_settings_tests {
     #[test]
     fn options_keep_well_formed_entries_only() {
         let settings: KeyboardSettings = serde_json::from_str(
-            r#"{"layout":"us","swapAltAndWin":false,
-                "options":[" grp:alt_shift_toggle ","", "nonsense", 3, "lv3:ralt_switch", "a:b,c:d"]}"#,
+            r#"{"layout":"us",                "options":[" grp:alt_shift_toggle ","", "nonsense", 3, "lv3:ralt_switch", "a:b,c:d"]}"#,
         )
         .unwrap();
         assert_eq!(
@@ -1630,17 +1716,16 @@ mod keyboard_settings_tests {
 
     #[test]
     fn options_accept_the_xkb_native_string() {
-        let settings: KeyboardSettings = serde_json::from_str(
-            r#"{"layout":"us","swapAltAndWin":false,"options":"ctrl:nocaps, compose:ralt"}"#,
-        )
-        .unwrap();
+        let settings: KeyboardSettings =
+            serde_json::from_str(r#"{"layout":"us","options":"ctrl:nocaps, compose:ralt"}"#)
+                .unwrap();
         assert_eq!(settings.options, ["ctrl:nocaps", "compose:ralt"]);
     }
 
     #[test]
     fn xkb_options_merge_curated_and_extra_options_once() {
         let settings: KeyboardSettings = serde_json::from_str(
-            r#"{"layout":"us","swapAltAndWin":false,"capsLock":"escape","composeKey":"ralt",
+            r#"{"layout":"us","capsLock":"escape","composeKey":"ralt",
                 "options":["compose:ralt","grp:alt_shift_toggle","grp:alt_shift_toggle"]}"#,
         )
         .unwrap();
@@ -1653,8 +1738,7 @@ mod keyboard_settings_tests {
     #[test]
     fn unknown_caps_lock_falls_back_to_the_default() {
         let settings: KeyboardSettings =
-            serde_json::from_str(r#"{"layout":"us","swapAltAndWin":false,"capsLock":"nonsense"}"#)
-                .unwrap();
+            serde_json::from_str(r#"{"layout":"us","capsLock":"nonsense"}"#).unwrap();
         assert_eq!(settings.caps_lock, CapsLockBehavior::Default);
     }
 }

@@ -11,6 +11,7 @@ use tracing::{debug, error, info, warn};
 use xkbcommon::xkb::{Keycode, Keysym};
 
 use crate::backend::Backend;
+use crate::settings::SuperKey;
 use crate::state::State;
 
 pub mod compose;
@@ -266,26 +267,57 @@ fn sync_flutter_lock_modes<BackendData: Backend + 'static>(data: &mut State<Back
     data.flutter_num_lock = mods.num_lock;
 }
 
-pub fn swap_left_alt_and_meta<BackendData: Backend + 'static>(
+/// Trades the key chosen as Super (`keyboard.superKey`) with the left Super
+/// key, before the keymap sees either: the chosen key then produces Super, and
+/// the left Super key takes over the chosen key's role (AltGr for Right Alt).
+/// Every keyboard has a left Super key, so nothing is lost.
+///
+/// A swap is its own inverse: applying it to the keycodes Smithay holds gives
+/// back the device's (see `State::release_all_keys`). It is off while a game
+/// runs, which gets its keys as the device sends them.
+pub fn swap_super_key<BackendData: Backend + 'static>(
     data: &mut State<BackendData>,
     key_code: Keycode,
 ) -> Keycode {
-    if !data.swap_alt_and_win {
+    if data.meta_window_state.meta_window_in_gaming_mode.is_some() {
         return key_code;
     }
+    swap_super_key_code(data.super_key, key_code)
+}
 
-    let mut linux_code = key_code.raw() - 8;
-    if data.meta_window_state.meta_window_in_gaming_mode.is_none() {
-        // Swap the Meta and left Alt keycodes.
-        if linux_code == input_linux::sys::KEY_LEFTMETA as u32 {
-            debug!("keycode is meta, replaced by leftalt");
-            linux_code = input_linux::sys::KEY_LEFTALT as u32;
-        } else if linux_code == input_linux::sys::KEY_LEFTALT as u32 {
-            debug!("keycode is leftalt, replaced by leftmeta");
-            linux_code = input_linux::sys::KEY_LEFTMETA as u32;
-        }
-    }
-    Keycode::new(linux_code + 8)
+/// The keycode `key_code` is read as once `super_key` traded places with the
+/// left Super key.
+pub(crate) fn swap_super_key_code(super_key: SuperKey, key_code: Keycode) -> Keycode {
+    let Some(chosen) = super_key_linux_code(super_key) else {
+        return key_code;
+    };
+    let left_super = input_linux::sys::KEY_LEFTMETA as u32;
+    let linux_code = key_code.raw() - 8;
+    let swapped = if linux_code == left_super {
+        chosen
+    } else if linux_code == chosen {
+        left_super
+    } else {
+        return key_code;
+    };
+    debug!("key {linux_code} acts as key {swapped}");
+    Keycode::new(swapped + 8)
+}
+
+/// The Linux key code of the key chosen as Super, `None` for the left Super
+/// key itself.
+fn super_key_linux_code(super_key: SuperKey) -> Option<u32> {
+    use input_linux::sys as keys;
+    let code = match super_key {
+        SuperKey::LeftSuper => return None,
+        SuperKey::LeftAlt => keys::KEY_LEFTALT,
+        SuperKey::RightAlt => keys::KEY_RIGHTALT,
+        SuperKey::RightCtrl => keys::KEY_RIGHTCTRL,
+        SuperKey::CapsLock => keys::KEY_CAPSLOCK,
+        // The PC "Menu" key is `KEY_COMPOSE` (xkb `<MENU>`), not `KEY_MENU`.
+        SuperKey::Menu => keys::KEY_COMPOSE,
+    };
+    Some(code as u32)
 }
 
 /// How long the next key waits for Flutter's answer to the one in flight.
@@ -430,7 +462,7 @@ fn process_key_event<BackendData: Backend + 'static>(
     // Every key event must be passed through `glfw_key_codes.input_intercept`
     // so that Smithay knows what keys are pressed.
     let keyboard = data.keyboard.clone();
-    key_code = swap_left_alt_and_meta(data, key_code);
+    key_code = swap_super_key(data, key_code);
 
     // 1. Update the Smithay keyboard state but intercept the event so it's not forwarded to the focused client just yet
     let Some(((mods, raw_keysym, keysym), mods_changed)) = keyboard.input_intercept::<_, _>(
@@ -856,6 +888,55 @@ mod tests {
 
     fn held(keys: &[u32]) -> HashSet<Keycode> {
         keys.iter().map(|code| Keycode::new(*code)).collect()
+    }
+
+    /// The keycode a device key (Linux code) is read as with `super_key`.
+    fn read_as(super_key: SuperKey, linux_code: u32) -> u32 {
+        swap_super_key_code(super_key, Keycode::new(linux_code + 8)).raw() - 8
+    }
+
+    #[test]
+    fn the_chosen_super_key_trades_places_with_left_super() {
+        use input_linux::sys as keys;
+        let left_super = keys::KEY_LEFTMETA as u32;
+        for (super_key, chosen) in [
+            (SuperKey::LeftAlt, keys::KEY_LEFTALT),
+            (SuperKey::RightAlt, keys::KEY_RIGHTALT),
+            (SuperKey::RightCtrl, keys::KEY_RIGHTCTRL),
+            (SuperKey::CapsLock, keys::KEY_CAPSLOCK),
+            (SuperKey::Menu, keys::KEY_COMPOSE),
+        ] {
+            assert_eq!(
+                read_as(super_key, chosen as u32),
+                left_super,
+                "{super_key:?}"
+            );
+            assert_eq!(
+                read_as(super_key, keys::KEY_LEFTMETA as u32),
+                chosen as u32,
+                "{super_key:?}"
+            );
+            // The right Super key and every other key are left alone.
+            assert_eq!(
+                read_as(super_key, keys::KEY_RIGHTMETA as u32),
+                keys::KEY_RIGHTMETA as u32
+            );
+            assert_eq!(read_as(super_key, keys::KEY_A as u32), keys::KEY_A as u32);
+            // A swap is its own inverse (`State::release_all_keys`).
+            let once = swap_super_key_code(super_key, Keycode::new(chosen as u32 + 8));
+            assert_eq!(
+                swap_super_key_code(super_key, once).raw() - 8,
+                chosen as u32
+            );
+        }
+    }
+
+    #[test]
+    fn left_super_swaps_nothing() {
+        use input_linux::sys as keys;
+        for code in [keys::KEY_LEFTMETA, keys::KEY_LEFTALT, keys::KEY_RIGHTALT] {
+            assert_eq!(read_as(SuperKey::LeftSuper, code as u32), code as u32);
+        }
     }
 
     #[test]

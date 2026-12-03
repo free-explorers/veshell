@@ -152,14 +152,48 @@ the focused context upwards, so the same binding means different things in
 different contexts; that model, its contexts and its defaults are specified in
 [Navigation and actions](navigation.md).
 
+## Super key
+
+The shell's own gestures hang on Super: a lone tap toggles the overview,
+Super + drag grabs a tile, every Super chord belongs to the shell, and the
+shipped hotkeys are Super chords. `keyboard.superKey` picks the key that acts
+as Super, for left-handed mouse users (a key under the right hand) and
+keyboard-driven use (Caps Lock):
+
+| Value | The chosen key | The left Super key becomes |
+| --- | --- | --- |
+| `leftSuper` (default) | — | Super |
+| `leftAlt` | Left Alt | Alt |
+| `rightAlt` | Right Alt | Right Alt (AltGr on layouts that use it) |
+| `rightCtrl` | Right Ctrl | Right Ctrl |
+| `capsLock` | Caps Lock | Caps Lock, as `keyboard.capsLock` makes it |
+| `menu` | Menu (`KEY_COMPOSE`) | Menu |
+
+The chosen key and the left Super key **trade places**
+(`swap_super_key`, `src/embedder/keyboard/`): the swap rewrites the keycode
+before Smithay's xkb state sees it, so the keymap, the shell and forwarded
+clients all read the chosen key as Super, and nothing downstream knows about
+the setting. Every keyboard has a left Super key, so the chosen key's own role
+moves there instead of being lost: AltGr stays reachable with `rightAlt` even
+on a keyboard without a right Super key. A right Super key stays Super.
+
+- The swap is off while a game runs (gaming mode), which gets its keys as the
+  device sends them.
+- A swap is its own inverse: `release_all_keys` swaps the held keycodes back
+  to the device's before replaying their release through the same path.
+- The probe's named `super` key presses the key that currently acts as Super;
+  a raw key code is the device's.
+- A `settings.json` written with the former `keyboard.swapAltAndWin` switch is
+  migrated at startup: `true` becomes `superKey: leftAlt`.
+
 ## XKB options
 
 The seat keymap is compiled with one xkb option list, built from three
 settings under `keyboard` by `KeyboardSettings::xkb_config`, both when the seat
 is created and whenever `apply_veshell_settings` re-runs. The shell and
 forwarded clients therefore share one keymap and the same remaps. These are xkb
-options, not shell-side key rewrites, unlike `keyboard.swapAltAndWin` (which
-swaps the left Meta and Alt keycodes on the event path).
+options, not shell-side key rewrites, unlike `keyboard.superKey` (see
+[Super key](#super-key), a keycode swap on the event path).
 
 The list is the Caps Lock option, then the compose option, then
 `keyboard.options`, each option once. Because it replaces
