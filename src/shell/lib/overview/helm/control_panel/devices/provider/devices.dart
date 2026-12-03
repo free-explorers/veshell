@@ -28,7 +28,8 @@ List<HelmDevice> helmDevices(Ref ref) => groupDevices(
             UpowerClient.getDeviceType(device) != UPowerDeviceType.linePower &&
             !UpowerClient.isSystemBattery(device),
       ),
-  isOnline: (battery) => ref.watch(batteryOnlineProvider(battery)),
+  isOnline: (battery) =>
+      ref.watch(batteryOnlineProvider(UPowerDeviceArgument(battery))),
 );
 
 /// The devices to connect to: see [pairedDevices].
