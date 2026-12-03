@@ -43,8 +43,16 @@
                 "layout": {
                     "type": "string"
                 },
-                "swapAltAndWin": {
-                    "type": "boolean"
+                "superKey": {
+                    "type": "string",
+                    "enum": [
+                        "leftSuper",
+                        "leftAlt",
+                        "rightAlt",
+                        "rightCtrl",
+                        "capsLock",
+                        "menu"
+                    ]
                 },
                 "capsLock": {
                     "type": "string",

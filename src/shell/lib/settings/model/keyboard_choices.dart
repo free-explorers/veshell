@@ -1,5 +1,29 @@
 import 'package:shell/l10n/l10n.dart';
 
+/// The keys that can act as Super, in the order shown in the picker. The value
+/// is the settings string and matches `SuperKey` in the compositor, which
+/// trades the chosen key with the left Super key before the keymap: the shell's
+/// Super hotkeys, the overview toggle and the tile grab follow the chosen key,
+/// and the left Super key takes over its role.
+const superKeys = <String>[
+  'leftSuper',
+  'leftAlt',
+  'rightAlt',
+  'rightCtrl',
+  'capsLock',
+  'menu',
+];
+
+/// The localized label for a Super key string.
+String superKeyLabel(AppLocalizations l10n, String value) => switch (value) {
+  'leftAlt' => l10n.superKeyLeftAlt,
+  'rightAlt' => l10n.composeKeyRightAlt,
+  'rightCtrl' => l10n.composeKeyRightCtrl,
+  'capsLock' => l10n.capsLock,
+  'menu' => l10n.composeKeyMenu,
+  _ => l10n.composeKeyLeftWin,
+};
+
 /// The Caps Lock behaviors, in the order shown in the picker. The value is the
 /// settings string and matches `CapsLockBehavior` in the compositor, which
 /// applies it as an xkb option on the seat keymap: both the shell and

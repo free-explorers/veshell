@@ -7,7 +7,7 @@
     },
     "keyboard": {
         "layout": "us(altgr-intl)",
-        "swapAltAndWin": false,
+        "superKey": "leftSuper",
         "capsLock": "default",
         "composeKey": "none",
         "options": [],
