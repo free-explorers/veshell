@@ -22,10 +22,19 @@ final _panOwners = <int, Object>{};
 ///
 /// Nested, only the innermost under the pointer steps.
 class ScrollStepper extends HookConsumerWidget {
-  const ScrollStepper({required this.onStep, required this.child, super.key});
+  const ScrollStepper({
+    required this.onStep,
+    required this.child,
+    this.axis,
+    super.key,
+  });
 
   final void Function(int direction) onStep;
   final Widget child;
+
+  /// The only axis that steps, when set. A wheel turned along the other one
+  /// is left to whatever scrolls behind, such as the list [child] is in.
+  final Axis? axis;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,8 +42,14 @@ class ScrollStepper extends HookConsumerWidget {
     final remainder = useRef<double>(0);
     final token = useMemoized(Object.new);
 
+    double distanceOf(Offset delta) => switch (axis) {
+      Axis.horizontal => delta.dx,
+      Axis.vertical => delta.dy,
+      null => delta.dx.abs() > delta.dy.abs() ? delta.dx : delta.dy,
+    };
+
     void scroll(Offset delta, double pixelsPerStep) {
-      final distance = delta.dx.abs() > delta.dy.abs() ? delta.dx : delta.dy;
+      final distance = distanceOf(delta);
       if (distance == 0 || pixelsPerStep <= 0) return;
       // A panel being reordered must not change under the dragged item.
       if (ReorderDragController.instance.isDragging.value) return;
@@ -53,6 +68,7 @@ class ScrollStepper extends HookConsumerWidget {
       behavior: HitTestBehavior.translucent,
       onPointerSignal: (event) {
         if (event is! PointerScrollEvent) return;
+        if (distanceOf(event.scrollDelta) == 0) return;
         // Only one widget answers a wheel: the innermost, such as a tray icon.
         GestureBinding.instance.pointerSignalResolver.register(event, (_) {
           scroll(
