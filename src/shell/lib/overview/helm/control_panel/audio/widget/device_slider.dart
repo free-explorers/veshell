@@ -1,6 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/shared/widget/scroll_stepper.dart';
+
+/// How much a horizontal scroll step moves the value.
+const _scrollStep = 0.05;
+
+/// How long a value set by scrolling stands for the device's, which follows
+/// late.
+const _pendingValueDuration = Duration(milliseconds: 500);
 
 /// A Material 3 slider whose track carries a label.
 ///
@@ -9,7 +18,11 @@ import 'package:material_ui/material_ui.dart';
 /// each part takes the foreground colour of the track segment it covers: the
 /// active track or the inactive track. The transparent gap around the handle
 /// stays clear. Long labels are ellipsized to the track width.
-class DeviceSlider extends StatelessWidget {
+///
+/// Scrolling sideways over it moves the handle the way it moves content: with
+/// natural scrolling, along with the fingers. A vertical scroll is left to the
+/// list around it.
+class DeviceSlider extends HookWidget {
   const DeviceSlider({
     required this.value,
     required this.label,
@@ -33,7 +46,32 @@ class DeviceSlider extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return SliderTheme(
+    final isLtr = Directionality.of(context) == TextDirection.ltr;
+    // The value last set by scrolling, which the next step starts from.
+    final pending = useRef<({double value, DateTime time})?>(null);
+    final onChanged = this.onChanged;
+
+    void step(int direction) {
+      if (onChanged == null) return;
+      final now = DateTime.now();
+      final from = switch (pending.value) {
+        (value: final pendingValue, :final time)
+            when now.difference(time) < _pendingValueDuration =>
+          pendingValue,
+        _ => value,
+      };
+      // A step to the right moves the content, and so the handle, to the
+      // left: towards the start of the track in a left-to-right layout.
+      final towardsStart = (direction > 0) == isLtr;
+      final to = (from + (towardsStart ? -_scrollStep : _scrollStep)).clamp(
+        0.0,
+        1.0,
+      );
+      pending.value = (value: to, time: now);
+      if (to != from) onChanged(to);
+    }
+
+    final slider = SliderTheme(
       data: SliderThemeData(
         padding: padding,
         trackHeight: trackHeight,
@@ -60,6 +98,7 @@ class DeviceSlider extends StatelessWidget {
       // ignore: deprecated_member_use
       child: Slider(year2023: false, value: value, onChanged: onChanged),
     );
+    return ScrollStepper(axis: Axis.horizontal, onStep: step, child: slider);
   }
 }
 

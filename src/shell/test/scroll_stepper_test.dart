@@ -9,7 +9,12 @@ import 'package:shell/shared/widget/scroll_stepper.dart';
 void main() {
   late List<int> steps;
 
-  Future<void> pump(WidgetTester tester, {double factor = 1, Widget? child}) {
+  Future<void> pump(
+    WidgetTester tester, {
+    double factor = 1,
+    Axis? axis,
+    Widget? child,
+  }) {
     steps = [];
     return tester.pumpWidget(
       ProviderScope(
@@ -17,6 +22,7 @@ void main() {
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: ScrollStepper(
+            axis: axis,
             onStep: steps.add,
             child: child ?? const SizedBox.expand(),
           ),
@@ -84,6 +90,58 @@ void main() {
       pan: const Offset(0, -170),
     );
     expect(steps, [1, 1]);
+    await gesture.panZoomEnd();
+  });
+
+  testWidgets('an axis steps alone and leaves the other wheel behind', (
+    tester,
+  ) async {
+    await pump(tester, axis: Axis.horizontal);
+    var behind = 0;
+    final pointer = TestPointer(1, PointerDeviceKind.mouse)
+      ..hover(const Offset(100, 100));
+    Future<void> wheelOver(Offset delta) =>
+        tester.sendEventToBinding(pointer.scroll(delta));
+    // What scrolls behind, such as the list around a slider, gets the
+    // wheel the stepper does not claim.
+    void scrollBehind(PointerEvent event) {
+      if (event is PointerScrollEvent) {
+        GestureBinding.instance.pointerSignalResolver.register(
+          event,
+          (_) => behind++,
+        );
+      }
+    }
+
+    GestureBinding.instance.pointerRouter.addGlobalRoute(scrollBehind);
+    addTearDown(
+      () =>
+          GestureBinding.instance.pointerRouter.removeGlobalRoute(scrollBehind),
+    );
+    await wheelOver(const Offset(0, 53));
+    expect(steps, isEmpty);
+    expect(behind, 1);
+    await wheelOver(const Offset(-53, 0));
+    expect(steps, [-1]);
+    expect(behind, 1);
+  });
+
+  testWidgets('a touchpad steps along the axis only', (tester) async {
+    await pump(tester, axis: Axis.horizontal);
+    final gesture = await tester.createGesture(
+      kind: PointerDeviceKind.trackpad,
+    );
+    await gesture.panZoomStart(const Offset(100, 100));
+    await gesture.panZoomUpdate(
+      const Offset(100, 100),
+      pan: const Offset(0, -170),
+    );
+    expect(steps, isEmpty);
+    await gesture.panZoomUpdate(
+      const Offset(100, 100),
+      pan: const Offset(85, -170),
+    );
+    expect(steps, [-1]);
     await gesture.panZoomEnd();
   });
 
