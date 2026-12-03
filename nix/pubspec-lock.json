@@ -794,11 +794,11 @@
       "dependency": "direct main",
       "description": {
         "name": "pulseaudio",
-        "sha256": "30b5c2aaabc0bd604491961e51b43b0cba30bc0971f6e8fd2dcff83c1a8241e7",
+        "sha256": "0897c4266163d720be9c5f9d3b066ae995b5296a5590c08319da57ab2c6638f5",
         "url": "https://pub.dev"
       },
       "source": "hosted",
-      "version": "0.0.13"
+      "version": "0.0.14"
     },
     "riverpod": {
       "dependency": "transitive",
