@@ -1,6 +1,9 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:shell/meta_window/model/meta_window.serializable.dart';
+import 'package:shell/meta_window/provider/meta_window_state.dart';
+import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/notification/model/dbus_notification.serializable.dart';
 import 'package:shell/notification/model/notification.serializable.dart';
 import 'package:shell/notification/model/notification_hints.serializable.dart';
@@ -9,6 +12,26 @@ import 'package:shell/notification/provider/notification_list.dart';
 import 'package:shell/notification/provider/notification_manager.dart';
 import 'package:shell/notification/provider/notification_routing.dart';
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
+import 'package:shell/window/model/dialog_window.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/model/window_properties.serializable.dart';
+import 'package:shell/window/provider/dialog_window_state.dart';
+
+class _FixedDialogState extends DialogWindowState {
+  _FixedDialogState(this._dialog);
+  final DialogWindow _dialog;
+
+  @override
+  DialogWindow build(DialogWindowId windowId) => _dialog;
+}
+
+class _FixedMetaWindowState extends MetaWindowState {
+  _FixedMetaWindowState(this._metaWindow);
+  final MetaWindow _metaWindow;
+
+  @override
+  MetaWindow build(String id) => _metaWindow;
+}
 
 Notification _notification(
   int id, {
@@ -125,5 +148,49 @@ void main() {
 
       expect(isNotificationLive(notification, {'meta-2'}.lock), isFalse);
     });
+  });
+
+  test('a parentless window shown as a dialog routes to its owner tile', () {
+    // A browser's new window has no client parent: the shell attached it to
+    // the tile as a dialog, so its attention request belongs to that tile
+    // (and is skipped while the tile is on screen).
+    const tile = PersistentWindowId('tile');
+    const dialog = DialogWindowId('dialog');
+    final container = ProviderContainer(
+      overrides: [
+        dialogWindowStateProvider(dialog).overrideWith(
+          () => _FixedDialogState(
+            const DialogWindow(
+              windowId: dialog,
+              properties: WindowProperties(appId: 'brave-browser'),
+              metaWindowId: 'meta-new',
+              parentWindowId: tile,
+            ),
+          ),
+        ),
+        metaWindowStateProvider('meta-new').overrideWith(
+          () => _FixedMetaWindowState(
+            const MetaWindow(
+              id: 'meta-new',
+              pid: 1,
+              mapped: true,
+              surfaceId: 0,
+              needDecoration: false,
+              gameModeActivated: false,
+              scaleRatio: 1,
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container
+        .read(metaWindowWindowMapProvider.notifier)
+        .set('meta-new', dialog);
+    final resolve = Provider(
+      (ref) => resolveShellWindowForMetaWindow(ref, 'meta-new'),
+    );
+
+    expect(container.read(resolve), tile);
   });
 }
