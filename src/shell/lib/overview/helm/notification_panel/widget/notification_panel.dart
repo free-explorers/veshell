@@ -17,6 +17,9 @@ class NotificationPanel extends HookConsumerWidget {
     final notificationList = ref.watch(notificationListProvider);
     final openMetaWindows = ref.watch(metaWindowManagerProvider);
     return Card(
+      // The list scrolls under the card's rounded bottom corners: clip it
+      // to the card's shape, not only to its own rectangle.
+      clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
