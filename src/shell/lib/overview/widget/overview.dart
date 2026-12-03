@@ -90,21 +90,38 @@ class OverviewWidget extends HookConsumerWidget {
               child: Stack(
                 alignment: Alignment.topCenter,
                 children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => ref
+                  // The whole background between the panes closes the
+                  // overview, like clicking outside a dialog. The panes sit
+                  // above it and keep their own clicks.
+                  Positioned.fill(
+                    child: Material(
+                      type: MaterialType.transparency,
+                      // The default ripple starts at a third of its final
+                      // size, here a third of the screen; the splash grows
+                      // from the click.
+                      child: InkWell(
+                        splashFactory: InkSplash.splashFactory,
+                        onTap: () => ref
                             .read(overviewStateProvider(screenId).notifier)
                             .toggle(),
-                        icon: const ShellIcon(MdiIcons.close),
-                        style: IconButton.styleFrom(
-                          shape: const RoundedRectangleBorder(),
-                          minimumSize: const Size.square(panelSize),
-                        ),
                       ),
-                    ],
+                    ),
                   ),
-                  const Positioned(top: 12, child: ClockWidget()),
+                  // Only a hint that the background closes the overview.
+                  const Positioned(
+                    top: 0,
+                    left: 0,
+                    child: IgnorePointer(
+                      child: SizedBox.square(
+                        dimension: panelSize,
+                        child: Center(child: ShellIcon(MdiIcons.close)),
+                      ),
+                    ),
+                  ),
+                  const Positioned(
+                    top: 12,
+                    child: IgnorePointer(child: ClockWidget()),
+                  ),
                   Padding(
                     padding: const EdgeInsets.only(
                       left: 64,
@@ -136,10 +153,12 @@ class OverviewWidget extends HookConsumerWidget {
                           children: [
                             SizedBox(
                               width: searchWidth,
-                              child: const SearchEngine(),
+                              child: const _Pane(child: SearchEngine()),
                             ),
                             const SizedBox(width: _overviewGap),
-                            const Expanded(child: OverviewContentPane()),
+                            const Expanded(
+                              child: _Pane(child: OverviewContentPane()),
+                            ),
                           ],
                         );
                       },
@@ -210,5 +229,18 @@ class _OverviewScrim extends HookWidget {
       absorbPointers: true,
       child: Opacity(opacity: opacityAnimation.value, child: child),
     );
+  }
+}
+
+/// One of the overview's panes: a click on its empty parts stays in the pane
+/// instead of falling through to the background, which closes the overview.
+class _Pane extends StatelessWidget {
+  const _Pane({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(behavior: HitTestBehavior.opaque, child: child);
   }
 }
