@@ -263,7 +263,8 @@ pub fn on_session_activated<D: Backend + 'static>(state: &mut State<D>) {
 /// The kernel and `systemd-backlight` persist the panel state across suspend,
 /// so a panel that was switched off for the screensaver would come back dark.
 /// Restore the user level before sleeping and treat the resume as activity, so
-/// the machine always wakes to a lit screen.
+/// the machine always wakes to a lit screen. Night Light catches up with the
+/// schedule at once, rather than at its next minute tick.
 pub fn on_prepare_for_sleep<D: Backend + 'static>(state: &mut State<D>, sleeping: bool) {
     if sleeping {
         state.idle.cancel_all();
@@ -271,6 +272,7 @@ pub fn on_prepare_for_sleep<D: Backend + 'static>(state: &mut State<D>, sleeping
     } else {
         state.idle.resumed_at = Some(Instant::now());
         on_activity(state);
+        crate::night_light::on_resume(state);
     }
 }
 
