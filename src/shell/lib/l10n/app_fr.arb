@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "Afficher le volume de sortie",
   "statusBarMicrophone": "Microphone",
   "statusBarMicrophoneDescription": "Afficher le microphone pendant qu’une application l’enregistre",
+  "statusBarBrightness": "Luminosité",
+  "statusBarBrightnessDescription": "Afficher la luminosité de l’écran",
   "statusBarBattery": "Batterie",
   "statusBarBatteryDescription": "Afficher le niveau de la batterie",
   "statusBarBatteryPercentage": "Pourcentage de la batterie",

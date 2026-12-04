@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "显示输出音量",
   "statusBarMicrophone": "麦克风",
   "statusBarMicrophoneDescription": "在应用录音时显示麦克风",
+  "statusBarBrightness": "亮度",
+  "statusBarBrightnessDescription": "显示屏幕亮度",
   "statusBarBattery": "电池",
   "statusBarBatteryDescription": "显示电池电量",
   "statusBarBatteryPercentage": "电池百分比",

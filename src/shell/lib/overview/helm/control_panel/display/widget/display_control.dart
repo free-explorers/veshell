@@ -5,6 +5,8 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/audio/widget/device_slider.dart';
 import 'package:shell/overview/helm/control_panel/display/provider/display_brightness.dart';
 import 'package:shell/overview/helm/control_panel/display/provider/night_light_state.dart';
+import 'package:shell/overview/helm/widget/helm_card_anchor.dart';
+import 'package:shell/overview/model/helm_card.dart';
 import 'package:shell/platform/model/event/night_light_changed/night_light_changed.serializable.dart';
 import 'package:shell/settings/model/night_light_choices.dart';
 import 'package:shell/settings/provider/state/night_light_setting.dart';
@@ -18,7 +20,7 @@ Widget? displaySection(WidgetRef ref) {
   final hasBrightness = ref.watch(displayBrightnessProvider) != null;
   final hasNightLight = ref.watch(nightLightStateProvider)?.supported ?? false;
   if (!hasBrightness && !hasNightLight) return null;
-  return const DisplayControl();
+  return const HelmCardAnchor(card: HelmCard.display, child: DisplayControl());
 }
 
 class DisplayControl extends ConsumerWidget {

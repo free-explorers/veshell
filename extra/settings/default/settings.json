@@ -117,7 +117,10 @@
             "showKeyboardLayout": true,
             "showSystemTray": true,
             "showWifi": true,
+            "showEthernet": true,
             "showVolume": true,
+            "showMicrophone": true,
+            "showBrightness": true,
             "showBattery": true,
             "showBatteryPercentage": true
         }

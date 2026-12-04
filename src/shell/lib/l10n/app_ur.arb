@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "آؤٹ پٹ کی آواز دکھائیں",
   "statusBarMicrophone": "مائیکروفون",
   "statusBarMicrophoneDescription": "جب کوئی ایپ ریکارڈ کر رہی ہو تو مائیکروفون دکھائیں",
+  "statusBarBrightness": "چمک",
+  "statusBarBrightnessDescription": "اسکرین کی چمک دکھائیں",
   "statusBarBattery": "بیٹری",
   "statusBarBatteryDescription": "بیٹری کی سطح دکھائیں",
   "statusBarBatteryPercentage": "بیٹری فیصد",

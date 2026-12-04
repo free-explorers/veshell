@@ -214,6 +214,7 @@ void main() {
               showEthernet: true,
               showVolume: true,
               showMicrophone: true,
+              showBrightness: true,
               showBattery: true,
               showBatteryPercentage: true,
             )),

@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "Показывать громкость вывода",
   "statusBarMicrophone": "Микрофон",
   "statusBarMicrophoneDescription": "Показывать микрофон, пока приложение записывает с него",
+  "statusBarBrightness": "Яркость",
+  "statusBarBrightnessDescription": "Показывать яркость экрана",
   "statusBarBattery": "Батарея",
   "statusBarBatteryDescription": "Показывать заряд батареи",
   "statusBarBatteryPercentage": "Заряд в процентах",

@@ -343,8 +343,8 @@ class ScreenWidget extends HookConsumerWidget {
   }
 }
 
-/// Scrolling over the status bar selects the tiles of the selected workspace,
-/// like the workspace panel it extends.
+/// Scrolling over the top panel status bar selects the tiles of the selected
+/// workspace, like the workspace panel it extends.
 class _TileScrollStepper extends ConsumerWidget {
   const _TileScrollStepper({required this.screenId, required this.child});
 
@@ -392,10 +392,9 @@ class _PlacedStatusNotch extends ConsumerWidget {
           offset: zenMode ? const Offset(0, -1) : Offset.zero,
           duration: Durations.medium2,
           curve: Curves.easeInOutCubic,
-          child: _TileScrollStepper(
-            screenId: screenId,
-            child: const StatusNotch(),
-          ),
+          // Unlike the top panel, scrolling over it selects nothing: it is
+          // not the workspace panel it hangs from.
+          child: const StatusNotch(),
         ),
       ),
     );

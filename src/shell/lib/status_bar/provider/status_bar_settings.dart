@@ -15,6 +15,7 @@ const statusBarShowWifiPath = 'theme.statusBarContent.showWifi';
 const statusBarShowEthernetPath = 'theme.statusBarContent.showEthernet';
 const statusBarShowVolumePath = 'theme.statusBarContent.showVolume';
 const statusBarShowMicrophonePath = 'theme.statusBarContent.showMicrophone';
+const statusBarShowBrightnessPath = 'theme.statusBarContent.showBrightness';
 const statusBarShowBatteryPath = 'theme.statusBarContent.showBattery';
 const statusBarShowBatteryPercentagePath =
     'theme.statusBarContent.showBatteryPercentage';
@@ -30,6 +31,7 @@ typedef StatusBarSettings = ({
   bool showEthernet,
   bool showVolume,
   bool showMicrophone,
+  bool showBrightness,
   bool showBattery,
   bool showBatteryPercentage,
 });
@@ -54,6 +56,7 @@ const StatusBarSettings statusBarSettingsFallback = (
   showEthernet: true,
   showVolume: true,
   showMicrophone: true,
+  showBrightness: true,
   showBattery: true,
   showBatteryPercentage: true,
 );
@@ -99,6 +102,10 @@ StatusBarSettings statusBarSettings(Ref ref) {
     showMicrophone: readBool(
       statusBarShowMicrophonePath,
       fallback: fallback.showMicrophone,
+    ),
+    showBrightness: readBool(
+      statusBarShowBrightnessPath,
+      fallback: fallback.showBrightness,
     ),
     showBattery: readBool(
       statusBarShowBatteryPath,

@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "出力音量を表示します",
   "statusBarMicrophone": "マイク",
   "statusBarMicrophoneDescription": "アプリが録音している間、マイクを表示します",
+  "statusBarBrightness": "明るさ",
+  "statusBarBrightnessDescription": "画面の明るさを表示します",
   "statusBarBattery": "バッテリー",
   "statusBarBatteryDescription": "バッテリー残量を表示します",
   "statusBarBatteryPercentage": "バッテリー残量 (%)",

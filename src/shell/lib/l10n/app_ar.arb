@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "إظهار مستوى صوت الإخراج",
   "statusBarMicrophone": "الميكروفون",
   "statusBarMicrophoneDescription": "إظهار الميكروفون أثناء تسجيل أحد التطبيقات منه",
+  "statusBarBrightness": "السطوع",
+  "statusBarBrightnessDescription": "إظهار سطوع الشاشة",
   "statusBarBattery": "البطارية",
   "statusBarBatteryDescription": "إظهار مستوى البطارية",
   "statusBarBatteryPercentage": "نسبة البطارية",
