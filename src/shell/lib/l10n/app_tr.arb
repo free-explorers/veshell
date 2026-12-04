@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "Çıkış ses düzeyini göster",
   "statusBarMicrophone": "Mikrofon",
   "statusBarMicrophoneDescription": "Bir uygulama kayıt yaparken mikrofonu göster",
+  "statusBarBrightness": "Parlaklık",
+  "statusBarBrightnessDescription": "Ekran parlaklığını göster",
   "statusBarBattery": "Pil",
   "statusBarBatteryDescription": "Pil düzeyini göster",
   "statusBarBatteryPercentage": "Pil yüzdesi",

@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "আউটপুট ভলিউম দেখান",
   "statusBarMicrophone": "মাইক্রোফোন",
   "statusBarMicrophoneDescription": "কোনো অ্যাপ রেকর্ড করার সময় মাইক্রোফোন দেখান",
+  "statusBarBrightness": "উজ্জ্বলতা",
+  "statusBarBrightnessDescription": "স্ক্রিনের উজ্জ্বলতা দেখান",
   "statusBarBattery": "ব্যাটারি",
   "statusBarBatteryDescription": "ব্যাটারির স্তর দেখান",
   "statusBarBatteryPercentage": "ব্যাটারির শতাংশ",

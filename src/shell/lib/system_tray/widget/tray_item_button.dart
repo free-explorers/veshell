@@ -30,12 +30,16 @@ class TrayItemButton extends HookConsumerWidget {
     required this.item,
     required this.iconSize,
     this.padding = const EdgeInsets.all(4),
+    this.borderRadius,
     super.key,
   });
 
   final TrayItem item;
   final double iconSize;
   final EdgeInsetsGeometry padding;
+
+  /// The shape of its ink, round around the icon by default.
+  final BorderRadius? borderRadius;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -148,7 +152,7 @@ class TrayItemButton extends HookConsumerWidget {
           child: Tooltip(
             message: tooltipMessage,
             child: InkWell(
-              borderRadius: BorderRadius.circular(iconSize),
+              borderRadius: borderRadius ?? BorderRadius.circular(iconSize),
               onTapUp: (details) async {
                 if (item.itemIsMenu) {
                   await openMenu(details.globalPosition);
@@ -168,9 +172,14 @@ class TrayItemButton extends HookConsumerWidget {
                   unawaited(openMenu(details.globalPosition)),
               child: Padding(
                 padding: padding,
-                child: Opacity(
-                  opacity: item.status == TrayItemStatus.passive ? 0.6 : 1,
-                  child: TrayItemIcon(item: item, size: iconSize),
+                // Centred in the height of a bar it stretches to.
+                child: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Opacity(
+                    opacity: item.status == TrayItemStatus.passive ? 0.6 : 1,
+                    child: TrayItemIcon(item: item, size: iconSize),
+                  ),
                 ),
               ),
             ),

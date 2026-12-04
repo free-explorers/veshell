@@ -9,6 +9,7 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:nm/nm.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/overview/helm/control_panel/display/provider/display_brightness.dart';
 import 'package:shell/overview/helm/control_panel/network/widget/device_status.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/access_point_icon.dart';
 import 'package:shell/overview/helm/control_panel/network/wifi/widget/access_point_label.dart';
@@ -93,7 +94,7 @@ class StatusBarItemTheme extends StatelessWidget {
 }
 
 /// The status icons the settings enable: the system tray, keyboard layout,
-/// Ethernet, Wi-Fi, microphone, volume, battery. Each item keeps its own
+/// Ethernet, Wi-Fi, microphone, volume, brightness, battery. Each item keeps its own
 /// margin, so one with nothing to show leaves no gap.
 class StatusBarIcons extends ConsumerWidget {
   const StatusBarIcons({super.key});
@@ -103,6 +104,8 @@ class StatusBarIcons extends ConsumerWidget {
     final settings = ref.watch(statusBarSettingsProvider);
     return Row(
       mainAxisSize: MainAxisSize.min,
+      // Each item takes hits over the whole height of the bar.
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (settings.showSystemTray) const StatusBarSystemTray(),
         if (settings.showKeyboardLayout) const _KeyboardLayoutStatus(),
@@ -111,6 +114,7 @@ class StatusBarIcons extends ConsumerWidget {
           _WifiStatusIcon(yieldsToEthernet: settings.showEthernet),
         if (settings.showMicrophone) const _MicrophoneStatusIcon(),
         if (settings.showVolume) const _VolumeStatusIcon(),
+        if (settings.showBrightness) const _BrightnessStatusIcon(),
         if (settings.showBattery)
           _BatteryStatus(showPercentage: settings.showBatteryPercentage),
       ],
@@ -134,13 +138,16 @@ class StatusBarSystemTray extends ConsumerWidget {
         .where((item) => item.status != TrayItemStatus.passive);
     return Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final item in items)
           TrayItemButton(
             key: ValueKey(item.id),
             item: item,
             iconSize: IconTheme.of(context).size!,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            // Looks like the bar's own items: square, padded alike.
+            padding: const EdgeInsets.all(4),
+            borderRadius: BorderRadius.zero,
           ),
       ],
     );
@@ -149,66 +156,96 @@ class StatusBarSystemTray extends ConsumerWidget {
 
 /// The time, when the settings enable it, in their format.
 class StatusBarClock extends ConsumerWidget {
-  const StatusBarClock({super.key});
+  const StatusBarClock({this.padding = EdgeInsetsDirectional.zero, super.key});
+
+  /// Room added inside it, so the space around it still takes its hits.
+  final EdgeInsetsDirectional padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(statusBarSettingsProvider);
     if (!settings.showClock) return const SizedBox.shrink();
-    return _StatusClock(format: settings.clockFormat);
+    return _StatusClock(format: settings.clockFormat, padding: padding);
   }
 }
 
 /// One item of the status bar, with the margin that separates it from the next:
 /// what it shows, its [tooltip], and what it does.
+///
+/// Every item answers the same buttons: a click goes to the Helm ([onTap]),
+/// a middle or secondary click takes the short path ([onShortcut]), such as
+/// muting, and a button without an action is ignored. It reaches the whole
+/// height of the bar, up to the edge of the screen, and keeps no margin: its
+/// padding separates it from the next, so the bar has no gap between items.
 class _StatusItem extends StatelessWidget {
   const _StatusItem({
     required this.tooltip,
     required this.child,
     this.tooltipKey,
     this.onTap,
-    this.onSecondaryTap,
+    this.onShortcut,
+    this.padding = EdgeInsetsDirectional.zero,
   });
+
+  /// Room added to its own.
+  final EdgeInsetsDirectional padding;
 
   final String tooltip;
   final GlobalKey<TooltipState>? tooltipKey;
+
+  /// Goes to the Helm.
   final VoidCallback? onTap;
 
-  /// Also what a long press does: a finger has no secondary click.
-  final VoidCallback? onSecondaryTap;
+  /// The short path, on a middle or secondary click. Also what a long press
+  /// does: a finger has no other button.
+  final VoidCallback? onShortcut;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    key: tooltipKey,
-    message: tooltip,
-    textAlign: TextAlign.center,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(8),
-      mouseCursor: WidgetStateMouseCursor.clickable,
-      // The keyboard stays with the focused application.
-      canRequestFocus: false,
-      onTap: onTap,
-      onSecondaryTap: onSecondaryTap,
-      onLongPress: onSecondaryTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        child: child,
+  Widget build(BuildContext context) => GestureDetector(
+    onTertiaryTapUp: onShortcut == null ? null : (_) => onShortcut!(),
+    child: Tooltip(
+      key: tooltipKey,
+      message: tooltip,
+      textAlign: TextAlign.center,
+      child: InkWell(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        // The keyboard stays with the focused application.
+        canRequestFocus: false,
+        onTap: onTap,
+        onSecondaryTap: onShortcut,
+        onLongPress: onShortcut,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 4,
+            vertical: 4,
+          ).add(padding),
+          // Centred in the height of the bar it stretches to.
+          child: Center(widthFactor: 1, heightFactor: 1, child: child),
+        ),
       ),
     ),
   );
 }
 
-/// Opens the Helm of the screen of [context] on [card].
-void _showHelmCard(BuildContext context, WidgetRef ref, HelmCard card) => ref
-    .read(overviewStateProvider(CurrentScreenId.of(context)).notifier)
-    .showHelmCard(card);
+/// Opens the Helm of the screen of [context], on [card] when given.
+void _showHelmCard(BuildContext context, WidgetRef ref, HelmCard? card) {
+  final overview = ref.read(
+    overviewStateProvider(CurrentScreenId.of(context)).notifier,
+  );
+  if (card == null) {
+    overview.showHelm();
+  } else {
+    overview.showHelmCard(card);
+  }
+}
 
 /// The time, named by the full date; a click shows the notifications.
 class _StatusClock extends HookConsumerWidget {
-  const _StatusClock({required this.format});
+  const _StatusClock({required this.format, required this.padding});
 
   final ClockFormat format;
+  final EdgeInsetsDirectional padding;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -220,6 +257,7 @@ class _StatusClock extends HookConsumerWidget {
     return _StatusItem(
       tooltip: DateFormat.yMMMMEEEEd(locale).format(now.value),
       onTap: () => _showHelmCard(context, ref, HelmCard.notifications),
+      padding: padding,
       child: Text(
         format.dateFormat(locale).format(now.value),
         // The notch, and the picker before it, keep their place as the
@@ -236,8 +274,8 @@ const _volumeStep = 0.05;
 /// How long a requested volume stands for the device's, which follows late.
 const _pendingVolumeDuration = Duration(milliseconds: 500);
 
-/// A sound device's volume: scrolling changes it, a click mutes it, and a
-/// secondary click shows the Volume card.
+/// A sound device's volume: scrolling changes it, a click shows the Volume
+/// card, and a middle or secondary click mutes it.
 class _AudioStatusItem extends HookConsumerWidget {
   const _AudioStatusItem({
     required this.device,
@@ -301,12 +339,12 @@ class _AudioStatusItem extends HookConsumerWidget {
             l10n.percentValue((volume * 100).round()),
           ].join(' · '),
         ].join('\n'),
-        onTap: () {
+        onTap: () => _showHelmCard(context, ref, HelmCard.volume),
+        onShortcut: () {
           setMute(!mute);
           // The press hid it.
           showTooltip();
         },
-        onSecondaryTap: () => _showHelmCard(context, ref, HelmCard.volume),
         child: ShellIcon(icon),
       ),
     );
@@ -366,6 +404,52 @@ class _MicrophoneStatusIcon extends ConsumerWidget {
   }
 }
 
+/// The screen's brightness, on a machine whose backlight the compositor
+/// drives: scrolling changes it and a click shows the Display card. It has no
+/// short path.
+class _BrightnessStatusIcon extends HookConsumerWidget {
+  const _BrightnessStatusIcon();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tooltipKey = useMemoized(GlobalKey<TooltipState>.new);
+    final brightness = ref.watch(displayBrightnessProvider);
+    if (brightness == null) return const SizedBox.shrink();
+
+    void step(int direction) {
+      // Read again: the level shows at once, before the compositor's echo.
+      final from = ref.read(displayBrightnessProvider) ?? brightness;
+      // Down lowers it, the compositor keeping the backlight on.
+      final to = (from - direction * _brightnessStep).clamp(
+        minUserBrightness,
+        1.0,
+      );
+      if (to != from) ref.read(displayBrightnessProvider.notifier).set(to);
+      tooltipKey.currentState?.ensureTooltipVisible();
+    }
+
+    return ScrollStepper(
+      onStep: step,
+      child: _StatusItem(
+        tooltipKey: tooltipKey,
+        tooltip: [
+          context.l10n.brightness,
+          context.l10n.percentValue((brightness * 100).round()),
+        ].join(' · '),
+        onTap: () => _showHelmCard(context, ref, HelmCard.display),
+        child: ShellIcon(switch (brightness) {
+          < 1 / 3 => MdiIcons.brightness5,
+          < 2 / 3 => MdiIcons.brightness6,
+          _ => MdiIcons.brightness7,
+        }),
+      ),
+    );
+  }
+}
+
+/// How much a scroll step changes the brightness.
+const _brightnessStep = 0.05;
+
 /// The battery's charge; a click shows the Battery card.
 class _BatteryStatus extends ConsumerWidget {
   const _BatteryStatus({required this.showPercentage});
@@ -400,7 +484,8 @@ class _BatteryStatus extends ConsumerWidget {
 }
 
 /// The active keyboard layout's short label (`US`), only when several are
-/// configured; a click switches to the next one.
+/// configured. A click shows the Helm, which has no card for it, and a middle
+/// or secondary click switches to the next layout.
 class _KeyboardLayoutStatus extends HookConsumerWidget {
   const _KeyboardLayoutStatus();
 
@@ -420,7 +505,8 @@ class _KeyboardLayoutStatus extends HookConsumerWidget {
     return _StatusItem(
       tooltipKey: tooltipKey,
       tooltip: active.name,
-      onTap: () {
+      onTap: () => _showHelmCard(context, ref, null),
+      onShortcut: () {
         unawaited(
           ref
               .read(platformManagerProvider.notifier)

@@ -485,6 +485,8 @@
   "statusBarVolumeDescription": "Показувати гучність виводу",
   "statusBarMicrophone": "Мікрофон",
   "statusBarMicrophoneDescription": "Показувати мікрофон, поки застосунок записує з нього",
+  "statusBarBrightness": "Яскравість",
+  "statusBarBrightnessDescription": "Показувати яскравість екрана",
   "statusBarBattery": "Батарея",
   "statusBarBatteryDescription": "Показувати заряд батареї",
   "statusBarBatteryPercentage": "Заряд у відсотках",

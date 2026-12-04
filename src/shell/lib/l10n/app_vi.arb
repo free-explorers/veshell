@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "Hiện âm lượng đầu ra",
   "statusBarMicrophone": "Micrô",
   "statusBarMicrophoneDescription": "Hiện micrô khi một ứng dụng đang ghi âm",
+  "statusBarBrightness": "Độ sáng",
+  "statusBarBrightnessDescription": "Hiện độ sáng màn hình",
   "statusBarBattery": "Pin",
   "statusBarBatteryDescription": "Hiện mức pin",
   "statusBarBatteryPercentage": "Phần trăm pin",

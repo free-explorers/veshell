@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nm/nm.dart';
 import 'package:pulseaudio/pulseaudio.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/overview/helm/control_panel/display/provider/display_brightness.dart';
 import 'package:shell/overview/helm/widget/helm_card_anchor.dart';
 import 'package:shell/overview/model/helm_card.dart';
 import 'package:shell/overview/model/overview_content.dart';
@@ -171,8 +172,25 @@ class _FakeDefaultSink extends DefaultPulseSink {
   PulseAudioSink? build() => sink;
 }
 
+class _FakeBrightness extends DisplayBrightness {
+  _FakeBrightness(this.initial);
+
+  final double? initial;
+  final sets = <double>[];
+
+  @override
+  double? build() => initial;
+
+  @override
+  void set(double fraction) {
+    sets.add(fraction);
+    state = fraction;
+  }
+}
+
 StatusBarSettings _settings({
   bool volume = false,
+  bool brightness = false,
   bool clock = false,
   bool microphone = false,
   bool network = false,
@@ -186,12 +204,14 @@ StatusBarSettings _settings({
   showEthernet: network,
   showVolume: volume,
   showMicrophone: microphone,
+  showBrightness: brightness,
   showBattery: false,
   showBatteryPercentage: false,
 );
 
 void main() {
   late _FakeClient client;
+  late _FakeBrightness brightnessNotifier;
   late List<int> outerSteps;
 
   Future<ProviderContainer> pump(
@@ -203,8 +223,10 @@ void main() {
     List<PulseAudioSource> sources = const [],
     List<PulseAudioSourceOutput> outputs = const [],
     Map<String, NetworkManagerDevice> devices = const {},
+    double? brightness,
   }) async {
     client = _FakeClient();
+    brightnessNotifier = _FakeBrightness(brightness);
     outerSteps = [];
     await tester.pumpWidget(
       ProviderScope(
@@ -213,6 +235,7 @@ void main() {
           nowDateTimeProvider.overrideWithValue(DateTime(2026, 12)),
           statusBarSettingsProvider.overrideWithValue(settings ?? _settings()),
           pulseClientProvider.overrideWith(() => client),
+          displayBrightnessProvider.overrideWith(() => brightnessNotifier),
           pulseServerInfoProvider.overrideWith(_FakeServerInfo.new),
           nmDevicesProvider.overrideWith(() => _FakeDevices(devices)),
           nmClientProvider.overrideWith(
@@ -328,7 +351,7 @@ void main() {
       expect(client.mutes, [false]);
     });
 
-    testWidgets('a click mutes, a secondary click shows its card', (
+    testWidgets('a click shows its card, a middle or secondary one mutes', (
       tester,
     ) async {
       final container = await pump(
@@ -338,11 +361,64 @@ void main() {
       );
       await tester.tap(icon);
       await tester.pumpAndSettle();
-      expect(client.mutes, [true]);
-      await tester.tap(icon, buttons: kSecondaryButton);
+      expect(client.mutes, isEmpty);
       final overview = container.read(overviewStateProvider('test'));
       expect(overview.isDisplayed, isTrue);
       expect(overview.revealedCard, HelmCard.volume);
+      await tester.tap(icon, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tester.tap(icon, buttons: kTertiaryButton);
+      await tester.pumpAndSettle();
+      // The fake keeps the device unmuted: both ask to mute it.
+      expect(client.mutes, [true, true]);
+    });
+  });
+
+  group('Brightness', () {
+    final icon = find.byType(ShellIcon);
+
+    testWidgets('is hidden without a backlight', (tester) async {
+      await pump(
+        tester,
+        const StatusBarIcons(),
+        settings: _settings(brightness: true),
+      );
+      expect(icon, findsNothing);
+    });
+
+    testWidgets('scrolling changes it, within its bounds', (tester) async {
+      await pump(
+        tester,
+        const StatusBarIcons(),
+        settings: _settings(brightness: true),
+        brightness: 0.5,
+      );
+      await wheel(tester, icon, -wheelPixelsPerNotch);
+      expect(brightnessNotifier.sets.last, closeTo(0.55, 1e-9));
+      expect(find.byTooltip('Brightness · 55%'), findsOneWidget);
+      await wheel(tester, icon, wheelPixelsPerNotch * 20);
+      expect(brightnessNotifier.sets.last, minUserBrightness);
+      expect(outerSteps, isEmpty);
+    });
+
+    testWidgets('a click shows the Display card, other buttons nothing', (
+      tester,
+    ) async {
+      final container = await pump(
+        tester,
+        const StatusBarIcons(),
+        settings: _settings(brightness: true),
+        brightness: 0.5,
+      );
+      await tester.tap(icon, buttons: kSecondaryButton);
+      await tester.tap(icon, buttons: kTertiaryButton);
+      await tester.pumpAndSettle();
+      expect(container.read(overviewStateProvider('test')).isDisplayed, false);
+      expect(brightnessNotifier.sets, isEmpty);
+      await tester.tap(icon);
+      final overview = container.read(overviewStateProvider('test'));
+      expect(overview.isDisplayed, isTrue);
+      expect(overview.revealedCard, HelmCard.display);
     });
   });
 
@@ -385,10 +461,12 @@ void main() {
       expect(find.byTooltip('Call\n80%'), findsOneWidget);
     });
 
-    testWidgets('stays shown muted, and a click unmutes it', (tester) async {
+    testWidgets('stays shown muted, and a secondary click unmutes it', (
+      tester,
+    ) async {
       await pumpMicrophone(tester, [_output(2)], mute: true);
       expect(find.byTooltip('App\nMuted · 80%'), findsOneWidget);
-      await tester.tap(find.byType(ShellIcon));
+      await tester.tap(find.byType(ShellIcon), buttons: kSecondaryButton);
       await tester.pumpAndSettle();
       expect(client.sourceMutes, [('source2', false)]);
     });

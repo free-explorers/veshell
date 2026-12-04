@@ -497,10 +497,22 @@
                         "showKeyboardLayout": {
                             "type": "boolean"
                         },
+                        "showSystemTray": {
+                            "type": "boolean"
+                        },
                         "showWifi": {
                             "type": "boolean"
                         },
+                        "showEthernet": {
+                            "type": "boolean"
+                        },
                         "showVolume": {
+                            "type": "boolean"
+                        },
+                        "showMicrophone": {
+                            "type": "boolean"
+                        },
+                        "showBrightness": {
                             "type": "boolean"
                         },
                         "showBattery": {

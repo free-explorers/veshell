@@ -39,6 +39,15 @@ class OverviewState extends _$OverviewState {
     );
   }
 
+  /// Shows the overview on the Helm.
+  void showHelm() {
+    state = state.copyWith(
+      isDisplayed: true,
+      selectedContentId: helmContentId,
+      selectedIndex: null,
+    );
+  }
+
   /// Shows the overview on the Helm, with [card] in view.
   void showHelmCard(HelmCard card) {
     state = state.copyWith(

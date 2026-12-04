@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "आउटपुट वॉल्यूम दिखाएँ",
   "statusBarMicrophone": "माइक्रोफ़ोन",
   "statusBarMicrophoneDescription": "किसी ऐप के रिकॉर्ड करते समय माइक्रोफ़ोन दिखाएँ",
+  "statusBarBrightness": "चमक",
+  "statusBarBrightnessDescription": "स्क्रीन की चमक दिखाएँ",
   "statusBarBattery": "बैटरी",
   "statusBarBatteryDescription": "बैटरी स्तर दिखाएँ",
   "statusBarBatteryPercentage": "बैटरी प्रतिशत",

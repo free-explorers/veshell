@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "顯示輸出音量",
   "statusBarMicrophone": "麥克風",
   "statusBarMicrophoneDescription": "在應用程式錄音時顯示麥克風",
+  "statusBarBrightness": "亮度",
+  "statusBarBrightnessDescription": "顯示螢幕亮度",
   "statusBarBattery": "電池",
   "statusBarBatteryDescription": "顯示電池電量",
   "statusBarBatteryPercentage": "電池百分比",

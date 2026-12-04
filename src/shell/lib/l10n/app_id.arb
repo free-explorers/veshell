@@ -486,6 +486,8 @@
   "statusBarVolumeDescription": "Tampilkan volume keluaran",
   "statusBarMicrophone": "Mikrofon",
   "statusBarMicrophoneDescription": "Tampilkan mikrofon saat aplikasi merekam darinya",
+  "statusBarBrightness": "Kecerahan",
+  "statusBarBrightnessDescription": "Tampilkan kecerahan layar",
   "statusBarBattery": "Baterai",
   "statusBarBatteryDescription": "Tampilkan level baterai",
   "statusBarBatteryPercentage": "Persentase baterai",

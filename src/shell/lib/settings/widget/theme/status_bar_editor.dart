@@ -24,6 +24,7 @@ class StatusBarContentValue extends ConsumerWidget {
       if (settings.showEthernet) l10n.statusBarEthernet,
       if (settings.showVolume) l10n.statusBarVolume,
       if (settings.showMicrophone) l10n.statusBarMicrophone,
+      if (settings.showBrightness) l10n.statusBarBrightness,
       if (settings.showBattery) l10n.statusBarBattery,
     ];
     if (items.isEmpty) return Text(l10n.none);
@@ -136,6 +137,12 @@ class StatusBarContentEditor extends ConsumerWidget
           title: l10n.statusBarMicrophone,
           description: l10n.statusBarMicrophoneDescription,
           value: settings.showMicrophone,
+        ),
+        toggle(
+          key: 'showBrightness',
+          title: l10n.statusBarBrightness,
+          description: l10n.statusBarBrightnessDescription,
+          value: settings.showBrightness,
         ),
         toggle(
           key: 'showBattery',

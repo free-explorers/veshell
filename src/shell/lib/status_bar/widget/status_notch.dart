@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/widget/number_picker.dart';
 import 'package:shell/shared/widget/size_reporter.dart';
+import 'package:shell/status_bar/provider/status_bar_settings.dart';
 import 'package:shell/status_bar/provider/status_notch_geometry.dart';
 import 'package:shell/status_bar/widget/status_bar_items.dart';
 import 'package:shell/status_bar/widget/status_notch_shape.dart';
@@ -50,6 +51,10 @@ class StatusNotch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final screenId = CurrentScreenId.of(context);
     final colors = statusBarColors(Theme.of(context));
+    // The clock, last, takes the room up to the edge in its own padding.
+    final showsClock = ref.watch(
+      statusBarSettingsProvider.select((settings) => settings.showClock),
+    );
     return SizeReporter(
       onSizeChanged: ref.read(statusNotchSizeProvider(screenId).notifier).set,
       child: ClipPath(
@@ -62,9 +67,9 @@ class StatusNotch extends ConsumerWidget {
           child: SizedBox(
             height: height,
             child: Padding(
-              padding: const EdgeInsetsDirectional.only(
+              padding: EdgeInsetsDirectional.only(
                 start: _contentInset,
-                end: _edgeInset,
+                end: showsClock ? 0 : _edgeInset,
               ),
               child: StatusBarItemTheme(
                 foreground: colors.foreground,
@@ -75,12 +80,16 @@ class StatusNotch extends ConsumerWidget {
                   stepWidth: 1,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
+                    // The items reach the edge of the screen.
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       StatusBarIcons(),
                       // The clock sits apart from the icons.
-                      Padding(
-                        padding: EdgeInsetsDirectional.only(start: 4),
-                        child: StatusBarClock(),
+                      StatusBarClock(
+                        padding: EdgeInsetsDirectional.only(
+                          start: 4,
+                          end: _edgeInset,
+                        ),
                       ),
                     ],
                   ),
