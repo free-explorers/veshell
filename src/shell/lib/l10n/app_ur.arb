@@ -227,7 +227,7 @@
   "dimFadeDuration": "چمک کم ہونے کی مدت (سیکنڈ)",
   "dimFadeDurationDescription": "مدھم اسکرین تک منتقلی کی مدت",
   "automaticPowerAction": "خودکار توانائی کارروائی",
-  "automaticPowerActionDescription": "suspendThenHibernate دستیاب ہونے پر logind استعمال کرتا ہے، ورنہ سسٹم کو معطل کرتا ہے",
+  "automaticPowerActionDescription": "نیچے دیے گئے غیر فعال وقت کے بعد سسٹم کیا کرتا ہے؛ ہائبرنیٹ ممکن نہ ہو تو «سلیپ، پھر ہائبرنیٹ» صرف سلیپ کرتا ہے",
   "automaticPowerAfter": "خودکار توانائی کارروائی کا وقت (سیکنڈ)",
   "automaticPowerAfterDescription": "طے شدہ وقت 600 سیکنڈ ہے؛ خودکار سلیپ یا ہائبرنیشن بند کرنے کے لیے 0 مقرر کریں",
   "powerButtonAction": "پاور بٹن کی کارروائی",

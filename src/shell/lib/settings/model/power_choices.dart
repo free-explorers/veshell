@@ -12,12 +12,24 @@ const powerButtonActions = <String>[
   'disabled',
 ];
 
-/// The localized label for a power button action string.
-String powerButtonActionLabel(AppLocalizations l10n, String value) =>
-    switch (value) {
-      'suspend' => l10n.sleep,
-      'hibernate' => l10n.hibernate,
-      'powerOff' => l10n.shutDown,
-      'disabled' => l10n.powerButtonDoNothing,
-      _ => l10n.powerButtonSuspendThenHibernate,
-    };
+/// The actions taken once the session has been idle for
+/// `idle.automaticPowerTimeoutSeconds`, in the order shown in the picker. The
+/// value is the settings string and matches `AutomaticPowerAction` in the
+/// compositor, which reads an unknown value as `disabled`.
+/// `suspendThenHibernate` is the default (`extra/settings/default`).
+const automaticPowerActions = <String>[
+  'suspend',
+  'hibernate',
+  'suspendThenHibernate',
+  'disabled',
+];
+
+/// The localized label for a power action string, of the power button or of
+/// the automatic action.
+String powerActionLabel(AppLocalizations l10n, String value) => switch (value) {
+  'suspend' => l10n.sleep,
+  'hibernate' => l10n.hibernate,
+  'powerOff' => l10n.shutDown,
+  'disabled' => l10n.powerButtonDoNothing,
+  _ => l10n.powerButtonSuspendThenHibernate,
+};

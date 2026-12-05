@@ -254,7 +254,7 @@
   "dimFadeDuration": "Dim Fade Duration (seconds)",
   "dimFadeDurationDescription": "Duration of the transition to the dimmed screen",
   "automaticPowerAction": "Automatic Power Action",
-  "automaticPowerActionDescription": "suspendThenHibernate uses logind when available, otherwise it suspends",
+  "automaticPowerActionDescription": "What the system does once idle for the delay below; Sleep then Hibernate only sleeps where it cannot hibernate",
   "automaticPowerAfter": "Automatic Power After (seconds)",
   "automaticPowerAfterDescription": "Default is 600 seconds; set to 0 to disable automatic sleep or hibernate",
   "powerButtonAction": "Power Button Action",

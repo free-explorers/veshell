@@ -227,7 +227,7 @@
   "dimFadeDuration": "調暗過渡時間（秒）",
   "dimFadeDurationDescription": "螢幕逐漸調暗的過渡時間",
   "automaticPowerAction": "自動電源操作",
-  "automaticPowerActionDescription": "suspendThenHibernate 在 logind 可用時使用它，否則僅暫停系統",
+  "automaticPowerActionDescription": "系統在下方閒置時間後執行的動作；無法休眠時，「暫停後休眠」只會暫停",
   "automaticPowerAfter": "自動電源操作等待時間（秒）",
   "automaticPowerAfterDescription": "預設為 600 秒；設為 0 可停用自動暫停或休眠",
   "powerButtonAction": "電源按鈕操作",

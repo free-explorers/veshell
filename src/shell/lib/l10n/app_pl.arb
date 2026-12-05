@@ -227,7 +227,7 @@
   "dimFadeDuration": "Czas przyciemniania (sekundy)",
   "dimFadeDurationDescription": "Czas przejścia do przyciemnionego ekranu",
   "automaticPowerAction": "Automatyczne działanie zasilania",
-  "automaticPowerActionDescription": "suspendThenHibernate używa logind, jeśli jest dostępny; w przeciwnym razie usypia system",
+  "automaticPowerActionDescription": "Co system robi po poniższym czasie bezczynności; „Uśpij, potem hibernuj” tylko usypia, gdy hibernacja jest niemożliwa",
   "automaticPowerAfter": "Automatyczne działanie po (sekundy)",
   "automaticPowerAfterDescription": "Domyślnie 600 sekund; ustaw 0, aby wyłączyć automatyczne usypianie lub hibernację",
   "powerButtonAction": "Działanie przycisku zasilania",

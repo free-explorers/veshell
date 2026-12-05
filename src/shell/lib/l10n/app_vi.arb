@@ -227,7 +227,7 @@
   "dimFadeDuration": "Thời gian chuyển sang làm mờ (giây)",
   "dimFadeDurationDescription": "Thời gian chuyển sang màn hình mờ",
   "automaticPowerAction": "Thao tác nguồn tự động",
-  "automaticPowerActionDescription": "suspendThenHibernate sử dụng logind khi khả dụng, nếu không sẽ tạm ngưng hệ thống",
+  "automaticPowerActionDescription": "Việc hệ thống làm sau thời gian không hoạt động bên dưới; Ngủ rồi ngủ đông chỉ ngủ khi không thể ngủ đông",
   "automaticPowerAfter": "Thao tác nguồn tự động sau (giây)",
   "automaticPowerAfterDescription": "Mặc định là 600 giây; đặt thành 0 để tắt ngủ hoặc ngủ đông tự động",
   "powerButtonAction": "Thao tác nút nguồn",

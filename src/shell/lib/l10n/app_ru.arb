@@ -227,7 +227,7 @@
   "dimFadeDuration": "Длительность затемнения (секунды)",
   "dimFadeDurationDescription": "Длительность перехода к затемнённому экрану",
   "automaticPowerAction": "Автоматическое действие питания",
-  "automaticPowerActionDescription": "suspendThenHibernate использует logind, если он доступен, иначе переводит систему в спящий режим",
+  "automaticPowerActionDescription": "Что делает система после указанного ниже времени бездействия; «Спящий режим, затем гибернация» только усыпляет, если гибернация недоступна",
   "automaticPowerAfter": "Автоматическое действие через (секунды)",
   "automaticPowerAfterDescription": "По умолчанию 600 секунд; установите 0, чтобы отключить автоматический сон или гибернацию",
   "powerButtonAction": "Действие кнопки питания",

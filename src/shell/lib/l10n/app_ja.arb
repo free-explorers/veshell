@@ -227,7 +227,7 @@
   "dimFadeDuration": "減光の遷移時間（秒）",
   "dimFadeDurationDescription": "画面が暗くなるまでの遷移時間",
   "automaticPowerAction": "自動電源操作",
-  "automaticPowerActionDescription": "suspendThenHibernate は logind が利用可能なら使用し、そうでなければサスペンドします",
+  "automaticPowerActionDescription": "下の待機時間が過ぎたときのシステムの動作です。休止状態にできない環境では「サスペンド後に休止状態」はサスペンドのみ行います",
   "automaticPowerAfter": "自動電源操作までの時間（秒）",
   "automaticPowerAfterDescription": "既定は 600 秒です。0 にすると自動サスペンドまたは休止を無効にします",
   "powerButtonAction": "電源ボタンの操作",

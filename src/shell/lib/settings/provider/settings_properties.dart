@@ -653,37 +653,25 @@ class SettingsProperties extends _$SettingsProperties {
             name: l10n.dimFadeDuration,
             description: l10n.dimFadeDurationDescription,
           ),
-          'automaticPowerAction': SettingProperty<String>(
+          'automaticPowerAction': _choiceProperty(
             name: l10n.automaticPowerAction,
             description: l10n.automaticPowerActionDescription,
+            choices: automaticPowerActions,
+            label: powerActionLabel,
+            // The default settings name the action, so only a hand-edited,
+            // unknown value falls back: the compositor reads it as disabled.
+            defaultValue: 'disabled',
           ),
           'automaticPowerTimeoutSeconds': SettingProperty<int>(
             name: l10n.automaticPowerAfter,
             description: l10n.automaticPowerAfterDescription,
           ),
-          'powerButtonAction': SettingProperty<String>(
+          'powerButtonAction': _choiceProperty(
             name: l10n.powerButtonAction,
             description: l10n.powerButtonActionDescription,
-            buildSearchResult: (context, path, property) =>
-                ExpandableSearchResult<String>(
-                  path: path,
-                  property: property,
-                  buildValue: (context, value, {required isExpanded}) =>
-                      SettingPropertyChoiceValue(
-                        path: path,
-                        choices: powerButtonActions,
-                        defaultValue: 'suspendThenHibernate',
-                        label: powerButtonActionLabel,
-                      ),
-                  buildEditor: (context, {required isExpanded}) =>
-                      SettingPropertyChoiceEditor(
-                        path: path,
-                        property: property,
-                        choices: powerButtonActions,
-                        defaultValue: 'suspendThenHibernate',
-                        label: powerButtonActionLabel,
-                      ),
-                ),
+            choices: powerButtonActions,
+            label: powerActionLabel,
+            defaultValue: 'suspendThenHibernate',
           ),
         },
       ),
