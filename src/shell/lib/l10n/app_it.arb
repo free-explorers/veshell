@@ -227,7 +227,7 @@
   "dimFadeDuration": "Durata dell’attenuazione (secondi)",
   "dimFadeDurationDescription": "Durata della transizione allo schermo attenuato",
   "automaticPowerAction": "Azione automatica di alimentazione",
-  "automaticPowerActionDescription": "suspendThenHibernate usa logind quando disponibile, altrimenti sospende il sistema",
+  "automaticPowerActionDescription": "Cosa fa il sistema dopo il tempo di inattività indicato sotto; «Sospendi, poi iberna» si limita a sospendere se l’ibernazione non è possibile",
   "automaticPowerAfter": "Azione automatica dopo (secondi)",
   "automaticPowerAfterDescription": "Il valore predefinito è 600 secondi; imposta 0 per disabilitare sospensione o ibernazione automatica",
   "powerButtonAction": "Azione del pulsante di accensione",

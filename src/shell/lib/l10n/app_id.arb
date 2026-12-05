@@ -227,7 +227,7 @@
   "dimFadeDuration": "Durasi peredupan (detik)",
   "dimFadeDurationDescription": "Durasi transisi menuju layar redup",
   "automaticPowerAction": "Tindakan daya otomatis",
-  "automaticPowerActionDescription": "suspendThenHibernate menggunakan logind jika tersedia, jika tidak maka sistem ditangguhkan",
+  "automaticPowerActionDescription": "Yang dilakukan sistem setelah waktu diam di bawah; Tidur lalu hibernasi hanya tidur jika hibernasi tidak tersedia",
   "automaticPowerAfter": "Tindakan daya otomatis setelah (detik)",
   "automaticPowerAfterDescription": "Default adalah 600 detik; setel ke 0 untuk menonaktifkan tidur atau hibernasi otomatis",
   "powerButtonAction": "Tindakan tombol daya",

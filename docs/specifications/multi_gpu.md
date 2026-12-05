@@ -27,6 +27,11 @@ The render GPU is required: if it cannot be opened, the session does not
 start. Any other GPU that fails to open is skipped, and the session goes on
 without its outputs.
 
+Another GPU is opened only once a display is connected to it (a connector
+`connected` in `/sys/class/drm`). A desktop's iGPU with its ports empty stays
+closed: a context held open on it would keep its driver working for nothing,
+through suspend and hibernation too.
+
 ## Compositing an output of another GPU
 
 The backend uses Smithay's `GpuManager`: one GLES renderer per GPU, and a
@@ -65,7 +70,9 @@ The backend uses Smithay's `GpuManager`: one GLES renderer per GPU, and a
 ## Hotplug
 
 - A GPU that appears later is opened and its connectors are scanned, like at
-  startup.
+  startup, if a display is connected to it.
+- A GPU left closed opens when a display connects to it (its udev change
+  event), and keeps open after that display is unplugged.
 - A GPU that goes away loses its outputs and is removed from the GPU manager.
   The render GPU cannot be replaced while the session runs: its removal is
   logged and nothing else changes.

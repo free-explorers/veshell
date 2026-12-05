@@ -227,7 +227,7 @@
   "dimFadeDuration": "Kararma geçiş süresi (saniye)",
   "dimFadeDurationDescription": "Karartılmış ekrana geçiş süresi",
   "automaticPowerAction": "Otomatik güç eylemi",
-  "automaticPowerActionDescription": "suspendThenHibernate varsa logind kullanır, yoksa sistemi askıya alır",
+  "automaticPowerActionDescription": "Sistemin aşağıdaki boşta kalma süresinden sonra ne yapacağı; hazırda bekletme mümkün değilse “Uyku, ardından hazırda bekletme” yalnızca uyur",
   "automaticPowerAfter": "Otomatik güç eylemi süresi (saniye)",
   "automaticPowerAfterDescription": "Varsayılan 600 saniyedir; otomatik uyku veya hazırda bekletmeyi devre dışı bırakmak için 0 olarak ayarlayın",
   "powerButtonAction": "Güç düğmesi eylemi",

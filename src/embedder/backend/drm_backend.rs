@@ -739,33 +739,38 @@ where
     )
 }
 
+/// The connected connectors of `gpu` (a `/dev/dri/card*` path), by type and
+/// index (`eDP-1`, `HDMI-A-2`), read from the connectors `sysfs_drm` lists as
+/// `card<N>-<type>-<index>/status`.
+fn connected_connectors(sysfs_drm: &Path, gpu: &Path) -> Vec<String> {
+    let Some(card) = gpu.file_name().and_then(|name| name.to_str()) else {
+        return Vec::new();
+    };
+    std::fs::read_dir(sysfs_drm)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter_map(|connector| {
+            let kind = connector.strip_prefix(card)?.strip_prefix('-')?.to_owned();
+            std::fs::read_to_string(sysfs_drm.join(&connector).join("status"))
+                .is_ok_and(|status| status.trim() == "connected")
+                .then_some(kind)
+        })
+        .collect()
+}
+
 /// The GPU among `gpus` (`/dev/dri/card*` paths) that drives a connected
-/// built-in panel (eDP, LVDS or DSI), read from the connectors `sysfs_drm`
-/// lists as `card<N>-<type>-<index>/status`.
+/// built-in panel (eDP, LVDS or DSI), read from `sysfs_drm` (see
+/// [`connected_connectors`]).
 fn gpu_with_builtin_panel(
     sysfs_drm: &Path,
     gpus: &[std::path::PathBuf],
 ) -> Option<std::path::PathBuf> {
-    let entries: Vec<String> = std::fs::read_dir(sysfs_drm)
-        .ok()?
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .collect();
     gpus.iter()
         .find(|gpu| {
-            let Some(card) = gpu.file_name().and_then(|name| name.to_str()) else {
-                return false;
-            };
-            entries.iter().any(|connector| {
-                let Some(kind) = connector
-                    .strip_prefix(card)
-                    .and_then(|rest| rest.strip_prefix('-'))
-                else {
-                    return false;
-                };
-                is_builtin_panel(kind)
-                    && std::fs::read_to_string(sysfs_drm.join(connector).join("status"))
-                        .is_ok_and(|status| status.trim() == "connected")
-            })
+            connected_connectors(sysfs_drm, gpu)
+                .iter()
+                .any(|kind| is_builtin_panel(kind))
         })
         .cloned()
 }
@@ -1330,6 +1335,13 @@ pub fn run_drm_backend(real_session: bool) {
             }
             UdevEvent::Changed { device_id } => {
                 if let Ok(node) = DrmNode::from_dev_id(device_id) {
+                    // A GPU left closed for want of a display opens with its
+                    // first one.
+                    if !data.backend_data.gpus.contains_key(&node) {
+                        if let Some(path) = node.dev_path() {
+                            data.secondary_device_added(device_id, &path);
+                        }
+                    }
                     data.device_changed(node, OutputUpdates::Immediate)
                 }
             }
@@ -2144,12 +2156,16 @@ impl State<DrmBackend> {
         Ok(())
     }
 
-    /// Adds a GPU other than the render GPU, found at startup or plugged in
-    /// later. Its outputs are composited on the render GPU and copied over.
+    /// Adds a GPU other than the render GPU, found at startup, plugged in
+    /// later, or given its first display. Its outputs are composited on the
+    /// render GPU and copied over.
     ///
     /// Returns the GPU's primary node when it was added. A GPU that is
     /// already open (the render GPU is in the udev device list too) or fails
-    /// to open is skipped: the session goes on without its outputs.
+    /// to open is skipped: the session goes on without its outputs. One with
+    /// no connected display is left closed until a display connects to it
+    /// (a udev change event): a context held open on an unused GPU keeps its
+    /// driver busy for nothing, through suspend and hibernation too.
     fn secondary_device_added(&mut self, device_id: libc::dev_t, path: &Path) -> Option<DrmNode> {
         let node = match DrmNode::from_dev_id(device_id) {
             Ok(node) => node,
@@ -2159,6 +2175,10 @@ impl State<DrmBackend> {
             }
         };
         if self.backend_data.gpus.contains_key(&node) {
+            return None;
+        }
+        if connected_connectors(Path::new(SYSFS_DRM), path).is_empty() {
+            info!(%node, ?path, "Leaving a GPU with no connected display closed");
             return None;
         }
         match self.device_added(node, path) {
@@ -3691,6 +3711,25 @@ mod tests {
         assert_eq!(
             gpu_with_builtin_panel(&sysfs.0, &cards(&["card0", "card1"])),
             None
+        );
+    }
+
+    #[test]
+    fn a_gpu_without_a_connected_display_has_no_connectors() {
+        // A desktop's iGPU, its ports empty, beside the dGPU driving a monitor.
+        let sysfs = FakeSysfsDrm::new(
+            "idle",
+            &[
+                ("card0-HDMI-A-1", "disconnected"),
+                ("card0-DP-1", "disconnected"),
+                ("card1-DP-2", "connected"),
+                ("card10-DP-1", "connected"),
+            ],
+        );
+        assert!(connected_connectors(&sysfs.0, Path::new("/dev/dri/card0")).is_empty());
+        assert_eq!(
+            connected_connectors(&sysfs.0, Path::new("/dev/dri/card1")),
+            vec!["DP-2".to_owned()]
         );
     }
 

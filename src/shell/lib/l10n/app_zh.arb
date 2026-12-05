@@ -227,7 +227,7 @@
   "dimFadeDuration": "调暗过渡时长（秒）",
   "dimFadeDurationDescription": "屏幕逐渐调暗的过渡时间",
   "automaticPowerAction": "自动电源操作",
-  "automaticPowerActionDescription": "suspendThenHibernate 在 logind 可用时使用它，否则仅挂起",
+  "automaticPowerActionDescription": "系统在下方空闲时间后执行的操作；无法休眠时，“挂起后休眠”只会挂起",
   "automaticPowerAfter": "自动电源操作等待时间（秒）",
   "automaticPowerAfterDescription": "默认为 600 秒；设为 0 可禁用自动挂起或休眠",
   "powerButtonAction": "电源按钮操作",

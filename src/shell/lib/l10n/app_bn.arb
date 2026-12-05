@@ -227,7 +227,7 @@
   "dimFadeDuration": "ম্লান হওয়ার সময়কাল (সেকেন্ড)",
   "dimFadeDurationDescription": "স্ক্রিন ম্লান হওয়ার পরিবর্তনের সময়কাল",
   "automaticPowerAction": "স্বয়ংক্রিয় পাওয়ার কার্যক্রম",
-  "automaticPowerActionDescription": "suspendThenHibernate উপলব্ধ হলে logind ব্যবহার করে, অন্যথায় সিস্টেম সাসপেন্ড করে",
+  "automaticPowerActionDescription": "নিচের নিষ্ক্রিয় সময়ের পরে সিস্টেম কী করবে; হাইবারনেট সম্ভব না হলে “স্লিপ, তারপর হাইবারনেট” শুধু স্লিপ করে",
   "automaticPowerAfter": "স্বয়ংক্রিয় পাওয়ার কার্যক্রমের সময় (সেকেন্ড)",
   "automaticPowerAfterDescription": "ডিফল্ট 600 সেকেন্ড; স্বয়ংক্রিয় স্লিপ বা হাইবারনেশন বন্ধ করতে 0 সেট করুন",
   "powerButtonAction": "পাওয়ার বোতামের কার্যক্রম",

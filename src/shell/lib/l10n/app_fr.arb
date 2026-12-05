@@ -227,7 +227,7 @@
   "dimFadeDuration": "Durée de l’atténuation (secondes)",
   "dimFadeDurationDescription": "Durée de la transition vers l’écran atténué",
   "automaticPowerAction": "Action d’alimentation automatique",
-  "automaticPowerActionDescription": "suspendThenHibernate utilise logind s’il est disponible, sinon le système se met en veille",
+  "automaticPowerActionDescription": "Ce que fait le système après le délai d’inactivité ci-dessous ; « Veille puis hibernation » se contente de la veille si l’hibernation est impossible",
   "automaticPowerAfter": "Action automatique après (secondes)",
   "automaticPowerAfterDescription": "La valeur par défaut est 600 secondes ; définir sur 0 pour désactiver la veille ou l’hibernation automatique",
   "powerButtonAction": "Action du bouton d’alimentation",

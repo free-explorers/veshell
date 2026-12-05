@@ -227,7 +227,7 @@
   "dimFadeDuration": "चमक कम होने की अवधि (सेकंड)",
   "dimFadeDurationDescription": "स्क्रीन की चमक धीरे-धीरे कम होने की अवधि",
   "automaticPowerAction": "स्वचालित पावर कार्रवाई",
-  "automaticPowerActionDescription": "suspendThenHibernate उपलब्ध होने पर logind का उपयोग करता है, अन्यथा सिस्टम को निलंबित करता है",
+  "automaticPowerActionDescription": "नीचे दी गई निष्क्रियता अवधि के बाद सिस्टम क्या करता है; जहाँ हाइबरनेट संभव नहीं, वहाँ “स्लीप, फिर हाइबरनेट” केवल स्लीप करता है",
   "automaticPowerAfter": "स्वचालित पावर कार्रवाई का समय (सेकंड)",
   "automaticPowerAfterDescription": "डिफ़ॉल्ट 600 सेकंड है; स्वचालित स्लीप या हाइबरनेशन बंद करने के लिए 0 सेट करें",
   "powerButtonAction": "पावर बटन कार्रवाई",

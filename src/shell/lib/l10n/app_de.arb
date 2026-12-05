@@ -227,7 +227,7 @@
   "dimFadeDuration": "Abdunklungsdauer (Sekunden)",
   "dimFadeDurationDescription": "Dauer des Übergangs zum abgedunkelten Bildschirm",
   "automaticPowerAction": "Automatische Energieaktion",
-  "automaticPowerActionDescription": "suspendThenHibernate verwendet logind, falls verfügbar, andernfalls den Bereitschaftsmodus",
+  "automaticPowerActionDescription": "Was das System nach der unten eingestellten Leerlaufzeit tut; „Bereitschaft, dann Ruhezustand“ nutzt nur die Bereitschaft, wenn kein Ruhezustand möglich ist",
   "automaticPowerAfter": "Automatische Energieaktion nach (Sekunden)",
   "automaticPowerAfterDescription": "Standard: 600 Sekunden; auf 0 setzen, um automatischen Bereitschafts- oder Ruhezustand zu deaktivieren",
   "powerButtonAction": "Aktion des Ein-/Ausschalters",
