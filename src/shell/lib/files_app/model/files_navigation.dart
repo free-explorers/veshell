@@ -1,4 +1,5 @@
 import 'package:path/path.dart' as p;
+import 'package:shell/files_app/model/files_places.dart';
 import 'package:shell/native_app/model/native_state.serializable.dart';
 
 /// Which way the panes slide for a navigation.
@@ -19,6 +20,13 @@ enum FilesNavigationDirection {
 /// folders' depth only, so every navigation (entering, going up, a
 /// breadcrumb, a sibling) agrees.
 FilesNavigationDirection filesNavigationDirection(String from, String to) {
+  // The Places level is above every root, `/` included.
+  if (to == filesPlacesPath && from != filesPlacesPath) {
+    return FilesNavigationDirection.backward;
+  }
+  if (from == filesPlacesPath && to != filesPlacesPath) {
+    return FilesNavigationDirection.forward;
+  }
   final fromDepth = _depth(from);
   final toDepth = _depth(to);
   if (toDepth > fromDepth) {
@@ -33,11 +41,16 @@ FilesNavigationDirection filesNavigationDirection(String from, String to) {
 int _depth(String path) =>
     path.split('/').where((segment) => segment.isNotEmpty).length;
 
-/// The parent of [path], or `null` at the filesystem root.
-String? filesParentOf(String path) {
+/// The parent of [path]: the Places level for `/` and the other [roots]
+/// (the home, the trash...), so going up from the home lists the places
+/// rather than `/home`; `null` on the Places level itself.
+String? filesParentOf(String path, {Set<String> roots = const {}}) {
+  if (isFilesPseudoPath(path)) {
+    return path == filesPlacesPath ? null : filesPlacesPath;
+  }
   final normalized = p.normalize(path);
-  if (normalized == '/') {
-    return null;
+  if (normalized == '/' || roots.contains(normalized)) {
+    return filesPlacesPath;
   }
   return p.dirname(normalized);
 }
@@ -65,7 +78,7 @@ extension FilesNavigation on FilesNativeState {
   /// left), else [select], else nothing (the view selects the first entry
   /// once the listing loads).
   FilesNativeState goTo(String target, {String? select}) {
-    final normalized = p.normalize(target);
+    final normalized = isFilesPseudoPath(target) ? target : p.normalize(target);
     if (normalized == path) {
       return select == null ? this : copyWith(selectedPath: select);
     }
@@ -77,10 +90,16 @@ extension FilesNavigation on FilesNativeState {
     );
   }
 
-  /// Goes up to the parent folder, selecting the folder we left.
-  FilesNativeState up() {
-    final parent = filesParentOf(path);
-    return parent == null ? this : goTo(parent);
+  /// Goes up to the parent folder, selecting the folder we left; from a
+  /// root of [roots], to the Places level with that root selected.
+  FilesNativeState up({Set<String> roots = const {}}) {
+    final parent = filesParentOf(path, roots: roots);
+    if (parent == null) {
+      return this;
+    }
+    return parent == filesPlacesPath
+        ? goTo(parent, select: path)
+        : goTo(parent);
   }
 
   /// Selects [entryPath] in the current folder (or nothing).

@@ -18,6 +18,7 @@ import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
 import 'package:shell/file_explorer/widget/file_entry_icon.dart';
 import 'package:shell/file_explorer/widget/file_sort_editor.dart';
 import 'package:shell/files_app/model/file_operations.dart';
+import 'package:shell/files_app/model/files_places.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/widget/overview_shortcuts.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
@@ -260,6 +261,7 @@ class FileBreadcrumb extends HookWidget {
       path,
       homeLabel: context.l10n.home,
       trashLabel: context.l10n.trash,
+      placesLabel: context.l10n.places,
     );
     final scrollController = useScrollController();
 
@@ -313,7 +315,13 @@ List<_Crumb> _crumbsFor(
   DirectoryPath path, {
   required String homeLabel,
   required String trashLabel,
+  required String placesLabel,
 }) {
+  if (isFilesPseudoPath(path.path)) {
+    return [
+      (label: placesLabel, icon: MdiIcons.bookmarkMultipleOutline, path: path),
+    ];
+  }
   final home = Platform.environment['HOME'];
   final crumbList = path.breadcrumb;
   final trash = DirectoryPath('${homeTrashOf(Platform.environment)}/files');

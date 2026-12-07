@@ -605,6 +605,7 @@ class PersistentWindowState extends _$PersistentWindowState
             path: p.join(homeTrashOf(Platform.environment), 'files'),
             label: ref.read(shellLocalizationsProvider).trash,
           ),
+          placesLabel: ref.read(shellLocalizationsProvider).places,
         ),
       ),
     );

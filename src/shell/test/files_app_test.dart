@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/file_explorer/model/file_entry.dart';
@@ -11,13 +12,16 @@ import 'package:shell/file_explorer/model/file_explorer_settings.dart';
 import 'package:shell/file_explorer/provider/directory_listing.dart';
 import 'package:shell/file_explorer/provider/file_explorer_settings.dart';
 import 'package:shell/file_explorer/provider/file_opener.dart';
+import 'package:shell/file_explorer/widget/file_entry_icon.dart';
 import 'package:shell/file_preview/model/file_preview.dart';
 import 'package:shell/file_preview/provider/file_preview.dart';
 import 'package:shell/files_app/model/file_operation_runner.dart';
 import 'package:shell/files_app/model/file_operations.dart';
 import 'package:shell/files_app/model/files_layout.dart';
 import 'package:shell/files_app/model/files_navigation.dart';
+import 'package:shell/files_app/model/files_places.dart';
 import 'package:shell/files_app/provider/files_clipboard.dart';
+import 'package:shell/files_app/provider/files_places.dart';
 import 'package:shell/files_app/provider/files_tasks.dart';
 import 'package:shell/files_app/widget/files_app.dart';
 import 'package:shell/files_app/widget/files_drag.dart';
@@ -59,7 +63,18 @@ const _trash = '/home/me/.local/share/Trash/files';
 
 /// The listings the tile sees; an operation the fake service runs changes
 /// them.
-var _tree = _initialTree();
+Map<String, List<FileEntry>> _tree = _initialTree();
+
+const _roots = [
+  FilesPlace(path: '/', name: '/', kind: FilesPlaceKind.root),
+  FilesPlace(path: '/t', name: 'Home', kind: FilesPlaceKind.home),
+  FilesPlace(path: '/trash/files', name: 'Trash', kind: FilesPlaceKind.trash),
+];
+
+const List<FilesPlace> _places = [
+  ..._roots,
+  FilesPlace(path: '/t/music', name: 'music', kind: FilesPlaceKind.music),
+];
 
 /// A finished job.
 class _DoneJob implements FileOperationJob {
@@ -79,7 +94,7 @@ class _DoneJob implements FileOperationJob {
 /// the listing.
 class _FakeOperations {
   final requests = <FileOperationRequest>[];
-  var conflicts = <FileConflict>[];
+  List<FileConflict> conflicts = <FileConflict>[];
 
   FileOperationService get service => FileOperationService(
     run: (request) {
@@ -177,6 +192,10 @@ void main() {
           const FileExplorerSettings(),
         ),
         fileOpenerProvider.overrideWith(_RecordingOpener.new),
+        // `/t` stands for the home; the places are read from no file.
+        filesPlacesProvider.overrideWith((ref) async => _places),
+        filesRootsProvider.overrideWithValue(_roots),
+        filesPlacesLevelProvider.overrideWithValue(_roots),
         for (final key in _tree.keys)
           directoryListingProvider(
             DirectoryPath(key),
@@ -490,6 +509,46 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       expect(find.text('docs'), findsWidgets);
       expect(_RecordingOpener.opened, isEmpty);
+    });
+
+    testWidgets('going up from the home lists the places', (tester) async {
+      await pumpApp(tester, width: 1200);
+      // The parent column of the home lists the places, the home picked.
+      expect(find.text('Trash'), findsOneWidget);
+      expect(find.text('Home'), findsWidgets);
+
+      await focus(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(
+        state(),
+        const NativeState.files(path: filesPlacesPath, selectedPath: '/t'),
+      );
+      expect(find.text('Places'), findsWidgets);
+
+      // The places are only gone to: no up, no operation on them.
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(
+        state(),
+        const NativeState.files(path: filesPlacesPath, selectedPath: '/t'),
+      );
+      expect(operations.requests, isEmpty);
+    });
+
+    testWidgets("a place's folder has its own icon", (tester) async {
+      await pumpApp(tester, width: 800);
+      await tester.pumpAndSettle();
+      final icon = tester.widget<FileKindIcon>(
+        find.descendant(
+          of: find
+              .ancestor(of: find.text('music'), matching: find.byType(Row))
+              .first,
+          matching: find.byType(FileKindIcon),
+        ),
+      );
+      expect(icon.icon, MdiIcons.folderMusic);
     });
 
     testWidgets('a long press starts the selection mode', (tester) async {
@@ -837,9 +896,42 @@ void main() {
       expect(up.selectedPath, '/a/b');
     });
 
-    test('the root has no parent', () {
-      const root = FilesNativeState(path: '/');
-      expect(root.up(), root);
+    test('the roots go up to the Places level, which has no parent', () {
+      const roots = {'/home/user', '/home/user/.local/share/Trash/files'};
+      expect(
+        const FilesNativeState(path: '/').up(roots: roots),
+        const FilesNativeState(path: filesPlacesPath, selectedPath: '/'),
+      );
+      expect(
+        const FilesNativeState(path: '/home/user').up(roots: roots),
+        const FilesNativeState(
+          path: filesPlacesPath,
+          selectedPath: '/home/user',
+        ),
+      );
+      // Below a root, up is the folder's parent.
+      expect(
+        const FilesNativeState(path: '/home/user/Music').up(roots: roots).path,
+        '/home/user',
+      );
+      expect(const FilesNativeState(path: '/home').up(roots: roots).path, '/');
+      const places = FilesNativeState(path: filesPlacesPath);
+      expect(places.up(roots: roots), places);
+      expect(
+        filesParentOf('$filesVolumePrefix/dev/sdb1', roots: roots),
+        filesPlacesPath,
+      );
+    });
+
+    test('the Places level slides as the level above every root', () {
+      expect(
+        filesNavigationDirection(filesPlacesPath, '/'),
+        FilesNavigationDirection.forward,
+      );
+      expect(
+        filesNavigationDirection('/home/user', filesPlacesPath),
+        FilesNavigationDirection.backward,
+      );
     });
 
     test('slides by depth', () {

@@ -155,6 +155,7 @@ class WindowPlaceholder extends HookConsumerWidget {
             path: p.join(homeTrashOf(Platform.environment), 'files'),
             label: context.l10n.trash,
           ),
+          placesLabel: context.l10n.places,
         ),
       ),
       (null, _) => startLabel,

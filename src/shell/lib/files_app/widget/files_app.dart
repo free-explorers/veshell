@@ -14,7 +14,6 @@ import 'package:shell/file_explorer/provider/directory_listing.dart';
 import 'package:shell/file_explorer/provider/file_explorer_settings.dart';
 import 'package:shell/file_explorer/provider/file_opener.dart';
 import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
-import 'package:shell/file_explorer/widget/file_entry_icon.dart';
 import 'package:shell/file_explorer/widget/file_explorer_view.dart';
 import 'package:shell/file_preview/widget/file_preview_view.dart';
 import 'package:shell/files_app/model/file_operations.dart';
@@ -22,13 +21,17 @@ import 'package:shell/files_app/model/files_layout.dart';
 import 'package:shell/files_app/model/files_navigation.dart';
 import 'package:shell/files_app/model/files_places.dart';
 import 'package:shell/files_app/provider/files_clipboard.dart';
+import 'package:shell/files_app/provider/files_places.dart';
 import 'package:shell/files_app/provider/files_tasks.dart';
 import 'package:shell/files_app/widget/files_drag.dart';
-import 'package:shell/files_app/widget/files_places_menu.dart';
+import 'package:shell/files_app/widget/files_entry_icon.dart';
 import 'package:shell/files_app/widget/files_rename_field.dart';
 import 'package:shell/files_app/widget/files_task_bar.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.serializable.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/udisks.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volumes.dart';
+import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/persistent_window_state.dart';
@@ -86,7 +89,10 @@ class FilesApp extends HookConsumerWidget {
     // An entry an operation just made is selected before the folder is
     // listed again: the listing it was selected over, so that one is not
     // taken for the entry being gone.
-    final rawListing = ref.watch(directoryListingProvider(current)).value;
+    // The Places level lists no folder: it is its own listing.
+    final rawListing = isFilesPseudoPath(state.path)
+        ? entryList
+        : ref.watch(directoryListingProvider(current)).value;
     final awaitedListing = useRef<({String path, Object? listing})?>(null);
     if (awaitedListing.value case final awaited?
         when entryList != null &&
@@ -281,6 +287,69 @@ class FilesApp extends HookConsumerWidget {
     // In a trash, entries restore or go for good instead.
     final inTrash = isTrashFilesFolder(state.path);
 
+    // The Places level: roots to go to, nothing to copy, rename or drop on.
+    final inPlaces = isFilesPseudoPath(state.path);
+    final roots = {for (final root in ref.watch(filesRootsProvider)) root.path};
+
+    // Read the places again when they are shown: a volume plugged in, a
+    // bookmark added.
+    useEffect(() {
+      if (state.path == filesPlacesPath) {
+        // After the build: effects run during it.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) {
+            ref.invalidate(filesPlacesProvider);
+          }
+        });
+      }
+      return null;
+    }, [state.path == filesPlacesPath]);
+
+    // An unmounted volume entered from the Places level is mounted, then
+    // shown; the trash gets its `files/` before its first entry.
+    useEffect(() {
+      final path = state.path;
+      if (path.startsWith(filesVolumePrefix)) {
+        final device = path.substring(filesVolumePrefix.length);
+        unawaited(() async {
+          String? mountPoint;
+          try {
+            mountPoint = await filesMountVolume(
+              ref.read(volumesProvider),
+              ref.read(udisksServiceProvider),
+              device,
+            );
+          } on Object catch (error) {
+            platformLog.warning('Could not mount $device: $error');
+          }
+          if (!context.mounted) {
+            return;
+          }
+          ref.invalidate(filesPlacesProvider);
+          update(
+            (s) => s.path != path
+                ? s
+                : mountPoint == null
+                ? s.goTo(filesPlacesPath, select: path)
+                : s.goTo(mountPoint),
+          );
+        }());
+      } else if (isTrashFilesFolder(path) && !Directory(path).existsSync()) {
+        try {
+          Directory(path).createSync(recursive: true);
+        } on FileSystemException {
+          // Shown as the folder's error.
+        }
+        // After the build: effects run during it.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) {
+            ref.invalidate(directoryListingProvider(DirectoryPath(path)));
+          }
+        });
+      }
+      return null;
+    }, [state.path]);
+
     /// Runs [request] on [paths], which leave the folder: the selection moves
     /// to the entry after them (before, at the end of the list), as it would
     /// after a removal from any list.
@@ -332,18 +401,6 @@ class FilesApp extends HookConsumerWidget {
       if (paths.isNotEmpty) {
         unawaited(run(FileDeleteForeverRequest(paths: paths)));
       }
-    }
-
-    void goToPlace(String path) {
-      // The trash has no `files/` before its first entry.
-      if (isTrashFilesFolder(path)) {
-        try {
-          Directory(path).createSync(recursive: true);
-        } on FileSystemException {
-          // Shown as the folder's error.
-        }
-      }
-      update((s) => s.goTo(path));
     }
 
     void newFolder() => inTrash
@@ -537,7 +594,7 @@ class FilesApp extends HookConsumerWidget {
       // parent the current folder with the file selected.
       if (entry.isDirectory) {
         update((s) => s.goTo(entry.path.path));
-      } else if (filesParentOf(state.path) case final parent?) {
+      } else if (filesParentOf(state.path, roots: roots) case final parent?) {
         update((s) => s.goTo(parent, select: entry.path.path));
       }
     }
@@ -580,6 +637,15 @@ class FilesApp extends HookConsumerWidget {
       final keyboard = HardwareKeyboard.instance;
       final control = keyboard.isControlPressed;
       final shift = keyboard.isShiftPressed;
+      // The Places level only moves: no entry there is copied, renamed or
+      // trashed, and nothing is made in it.
+      if (inPlaces &&
+          ((control && key != LogicalKeyboardKey.keyZ) ||
+              (shift && key == LogicalKeyboardKey.insert) ||
+              key == LogicalKeyboardKey.f2 ||
+              key == LogicalKeyboardKey.delete)) {
+        return KeyEventResult.ignored;
+      }
       // An operation runs once per press, never on a key repeat.
       final press = event is KeyDownEvent;
       if (control && shift && key == LogicalKeyboardKey.keyN) {
@@ -607,7 +673,7 @@ class FilesApp extends HookConsumerWidget {
         moveSelection(-1, extend: shift);
       } else if (key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.backspace) {
-        update((s) => s.up());
+        update((s) => s.up(roots: roots));
       } else if (key == LogicalKeyboardKey.arrowRight) {
         if (selected != null && selected.isDirectory) {
           openEntry(selected);
@@ -633,6 +699,9 @@ class FilesApp extends HookConsumerWidget {
     final menuEntry = useState<FileEntry?>(null);
 
     void openMenu(FileEntry? entry, Offset globalPosition) {
+      if (inPlaces) {
+        return;
+      }
       if (entry != null && !selection().contains(entry.path.path)) {
         final path = entry.path.path;
         unmark(path);
@@ -801,7 +870,7 @@ class FilesApp extends HookConsumerWidget {
                 _FilesToolbar(
                   state: state,
                   onNavigate: update,
-                  onGoTo: goToPlace,
+                  roots: roots,
                   onEmptyTrash: inTrash && (entryList?.isNotEmpty ?? false)
                       ? emptyTrash
                       : null,
@@ -832,11 +901,11 @@ class FilesApp extends HookConsumerWidget {
                         onRenameDone: finishRename,
                         onSecondaryTap: openMenu,
                         selectionMode: selectionMode.value,
-                        dragDataFor: inTrash
+                        dragDataFor: inTrash || inPlaces
                             ? null
                             : (entry) => dragDataFor(entry, state.path),
-                        onLongPress: enterSelectionMode,
-                        onDrop: inTrash ? null : dropInto,
+                        onLongPress: inPlaces ? null : enterSelectionMode,
+                        onDrop: inTrash || inPlaces ? null : dropInto,
                         onSpringLoad: (entry) =>
                             update((s) => s.goTo(entry.path.path)),
                         rowExtent: rowExtent,
@@ -909,6 +978,7 @@ class FilesApp extends HookConsumerWidget {
                                       flex: 2,
                                       child: _ParentColumn(
                                         path: state.path,
+                                        roots: roots,
                                         rowExtent: rowExtent,
                                         onTap: tapParent,
                                         dragDataFor: dragDataFor,
@@ -950,6 +1020,22 @@ AsyncValue<List<FileEntry>> sortedEntriesOf(
   WidgetRef ref,
   DirectoryPath directory,
 ) {
+  // The Places level lists the roots, in their order.
+  if (directory.path == filesPlacesPath) {
+    return AsyncValue.data([
+      for (final place in ref.watch(filesPlacesLevelProvider))
+        FileEntry(
+          name: place.name,
+          path: DirectoryPath(place.path),
+          isDirectory: true,
+          size: 0,
+        ),
+    ]);
+  }
+  // A volume being mounted has nothing to list yet.
+  if (isFilesPseudoPath(directory.path)) {
+    return const AsyncValue.loading();
+  }
   final settings = ref.watch(fileExplorerSettingsProvider);
   return ref
       .watch(directoryListingProvider(directory))
@@ -979,14 +1065,16 @@ class _FilesToolbar extends StatelessWidget {
   const _FilesToolbar({
     required this.state,
     required this.onNavigate,
-    required this.onGoTo,
+    required this.roots,
     required this.touch,
     this.onEmptyTrash,
   });
 
   final FilesNativeState state;
   final void Function(FilesNativeState Function(FilesNativeState)) onNavigate;
-  final ValueChanged<String> onGoTo;
+
+  /// The roots whose parent is the Places level.
+  final Set<String> roots;
   final bool touch;
 
   /// Shown in a trash that holds something.
@@ -1003,12 +1091,11 @@ class _FilesToolbar extends StatelessWidget {
           IconButton(
             visualDensity: density,
             tooltip: l10n.up,
-            onPressed: filesParentOf(state.path) == null
+            onPressed: filesParentOf(state.path, roots: roots) == null
                 ? null
-                : () => onNavigate((s) => s.up()),
+                : () => onNavigate((s) => s.up(roots: roots)),
             icon: const ShellIcon(MdiIcons.arrowUp),
           ),
-          FilesPlacesMenu(onGoTo: onGoTo, density: density),
           const SizedBox(width: 8),
           Expanded(
             child: FileBreadcrumb(
@@ -1210,6 +1297,7 @@ class _PreviewSheet extends StatelessWidget {
 class _ParentColumn extends ConsumerWidget {
   const _ParentColumn({
     required this.path,
+    required this.roots,
     required this.rowExtent,
     required this.onTap,
     this.dragDataFor,
@@ -1218,6 +1306,9 @@ class _ParentColumn extends ConsumerWidget {
   });
 
   final String path;
+
+  /// The roots whose parent is the Places level.
+  final Set<String> roots;
   final double rowExtent;
   final ValueChanged<FileEntry> onTap;
   final FilesDragData Function(FileEntry entry, String directory)? dragDataFor;
@@ -1226,11 +1317,13 @@ class _ParentColumn extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final parent = filesParentOf(path);
+    final parent = filesParentOf(path, roots: roots);
     if (parent == null) {
       return const SizedBox.shrink();
     }
     final entries = sortedEntriesOf(ref, DirectoryPath(parent));
+    // The places are roots to go to, not entries to move.
+    final places = isFilesPseudoPath(parent);
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: _EntryColumn(
@@ -1241,10 +1334,10 @@ class _ParentColumn extends ConsumerWidget {
         rowExtent: rowExtent,
         compact: true,
         onTap: onTap,
-        dragDataFor: dragDataFor == null
+        dragDataFor: dragDataFor == null || places
             ? null
             : (entry) => dragDataFor!(entry, parent),
-        onDrop: onDrop,
+        onDrop: places ? null : onDrop,
         onSpringLoad: onSpringLoad,
       ),
     );
@@ -1511,7 +1604,7 @@ class _EntryRow extends StatelessWidget {
                 IgnorePointer(
                   child: Checkbox(value: checked, onChanged: (_) {}),
                 ),
-              FileKindIcon(kind: entry.kind, isDimmed: entry.isHidden),
+              FilesEntryIcon(entry: entry, isDimmed: entry.isHidden),
               const SizedBox(width: 12),
               Expanded(
                 child: !showDetails || onRenameDone != null
@@ -1611,7 +1704,7 @@ class _PreviewPane extends StatelessWidget {
                       )
                     else
                       const SizedBox(width: 8),
-                    FileKindIcon(kind: entry.kind),
+                    FilesEntryIcon(entry: entry),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -1690,8 +1783,8 @@ class _FolderMosaic extends HookConsumerWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      FileKindIcon(
-                        kind: entry.kind,
+                      FilesEntryIcon(
+                        entry: entry,
                         size: 40,
                         isDimmed: entry.isHidden,
                       ),

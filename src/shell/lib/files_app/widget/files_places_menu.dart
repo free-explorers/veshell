@@ -75,7 +75,10 @@ class _PlaceItems extends HookConsumerWidget {
     final folders = [
       for (final place in places)
         if (place.kind != FilesPlaceKind.bookmark &&
-            place.kind != FilesPlaceKind.trash)
+            place.kind != FilesPlaceKind.trash &&
+            place.kind != FilesPlaceKind.root &&
+            place.kind != FilesPlaceKind.volume &&
+            place.kind != FilesPlaceKind.removable)
           place,
     ];
     final bookmarks = [
@@ -154,6 +157,9 @@ class _PlaceItems extends HookConsumerWidget {
   }
 
   static IconData _iconOf(FilesPlaceKind kind) => switch (kind) {
+    FilesPlaceKind.root => MdiIcons.harddisk,
+    FilesPlaceKind.volume => MdiIcons.harddisk,
+    FilesPlaceKind.removable => MdiIcons.usbFlashDrive,
     FilesPlaceKind.home => MdiIcons.home,
     FilesPlaceKind.desktop => MdiIcons.monitor,
     FilesPlaceKind.documents => MdiIcons.fileDocumentOutline,

@@ -198,18 +198,37 @@ paste in Files, and the other way round. A cut is moved by its paste.
 
 ## Places
 
-The places menu, beside the up button, goes to:
+There is no places menu: the places are the level above the roots, reached
+by going up. `/`, the home, the trash and the places outside the home are
+**roots**: going up from one of them leads to the **Places level**
+(`filesPlacesPath`), with the root left selected, so at `~` the parent
+column lists the places with Home picked rather than `/home`. Below a root,
+up is the folder's parent as usual (`/home` still goes up to `/`).
 
-- the home and the user's folders of `user-dirs.dirs` that exist (their
-  names are the folders', localized by `xdg-user-dirs`);
-- the GTK bookmarks (`gtk-3.0/bookmarks`), local ones only, with their
-  labels;
+The Places level lists, in this order:
+
+- `/`, the home and the trash (`$XDG_DATA_HOME/Trash/files`, created when
+  entered if needed);
+- the GTK bookmarks (`gtk-3.0/bookmarks`) outside the home, local ones only,
+  with their labels;
 - the volumes a user keeps files on (removable, or mounted under `/media`
-  or `/run/media`), from the same reading as the Helm's disk card; an
-  unmounted one is mounted through UDisks2 on the way;
-- the trash (`$XDG_DATA_HOME/Trash/files`, created on the way if needed).
+  or `/run/media`) outside the home. The mounted ones come from
+  `/proc/self/mountinfo`; the ones UDisks2 can mount are listed only while
+  the level is shown (the Helm's volume reading polls), and entering one
+  mounts it, then shows its mount point (`filesVolumePrefix`).
 
-The menu is read when it opens, not while the tile shows.
+The level is only gone through: up is disabled there, and nothing is
+copied, renamed, trashed, made or dropped in it, and no entry is dragged
+from it. Its tab and breadcrumb read *Places*. The places are read again
+each time the level is shown.
+
+A place's folder keeps an icon of its own wherever it is listed
+(`FilesEntryIcon`): the home, the user's folders of `user-dirs.dirs` (desktop,
+documents, downloads, music, pictures, videos, templates, public), the
+bookmarks, the trash, `/` and the volumes.
+
+The portal file chooser, which has no columns, keeps a places menu beside
+its search (`FilesPlacesMenu`).
 
 ## Trash
 

@@ -3,6 +3,8 @@ import 'package:path/path.dart' as p;
 
 /// What kind of place a [FilesPlace] is, for its icon.
 enum FilesPlaceKind {
+  /// The filesystem's root, `/`.
+  root,
   home,
   desktop,
   documents,
@@ -14,7 +16,26 @@ enum FilesPlaceKind {
   publicShare,
   bookmark,
   trash,
+
+  /// A volume mounted for the user (`/run/media`, `/media`), or one UDisks
+  /// can mount.
+  volume,
+
+  /// A removable volume.
+  removable,
 }
+
+/// The Places level, above the roots: `/`, the home, the trash, and the
+/// places outside the home. Going up from one of them leads there.
+const filesPlacesPath = 'places:';
+
+/// The prefix of an unmounted volume's place: its device follows. Entering it
+/// mounts the volume, then shows its mount point.
+const filesVolumePrefix = 'volume:';
+
+/// Whether [path] is one of the Places level's pseudo paths, not a folder.
+bool isFilesPseudoPath(String path) =>
+    path == filesPlacesPath || path.startsWith(filesVolumePrefix);
 
 /// A folder the places menu goes to.
 @immutable
