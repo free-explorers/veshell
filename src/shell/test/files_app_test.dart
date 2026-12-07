@@ -469,6 +469,29 @@ void main() {
       expect(rename.name, 'docs 2');
     });
 
+    testWidgets('a click in the name field keeps editing it', (tester) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+      for (var frame = 0; frame < 3; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      await tester.tap(find.byType(TextField), kind: PointerDeviceKind.mouse);
+      for (var frame = 0; frame < 3; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(TextField), findsOneWidget);
+      expect(operations.requests, isEmpty);
+
+      // A click on another entry ends the edit, and does nothing else.
+      await tester.tap(find.text('music'), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('docs'), findsWidgets);
+      expect(_RecordingOpener.opened, isEmpty);
+    });
+
     testWidgets('a long press starts the selection mode', (tester) async {
       await pumpApp(tester, width: 800);
 

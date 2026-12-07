@@ -156,6 +156,9 @@ blocks a frame, and reports its progress in bytes a few times a second.
 - **New folder** creates *Untitled folder* (numbered when taken), selects it
   and edits its name in place. **Rename** edits the name in place (`F2`, the
   menu), the stem selected without the extension; it never replaces an entry.
+  `Enter` or a click elsewhere renames, `Escape` keeps the name. A click in
+  the field places the cursor (the tile does not take the keyboard from it),
+  and the click that ends an edit selects or opens nothing.
 - **Trash** follows the freedesktop trash specification without GIO: the
   entry goes to `$XDG_DATA_HOME/Trash/files`, its `.trashinfo` (escaped path,
   local deletion time) to `info/`, written first and exclusively. An entry on

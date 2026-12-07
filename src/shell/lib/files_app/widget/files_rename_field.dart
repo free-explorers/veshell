@@ -14,6 +14,15 @@ class FilesRenameField extends HookWidget {
     super.key,
   });
 
+  /// The pointer of the last press in a rename field. The field sees a
+  /// press before the widgets around it, which ask whether it took it.
+  static int? _pressedPointer;
+
+  /// Whether [event] pressed in the field being edited: the tile must not
+  /// take the keyboard from it then.
+  static bool pressedInside(PointerDownEvent event) =>
+      _pressedPointer == event.pointer;
+
   final String name;
   final bool isDirectory;
 
@@ -65,16 +74,19 @@ class FilesRenameField extends HookWidget {
         const SingleActivator(LogicalKeyboardKey.numpadEnter): () =>
             finish(controller.text),
       },
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        style: style,
-        decoration: const InputDecoration(
-          isDense: true,
-          contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          border: OutlineInputBorder(),
+      child: Listener(
+        onPointerDown: (event) => _pressedPointer = event.pointer,
+        child: TextField(
+          controller: controller,
+          focusNode: focusNode,
+          style: style,
+          decoration: const InputDecoration(
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: finish,
         ),
-        onSubmitted: finish,
       ),
     );
   }

@@ -151,6 +151,9 @@ class FilesApp extends HookConsumerWidget {
     final anchor = useRef<String?>(null);
     // The entry whose name is being edited in place.
     final renaming = useState<String?>(null);
+    // A press while a name is edited: it ends the edit (by taking the
+    // keyboard from the field), and its click selects or opens nothing.
+    final pressEndedRename = useRef(false);
     // Entered by a long press (touch): the rows show check boxes, a tap
     // toggles an entry, and the toolbar gives way to the selection's actions.
     final selectionMode = useState(false);
@@ -495,6 +498,10 @@ class FilesApp extends HookConsumerWidget {
     }
 
     void tapCurrent(FileEntry entry, FilesLayout layout) {
+      if (pressEndedRename.value) {
+        pressEndedRename.value = false;
+        return;
+      }
       if (selectionMode.value) {
         toggleMark(entry);
         return;
@@ -522,6 +529,10 @@ class FilesApp extends HookConsumerWidget {
     }
 
     void tapParent(FileEntry entry) {
+      if (pressEndedRename.value) {
+        pressEndedRename.value = false;
+        return;
+      }
       // A sibling folder shows at once, at the same depth; a file makes the
       // parent the current folder with the file selected.
       if (entry.isDirectory) {
@@ -757,6 +768,11 @@ class FilesApp extends HookConsumerWidget {
       child: Listener(
         onPointerDown: (event) {
           isTouch.value = event.kind == PointerDeviceKind.touch;
+          // A press in the name being edited places the cursor there.
+          if (FilesRenameField.pressedInside(event)) {
+            return;
+          }
+          pressEndedRename.value = renaming.value != null;
           focusNode.requestFocus();
         },
         child: Material(
