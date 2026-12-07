@@ -48,6 +48,10 @@ class MetaWindowManager extends _$MetaWindowManager {
   // racing past the creation event cannot mount the uninitialized provider.
   final Set<String> _popupIds = {};
 
+  // Dialogs currently being promoted out to a game-mode tile so repeated
+  // fullscreen/geometry patches cannot trigger duplicate extractions.
+  final Set<MetaWindowId> _extractingToGameTile = {};
+
   @override
   ISet<MetaWindowId> build() {
     final platformEvents = ref.watch(platformManagerProvider);
@@ -81,6 +85,10 @@ class MetaWindowManager extends _$MetaWindowManager {
               patch is UpdateIsModal ||
               patch is UpdateActivatedBy) {
             _maybeRerouteAsDialog(patch.id);
+          }
+          if ((patch is UpdateIsFullscreen && patch.value) ||
+              patch is UpdateGeometry) {
+            _maybePromoteFullscreenDialog(patch.id);
           }
           if (patch is UpdateNavigationRequested && patch.value) {
             _navigateIfRequested(patch.id);
@@ -448,6 +456,34 @@ class MetaWindowManager extends _$MetaWindowManager {
     _createDialog(id, rootOwner);
   }
 
+  /// Extracts a non-modal, unparented dialog into its own [DisplayMode.game]
+  /// tile when it becomes fullscreen-like after mapping (e.g. a game launched
+  /// from Heroic or Steam that maps windowed before requesting fullscreen).
+  void _maybePromoteFullscreenDialog(MetaWindowId id) {
+    if (!state.contains(id) || _extractingToGameTile.contains(id)) {
+      return;
+    }
+    final currentOwner = ref.read(metaWindowWindowMapProvider).get(id);
+    if (currentOwner is! DialogWindowId) {
+      return;
+    }
+    final metaWindow = ref.readMetaWindow(id);
+    if (metaWindow.isModal || metaWindow.parent != null) {
+      return;
+    }
+    final engine = ref.read(matchingEngineProvider.notifier);
+    if (!engine.isFullscreenLike(id)) {
+      return;
+    }
+    _extractingToGameTile.add(id);
+    unawaited(
+      ref
+          .dialogWindowNotifier(currentOwner)
+          .extractToTile(newTileDisplayMode: DisplayMode.game)
+          .whenComplete(() => _extractingToGameTile.remove(id)),
+    );
+  }
+
   void onMetaWindowRemoved(MetaWindowId id) {
     final windowId = ref.read(metaWindowWindowMapProvider).get(id);
     if (windowId != null) {
@@ -461,6 +497,7 @@ class MetaWindowManager extends _$MetaWindowManager {
     }
     _mappedSubscriptions.remove(id)?.close();
     _mappedAt.remove(id);
+    _extractingToGameTile.remove(id);
     ref.read(titleReassociationProvider.notifier).forget(id);
     state = state.remove(id);
 
