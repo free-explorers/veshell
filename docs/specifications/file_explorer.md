@@ -83,7 +83,82 @@ The keyboard always acts on the current column, whatever the layout:
 | `→` | Enter the selected folder |
 | `Enter` | Enter the selected folder, or open the selected file |
 | `←` / `Backspace` | Go up, selecting the folder left |
-| `Esc` | Close the narrow layout's full-tile preview |
+| `Shift+↑` / `Shift+↓` | Extend the selection from its anchor |
+| `Ctrl+A` | Select every entry of the folder |
+| `Ctrl+C` / `Ctrl+Insert` | Copy the selection |
+| `Ctrl+X` | Cut the selection |
+| `Ctrl+V` / `Shift+Insert` | Paste into the current folder |
+| `F2` | Rename the selected entry in place |
+| `Delete` | Move the selection to the trash |
+| `Ctrl+Shift+N` | New folder, named in place |
+| `Ctrl+Z` | Undo the last operation |
+| `Esc` | Drop the extra picks, else close the narrow layout's preview |
+
+An operation runs once per press, never on a key repeat. `Shift+Delete` is
+not mapped: file managers use it to delete for good, which Files never does.
+While a name is edited in place, the field takes every key.
+
+## Selection
+
+The selected entry (the tile's persisted `selectedPath`) is the cursor the
+keyboard moves. `Ctrl`+click adds or removes an entry, `Shift`+click or
+`Shift`+arrow marks the range from the anchor (the last entry picked), and the
+operations act on every picked entry; a plain click or arrow drops the extra
+picks. The picks are not persisted and a move to another folder drops them.
+With several picked, the preview pane counts them instead of previewing one.
+
+## File operations
+
+Files copies, moves, renames, creates folders and trashes. Each operation runs
+on an isolate of its own (`file_operation_runner.dart`), so a large tree never
+blocks a frame, and reports its progress in bytes a few times a second.
+
+- **Copy** keeps permissions, modification times and symbolic links (copied
+  as links). A copy into its own folder keeps both (`name (2).ext`).
+- **Move** is a rename; across filesystems, a copy then a removal of the
+  original. A folder cannot go inside itself.
+- **New folder** creates *Untitled folder* (numbered when taken), selects it
+  and edits its name in place. **Rename** edits the name in place (`F2`, the
+  menu), the stem selected without the extension; it never replaces an entry.
+- **Trash** follows the freedesktop trash specification without GIO: the
+  entry goes to `$XDG_DATA_HOME/Trash/files`, its `.trashinfo` (escaped path,
+  local deletion time) to `info/`, written first and exclusively. An entry on
+  another filesystem goes to its top directory's trash (`.Trash/<uid>` when
+  the shared `.Trash` is a sticky directory, else `.Trash-<uid>`), its top
+  directory read from `/proc/self/mountinfo`. Nothing is ever deleted for
+  good; the selection moves to the next entry.
+- **Conflicts**: a paste whose names the folder already holds asks in the
+  tile's bar, one name at a time: *Replace* (the existing entry goes to the
+  trash), *Keep both* or *Skip*, with *Apply to all* when more follow.
+- **Undo** (`Ctrl+Z`, or the bar's *Undo*): every operation records what it
+  changed, even when stopped half-way, and an undo applies the inverses in
+  reverse order: moves back, restores from the trash, and trashes copies and
+  new folders. One level, per tile.
+
+The tile's bottom bar shows its operations, one row each: a conflict to
+resolve, the progress with *Cancel* (a cancelled copy removes its unfinished
+entry; what is done stays undoable), a failure naming the entry, and a done
+operation with its *Undo* for five seconds. The operations belong to the tile
+(`filesTasksProvider`), not to its widgets: they go on while the tile is
+closed. The listings they change are listed again at once, without waiting for
+the watcher's quiet time, and what they leave in the folder is selected.
+
+## Clipboard
+
+The clipboard is the compositor's, shared with every application. Copied or
+cut files are offered as `x-special/gnome-copied-files` (`copy`/`cut`, then
+one URI per line), `text/uri-list`, KDE's `application/x-kde-cutselection`
+when cut, and their paths as text. A paste reads
+`x-special/gnome-copied-files`, else `text/uri-list` (cut when KDE marks it
+so), and keeps the local `file://` URIs: files copied in another file manager
+paste in Files, and the other way round. A cut is moved by its paste.
+
+## Context menu
+
+A right click on an entry selects it (unless it is already picked) and opens
+*Open*, *Cut*, *Copy*, *Paste*, *Rename* and *Move to trash*, each with its
+shortcut; on the folder beside the entries, *New folder*, *Paste*, *Select
+all* and *Undo*.
 
 ## Navigation
 
@@ -169,9 +244,7 @@ From the application's design (#383), still to come:
 - *Open a terminal here*, once the Terminal application exists;
 - long press: multi-selection with an action bar (copy, cut, trash, ...),
   and drag & drop to folders, other Files tiles and Wayland clients;
-- file operations in a dedicated isolate (create folder, rename, copy, move,
-  trash with the freedesktop Trash spec, undo), progress on the tab;
-- clipboard (`text/uri-list`, `x-special/gnome-copied-files`);
+- an operation's progress on the tab;
 - places (home folders, bookmarks, volumes through UDisks2, trash);
 - the picker built on the application's navigation (see the issue), and the
   Browser's file chooser;

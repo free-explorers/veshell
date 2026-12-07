@@ -6,6 +6,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/file_explorer/model/file_entry.dart';
 import 'package:shell/file_explorer/provider/directory_listing.dart';
@@ -15,8 +16,13 @@ import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
 import 'package:shell/file_explorer/widget/file_entry_icon.dart';
 import 'package:shell/file_explorer/widget/file_explorer_view.dart';
 import 'package:shell/file_preview/widget/file_preview_view.dart';
+import 'package:shell/files_app/model/file_operations.dart';
 import 'package:shell/files_app/model/files_layout.dart';
 import 'package:shell/files_app/model/files_navigation.dart';
+import 'package:shell/files_app/provider/files_clipboard.dart';
+import 'package:shell/files_app/provider/files_tasks.dart';
+import 'package:shell/files_app/widget/files_rename_field.dart';
+import 'package:shell/files_app/widget/files_task_bar.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.serializable.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -73,11 +79,26 @@ class FilesApp extends HookConsumerWidget {
         ? null
         : _entryAt(entryList, state.selectedPath);
 
+    // An entry an operation just made is selected before the folder is
+    // listed again: the listing it was selected over, so that one is not
+    // taken for the entry being gone.
+    final rawListing = ref.watch(directoryListingProvider(current)).value;
+    final awaitedListing = useRef<({String path, Object? listing})?>(null);
+    if (awaitedListing.value case final awaited?
+        when entryList != null &&
+            (selected?.path.path == awaited.path ||
+                !identical(awaited.listing, rawListing))) {
+      awaitedListing.value = null;
+    }
+
     // A folder shown without a selection (entered, or its selected entry gone)
     // selects its first entry once listed, so the preview and the keyboard
     // are ready to move on.
     useEffect(() {
-      if (entryList == null || entryList.isEmpty || selected != null) {
+      if (entryList == null ||
+          entryList.isEmpty ||
+          selected != null ||
+          awaitedListing.value != null) {
         return null;
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -86,7 +107,7 @@ class FilesApp extends HookConsumerWidget {
         }
       });
       return null;
-    }, [entryList, selected, state.path]);
+    }, [rawListing, selected, state.path]);
 
     // Touch gets larger targets; a mouse or a touchpad keeps the list dense.
     final isTouch = useState(false);
@@ -114,6 +135,228 @@ class FilesApp extends HookConsumerWidget {
       return null;
     }, [state.path]);
 
+    final tasks = ref.read(filesTasksProvider(windowId).notifier);
+    final canUndo = ref.watch(
+      filesTasksProvider(windowId).select((tasks) => tasks.undo != null),
+    );
+
+    // More entries picked with Ctrl or Shift, besides the selected one (the
+    // cursor the keyboard moves): they are what the operations act on.
+    final marked = useState<Set<String>>(const {});
+    // Where a Shift range starts.
+    final anchor = useRef<String?>(null);
+    // The entry whose name is being edited in place.
+    final renaming = useState<String?>(null);
+    useEffect(() {
+      marked.value = const {};
+      anchor.value = null;
+      renaming.value = null;
+      return null;
+    }, [state.path]);
+
+    /// The entries the operations act on, in the list's order.
+    List<String> selection() {
+      final list = entryList ?? const <FileEntry>[];
+      if (marked.value.isNotEmpty) {
+        return [
+          for (final entry in list)
+            if (marked.value.contains(entry.path.path)) entry.path.path,
+        ];
+      }
+      final current = ref
+          .read(persistentWindowStateProvider(windowId))
+          .nativeState;
+      final cursor = current is FilesNativeState ? current.selectedPath : null;
+      return [
+        for (final entry in list)
+          if (entry.path.path == cursor) entry.path.path,
+      ];
+    }
+
+    void unmark(String? newAnchor) {
+      marked.value = const {};
+      anchor.value = newAnchor;
+    }
+
+    /// Marks the entries from the anchor to [path].
+    void markRange(String from, String path) {
+      final list = entryList ?? const <FileEntry>[];
+      final end = list.indexWhere((entry) => entry.path.path == path);
+      var start = list.indexWhere((entry) => entry.path.path == from);
+      if (end < 0) {
+        return;
+      }
+      if (start < 0) {
+        start = end;
+      }
+      final (low, high) = start <= end ? (start, end) : (end, start);
+      anchor.value = from;
+      marked.value = {
+        for (final entry in list.sublist(low, high + 1)) entry.path.path,
+      };
+    }
+
+    /// Selects what an operation left in this folder: the first as the
+    /// cursor, all of them marked.
+    void selectLanded(List<String> paths) {
+      if (!context.mounted) {
+        return;
+      }
+      final current = ref
+          .read(persistentWindowStateProvider(windowId))
+          .nativeState;
+      if (current is! FilesNativeState) {
+        return;
+      }
+      final here = [
+        for (final path in paths)
+          if (p.equals(p.dirname(path), current.path)) path,
+      ];
+      if (here.isEmpty) {
+        return;
+      }
+      awaitedListing.value = (
+        path: here.first,
+        listing: ref
+            .read(directoryListingProvider(DirectoryPath(current.path)))
+            .value,
+      );
+      update((s) => s.select(here.first));
+      marked.value = here.length > 1 ? here.toSet() : const {};
+      anchor.value = here.first;
+    }
+
+    Future<void> run(
+      FileOperationRequest request, {
+      bool thenRename = false,
+    }) async {
+      final result = await tasks.start(request);
+      if (result == null || !context.mounted) {
+        return;
+      }
+      selectLanded(result.landedPaths);
+      if (thenRename && result.error == null) {
+        renaming.value = result.landedPaths.firstOrNull;
+      }
+    }
+
+    void copy({required bool cut}) {
+      final paths = selection();
+      if (paths.isNotEmpty) {
+        unawaited(
+          ref.read(filesClipboardProvider.notifier).write(paths, cut: cut),
+        );
+      }
+    }
+
+    Future<void> paste() async {
+      final files = await ref.read(filesClipboardProvider.notifier).read();
+      if (files == null || !context.mounted) {
+        return;
+      }
+      await run(
+        FileTransferRequest(
+          kind: files.cut ? FileTransferKind.move : FileTransferKind.copy,
+          sources: files.paths,
+          destination: state.path,
+        ),
+      );
+    }
+
+    void trash() {
+      final paths = selection();
+      final list = entryList;
+      if (paths.isEmpty || list == null) {
+        return;
+      }
+      // The selection moves to the entry after the trashed ones (before, at
+      // the end of the list), as it would after a removal from any list.
+      final first = list.indexWhere((entry) => paths.contains(entry.path.path));
+      FileEntry? neighbor;
+      for (final entry in [
+        ...list.skip(first),
+        ...list.take(first).toList().reversed,
+      ]) {
+        if (!paths.contains(entry.path.path)) {
+          neighbor = entry;
+          break;
+        }
+      }
+      if (neighbor != null) {
+        final path = neighbor.path.path;
+        update((s) => s.select(path));
+      }
+      unmark(null);
+      unawaited(run(FileTrashRequest(paths: paths)));
+    }
+
+    void newFolder() => unawaited(
+      run(
+        FileCreateFolderRequest(
+          directory: state.path,
+          name: context.l10n.untitledFolder,
+        ),
+        thenRename: true,
+      ),
+    );
+
+    void startRename() {
+      final paths = selection();
+      if (paths.length == 1) {
+        unmark(paths.single);
+        renaming.value = paths.single;
+      }
+    }
+
+    void finishRename(String path, String? name) {
+      renaming.value = null;
+      focusNode.requestFocus();
+      if (name != null) {
+        unawaited(run(FileRenameRequest(path: path, name: name)));
+      }
+    }
+
+    Future<void> undo() async {
+      final result = await tasks.undo();
+      if (result != null && context.mounted) {
+        selectLanded(result.landedPaths);
+      }
+    }
+
+    void selectAll() {
+      final list = entryList;
+      if (list != null && list.isNotEmpty) {
+        marked.value = {for (final entry in list) entry.path.path};
+      }
+    }
+
+    /// A click with Ctrl adds or removes [entry]; with Shift, it marks the
+    /// range from the anchor. Returns whether a modifier took the click.
+    bool pickWithModifiers(FileEntry entry) {
+      final keyboard = HardwareKeyboard.instance;
+      final path = entry.path.path;
+      if (keyboard.isControlPressed) {
+        final next = marked.value.isEmpty
+            ? {
+                ...?(state.selectedPath == null ? null : [state.selectedPath!]),
+              }
+            : {...marked.value};
+        if (!next.remove(path)) {
+          next.add(path);
+        }
+        marked.value = next;
+        anchor.value = path;
+        update((s) => s.select(path));
+        return true;
+      }
+      if (keyboard.isShiftPressed) {
+        markRange(anchor.value ?? state.selectedPath ?? path, path);
+        update((s) => s.select(path));
+        return true;
+      }
+      return false;
+    }
+
     void openEntry(FileEntry entry) {
       if (entry.isDirectory) {
         update((s) => s.goTo(entry.path.path));
@@ -123,6 +366,11 @@ class FilesApp extends HookConsumerWidget {
     }
 
     void tapCurrent(FileEntry entry, FilesLayout layout) {
+      if (pickWithModifiers(entry)) {
+        return;
+      }
+      final hadMarks = marked.value.isNotEmpty;
+      unmark(entry.path.path);
       if (entry.isDirectory) {
         update((s) => s.goTo(entry.path.path));
         return;
@@ -133,7 +381,7 @@ class FilesApp extends HookConsumerWidget {
         return;
       }
       // A file is selected first; activating it again opens it.
-      if (state.selectedPath == entry.path.path) {
+      if (state.selectedPath == entry.path.path && !hadMarks) {
         openEntry(entry);
       } else {
         update((s) => s.select(entry.path.path));
@@ -150,28 +398,69 @@ class FilesApp extends HookConsumerWidget {
       }
     }
 
-    void moveSelection(int delta) {
+    void moveSelection(int delta, {bool extend = false}) {
       if (entryList == null || entryList.isEmpty) {
         return;
       }
+      String? origin;
+      String? moved;
       update((current) {
+        origin = current.selectedPath;
         final index = entryList.indexWhere(
           (entry) => entry.path.path == current.selectedPath,
         );
         final next = (index + delta).clamp(0, entryList.length - 1);
-        return current.select(entryList[next].path.path);
+        moved = entryList[next].path.path;
+        return current.select(moved!);
       });
+      final to = moved;
+      if (to == null) {
+        return;
+      }
+      if (extend) {
+        markRange(anchor.value ?? origin ?? to, to);
+      } else {
+        unmark(to);
+      }
     }
 
     KeyEventResult onKey(FocusNode node, KeyEvent event) {
       if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
         return KeyEventResult.ignored;
       }
+      // The name being edited takes every key.
+      if (renaming.value != null) {
+        return KeyEventResult.ignored;
+      }
       final key = event.logicalKey;
-      if (key == LogicalKeyboardKey.arrowDown) {
-        moveSelection(1);
+      final keyboard = HardwareKeyboard.instance;
+      final control = keyboard.isControlPressed;
+      final shift = keyboard.isShiftPressed;
+      // An operation runs once per press, never on a key repeat.
+      final press = event is KeyDownEvent;
+      if (control && shift && key == LogicalKeyboardKey.keyN) {
+        if (press) newFolder();
+      } else if (control && key == LogicalKeyboardKey.keyA) {
+        selectAll();
+      } else if (control &&
+          (key == LogicalKeyboardKey.keyC ||
+              key == LogicalKeyboardKey.insert)) {
+        if (press) copy(cut: false);
+      } else if (control && key == LogicalKeyboardKey.keyX) {
+        if (press) copy(cut: true);
+      } else if ((control && key == LogicalKeyboardKey.keyV) ||
+          (shift && key == LogicalKeyboardKey.insert)) {
+        if (press) unawaited(paste());
+      } else if (control && key == LogicalKeyboardKey.keyZ) {
+        if (press) unawaited(undo());
+      } else if (key == LogicalKeyboardKey.f2) {
+        if (press) startRename();
+      } else if (key == LogicalKeyboardKey.delete) {
+        if (press) trash();
+      } else if (key == LogicalKeyboardKey.arrowDown) {
+        moveSelection(1, extend: shift);
       } else if (key == LogicalKeyboardKey.arrowUp) {
-        moveSelection(-1);
+        moveSelection(-1, extend: shift);
       } else if (key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.backspace) {
         update((s) => s.up());
@@ -184,12 +473,115 @@ class FilesApp extends HookConsumerWidget {
         if (selected != null) {
           openEntry(selected);
         }
+      } else if (key == LogicalKeyboardKey.escape && marked.value.isNotEmpty) {
+        unmark(state.selectedPath);
       } else if (key == LogicalKeyboardKey.escape && previewOpen.value) {
         previewOpen.value = false;
       } else {
         return KeyEventResult.ignored;
       }
       return KeyEventResult.handled;
+    }
+
+    final menu = useMemoized(MenuController.new);
+    final menuArea = useMemoized(GlobalKey.new);
+    // The entry the context menu is for; null for the folder itself.
+    final menuEntry = useState<FileEntry?>(null);
+
+    void openMenu(FileEntry? entry, Offset globalPosition) {
+      if (entry != null && !selection().contains(entry.path.path)) {
+        final path = entry.path.path;
+        unmark(path);
+        update((s) => s.select(path));
+      }
+      menuEntry.value = entry;
+      final box = menuArea.currentContext?.findRenderObject();
+      if (box is RenderBox) {
+        menu.open(position: box.globalToLocal(globalPosition));
+      }
+    }
+
+    List<Widget> menuItems() {
+      final l10n = context.l10n;
+      final material = MaterialLocalizations.of(context);
+      final entry = menuEntry.value;
+      MenuItemButton item(
+        String label,
+        IconData icon,
+        VoidCallback? onPressed, [
+        SingleActivator? shortcut,
+      ]) => MenuItemButton(
+        leadingIcon: ShellIcon(icon),
+        shortcut: shortcut,
+        onPressed: onPressed,
+        child: Text(label),
+      );
+      final pasteItem = item(
+        material.pasteButtonLabel,
+        MdiIcons.contentPaste,
+        () => unawaited(paste()),
+        const SingleActivator(LogicalKeyboardKey.keyV, control: true),
+      );
+      if (entry == null) {
+        return [
+          item(
+            l10n.newFolder,
+            MdiIcons.folderPlusOutline,
+            newFolder,
+            const SingleActivator(
+              LogicalKeyboardKey.keyN,
+              control: true,
+              shift: true,
+            ),
+          ),
+          pasteItem,
+          const Divider(),
+          item(
+            material.selectAllButtonLabel,
+            MdiIcons.selectAll,
+            selectAll,
+            const SingleActivator(LogicalKeyboardKey.keyA, control: true),
+          ),
+          item(
+            l10n.undo,
+            MdiIcons.undo,
+            canUndo ? () => unawaited(undo()) : null,
+            const SingleActivator(LogicalKeyboardKey.keyZ, control: true),
+          ),
+        ];
+      }
+      final single = selection().length <= 1;
+      return [
+        if (single) item(l10n.open, MdiIcons.openInNew, () => openEntry(entry)),
+        if (single) const Divider(),
+        item(
+          material.cutButtonLabel,
+          MdiIcons.contentCut,
+          () => copy(cut: true),
+          const SingleActivator(LogicalKeyboardKey.keyX, control: true),
+        ),
+        item(
+          material.copyButtonLabel,
+          MdiIcons.contentCopy,
+          () => copy(cut: false),
+          const SingleActivator(LogicalKeyboardKey.keyC, control: true),
+        ),
+        pasteItem,
+        const Divider(),
+        if (single)
+          item(
+            l10n.rename,
+            MdiIcons.renameOutline,
+            startRename,
+            const SingleActivator(LogicalKeyboardKey.f2),
+          ),
+        item(
+          l10n.moveToTrash,
+          MdiIcons.trashCanOutline,
+          trash,
+          const SingleActivator(LogicalKeyboardKey.delete),
+        ),
+      ];
     }
 
     final rowExtent = isTouch.value
@@ -217,98 +609,119 @@ class FilesApp extends HookConsumerWidget {
               ),
               const Divider(height: 1),
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final layout = filesLayoutFor(constraints.maxWidth);
-                    final currentColumn = _EntryColumn(
-                      key: ValueKey(('current', state.path)),
-                      path: state.path,
-                      entries: entries,
-                      highlightedPath: state.selectedPath,
-                      rowExtent: rowExtent,
-                      initialScrollOffset: state.scrollOffset,
-                      onScrolled: (offset) =>
-                          update((s) => s.scrolledTo(offset)),
-                      onTap: (entry) => tapCurrent(entry, layout),
-                    );
-                    final preview = _PreviewPane(
-                      entry: selected,
-                      onOpen: openEntry,
-                      onNavigate: (path, {select}) =>
-                          update((s) => s.goTo(path, select: select)),
-                      onClose: layout == FilesLayout.narrow
-                          ? () => previewOpen.value = false
-                          : null,
-                    );
-                    return switch (layout) {
-                      FilesLayout.narrow => Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          _SlidingPanes(
-                            path: state.path,
-                            direction: direction,
-                            animate: animate,
-                            child: currentColumn,
-                          ),
-                          _PreviewSheet(
-                            open:
-                                previewOpen.value &&
-                                selected != null &&
-                                !selected.isDirectory,
-                            animate: animate,
-                            child: preview,
-                          ),
-                        ],
-                      ),
-                      FilesLayout.medium => Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            flex: 3,
-                            child: _SlidingPanes(
+                child: MenuAnchor(
+                  controller: menu,
+                  consumeOutsideTap: true,
+                  onClose: () {
+                    if (renaming.value == null) {
+                      focusNode.requestFocus();
+                    }
+                  },
+                  menuChildren: menuItems(),
+                  child: LayoutBuilder(
+                    key: menuArea,
+                    builder: (context, constraints) {
+                      final layout = filesLayoutFor(constraints.maxWidth);
+                      final currentColumn = _EntryColumn(
+                        key: ValueKey(('current', state.path)),
+                        path: state.path,
+                        entries: entries,
+                        highlightedPath: state.selectedPath,
+                        markedPaths: marked.value,
+                        renamingPath: renaming.value,
+                        onRenameDone: finishRename,
+                        onSecondaryTap: openMenu,
+                        rowExtent: rowExtent,
+                        initialScrollOffset: state.scrollOffset,
+                        onScrolled: (offset) =>
+                            update((s) => s.scrolledTo(offset)),
+                        onTap: (entry) => tapCurrent(entry, layout),
+                      );
+                      final preview = _PreviewPane(
+                        entry: selected,
+                        selectionCount: marked.value.length,
+                        onOpen: openEntry,
+                        onNavigate: (path, {select}) =>
+                            update((s) => s.goTo(path, select: select)),
+                        onClose: layout == FilesLayout.narrow
+                            ? () => previewOpen.value = false
+                            : null,
+                      );
+                      return switch (layout) {
+                        FilesLayout.narrow => Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            _SlidingPanes(
                               path: state.path,
                               direction: direction,
                               animate: animate,
                               child: currentColumn,
                             ),
-                          ),
-                          const VerticalDivider(width: 1),
-                          Expanded(flex: 2, child: preview),
-                        ],
-                      ),
-                      FilesLayout.wide => Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            flex: 5,
-                            child: _SlidingPanes(
-                              path: state.path,
-                              direction: direction,
+                            _PreviewSheet(
+                              open:
+                                  previewOpen.value &&
+                                  selected != null &&
+                                  !selected.isDirectory,
                               animate: animate,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(
-                                    flex: 2,
-                                    child: _ParentColumn(
-                                      path: state.path,
-                                      rowExtent: rowExtent,
-                                      onTap: tapParent,
-                                    ),
-                                  ),
-                                  const VerticalDivider(width: 1),
-                                  Expanded(flex: 3, child: currentColumn),
-                                ],
+                              child: preview,
+                            ),
+                          ],
+                        ),
+                        FilesLayout.medium => Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: _SlidingPanes(
+                                path: state.path,
+                                direction: direction,
+                                animate: animate,
+                                child: currentColumn,
                               ),
                             ),
-                          ),
-                          const VerticalDivider(width: 1),
-                          Expanded(flex: 3, child: preview),
-                        ],
-                      ),
-                    };
-                  },
+                            const VerticalDivider(width: 1),
+                            Expanded(flex: 2, child: preview),
+                          ],
+                        ),
+                        FilesLayout.wide => Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              flex: 5,
+                              child: _SlidingPanes(
+                                path: state.path,
+                                direction: direction,
+                                animate: animate,
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Expanded(
+                                      flex: 2,
+                                      child: _ParentColumn(
+                                        path: state.path,
+                                        rowExtent: rowExtent,
+                                        onTap: tapParent,
+                                      ),
+                                    ),
+                                    const VerticalDivider(width: 1),
+                                    Expanded(flex: 3, child: currentColumn),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const VerticalDivider(width: 1),
+                            Expanded(flex: 3, child: preview),
+                          ],
+                        ),
+                      };
+                    },
+                  ),
                 ),
+              ),
+              FilesTaskBar(
+                windowId: windowId,
+                onUndo: canUndo ? () => unawaited(undo()) : null,
               ),
             ],
           ),
@@ -528,6 +941,10 @@ class _EntryColumn extends HookConsumerWidget {
     required this.highlightedPath,
     required this.rowExtent,
     required this.onTap,
+    this.markedPaths = const {},
+    this.renamingPath,
+    this.onRenameDone,
+    this.onSecondaryTap,
     this.initialScrollOffset = 0,
     this.onScrolled,
     this.compact = false,
@@ -540,6 +957,16 @@ class _EntryColumn extends HookConsumerWidget {
   final String? highlightedPath;
   final double rowExtent;
   final ValueChanged<FileEntry> onTap;
+
+  /// The entries picked besides the highlighted one.
+  final Set<String> markedPaths;
+
+  /// The entry whose name is edited in place.
+  final String? renamingPath;
+  final void Function(String path, String? name)? onRenameDone;
+
+  /// Opens the context menu, for an entry or (null) for the folder.
+  final void Function(FileEntry? entry, Offset globalPosition)? onSecondaryTap;
   final double initialScrollOffset;
   final ValueChanged<double>? onScrolled;
 
@@ -589,7 +1016,8 @@ class _EntryColumn extends HookConsumerWidget {
       return null;
     }, [index, extent]);
 
-    return entries.when(
+    final onSecondaryTap = this.onSecondaryTap;
+    final list = entries.when(
       skipLoadingOnReload: true,
       data: (entryList) => entryList.isEmpty
           ? const FileEmptyDirectory(isFiltered: false)
@@ -604,11 +1032,19 @@ class _EntryColumn extends HookConsumerWidget {
                 itemCount: entryList.length,
                 itemBuilder: (context, index) {
                   final entry = entryList[index];
+                  final path = entry.path.path;
                   return _EntryRow(
                     entry: entry,
-                    highlighted: entry.path.path == highlightedPath,
+                    highlighted:
+                        path == highlightedPath || markedPaths.contains(path),
                     showDetails: showDetails && !compact,
                     onTap: () => onTap(entry),
+                    onSecondaryTap: onSecondaryTap == null
+                        ? null
+                        : (position) => onSecondaryTap(entry, position),
+                    onRenameDone: path == renamingPath
+                        ? (name) => onRenameDone?.call(path, name)
+                        : null,
                   );
                 },
               ),
@@ -616,6 +1052,16 @@ class _EntryColumn extends HookConsumerWidget {
       error: (error, _) =>
           FileDirectoryError(path: DirectoryPath(path), error: error),
       loading: () => const Center(child: CircularProgressIndicator()),
+    );
+    if (onSecondaryTap == null) {
+      return list;
+    }
+    // A click beside the entries is for the folder itself.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onSecondaryTapUp: (details) =>
+          onSecondaryTap(null, details.globalPosition),
+      child: list,
     );
   }
 }
@@ -626,12 +1072,19 @@ class _EntryRow extends StatelessWidget {
     required this.highlighted,
     required this.showDetails,
     required this.onTap,
+    this.onSecondaryTap,
+    this.onRenameDone,
   });
 
   final FileEntry entry;
   final bool highlighted;
   final bool showDetails;
   final VoidCallback onTap;
+  final ValueChanged<Offset>? onSecondaryTap;
+
+  /// Set while the name is edited in place: the new name, or null to keep
+  /// it.
+  final ValueChanged<String?>? onRenameDone;
 
   @override
   Widget build(BuildContext context) {
@@ -640,20 +1093,33 @@ class _EntryRow extends StatelessWidget {
     final nameColor = highlighted
         ? colorScheme.onPrimaryContainer
         : colorScheme.onSurface;
-    final name = Text(
-      entry.name,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodyMedium?.copyWith(
-        color: entry.isHidden ? nameColor.withValues(alpha: 0.6) : nameColor,
-      ),
+    final nameStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: entry.isHidden ? nameColor.withValues(alpha: 0.6) : nameColor,
     );
+    final onRenameDone = this.onRenameDone;
+    final Widget name = onRenameDone != null
+        ? FilesRenameField(
+            name: entry.name,
+            isDirectory: entry.isDirectory,
+            onDone: onRenameDone,
+            style: theme.textTheme.bodyMedium,
+          )
+        : Text(
+            entry.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: nameStyle,
+          );
     return Material(
       color: highlighted ? colorScheme.primaryContainer : Colors.transparent,
       child: InkWell(
         mouseCursor: WidgetStateMouseCursor.clickable,
         canRequestFocus: false,
-        onTap: onTap,
+        // Inert while the name is edited: a click is for the field.
+        onTap: onRenameDone == null ? onTap : null,
+        onSecondaryTapUp: onSecondaryTap == null || onRenameDone != null
+            ? null
+            : (details) => onSecondaryTap!(details.globalPosition),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
@@ -661,7 +1127,7 @@ class _EntryRow extends StatelessWidget {
               FileKindIcon(kind: entry.kind, isDimmed: entry.isHidden),
               const SizedBox(width: 12),
               Expanded(
-                child: !showDetails
+                child: !showDetails || onRenameDone != null
                     ? name
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -707,12 +1173,17 @@ class _EntryRow extends StatelessWidget {
 class _PreviewPane extends StatelessWidget {
   const _PreviewPane({
     required this.entry,
+    required this.selectionCount,
     required this.onOpen,
     required this.onNavigate,
     this.onClose,
   });
 
   final FileEntry? entry;
+
+  /// How many entries are picked: past one, they are counted rather than
+  /// one of them previewed.
+  final int selectionCount;
   final ValueChanged<FileEntry> onOpen;
   final void Function(String path, {String? select}) onNavigate;
 
@@ -723,6 +1194,14 @@ class _PreviewPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final entry = this.entry;
     final theme = Theme.of(context);
+    if (selectionCount > 1) {
+      return Center(
+        child: Text(
+          context.l10n.selectedItemsCount(selectionCount),
+          style: theme.textTheme.titleMedium,
+        ),
+      );
+    }
     // The content changes in place: no fade between entries.
     return entry == null
         ? const SizedBox.expand()

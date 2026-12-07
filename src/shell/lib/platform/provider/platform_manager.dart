@@ -103,6 +103,40 @@ class PlatformManager extends _$PlatformManager {
     }
   }
 
+  /// Makes files the clipboard, copied or [cut], for every file manager:
+  /// their [uris] for the clients that paste files, their [paths] for those
+  /// that paste text.
+  Future<void> setClipboardFiles({
+    required List<String> uris,
+    required List<String> paths,
+    required bool cut,
+  }) async {
+    const channel = MethodChannel('platform', JSONMethodCodec());
+    await channel.invokeMethod<void>('set_clipboard_files', {
+      'uris': uris,
+      'paths': paths,
+      'cut': cut,
+    });
+  }
+
+  /// The files on the clipboard, copied or cut in the shell or in any
+  /// file manager: their URIs, or null when it holds none.
+  Future<({List<String> uris, bool cut})?> fetchClipboardFiles() async {
+    const channel = MethodChannel('platform', JSONMethodCodec());
+    final response = await channel.invokeMapMethod<dynamic, dynamic>(
+      'get_clipboard_files',
+      const <String, dynamic>{},
+    );
+    final uris = response?['uris'];
+    if (uris is! List) {
+      return null;
+    }
+    return (
+      uris: uris.whereType<String>().toList(),
+      cut: response?['cut'] == true,
+    );
+  }
+
   /// Fetch the environment the compositor exposes to launched applications.
   ///
   /// Tracked launches go through the systemd user manager, which does not

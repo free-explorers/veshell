@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -10,8 +13,12 @@ import 'package:shell/file_explorer/provider/file_explorer_settings.dart';
 import 'package:shell/file_explorer/provider/file_opener.dart';
 import 'package:shell/file_preview/model/file_preview.dart';
 import 'package:shell/file_preview/provider/file_preview.dart';
+import 'package:shell/files_app/model/file_operation_runner.dart';
+import 'package:shell/files_app/model/file_operations.dart';
 import 'package:shell/files_app/model/files_layout.dart';
 import 'package:shell/files_app/model/files_navigation.dart';
+import 'package:shell/files_app/provider/files_clipboard.dart';
+import 'package:shell/files_app/provider/files_tasks.dart';
 import 'package:shell/files_app/widget/files_app.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.serializable.dart';
@@ -37,12 +44,79 @@ FileEntry _file(String path) => FileEntry(
 );
 
 /// A small tree: `/t` holds two folders and a file, `/t/docs` a file.
-final _tree = <String, List<FileEntry>>{
+Map<String, List<FileEntry>> _initialTree() => {
   '/': [_folder('/t')],
   '/t': [_folder('/t/docs'), _folder('/t/music'), _file('/t/notes.txt')],
   '/t/docs': [_file('/t/docs/report.txt')],
   '/t/music': [_file('/t/music/song.ogg')],
+  // Listed once a test creates it in `/t`.
+  '/t/Untitled folder': [],
 };
+
+/// The listings the tile sees; an operation the fake service runs changes
+/// them.
+var _tree = _initialTree();
+
+/// A finished job.
+class _DoneJob implements FileOperationJob {
+  _DoneJob(this.result);
+
+  @override
+  final Future<FileOperationResult> result;
+
+  @override
+  Stream<FileProgress> get progress => const Stream.empty();
+
+  @override
+  void cancel() {}
+}
+
+/// Records the operations instead of running them; a new folder appears in
+/// the listing.
+class _FakeOperations {
+  final requests = <FileOperationRequest>[];
+  var conflicts = <FileConflict>[];
+
+  FileOperationService get service => FileOperationService(
+    run: (request) {
+      requests.add(request);
+      final changes = <FileChange>[
+        if (request case FileCreateFolderRequest(:final directory, :final name))
+          FileCreated('$directory/$name'),
+        if (request case FileTrashRequest(:final paths))
+          for (final path in paths)
+            FileTrashed(
+              TrashedFile(
+                originalPath: path,
+                filesPath: '/trash/files/$path',
+                infoPath: '/trash/info/$path',
+              ),
+            ),
+      ];
+      for (final change in changes) {
+        if (change case FileCreated(:final path)) {
+          _tree['/t'] = [..._tree['/t']!, _folder(path)];
+        }
+      }
+      return _DoneJob(Future.value(FileOperationResult(changes: changes)));
+    },
+    findConflicts: (request) async => conflicts,
+  );
+}
+
+class _FakeClipboard extends FilesClipboard {
+  static ClipboardFiles? content;
+  static final written = <ClipboardFiles>[];
+
+  @override
+  Future<void> write(List<String> paths, {required bool cut}) async {
+    written.add((paths: paths, cut: cut));
+    content = (paths: paths, cut: cut);
+  }
+
+  @override
+  Future<ClipboardFiles?> read() async => content;
+}
 
 /// A Files tile held in memory, starting in [_initial].
 class _FilesTile extends PersistentWindowState {
@@ -69,6 +143,7 @@ class _RecordingOpener extends FileOpener {
 
 void main() {
   late ProviderContainer container;
+  late _FakeOperations operations;
   final focusNode = FocusNode();
 
   FilesNativeState state() =>
@@ -81,17 +156,22 @@ void main() {
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     _RecordingOpener.opened.clear();
+    operations = _FakeOperations();
+    _FakeClipboard.content = null;
+    _FakeClipboard.written.clear();
     container = ProviderContainer(
       overrides: [
+        fileOperationServiceProvider.overrideWithValue(operations.service),
+        filesClipboardProvider.overrideWith(_FakeClipboard.new),
         persistentWindowStateProvider.overrideWith2((_) => _FilesTile()),
         fileExplorerSettingsProvider.overrideWithValue(
           const FileExplorerSettings(),
         ),
         fileOpenerProvider.overrideWith(_RecordingOpener.new),
-        for (final MapEntry(:key, :value) in _tree.entries)
+        for (final key in _tree.keys)
           directoryListingProvider(
             DirectoryPath(key),
-          ).overrideWith((ref) async => value),
+          ).overrideWith((ref) async => _tree[key]!),
         for (final entries in _tree.values)
           for (final entry in entries)
             if (!entry.isDirectory)
@@ -127,7 +207,274 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  setUp(() => _initial = const NativeState.files(path: '/t'));
+  setUp(() {
+    _initial = const NativeState.files(path: '/t');
+    _tree = _initialTree();
+  });
+
+  Future<void> focus(WidgetTester tester) async {
+    focusNode.requestFocus();
+    await tester.pump();
+  }
+
+  Future<void> chord(
+    WidgetTester tester,
+    LogicalKeyboardKey modifier,
+    LogicalKeyboardKey key, {
+    LogicalKeyboardKey? second,
+    bool settle = true,
+  }) async {
+    await tester.sendKeyDownEvent(modifier);
+    if (second != null) {
+      await tester.sendKeyDownEvent(second);
+    }
+    await tester.sendKeyEvent(key);
+    if (second != null) {
+      await tester.sendKeyUpEvent(second);
+    }
+    await tester.sendKeyUpEvent(modifier);
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      // A text field's cursor blinks for ever: frames, not a settle.
+      for (var frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+  }
+
+  group('file operations', () {
+    testWidgets('copy and paste go through the shared clipboard', (
+      tester,
+    ) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+
+      await chord(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyC,
+      );
+      expect(_FakeClipboard.written.single.paths, ['/t/docs']);
+      expect(_FakeClipboard.written.single.cut, isFalse);
+
+      // Ctrl+Insert copies too, Ctrl+X cuts.
+      await chord(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.insert,
+      );
+      await chord(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyX,
+      );
+      expect(_FakeClipboard.written.map((files) => files.cut), [
+        false,
+        false,
+        true,
+      ]);
+
+      // Shift+Insert pastes: a cut moves.
+      await chord(
+        tester,
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.insert,
+      );
+      final paste = operations.requests.single as FileTransferRequest;
+      expect(paste.kind, FileTransferKind.move);
+      expect(paste.sources, ['/t/docs']);
+      expect(paste.destination, '/t');
+      await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('a paste asks how to resolve a name taken', (tester) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+      _FakeClipboard.content = (paths: ['/x/notes.txt'], cut: false);
+      operations.conflicts = [
+        const FileConflict(
+          source: '/x/notes.txt',
+          existing: '/t/notes.txt',
+          isDirectory: false,
+        ),
+      ];
+
+      await chord(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyV,
+      );
+      expect(find.text('“notes.txt” already exists here'), findsOneWidget);
+      expect(operations.requests, isEmpty);
+
+      await tester.tap(find.text('Replace'));
+      await tester.pumpAndSettle();
+      final paste = operations.requests.single as FileTransferRequest;
+      expect(paste.resolutions, {
+        '/x/notes.txt': FileConflictResolution.replace,
+      });
+      expect(find.text('1 item copied'), findsOneWidget);
+      // The done row leaves by itself.
+      await tester.pump(filesTaskDoneDuration);
+      await tester.pumpAndSettle();
+      expect(find.text('1 item copied'), findsNothing);
+    });
+
+    testWidgets('Delete trashes the selection, Ctrl+Z brings it back', (
+      tester,
+    ) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      final trash = operations.requests.single as FileTrashRequest;
+      expect(trash.paths, ['/t/docs']);
+      // The selection moves on to the next entry.
+      expect(state().selectedPath, '/t/music');
+      expect(find.text('1 item moved to the trash'), findsOneWidget);
+
+      await chord(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyZ,
+      );
+      final undo = operations.requests.last as FileUndoRequest;
+      expect((undo.changes.single as FileTrashed).item.originalPath, '/t/docs');
+      // An undo is spent once.
+      await chord(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyZ,
+      );
+      expect(operations.requests, hasLength(2));
+      await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('only the last operation keeps its row and its undo', (
+      tester,
+    ) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+
+      expect(operations.requests, hasLength(2));
+      expect(find.text('1 item moved to the trash'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+      await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('Ctrl and Shift pick several entries', (tester) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tap(find.text('notes.txt'));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('2 items selected'), findsOneWidget);
+
+      // Shift+Up extends from the last pick.
+      await chord(
+        tester,
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.arrowUp,
+      );
+      expect(find.text('2 items selected'), findsOneWidget);
+      await chord(
+        tester,
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.arrowUp,
+      );
+      expect(find.text('3 items selected'), findsOneWidget);
+
+      await chord(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyC,
+      );
+      expect(_FakeClipboard.written.single.paths, [
+        '/t/docs',
+        '/t/music',
+        '/t/notes.txt',
+      ]);
+
+      // Escape drops the picks, a plain Ctrl+A takes them all again.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('items selected'), findsNothing);
+      await chord(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyA,
+      );
+      expect(find.text('3 items selected'), findsOneWidget);
+    });
+
+    testWidgets('a new folder is named in place', (tester) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+
+      await chord(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyN,
+        second: LogicalKeyboardKey.shiftLeft,
+        settle: false,
+      );
+      final create = operations.requests.single as FileCreateFolderRequest;
+      expect(create.name, 'Untitled folder');
+      expect(state().selectedPath, '/t/Untitled folder');
+
+      // The name field has the focus, with the name selected.
+      await tester.enterText(find.byType(TextField), 'Photos');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      final rename = operations.requests.last as FileRenameRequest;
+      expect(rename.path, '/t/Untitled folder');
+      expect(rename.name, 'Photos');
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('Enter in the name field renames', (tester) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+      for (var frame = 0; frame < 3; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(TextField), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'docs 2');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      final rename = operations.requests.single as FileRenameRequest;
+      expect(rename.path, '/t/docs');
+      expect(rename.name, 'docs 2');
+    });
+
+    testWidgets('a right click opens the menu of the entries', (tester) async {
+      await pumpApp(tester, width: 800);
+
+      await tester.tap(find.text('music'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      // The entry clicked becomes the selection, without entering it.
+      expect(state().path, '/t');
+      expect(state().selectedPath, '/t/music');
+
+      await tester.tap(find.text('Move to trash'));
+      await tester.pumpAndSettle();
+      expect((operations.requests.single as FileTrashRequest).paths, [
+        '/t/music',
+      ]);
+      await tester.pump(filesTaskDoneDuration);
+    });
+  });
 
   group('layout', () {
     test('follows the tile width', () {
