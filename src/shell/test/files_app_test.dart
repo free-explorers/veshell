@@ -572,19 +572,17 @@ void main() {
       await focus(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pumpAndSettle();
-      expect(
-        state(),
-        const NativeState.files(path: filesPlacesPath, selectedPath: '/t'),
-      );
+      expect(state(), const NativeState.files(path: filesPlacesPath));
       expect(find.text('Places'), findsWidgets);
 
       // The places are only gone to: no up, no operation on them.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       await tester.pumpAndSettle();
       expect(
         state(),
-        const NativeState.files(path: filesPlacesPath, selectedPath: '/t'),
+        const NativeState.files(path: filesPlacesPath, selectedPath: '/'),
       );
       expect(operations.requests, isEmpty);
     });
@@ -927,10 +925,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(state().path, '/t/music');
 
+    // Up arrives in the parent with nothing selected: it previews itself.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
     expect(state().path, '/t');
-    expect(state().selectedPath, '/t/music');
+    expect(state().selectedPath, isNull);
   });
 
   testWidgets('entering a folder slides it in from the right', (tester) async {
@@ -1100,24 +1099,23 @@ void main() {
   group('FilesNavigation', () {
     const start = FilesNativeState(path: '/a/b');
 
-    test('going up selects the folder we left', () {
+    test('going up selects nothing: the parent shows its own preview', () {
       final up = start.up();
       expect(up.path, '/a');
-      expect(up.selectedPath, '/a/b');
+      expect(up.selectedPath, isNull);
+      // An ancestor reached any other way (the breadcrumb) too.
+      expect(start.goTo('/').selectedPath, isNull);
     });
 
     test('the roots go up to the Places level, which has no parent', () {
       const roots = {'/home/user', '/home/user/.local/share/Trash/files'};
       expect(
         const FilesNativeState(path: '/').up(roots: roots),
-        const FilesNativeState(path: filesPlacesPath, selectedPath: '/'),
+        const FilesNativeState(path: filesPlacesPath),
       );
       expect(
         const FilesNativeState(path: '/home/user').up(roots: roots),
-        const FilesNativeState(
-          path: filesPlacesPath,
-          selectedPath: '/home/user',
-        ),
+        const FilesNativeState(path: filesPlacesPath),
       );
       // Below a root, up is the folder's parent.
       expect(

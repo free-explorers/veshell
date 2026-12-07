@@ -63,51 +63,26 @@ String? filesParentOf(String path, {Set<String> roots = const {}}) {
   return p.dirname(normalized);
 }
 
-/// The entry directly under [ancestor] on the way down to [path], or `null`
-/// when [path] is not below [ancestor].
-String? filesChildOnPath({required String ancestor, required String path}) {
-  final prefix = ancestor == '/' ? '/' : '$ancestor/';
-  if (!path.startsWith(prefix)) {
-    return null;
-  }
-  final first = path.substring(prefix.length).split('/').first;
-  return first.isEmpty ? null : '$prefix$first';
-}
-
 /// Navigation of a Files tile, as pure transitions of its [FilesNativeState].
 ///
 /// Every move to another folder goes through [goTo], so the selection and the
 /// scroll position follow the same rules whatever started it.
 extension FilesNavigation on FilesNativeState {
-  /// Shows [target].
-  ///
-  /// The selection is the entry leading back to where we came from when
-  /// [target] is one of its ancestors (going up pre-selects the folder we
-  /// left), else [select], else nothing (the view selects the first entry
-  /// once the listing loads).
+  /// Shows [target], with [select] selected, or nothing: a folder arrived
+  /// in, going down or up, shows its own preview until an entry is picked.
   FilesNativeState goTo(String target, {String? select}) {
     final normalized = isFilesPseudoPath(target) ? target : p.normalize(target);
     if (normalized == path) {
       return select == null ? this : copyWith(selectedPath: select);
     }
-    return copyWith(
-      path: normalized,
-      selectedPath:
-          select ?? filesChildOnPath(ancestor: normalized, path: path),
-      scrollOffset: 0,
-    );
+    return copyWith(path: normalized, selectedPath: select, scrollOffset: 0);
   }
 
-  /// Goes up to the parent folder, selecting the folder we left; from a
-  /// root of [roots], to the Places level with that root selected.
+  /// Goes up to the parent folder, nothing selected; from a root of
+  /// [roots], to the Places level.
   FilesNativeState up({Set<String> roots = const {}}) {
     final parent = filesParentOf(path, roots: roots);
-    if (parent == null) {
-      return this;
-    }
-    return parent == filesPlacesPath
-        ? goTo(parent, select: path)
-        : goTo(parent);
+    return parent == null ? this : goTo(parent);
   }
 
   /// Selects [entryPath] in the current folder (or nothing).

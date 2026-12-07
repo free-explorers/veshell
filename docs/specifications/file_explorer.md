@@ -60,7 +60,8 @@ overview, a `Home` crumb for paths under `$HOME`) and the
     the full-tile preview.
   - A folder just entered selects nothing: its entries are listed and the
     preview shows the folder itself. The keyboard starts from its first
-    entry (`↓` or `↑`); going up still selects the folder left.
+    entry (`↓` or `↑`). Going up is the same: the parent arrived in selects
+    nothing and previews itself.
 - **Preview** (of the selected entry, or of the folder shown when none is):
   - a file shows its content preview
     ([`design/file_preview.md`](../design/file_preview.md)) under its name
@@ -82,7 +83,7 @@ The keyboard always acts on the current column, whatever the layout:
 | `↑` / `↓` | Move the selection (clamped, kept in view) |
 | `→` | Enter the selected folder |
 | `Enter` | Enter the selected folder, or open the selected file |
-| `←` / `Backspace` | Go up, selecting the folder left |
+| `←` / `Backspace` | Go up |
 | `Shift+↑` / `Shift+↓` | Extend the selection from its anchor |
 | `Ctrl+A` | Select every entry of the folder |
 | `Ctrl+C` / `Ctrl+Insert` | Copy the selection |
@@ -204,7 +205,7 @@ copied files as their paths.
 There is no places menu: the places are the level above the roots, reached
 by going up. `/`, the home, the trash and the places outside the home are
 **roots**: going up from one of them leads to the **Places level**
-(`filesPlacesPath`), with the root left selected, so at `~` the parent
+(`filesPlacesPath`), so at `~` the parent
 column lists the places with Home picked rather than `/home`. Below a root,
 up is the folder's parent as usual (`/home` still goes up to `/`).
 
@@ -281,8 +282,8 @@ selection and the scroll position follow the same rules:
 
 - there is no back/forward history: going up, the breadcrumb and the parent
   column cover moving around a tree, and a tile reopens where it was;
-- going to an ancestor of the current folder (up, the breadcrumb) selects
-  the entry leading back to where we came from;
+- any move to another folder, down or up (the breadcrumb included), selects
+  nothing there: the folder's own preview shows until an entry is picked;
 - the scroll position is reset on a move and recorded when a scroll ends.
 
 ## Sliding transitions
