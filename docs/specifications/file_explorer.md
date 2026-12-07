@@ -492,16 +492,17 @@ There is no locations column, no grid and no properties pane.
    (clamped), `Super+A` goes to the parent directory, `Super+Tab` switches the
    search mode; the `OverviewContent` slot renders the preview
    ([`design/file_preview.md`](../design/file_preview.md)) for the phase-1 types
-   (text, raster image, SVG, binary hex, metadata fallback). *(landed)*
+   (text, raster image, SVG, binary hex, metadata fallback). *(landed)* The
+   external backends followed: PDF and office pages, video posters, audio
+   tags and covers, archive listings and font samples. *(landed)*
 
 4. **M4 — view options and readability.** The persisted view options menu
    (hidden files, sort key and direction, folders first, details), coloured
    type glyphs, two-line rows and the Home breadcrumb. *(landed)*
 
 > **Status:** M1–M4 landed, and the selection/keyboard layer now covers the
-> application, file and settings modes. Still to build: the preview's external
-> backends (PDF via poppler, video poster / audio metadata via ffmpeg, office,
-> archives, playback).
+> application, file and settings modes. Still to build: in-shell video and
+> audio playback in the preview.
 
 Each milestone must pass `cargo check` (Rust + full Dart build),
 `../.flutter_sdk/bin/flutter test` for new tests, and `cargo fmt`.

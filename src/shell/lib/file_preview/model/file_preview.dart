@@ -23,11 +23,46 @@ sealed class FilePreview with _$FilePreview {
     required int size,
   }) = BinaryFilePreview;
 
-  /// Nothing renderable: show size and modification time.
+  /// A paged document (a PDF, or an office file converted to one): its
+  /// first [pages] rendered as images, out of [pageCount].
+  const factory FilePreview.document({
+    required List<String> pages,
+    required int pageCount,
+  }) = DocumentFilePreview;
+
+  /// A video or audio file: a [poster] frame (a video's, or an audio file's
+  /// embedded cover) and what its streams and tags say.
+  const factory FilePreview.media({
+    required String name,
+    required bool isVideo,
+    String? poster,
+    Duration? duration,
+    int? width,
+    int? height,
+    String? title,
+    String? artist,
+    String? album,
+    @Default(<String>[]) List<String> codecs,
+  }) = MediaFilePreview;
+
+  /// An archive: its first [entries] (folders end with `/`), and whether
+  /// more were left out.
+  const factory FilePreview.archive({
+    required List<String> entries,
+    required bool isTruncated,
+  }) = ArchiveFilePreview;
+
+  /// A font file: a sample set in it.
+  const factory FilePreview.font({required String path, required String name}) =
+      FontFilePreview;
+
+  /// Nothing renderable: show size and modification time, and the tool that
+  /// would preview it when it is not installed.
   const factory FilePreview.metadata({
     required String name,
     required int size,
     required DateTime modified,
+    String? missingTool,
   }) = MetadataFilePreview;
 
   /// A directory: a small summary.

@@ -137,6 +137,11 @@ the prepared shell and engine instead; see [building and packaging](building.md)
 - UPower and a PulseAudio-compatible audio server, such as PipeWire-Pulse.
   These are awaited during shell initialization, even on machines without a battery.
 - Optional: power-profiles-daemon (or tuned-ppd), for the power profiles.
+- Optional, for file previews: poppler's `pdfinfo`/`pdftoppm` (PDF pages),
+  `ffmpeg`/`ffprobe` (video posters, audio tags and covers, TIFF/HEIC/AVIF),
+  libarchive's `bsdtar` (archive listings) and LibreOffice's `soffice` (office
+  documents). Without one, the preview shows the file's details and names the
+  tool to install. They run under coreutils' `timeout`.
 - Polkit and its authentication helper, with the helper location configured for
   the distribution. The socket transport is preferred; fallback helper paths
   must match the installed shell.

@@ -1,9 +1,10 @@
 # Universal file preview from the overview — design notes
 
-Status: **phase 1 implemented; external backends not built.** Branch
-`feat/file-explorer`. The preview slot renders text, raster images, SVG, binary
-hex and a metadata fallback, with the selection/keyboard layer in the overview;
-PDF, video, audio, office, archives and playback are still to come.
+Status: **phases 1 and 2 implemented, and phase 3 but playback.** The preview
+slot renders text, raster images, SVG, binary hex and a metadata fallback;
+PDF and office documents as pages, a video's poster, an audio file's tags and
+cover, archive listings and font samples, with the external tools of
+[Backends as built](#backends-as-built). In-shell playback is still to come.
 Companion to
 [`file_explorer_ephemeral_launch.md`](file_explorer_ephemeral_launch.md); the
 explorer contract lives in
@@ -89,6 +90,47 @@ the usual `model/ provider/ widget/` split.
 | Font | font/* | Flutter `FontLoader` sample | sample text |
 | Binary / unknown | anything else | read first bytes | metadata + hex dump |
 | Directory | `inode/directory` | explorer listing | the list |
+
+## Backends as built
+
+What `lib/file_preview/provider/file_preview.dart` does; the table above is the
+original plan.
+
+- **Classification** is by extension only, so selecting a file never spawns a
+  process to learn its type: an unknown extension is sniffed as text or
+  binary.
+- **PDF**: `pdfinfo` for the page count, `pdftoppm -png -scale-to 1200` for
+  the first 8 pages, shown one under the other with the count above.
+- **Office** (`odt ods odp odg doc docx rtf xls xlsx ppt pptx`): `soffice
+  --headless --convert-to pdf` with its own profile in the cache (a LibreOffice
+  the user has open is left alone), then the PDF path. The PDF itself is not
+  kept.
+- **Video and audio**: `ffprobe` (JSON) for the streams and tags; `ffmpeg`
+  for one frame a tenth into a video, or for an audio file's embedded cover
+  (an `attached_pic` stream). The streams decide video or audio, so an
+  audio-only `webm` previews as audio. It shows the title (else the name),
+  artist and album, and the length, size and codecs.
+- **Images Flutter cannot decode** (`tif tiff avif heic heif jxl tga`):
+  converted to one PNG by `ffmpeg`, then the image preview.
+- **Archives** (`zip jar apk 7z rar tar tgz … iso cpio`, and the `.tar.*`
+  double extensions): `bsdtar -tf`, read up to 1000 entries, then stopped.
+- **Fonts** (`ttf otf`): loaded with `FontLoader` under a family of their
+  own, once per file version, and set in a few sizes with a pangram of the
+  shell's language.
+
+Every tool runs under coreutils' `timeout` (10–60 s depending on the tool),
+which kills its whole process group: when its time is up, and when the
+preview is dropped (`autoDispose`: the selection moved on). This is how a
+forking converter like `soffice` gets stopped too. Exit code 127 means the
+tool is missing: the preview falls back to the metadata view, which names the
+package to install. Any other failure (a damaged file) also falls back to
+metadata.
+
+What the tools make is cached under
+`$XDG_CACHE_HOME/veshell/preview/<fnv64(recipe, path, mtime, size)>/`, one
+directory per file version, made in a staging directory and published by a
+rename. So a cancelled or failed run leaves nothing behind, and two previews
+of the same file can race safely. Past 200 entries the oldest are dropped.
 
 ## Video / audio playback — the hard part
 
@@ -193,7 +235,9 @@ modes. Implementation notes:
 
 - Syntax highlighting / line numbers for text — worth a dependency?
 - Playback engine: Rust GStreamer versus a Flutter plugin?
-- Is a full LibreOffice conversion acceptable for office previews?
+- Is a full LibreOffice conversion acceptable for office previews? Built: it
+  takes about a second for a small document once LibreOffice is warm, and
+  the result is cached.
 - Prefetch aggressiveness: how much to warm without wasting I/O?
 - Does the preview slot also get used when a file is selected outside the Files
   pane (search results, notifications)?
