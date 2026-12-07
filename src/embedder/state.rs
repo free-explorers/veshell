@@ -171,6 +171,9 @@ pub struct State<BackendData: Backend + 'static> {
     /// Flutter hover focus changes until ButtonRelease, so the popup remains
     /// the sole writer of the local pointer basis for the gesture.
     pub popup_pointer_grab: Option<PopupPointerGrab>,
+    /// A drag of files out of the shell is carried into a client (see
+    /// `files_drag`).
+    pub files_drag_active: bool,
     /// Where a locked client asked the cursor to appear once its lock is
     /// released, relative to its surface (see `pointer_constraints`).
     pub cursor_position_hint: Option<(WlSurface, Point<f64, Logical>)>,
@@ -797,6 +800,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             space: Space::default(),
             pointer_focus: None,
             popup_pointer_grab: None,
+            files_drag_active: false,
             cursor_position_hint: None,
             floating_move: None,
             floating_resize: None,

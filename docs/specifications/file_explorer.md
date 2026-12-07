@@ -132,6 +132,16 @@ or a count).
   the same filesystem and copies to another one (mount points from
   `/proc/self/mountinfo`), as file managers do. The drop runs as an
   operation of the target tile, with its bar, conflicts and undo.
+- **Into a client**: over an application's window, a mouse drag is carried
+  into it as a Wayland drag and drop whose source is the compositor
+  (`src/embedder/files_drag.rs`), offered as `x-special/gnome-copied-files`,
+  `text/uri-list` and the paths as text, with the copy action only (the shell
+  never removes what a client says it moved). The release drops it; leaving
+  the window takes it back. Surfaces take the drag through
+  `FilesClientDropTarget`, inside the surface's `DeferPointer` (a target
+  around it would be skipped by the deferred hit test). A touch drag stays in
+  the shell, and a drag from a client onto a Files tile is not taken yet: the
+  compositor would have to offer the shell's own areas as drop targets.
 
 ## File operations
 
@@ -303,8 +313,7 @@ glyph. No MIME database, no themed-icon lookup.
 From the application's design (#383), still to come:
 
 - *Open a terminal here*, once the Terminal application exists;
-- drag & drop to and from Wayland clients;
-- places (home folders, bookmarks, volumes through UDisks2, trash);
+- drops from a Wayland client into Files;
 - the picker built on the application's navigation (see the issue), and the
   Browser's file chooser;
 - a floating Files tile (it fills its tile's area for now).

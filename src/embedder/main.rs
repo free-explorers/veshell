@@ -29,6 +29,7 @@ mod capture;
 mod cli;
 mod clipboard;
 mod cursor;
+mod files_drag;
 mod flutter_engine;
 mod focus;
 mod gamepad;
