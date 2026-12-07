@@ -561,10 +561,11 @@ class MatchingEngine extends _$MatchingEngine {
   /// True when the compositor reports the toplevel fullscreen (`isFullscreen`)
   /// — a protocol-fullscreen window need not have a geometry equal to its
   /// output — or when the window's geometry matches a connected monitor's
-  /// logical size (physical mode divided by its fractional scale). Either way
-  /// the window is a top-level application surface, not a dialog, even when a
-  /// relation ties it to an owner — a game launched from a launcher, a
-  /// fullscreen player opened from a browser.
+  /// logical size (physical mode divided by its fractional scale) or physical
+  /// size (e.g. an XWayland borderless-fullscreen game on a scaled output).
+  /// Either way the window is a top-level application surface, not a dialog,
+  /// even when a relation ties it to an owner — a game launched from a
+  /// launcher, a fullscreen player opened from a browser.
   ///
   /// [MetaWindow.currentOutput] cannot be used here: the compositor only sets
   /// it once the window renders in a tile, i.e. after routing. Every connected
@@ -574,11 +575,15 @@ class MatchingEngine extends _$MatchingEngine {
     if (metaWindow.isFullscreen) {
       return true;
     }
+    final placements = ref.read(monitorPlacementsProvider);
     return matchesOutputSize(
       metaWindow.geometry?.size,
-      ref
-          .read(monitorPlacementsProvider)
-          .map((placement) => placement.logicalSize),
+      placements.expand(
+        (placement) => [
+          placement.logicalSize,
+          placement.logicalSize * placement.scale,
+        ],
+      ),
     );
   }
 

@@ -55,7 +55,7 @@ class DialogWindowState extends _$DialogWindowState
   /// Ordering matters: the meta window is detached *before* the tile is chosen
   /// so no rebroadcast ever routes it back here, and the dialog is destroyed
   /// *after* — leaving ownership cleanly re-pointed.
-  Future<void> extractToTile() async {
+  Future<void> extractToTile({DisplayMode? newTileDisplayMode}) async {
     final metaWindowId = state.metaWindowId;
 
     matchingLog.info(
@@ -71,6 +71,7 @@ class DialogWindowState extends _$DialogWindowState
         .extractMetaWindowToTile(
           metaWindowId,
           excludedWindowIds: [state.parentWindowId],
+          newTileDisplayMode: newTileDisplayMode,
         );
 
     // This leaves the mapping pointing at the chosen persistent window.

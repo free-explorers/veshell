@@ -120,9 +120,10 @@ None of these signals is authoritative on its own, and every one may be absent, 
   - Source: committed xdg `Fullscreen` state, X11 `_NET_WM_STATE_FULLSCREEN`, and the window geometry.
   - Notes: a fullscreen toplevel is a top-level application surface, not a dialog.
     The shell also treats a window whose geometry matches a connected monitor's
-    logical size (physical mode ÷ fractional scale) as fullscreen-like, so a
-    client that fills the screen without requesting the protocol is handled the
-    same way. See [Extract to tile](#extract-to-tile).
+    logical size (physical mode ÷ fractional scale) or physical size (e.g. an
+    XWayland borderless-fullscreen game on a scaled output) as fullscreen-like,
+    so a client that fills the screen without requesting the protocol is handled
+    the same way. See [Extract to tile](#extract-to-tile).
 - **Role and popup parent** — always available; authoritative.
   - Source: `xdg_toplevel` / `xdg_popup`.
   - Notes: popups and menus belong to their parent surface and never become tiles.
@@ -449,13 +450,17 @@ extraction only ever creates the single new tile it needs.
 
 A newly created tile takes a display mode from the extraction: the automatic
 fullscreen-like path defaults it to `game`, so a game or fullscreen player
-extracted on its own starts in the mode that hands it the output. An existing
-placeholder keeps its own persisted display mode, and a manual extraction uses
-the normal default. The destination tile is then brought into view
-(`bringWindowIntoView`): its screen is focused, the overview is hidden, its
-workspace and tile are selected and the native window is activated. An
-extraction is therefore never silent — the window the user pulled out (or that
-was extracted automatically) is revealed wherever its tile lives.
+extracted on its own starts in the mode that hands it the output. A non-modal,
+unparented dialog that becomes fullscreen-like *after* mapping (late
+`UpdateIsFullscreen` or `UpdateGeometry` — common for games launched from
+Heroic/Steam that map windowed before switching to fullscreen) is promoted
+through the same automatic extraction path. An existing placeholder keeps its
+own persisted display mode, and a manual extraction uses the normal default. The
+destination tile is then brought into view (`bringWindowIntoView`): its screen
+is focused, the overview is hidden, its workspace and tile are selected and the
+native window is activated. An extraction is therefore never silent — the window
+the user pulled out (or that was extracted automatically) is revealed wherever
+its tile lives.
 
 ### Tie-break
 
