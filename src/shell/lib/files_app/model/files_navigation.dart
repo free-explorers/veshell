@@ -18,14 +18,22 @@ enum FilesNavigationDirection {
 
 /// The direction the panes slide in to go from [from] to [to], from the
 /// folders' depth only, so every navigation (entering, going up, a
-/// breadcrumb, a sibling) agrees.
-FilesNavigationDirection filesNavigationDirection(String from, String to) {
+/// breadcrumb, a sibling) agrees. Two siblings, [roots] included (the home
+/// and the trash), are at the same depth whatever their paths.
+FilesNavigationDirection filesNavigationDirection(
+  String from,
+  String to, {
+  Set<String> roots = const {},
+}) {
   // The Places level is above every root, `/` included.
   if (to == filesPlacesPath && from != filesPlacesPath) {
     return FilesNavigationDirection.backward;
   }
   if (from == filesPlacesPath && to != filesPlacesPath) {
     return FilesNavigationDirection.forward;
+  }
+  if (filesParentOf(from, roots: roots) == filesParentOf(to, roots: roots)) {
+    return FilesNavigationDirection.none;
   }
   final fromDepth = _depth(from);
   final toDepth = _depth(to);

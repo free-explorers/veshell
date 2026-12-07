@@ -253,6 +253,10 @@ A right click on an entry selects it (unless it is already picked) and opens
 shortcut; on the folder beside the entries, *New folder*, *Paste*, *Select
 all* and *Undo*.
 
+A right click on an entry of the parent column goes up to it, selected, and
+opens its menu there, where the actions apply; the Places level has none.
+A press anywhere outside the open menu, in the columns too, only closes it.
+
 ## Navigation
 
 All moves go through `FilesNavigation.goTo` (pure, on the state), so the
@@ -272,8 +276,9 @@ depth (`filesNavigationDirection`):
 - deeper (entering a folder): the panes slide out to the left and the new
   ones come in from the right;
 - shallower (up, an ancestor from the breadcrumb): the reverse;
-- same depth (a sibling from the parent column): nothing slides, only the
-  contents change;
+- same depth (a sibling from the parent column, such as the home and the
+  trash, which are siblings under the Places level whatever their paths):
+  nothing slides, only the contents change;
 - the narrow layout's preview slides in from the right and out again;
 - the preview's content changes in place, without a fade.
 

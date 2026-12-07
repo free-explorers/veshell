@@ -122,6 +122,9 @@ class FilesApp extends HookConsumerWidget {
     // Touch gets larger targets; a mouse or a touchpad keeps the list dense.
     final isTouch = useState(false);
 
+    // The folders whose parent is the Places level.
+    final roots = {for (final root in ref.watch(filesRootsProvider)) root.path};
+
     // Which way the panes slide: from the depth of the folder we come from,
     // decided once per move. The builds that follow the move (the entered
     // folder's listing arriving, its first entry being selected) must keep
@@ -133,7 +136,11 @@ class FilesApp extends HookConsumerWidget {
     if (slide.value.path != state.path) {
       slide.value = (
         path: state.path,
-        direction: filesNavigationDirection(slide.value.path, state.path),
+        direction: filesNavigationDirection(
+          slide.value.path,
+          state.path,
+          roots: roots,
+        ),
       );
     }
     final direction = slide.value.direction;
@@ -289,7 +296,6 @@ class FilesApp extends HookConsumerWidget {
 
     // The Places level: roots to go to, nothing to copy, rename or drop on.
     final inPlaces = isFilesPseudoPath(state.path);
-    final roots = {for (final root in ref.watch(filesRootsProvider)) root.path};
 
     // Read the places again when they are shown: a volume plugged in, a
     // bookmark added.
@@ -714,6 +720,24 @@ class FilesApp extends HookConsumerWidget {
       }
     }
 
+    // A right click in the parent column goes up to that entry, selected,
+    // and opens its menu there, where its actions apply. The Places level
+    // has none.
+    void openParentMenu(FileEntry entry, Offset globalPosition) {
+      final parent = filesParentOf(state.path, roots: roots);
+      if (parent == null || isFilesPseudoPath(parent)) {
+        return;
+      }
+      final path = entry.path.path;
+      unmark(path);
+      update((s) => s.goTo(parent, select: path));
+      menuEntry.value = entry;
+      final box = menuArea.currentContext?.findRenderObject();
+      if (box is RenderBox) {
+        menu.open(position: box.globalToLocal(globalPosition));
+      }
+    }
+
     List<Widget> menuItems() {
       final l10n = context.l10n;
       final material = MaterialLocalizations.of(context);
@@ -878,129 +902,143 @@ class FilesApp extends HookConsumerWidget {
                 ),
               const Divider(height: 1),
               Expanded(
-                child: MenuAnchor(
-                  controller: menu,
-                  consumeOutsideTap: true,
-                  onClose: () {
-                    if (renaming.value == null) {
-                      focusNode.requestFocus();
-                    }
-                  },
-                  menuChildren: menuItems(),
-                  child: LayoutBuilder(
-                    key: menuArea,
-                    builder: (context, constraints) {
-                      final layout = filesLayoutFor(constraints.maxWidth);
-                      final currentColumn = _EntryColumn(
-                        key: ValueKey(('current', state.path)),
-                        path: state.path,
-                        entries: entries,
-                        highlightedPath: state.selectedPath,
-                        markedPaths: marked.value,
-                        renamingPath: renaming.value,
-                        onRenameDone: finishRename,
-                        onSecondaryTap: openMenu,
-                        selectionMode: selectionMode.value,
-                        dragDataFor: inTrash || inPlaces
-                            ? null
-                            : (entry) => dragDataFor(entry, state.path),
-                        onLongPress: inPlaces ? null : enterSelectionMode,
-                        onDrop: inTrash || inPlaces ? null : dropInto,
-                        onSpringLoad: (entry) =>
-                            update((s) => s.goTo(entry.path.path)),
-                        rowExtent: rowExtent,
-                        initialScrollOffset: state.scrollOffset,
-                        onScrolled: (offset) =>
-                            update((s) => s.scrolledTo(offset)),
-                        onTap: (entry) => tapCurrent(entry, layout),
-                      );
-                      final preview = _PreviewPane(
-                        entry: selected,
-                        selectionCount: marked.value.length,
-                        onOpen: openEntry,
-                        onDrop: dropInto,
-                        onNavigate: (path, {select}) =>
-                            update((s) => s.goTo(path, select: select)),
-                        onClose: layout == FilesLayout.narrow
-                            ? () => previewOpen.value = false
-                            : null,
-                      );
-                      return switch (layout) {
-                        FilesLayout.narrow => Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            _SlidingPanes(
-                              path: state.path,
-                              direction: direction,
-                              animate: animate,
-                              child: currentColumn,
-                            ),
-                            _PreviewSheet(
-                              open:
-                                  previewOpen.value &&
-                                  selected != null &&
-                                  !selected.isDirectory,
-                              animate: animate,
-                              child: preview,
-                            ),
-                          ],
-                        ),
-                        FilesLayout.medium => Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: _SlidingPanes(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    LayoutBuilder(
+                      key: menuArea,
+                      builder: (context, constraints) {
+                        final layout = filesLayoutFor(constraints.maxWidth);
+                        final currentColumn = _EntryColumn(
+                          key: ValueKey(('current', state.path)),
+                          path: state.path,
+                          entries: entries,
+                          highlightedPath: state.selectedPath,
+                          markedPaths: marked.value,
+                          renamingPath: renaming.value,
+                          onRenameDone: finishRename,
+                          onSecondaryTap: openMenu,
+                          selectionMode: selectionMode.value,
+                          dragDataFor: inTrash || inPlaces
+                              ? null
+                              : (entry) => dragDataFor(entry, state.path),
+                          onLongPress: inPlaces ? null : enterSelectionMode,
+                          onDrop: inTrash || inPlaces ? null : dropInto,
+                          onSpringLoad: (entry) =>
+                              update((s) => s.goTo(entry.path.path)),
+                          rowExtent: rowExtent,
+                          initialScrollOffset: state.scrollOffset,
+                          onScrolled: (offset) =>
+                              update((s) => s.scrolledTo(offset)),
+                          onTap: (entry) => tapCurrent(entry, layout),
+                        );
+                        final preview = _PreviewPane(
+                          entry: selected,
+                          selectionCount: marked.value.length,
+                          onOpen: openEntry,
+                          onDrop: dropInto,
+                          onNavigate: (path, {select}) =>
+                              update((s) => s.goTo(path, select: select)),
+                          onClose: layout == FilesLayout.narrow
+                              ? () => previewOpen.value = false
+                              : null,
+                        );
+                        return switch (layout) {
+                          FilesLayout.narrow => Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _SlidingPanes(
                                 path: state.path,
                                 direction: direction,
                                 animate: animate,
                                 child: currentColumn,
                               ),
-                            ),
-                            const VerticalDivider(width: 1),
-                            Expanded(flex: 2, child: preview),
-                          ],
-                        ),
-                        FilesLayout.wide => Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              flex: 5,
-                              child: _SlidingPanes(
-                                path: state.path,
-                                direction: direction,
+                              _PreviewSheet(
+                                open:
+                                    previewOpen.value &&
+                                    selected != null &&
+                                    !selected.isDirectory,
                                 animate: animate,
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Expanded(
-                                      flex: 2,
-                                      child: _ParentColumn(
-                                        path: state.path,
-                                        roots: roots,
-                                        rowExtent: rowExtent,
-                                        onTap: tapParent,
-                                        dragDataFor: dragDataFor,
-                                        onDrop: dropInto,
-                                        onSpringLoad: (entry) => update(
-                                          (s) => s.goTo(entry.path.path),
-                                        ),
-                                      ),
-                                    ),
-                                    const VerticalDivider(width: 1),
-                                    Expanded(flex: 3, child: currentColumn),
-                                  ],
+                                child: preview,
+                              ),
+                            ],
+                          ),
+                          FilesLayout.medium => Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: _SlidingPanes(
+                                  path: state.path,
+                                  direction: direction,
+                                  animate: animate,
+                                  child: currentColumn,
                                 ),
                               ),
-                            ),
-                            const VerticalDivider(width: 1),
-                            Expanded(flex: 3, child: preview),
-                          ],
-                        ),
-                      };
-                    },
-                  ),
+                              const VerticalDivider(width: 1),
+                              Expanded(flex: 2, child: preview),
+                            ],
+                          ),
+                          FilesLayout.wide => Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: _SlidingPanes(
+                                  path: state.path,
+                                  direction: direction,
+                                  animate: animate,
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Expanded(
+                                        flex: 2,
+                                        child: _ParentColumn(
+                                          path: state.path,
+                                          roots: roots,
+                                          rowExtent: rowExtent,
+                                          onTap: tapParent,
+                                          onSecondaryTap: openParentMenu,
+                                          dragDataFor: dragDataFor,
+                                          onDrop: dropInto,
+                                          onSpringLoad: (entry) => update(
+                                            (s) => s.goTo(entry.path.path),
+                                          ),
+                                        ),
+                                      ),
+                                      const VerticalDivider(width: 1),
+                                      Expanded(flex: 3, child: currentColumn),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const VerticalDivider(width: 1),
+                              Expanded(flex: 3, child: preview),
+                            ],
+                          ),
+                        };
+                      },
+                    ),
+                    // The menu's anchor is a point at the area's corner, not
+                    // the area: a press anywhere in the columns is outside
+                    // the menu, so it closes it (and does nothing else).
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      child: MenuAnchor(
+                        controller: menu,
+                        consumeOutsideTap: true,
+                        onClose: () {
+                          if (renaming.value == null) {
+                            focusNode.requestFocus();
+                          }
+                        },
+                        menuChildren: menuItems(),
+                        child: const SizedBox.shrink(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               FilesTaskBar(
@@ -1300,6 +1338,7 @@ class _ParentColumn extends ConsumerWidget {
     required this.roots,
     required this.rowExtent,
     required this.onTap,
+    this.onSecondaryTap,
     this.dragDataFor,
     this.onDrop,
     this.onSpringLoad,
@@ -1311,6 +1350,9 @@ class _ParentColumn extends ConsumerWidget {
   final Set<String> roots;
   final double rowExtent;
   final ValueChanged<FileEntry> onTap;
+
+  /// Opens the context menu for an entry of the parent folder.
+  final void Function(FileEntry entry, Offset globalPosition)? onSecondaryTap;
   final FilesDragData Function(FileEntry entry, String directory)? dragDataFor;
   final void Function(FilesDragData data, String folder)? onDrop;
   final ValueChanged<FileEntry>? onSpringLoad;
@@ -1334,6 +1376,14 @@ class _ParentColumn extends ConsumerWidget {
         rowExtent: rowExtent,
         compact: true,
         onTap: onTap,
+        // Beside the entries, a right click is for no entry: nothing.
+        onSecondaryTap: onSecondaryTap == null || places
+            ? null
+            : (entry, position) {
+                if (entry != null) {
+                  onSecondaryTap!(entry, position);
+                }
+              },
         dragDataFor: dragDataFor == null || places
             ? null
             : (entry) => dragDataFor!(entry, parent),

@@ -673,6 +673,39 @@ void main() {
       ]);
       await tester.pump(filesTaskDoneDuration);
     });
+
+    testWidgets('a click in the columns only closes the menu', (tester) async {
+      await pumpApp(tester, width: 800);
+
+      await tester.tap(find.text('music'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Move to trash'), findsOneWidget);
+
+      await tester.tap(find.text('notes.txt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Move to trash'), findsNothing);
+      expect(state().selectedPath, '/t/music');
+    });
+
+    testWidgets("a right click in the parent column opens its entry's menu", (
+      tester,
+    ) async {
+      _initial = const NativeState.files(path: '/t/docs');
+      await pumpApp(tester, width: 1200);
+
+      await tester.tap(find.text('music'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      // It goes up to the entry, where the menu's actions apply.
+      expect(state().path, '/t');
+      expect(state().selectedPath, '/t/music');
+
+      await tester.tap(find.text('Move to trash'));
+      await tester.pumpAndSettle();
+      expect((operations.requests.single as FileTrashRequest).paths, [
+        '/t/music',
+      ]);
+      await tester.pump(filesTaskDoneDuration);
+    });
   });
 
   group('layout', () {
@@ -945,6 +978,17 @@ void main() {
       );
       expect(
         filesNavigationDirection('/a/b', '/a/c'),
+        FilesNavigationDirection.none,
+      );
+    });
+
+    test('two roots are siblings, whatever their depth', () {
+      expect(
+        filesNavigationDirection(
+          '/home/user',
+          '/home/user/.local/share/Trash/files',
+          roots: {'/', '/home/user', '/home/user/.local/share/Trash/files'},
+        ),
         FilesNavigationDirection.none,
       );
     });
