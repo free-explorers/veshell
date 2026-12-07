@@ -270,8 +270,9 @@ class FilesApp extends HookConsumerWidget {
       return result;
     }
 
-    void copy({required bool cut}) {
-      final paths = selection();
+    /// Puts [paths] (the selection by default) on the clipboard.
+    void copy({required bool cut, List<String>? paths}) {
+      paths ??= selection();
       if (paths.isNotEmpty) {
         unawaited(
           ref.read(filesClipboardProvider.notifier).write(paths, cut: cut),
@@ -279,8 +280,10 @@ class FilesApp extends HookConsumerWidget {
       }
     }
 
-    Future<void> paste() async {
-      if (isInTrashFiles(state.path)) {
+    /// Pastes the clipboard into [into], the folder shown by default.
+    Future<void> paste({String? into}) async {
+      final destination = into ?? state.path;
+      if (isInTrashFiles(destination)) {
         return;
       }
       final clipboard = ref.read(filesClipboardProvider.notifier);
@@ -292,7 +295,7 @@ class FilesApp extends HookConsumerWidget {
         FileTransferRequest(
           kind: files.cut ? FileTransferKind.move : FileTransferKind.copy,
           sources: files.paths,
-          destination: state.path,
+          destination: destination,
         ),
       );
       // A cut is pasted once: the clipboard then holds the files where they
@@ -454,11 +457,54 @@ class FilesApp extends HookConsumerWidget {
       }
     }
 
+    /// The folder shown, as it is now (closures keep the build's).
+    String shownPath() {
+      final current = ref
+          .read(persistentWindowStateProvider(windowId))
+          .nativeState;
+      return current is FilesNativeState ? current.path : state.path;
+    }
+
+    /// Whether [path] is the folder shown or holds it.
+    bool holdsShown(String path) {
+      final shown = shownPath();
+      return p.equals(path, shown) || p.isWithin(path, shown);
+    }
+
+    Future<void> renameEntry(String path, String name) async {
+      final result = await run(FileRenameRequest(path: path, name: name));
+      final landed = result?.landedPaths.firstOrNull;
+      // Renaming the folder shown (from the parent column) or one holding
+      // it follows it to its new name.
+      if (landed != null && result!.error == null && holdsShown(path)) {
+        final shown = shownPath();
+        update((s) => s.goTo(p.join(landed, p.relative(shown, from: path))));
+      }
+    }
+
     void finishRename(String path, String? name) {
       renaming.value = null;
       focusNode.requestFocus();
       if (name != null) {
-        unawaited(run(FileRenameRequest(path: path, name: name)));
+        unawaited(renameEntry(path, name));
+      }
+    }
+
+    /// Runs [request], which removes [path] from [folder], for an entry of
+    /// the parent column: when it is the folder shown, the tile goes to
+    /// [folder] once it is gone.
+    Future<void> removeFromParent(
+      String path,
+      String folder,
+      FileOperationRequest request,
+    ) async {
+      final result = await run(request);
+      if (result != null &&
+          result.error == null &&
+          !result.cancelled &&
+          context.mounted &&
+          holdsShown(path)) {
+        update((s) => s.goTo(folder));
       }
     }
 
@@ -731,11 +777,15 @@ class FilesApp extends HookConsumerWidget {
     final menuArea = useMemoized(GlobalKey.new);
     // The entry the context menu is for; null for the folder itself.
     final menuEntry = useState<FileEntry?>(null);
+    // The parent folder when the menu is for an entry of the parent column:
+    // its actions are for that entry, where it is.
+    final menuFolder = useState<String?>(null);
 
     void openMenu(FileEntry? entry, Offset globalPosition) {
       if (inPlaces) {
         return;
       }
+      menuFolder.value = null;
       if (entry != null && !selection().contains(entry.path.path)) {
         final path = entry.path.path;
         unmark(path);
@@ -748,17 +798,15 @@ class FilesApp extends HookConsumerWidget {
       }
     }
 
-    // A right click in the parent column goes up to that entry, selected,
-    // and opens its menu there, where its actions apply. The Places level
-    // has none.
+    // A right click in the parent column opens that entry's menu where it
+    // is: the actions are for it, the selection and the folder shown stay.
+    // The Places level has none.
     void openParentMenu(FileEntry entry, Offset globalPosition) {
       final parent = filesParentOf(state.path, roots: roots);
       if (parent == null || isFilesPseudoPath(parent)) {
         return;
       }
-      final path = entry.path.path;
-      unmark(path);
-      update((s) => s.goTo(parent, select: path));
+      menuFolder.value = parent;
       menuEntry.value = entry;
       final box = menuArea.currentContext?.findRenderObject();
       if (box is RenderBox) {
@@ -770,6 +818,16 @@ class FilesApp extends HookConsumerWidget {
       final l10n = context.l10n;
       final material = MaterialLocalizations.of(context);
       final entry = menuEntry.value;
+      // A parent column entry's menu acts on it alone, in its folder; the
+      // shortcuts are the selection's, so it shows none.
+      final parentFolder = menuFolder.value;
+      final inParent = parentFolder != null && entry != null;
+      final folder = parentFolder ?? state.path;
+      final folderInTrash = isTrashFilesFolder(folder);
+      final folderTrashed = isInTrashFiles(folder);
+      List<String> targets() => inParent ? [entry.path.path] : selection();
+      SingleActivator? key(SingleActivator activator) =>
+          inParent ? null : activator;
       MenuItemButton item(
         String label,
         IconData icon,
@@ -777,17 +835,60 @@ class FilesApp extends HookConsumerWidget {
         SingleActivator? shortcut,
       ]) => MenuItemButton(
         leadingIcon: ShellIcon(icon),
-        shortcut: shortcut,
+        shortcut: shortcut == null ? null : key(shortcut),
         onPressed: onPressed,
         child: Text(label),
+      );
+      final copyItem = item(
+        material.copyButtonLabel,
+        MdiIcons.contentCopy,
+        () => copy(cut: false, paths: targets()),
+        const SingleActivator(LogicalKeyboardKey.keyC, control: true),
       );
       final pasteItem = item(
         material.pasteButtonLabel,
         MdiIcons.contentPaste,
-        () => unawaited(paste()),
+        () => unawaited(paste(into: folder)),
         const SingleActivator(LogicalKeyboardKey.keyV, control: true),
       );
-      if (trashed && !inTrash) {
+      void trashTargets() {
+        if (!inParent) {
+          trash();
+          return;
+        }
+        final path = entry.path.path;
+        unawaited(
+          removeFromParent(
+            path,
+            folder,
+            folderInTrash
+                ? FileDeleteForeverRequest(paths: [path])
+                : FileTrashRequest(paths: [path]),
+          ),
+        );
+      }
+
+      void restoreTargets() {
+        if (!inParent) {
+          restore();
+          return;
+        }
+        final path = entry.path.path;
+        unawaited(
+          removeFromParent(path, folder, FileRestoreRequest(paths: [path])),
+        );
+      }
+
+      void renameTarget() {
+        if (inParent) {
+          renaming.value = entry.path.path;
+        } else {
+          startRename();
+        }
+      }
+
+      final single = inParent || selection().length <= 1;
+      if (folderTrashed && !folderInTrash) {
         // A trashed folder's contents are only looked at and copied out.
         if (entry == null) {
           return [
@@ -800,17 +901,12 @@ class FilesApp extends HookConsumerWidget {
           ];
         }
         return [
-          if (selection().length <= 1)
+          if (single)
             item(l10n.open, MdiIcons.openInNew, () => openEntry(entry)),
-          item(
-            material.copyButtonLabel,
-            MdiIcons.contentCopy,
-            () => copy(cut: false),
-            const SingleActivator(LogicalKeyboardKey.keyC, control: true),
-          ),
+          copyItem,
         ];
       }
-      if (inTrash) {
+      if (folderInTrash) {
         if (entry == null) {
           return [
             item(l10n.emptyTrash, MdiIcons.trashCanOutline, emptyTrash),
@@ -823,18 +919,13 @@ class FilesApp extends HookConsumerWidget {
           ];
         }
         return [
-          item(l10n.restore, MdiIcons.restore, restore),
-          item(
-            material.copyButtonLabel,
-            MdiIcons.contentCopy,
-            () => copy(cut: false),
-            const SingleActivator(LogicalKeyboardKey.keyC, control: true),
-          ),
+          item(l10n.restore, MdiIcons.restore, restoreTargets),
+          copyItem,
           const Divider(),
           item(
             l10n.deleteForever,
             MdiIcons.deleteForeverOutline,
-            trash,
+            trashTargets,
             const SingleActivator(LogicalKeyboardKey.delete),
           ),
         ];
@@ -867,35 +958,29 @@ class FilesApp extends HookConsumerWidget {
           ),
         ];
       }
-      final single = selection().length <= 1;
       return [
         if (single) item(l10n.open, MdiIcons.openInNew, () => openEntry(entry)),
         if (single) const Divider(),
         item(
           material.cutButtonLabel,
           MdiIcons.contentCut,
-          () => copy(cut: true),
+          () => copy(cut: true, paths: targets()),
           const SingleActivator(LogicalKeyboardKey.keyX, control: true),
         ),
-        item(
-          material.copyButtonLabel,
-          MdiIcons.contentCopy,
-          () => copy(cut: false),
-          const SingleActivator(LogicalKeyboardKey.keyC, control: true),
-        ),
+        copyItem,
         pasteItem,
         const Divider(),
         if (single)
           item(
             l10n.rename,
             MdiIcons.renameOutline,
-            startRename,
+            renameTarget,
             const SingleActivator(LogicalKeyboardKey.f2),
           ),
         item(
           l10n.moveToTrash,
           MdiIcons.trashCanOutline,
-          trash,
+          trashTargets,
           const SingleActivator(LogicalKeyboardKey.delete),
         ),
       ];
@@ -1051,6 +1136,8 @@ class FilesApp extends HookConsumerWidget {
                                           rowExtent: rowExtent,
                                           onTap: tapParent,
                                           onSecondaryTap: openParentMenu,
+                                          renamingPath: renaming.value,
+                                          onRenameDone: finishRename,
                                           dragDataFor: dragDataFor,
                                           onDrop: dropInto,
                                           onSpringLoad: (entry) => update(
@@ -1390,12 +1477,18 @@ class _ParentColumn extends ConsumerWidget {
     required this.rowExtent,
     required this.onTap,
     this.onSecondaryTap,
+    this.renamingPath,
+    this.onRenameDone,
     this.dragDataFor,
     this.onDrop,
     this.onSpringLoad,
   });
 
   final String path;
+
+  /// The entry whose name is edited in place, when it is one of these.
+  final String? renamingPath;
+  final void Function(String path, String? name)? onRenameDone;
 
   /// The roots whose parent is the Places level.
   final Set<String> roots;
@@ -1429,6 +1522,8 @@ class _ParentColumn extends ConsumerWidget {
         rowExtent: rowExtent,
         compact: true,
         onTap: onTap,
+        renamingPath: renamingPath,
+        onRenameDone: onRenameDone,
         // Beside the entries, a right click is for no entry: nothing.
         onSecondaryTap: onSecondaryTap == null || places
             ? null

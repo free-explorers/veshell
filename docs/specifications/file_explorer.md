@@ -265,8 +265,13 @@ A right click on an entry selects it (unless it is already picked) and opens
 shortcut; on the folder beside the entries, *New folder*, *Paste*, *Select
 all* and *Undo*.
 
-A right click on an entry of the parent column goes up to it, selected, and
-opens its menu there, where the actions apply; the Places level has none.
+A right click on an entry of the parent column opens its menu where it is:
+the actions are for that entry alone (paste goes into its folder, rename
+edits it in place in the parent column), and neither the folder shown nor
+the selection move. The menu shows no shortcuts there: the keyboard acts on
+the selection of the folder shown. Trashing or deleting the folder shown
+goes to its parent once it is done; renaming it (or a folder holding it)
+follows it to its new name. The Places level has no menu.
 A press anywhere outside the open menu, in the columns too, only closes it.
 
 ## Navigation

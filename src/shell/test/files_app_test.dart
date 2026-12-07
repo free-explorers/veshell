@@ -116,6 +116,11 @@ class _FakeOperations {
               from: source,
               to: '$destination/${source.split('/').last}',
             ),
+        if (request case FileRenameRequest(:final path, :final name))
+          FileMoved(
+            from: path,
+            to: '${path.substring(0, path.lastIndexOf('/'))}/$name',
+          ),
         if (request case FileTrashRequest(:final paths))
           for (final path in paths)
             FileTrashed(
@@ -738,17 +743,67 @@ void main() {
       _initial = const NativeState.files(path: '/t/docs');
       await pumpApp(tester, width: 1200);
 
+      final selected = state().selectedPath;
       await tester.tap(find.text('music'), buttons: kSecondaryButton);
       await tester.pumpAndSettle();
-      // It goes up to the entry, where the menu's actions apply.
-      expect(state().path, '/t');
-      expect(state().selectedPath, '/t/music');
+      // The menu is for that entry, where it is: nothing moves.
+      expect(state().path, '/t/docs');
+      expect(state().selectedPath, selected);
+      // The shortcuts are the selection's, not this entry's.
+      expect(find.text('Del'), findsNothing);
 
       await tester.tap(find.text('Move to trash'));
       await tester.pumpAndSettle();
       expect((operations.requests.single as FileTrashRequest).paths, [
         '/t/music',
       ]);
+      expect(state().path, '/t/docs');
+      await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('trashing the folder shown from the parent column leaves it', (
+      tester,
+    ) async {
+      _initial = const NativeState.files(path: '/t/docs');
+      await pumpApp(tester, width: 1200);
+
+      // The parent column's row, not the breadcrumb's crumb.
+      await tester.tap(find.text('docs').last, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move to trash'));
+      await tester.pumpAndSettle();
+
+      expect((operations.requests.single as FileTrashRequest).paths, [
+        '/t/docs',
+      ]);
+      expect(state().path, '/t');
+      await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('renaming the folder shown from the parent column follows it', (
+      tester,
+    ) async {
+      _initial = const NativeState.files(path: '/t/docs');
+      // Listed once renamed.
+      _tree['/t/papers'] = [_file('/t/papers/report.txt')];
+      await pumpApp(tester, width: 1200);
+
+      // The parent column's row, not the breadcrumb's crumb.
+      await tester.tap(find.text('docs').last, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rename'));
+      for (var frame = 0; frame < 3; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(TextField), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'papers');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      final rename = operations.requests.single as FileRenameRequest;
+      expect(rename.path, '/t/docs');
+      expect(rename.name, 'papers');
+      expect(state().path, '/t/papers');
       await tester.pump(filesTaskDoneDuration);
     });
   });
