@@ -623,7 +623,7 @@
   "movedItems": "{count, plural, =1{1 elemento spostato} other{{count} elementi spostati}}",
   "trashedItems": "{count, plural, =1{1 elemento spostato nel cestino} other{{count} elementi spostati nel cestino}}",
   "undone": "Annullato",
-  "selectedItemsCount": "{count} elementi selezionati",
+  "selectedItemsCount": "{count, plural, =1{1 elemento selezionato} other{{count} elementi selezionati}}",
   "fileErrorNotFound": "«{name}» non esiste più",
   "fileErrorPermissionDenied": "Non è consentito modificare «{name}»",
   "fileErrorAlreadyExists": "«{name}» esiste già",

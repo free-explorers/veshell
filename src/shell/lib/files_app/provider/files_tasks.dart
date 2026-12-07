@@ -4,6 +4,10 @@ import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/file_explorer/provider/directory_listing.dart';
+import 'package:shell/files_app/model/files_task_labels.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/native_app/model/native_state.serializable.dart';
+import 'package:shell/notification/provider/notification_manager.dart';
 import 'package:shell/files_app/model/file_operation_runner.dart';
 import 'package:shell/files_app/model/file_operations.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -30,6 +34,51 @@ class FileOperationService {
 @Riverpod(keepAlive: true)
 FileOperationService fileOperationService(Ref ref) =>
     const FileOperationService();
+
+/// Tells about an operation that ended in a tile out of view: the
+/// notification manager, unless a test listens instead.
+@Riverpod(keepAlive: true)
+void Function(PersistentWindowId windowId, String summary) filesTaskNotify(
+  Ref ref,
+) =>
+    (windowId, summary) => ref
+        .read(notificationManagerProvider.notifier)
+        .notifyForTile(
+          windowId,
+          appId: NativeApp.files.appId,
+          appName: ref.read(shellLocalizationsProvider).files,
+          summary: summary,
+        );
+
+/// The progress a Files tile's tab shows: null when nothing long runs in it,
+/// else its operations' share done, from 0 to 1, or null inside the record
+/// while it is not measured yet.
+({double? value})? filesTaskProgress(FilesTasksState state) {
+  final running = [
+    for (final task in state.tasks)
+      if (task case FilesTaskRunning(:final request)
+          when request is FileTransferRequest ||
+              request is FileTrashRequest ||
+              request is FileUndoRequest)
+        task,
+  ];
+  if (running.isEmpty) {
+    return null;
+  }
+  var done = 0;
+  var total = 0;
+  for (final task in running) {
+    final progress = task.progress;
+    if (progress == null) {
+      return (value: null);
+    }
+    done += progress.totalBytes > 0 ? progress.doneBytes : progress.doneItems;
+    total += progress.totalBytes > 0
+        ? progress.totalBytes
+        : progress.totalItems;
+  }
+  return (value: total > 0 ? (done / total).clamp(0, 1).toDouble() : null);
+}
 
 /// A file operation shown in a Files tile's bar.
 sealed class FilesTask {
@@ -171,25 +220,34 @@ class FilesTasks extends _$FilesTasks {
     if (effective is! FileUndoRequest && result.changes.isNotEmpty) {
       state = FilesTasksState(tasks: state.tasks, undo: result.changes);
     }
+    final l10n = ref.read(shellLocalizationsProvider);
+    final notify = ref.read(filesTaskNotifyProvider);
+    final long =
+        effective is FileTransferRequest || effective is FileTrashRequest;
     if (result.error case final error?) {
       _put(FilesTaskFailed(id: id, request: effective, error: error));
+      if (long) {
+        notify(windowId, fileErrorMessage(l10n, error));
+      }
     } else if (result.cancelled ||
         effective is FileCreateFolderRequest ||
         effective is FileRenameRequest) {
       // A new folder and a rename show for themselves in the list.
       _remove(id);
     } else {
-      _put(
-        FilesTaskDone(
-          id: id,
-          request: effective,
-          count: switch (effective) {
-            FileTransferRequest(:final sources) => sources.length,
-            FileTrashRequest(:final paths) => paths.length,
-            _ => result.changes.length,
-          },
-        ),
+      final done = FilesTaskDone(
+        id: id,
+        request: effective,
+        count: switch (effective) {
+          FileTransferRequest(:final sources) => sources.length,
+          FileTrashRequest(:final paths) => paths.length,
+          _ => result.changes.length,
+        },
       );
+      _put(done);
+      if (long) {
+        notify(windowId, filesDoneLabel(l10n, effective, done.count));
+      }
       Timer(filesTaskDoneDuration, () {
         if (ref.mounted && _task(id) is FilesTaskDone) {
           _remove(id);

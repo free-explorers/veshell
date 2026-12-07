@@ -623,7 +623,7 @@
   "movedItems": "{count, plural, =1{1 élément déplacé} other{{count} éléments déplacés}}",
   "trashedItems": "{count, plural, =1{1 élément mis à la corbeille} other{{count} éléments mis à la corbeille}}",
   "undone": "Annulé",
-  "selectedItemsCount": "{count} éléments sélectionnés",
+  "selectedItemsCount": "{count, plural, =1{1 élément sélectionné} other{{count} éléments sélectionnés}}",
   "fileErrorNotFound": "« {name} » n’existe plus",
   "fileErrorPermissionDenied": "Pas le droit de modifier « {name} »",
   "fileErrorAlreadyExists": "« {name} » existe déjà",

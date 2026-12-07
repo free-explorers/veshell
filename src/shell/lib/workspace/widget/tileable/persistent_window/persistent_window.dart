@@ -12,7 +12,9 @@ import 'package:shell/application/provider/logs_for_pid.dart';
 import 'package:shell/capture/provider/recording_workspaces.dart';
 import 'package:shell/capture/provider/screen_cast_indicator.dart';
 import 'package:shell/file_chooser/provider/file_chooser_for_window.dart';
+import 'package:shell/files_app/provider/files_tasks.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/native_app/model/native_state.serializable.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/widget/tile_popup_host.dart';
@@ -412,6 +414,13 @@ class PersistentWindowTileable extends Tileable {
         ? const <String>{}
         : ref.watch(recordingSessionsForMetaWindowProvider(metaWindowId));
     final isRecording = recordingSessions.isNotEmpty;
+    // A native application's long work (a Files copy) rings the icon.
+    final progress = switch (window.nativeState) {
+      FilesNativeState() => ref.watch(
+        filesTasksProvider(windowId).select(filesTaskProgress),
+      ),
+      null => null,
+    };
     return HookBuilder(
       builder: (context) {
         final isHoverState = useState(false);
@@ -440,19 +449,37 @@ class PersistentWindowTileable extends Tileable {
                         SizedBox(
                           height: 24,
                           width: 24,
-                          child: isRunning
-                              ? WindowIcon(window: window)
-                              : ColorFiltered(
-                                  colorFilter: const ColorFilter.matrix(
-                                    <double>[
-                                      0.2126, 0.7152, 0.0722, 0, 0, //
-                                      0.2126, 0.7152, 0.0722, 0, 0,
-                                      0.2126, 0.7152, 0.0722, 0, 0,
-                                      0, 0, 0, 1, 0,
-                                    ],
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned.fill(
+                                child: isRunning
+                                    ? WindowIcon(window: window)
+                                    : ColorFiltered(
+                                        colorFilter: const ColorFilter.matrix(
+                                          <double>[
+                                            0.2126, 0.7152, 0.0722, 0, 0, //
+                                            0.2126, 0.7152, 0.0722, 0, 0,
+                                            0.2126, 0.7152, 0.0722, 0, 0,
+                                            0, 0, 0, 1, 0,
+                                          ],
+                                        ),
+                                        child: WindowIcon(window: window),
+                                      ),
+                              ),
+                              if (progress != null)
+                                Positioned(
+                                  left: -4,
+                                  top: -4,
+                                  right: -4,
+                                  bottom: -4,
+                                  child: CircularProgressIndicator(
+                                    value: progress.value,
+                                    strokeWidth: 2,
                                   ),
-                                  child: WindowIcon(window: window),
                                 ),
+                            ],
+                          ),
                         ),
                         const SizedBox(width: 16),
                         Flexible(child: label),

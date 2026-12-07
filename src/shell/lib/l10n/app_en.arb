@@ -748,7 +748,7 @@
   "@trashedItems": {"description": "Files application: file operations", "placeholders": {"count": {"type": "int"}}},
   "undone": "Undone",
   "@undone": {"description": "Files application: file operations"},
-  "selectedItemsCount": "{count} items selected",
+  "selectedItemsCount": "{count, plural, =1{1 item selected} other{{count} items selected}}",
   "@selectedItemsCount": {"description": "Files application: the preview of several picked entries", "placeholders": {"count": {"type": "int"}}},
   "fileErrorNotFound": "“{name}” no longer exists",
   "@fileErrorNotFound": {"description": "Files application: file operations", "placeholders": {"name": {"type": "String"}}},

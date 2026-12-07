@@ -21,6 +21,7 @@ import 'package:shell/files_app/model/files_layout.dart';
 import 'package:shell/files_app/model/files_navigation.dart';
 import 'package:shell/files_app/provider/files_clipboard.dart';
 import 'package:shell/files_app/provider/files_tasks.dart';
+import 'package:shell/files_app/widget/files_drag.dart';
 import 'package:shell/files_app/widget/files_rename_field.dart';
 import 'package:shell/files_app/widget/files_task_bar.dart';
 import 'package:shell/l10n/l10n.dart';
@@ -147,12 +148,20 @@ class FilesApp extends HookConsumerWidget {
     final anchor = useRef<String?>(null);
     // The entry whose name is being edited in place.
     final renaming = useState<String?>(null);
+    // Entered by a long press (touch): the rows show check boxes, a tap
+    // toggles an entry, and the toolbar gives way to the selection's actions.
+    final selectionMode = useState(false);
     useEffect(() {
       marked.value = const {};
       anchor.value = null;
       renaming.value = null;
+      selectionMode.value = false;
       return null;
     }, [state.path]);
+    // The mode ends with its last pick.
+    if (selectionMode.value && marked.value.isEmpty) {
+      selectionMode.value = false;
+    }
 
     /// The entries the operations act on, in the list's order.
     List<String> selection() {
@@ -365,7 +374,85 @@ class FilesApp extends HookConsumerWidget {
       }
     }
 
+    void toggleMark(FileEntry entry) {
+      final path = entry.path.path;
+      final next = {...marked.value};
+      if (!next.remove(path)) {
+        next.add(path);
+      }
+      marked.value = next;
+      anchor.value = path;
+      update((s) => s.select(path));
+    }
+
+    /// A long press picked [entry] up: the selection mode starts with it.
+    void enterSelectionMode(FileEntry entry) {
+      final path = entry.path.path;
+      if (!selectionMode.value) {
+        marked.value = {path};
+        selectionMode.value = true;
+      } else {
+        marked.value = {...marked.value, path};
+      }
+      anchor.value = path;
+      update((s) => s.select(path));
+    }
+
+    void leaveSelectionMode() {
+      selectionMode.value = false;
+      unmark(state.selectedPath);
+    }
+
+    /// What dragging [entry] carries: the picks it belongs to, else itself.
+    FilesDragData dragDataFor(FileEntry entry, String directory) {
+      final path = entry.path.path;
+      final list = p.equals(directory, state.path)
+          ? entryList ?? const <FileEntry>[]
+          : const <FileEntry>[];
+      final picked =
+          list.isNotEmpty &&
+          (marked.value.contains(path) || selectionMode.value);
+      return FilesDragData(
+        paths: picked
+            ? [
+                for (final other in list)
+                  if (marked.value.contains(other.path.path) ||
+                      other.path.path == path)
+                    other.path.path,
+              ]
+            : [path],
+        directory: directory,
+      );
+    }
+
+    /// Moves or copies dropped entries into [folder].
+    void dropInto(FilesDragData data, String folder) {
+      final sources = [
+        for (final path in data.paths)
+          if (!p.equals(p.dirname(path), folder)) path,
+      ];
+      if (sources.isEmpty) {
+        return;
+      }
+      if (selectionMode.value) {
+        leaveSelectionMode();
+      }
+      unawaited(
+        run(
+          FileTransferRequest(
+            kind: filesDropKind(sources, folder),
+            sources: sources,
+            destination: folder,
+          ),
+        ),
+      );
+    }
+
     void tapCurrent(FileEntry entry, FilesLayout layout) {
+      if (selectionMode.value) {
+        toggleMark(entry);
+        return;
+      }
       if (pickWithModifiers(entry)) {
         return;
       }
@@ -474,7 +561,7 @@ class FilesApp extends HookConsumerWidget {
           openEntry(selected);
         }
       } else if (key == LogicalKeyboardKey.escape && marked.value.isNotEmpty) {
-        unmark(state.selectedPath);
+        leaveSelectionMode();
       } else if (key == LogicalKeyboardKey.escape && previewOpen.value) {
         previewOpen.value = false;
       } else {
@@ -602,11 +689,27 @@ class FilesApp extends HookConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _FilesToolbar(
-                state: state,
-                onNavigate: update,
-                touch: isTouch.value,
-              ),
+              if (selectionMode.value)
+                _SelectionBar(
+                  count: marked.value.length,
+                  onClose: leaveSelectionMode,
+                  onSelectAll: selectAll,
+                  onCut: () => copy(cut: true),
+                  onCopy: () => copy(cut: false),
+                  onRename: marked.value.length == 1
+                      ? () {
+                          selectionMode.value = false;
+                          startRename();
+                        }
+                      : null,
+                  onTrash: trash,
+                )
+              else
+                _FilesToolbar(
+                  state: state,
+                  onNavigate: update,
+                  touch: isTouch.value,
+                ),
               const Divider(height: 1),
               Expanded(
                 child: MenuAnchor(
@@ -631,6 +734,12 @@ class FilesApp extends HookConsumerWidget {
                         renamingPath: renaming.value,
                         onRenameDone: finishRename,
                         onSecondaryTap: openMenu,
+                        selectionMode: selectionMode.value,
+                        dragDataFor: (entry) => dragDataFor(entry, state.path),
+                        onLongPress: enterSelectionMode,
+                        onDrop: dropInto,
+                        onSpringLoad: (entry) =>
+                            update((s) => s.goTo(entry.path.path)),
                         rowExtent: rowExtent,
                         initialScrollOffset: state.scrollOffset,
                         onScrolled: (offset) =>
@@ -641,6 +750,7 @@ class FilesApp extends HookConsumerWidget {
                         entry: selected,
                         selectionCount: marked.value.length,
                         onOpen: openEntry,
+                        onDrop: dropInto,
                         onNavigate: (path, {select}) =>
                             update((s) => s.goTo(path, select: select)),
                         onClose: layout == FilesLayout.narrow
@@ -702,6 +812,11 @@ class FilesApp extends HookConsumerWidget {
                                         path: state.path,
                                         rowExtent: rowExtent,
                                         onTap: tapParent,
+                                        dragDataFor: dragDataFor,
+                                        onDrop: dropInto,
+                                        onSpringLoad: (entry) => update(
+                                          (s) => s.goTo(entry.path.path),
+                                        ),
                                       ),
                                     ),
                                     const VerticalDivider(width: 1),
@@ -798,6 +913,73 @@ class _FilesToolbar extends StatelessWidget {
           const SizedBox(width: 8),
           const FileViewOptionsButton(),
         ],
+      ),
+    );
+  }
+}
+
+/// The toolbar of the touch selection mode: how many entries are picked,
+/// and what can be done with them.
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({
+    required this.count,
+    required this.onClose,
+    required this.onSelectAll,
+    required this.onCut,
+    required this.onCopy,
+    required this.onTrash,
+    this.onRename,
+  });
+
+  final int count;
+  final VoidCallback onClose;
+  final VoidCallback onSelectAll;
+  final VoidCallback onCut;
+  final VoidCallback onCopy;
+  final VoidCallback onTrash;
+  final VoidCallback? onRename;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final material = MaterialLocalizations.of(context);
+    final theme = Theme.of(context);
+    IconButton action(String tooltip, IconData icon, VoidCallback onPressed) =>
+        IconButton(
+          tooltip: tooltip,
+          onPressed: onPressed,
+          icon: ShellIcon(icon),
+        );
+    return ColoredBox(
+      color: theme.colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Row(
+          children: [
+            action(l10n.close, MdiIcons.close, onClose),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                l10n.selectedItemsCount(count),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+            action(
+              material.selectAllButtonLabel,
+              MdiIcons.selectAll,
+              onSelectAll,
+            ),
+            action(material.cutButtonLabel, MdiIcons.contentCut, onCut),
+            action(material.copyButtonLabel, MdiIcons.contentCopy, onCopy),
+            if (onRename case final onRename?)
+              action(l10n.rename, MdiIcons.renameOutline, onRename),
+            action(l10n.moveToTrash, MdiIcons.trashCanOutline, onTrash),
+          ],
+        ),
       ),
     );
   }
@@ -904,11 +1086,17 @@ class _ParentColumn extends ConsumerWidget {
     required this.path,
     required this.rowExtent,
     required this.onTap,
+    this.dragDataFor,
+    this.onDrop,
+    this.onSpringLoad,
   });
 
   final String path;
   final double rowExtent;
   final ValueChanged<FileEntry> onTap;
+  final FilesDragData Function(FileEntry entry, String directory)? dragDataFor;
+  final void Function(FilesDragData data, String folder)? onDrop;
+  final ValueChanged<FileEntry>? onSpringLoad;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -927,6 +1115,11 @@ class _ParentColumn extends ConsumerWidget {
         rowExtent: rowExtent,
         compact: true,
         onTap: onTap,
+        dragDataFor: dragDataFor == null
+            ? null
+            : (entry) => dragDataFor!(entry, parent),
+        onDrop: onDrop,
+        onSpringLoad: onSpringLoad,
       ),
     );
   }
@@ -945,6 +1138,11 @@ class _EntryColumn extends HookConsumerWidget {
     this.renamingPath,
     this.onRenameDone,
     this.onSecondaryTap,
+    this.selectionMode = false,
+    this.dragDataFor,
+    this.onLongPress,
+    this.onDrop,
+    this.onSpringLoad,
     this.initialScrollOffset = 0,
     this.onScrolled,
     this.compact = false,
@@ -967,6 +1165,22 @@ class _EntryColumn extends HookConsumerWidget {
 
   /// Opens the context menu, for an entry or (null) for the folder.
   final void Function(FileEntry? entry, Offset globalPosition)? onSecondaryTap;
+
+  /// The touch selection mode: check boxes on the rows.
+  final bool selectionMode;
+
+  /// What dragging an entry carries; null for entries that cannot be dragged.
+  final FilesDragData Function(FileEntry entry)? dragDataFor;
+
+  /// A long press picked an entry up.
+  final ValueChanged<FileEntry>? onLongPress;
+
+  /// Takes entries dropped into a folder: one of the rows, or the folder
+  /// listed itself.
+  final void Function(FilesDragData data, String folder)? onDrop;
+
+  /// A drag hovered a folder row long enough to open it.
+  final ValueChanged<FileEntry>? onSpringLoad;
   final double initialScrollOffset;
   final ValueChanged<double>? onScrolled;
 
@@ -1017,7 +1231,10 @@ class _EntryColumn extends HookConsumerWidget {
     }, [index, extent]);
 
     final onSecondaryTap = this.onSecondaryTap;
-    final list = entries.when(
+    final dragDataFor = this.dragDataFor;
+    final onDrop = this.onDrop;
+    final l10n = context.l10n;
+    Widget list = entries.when(
       skipLoadingOnReload: true,
       data: (entryList) => entryList.isEmpty
           ? const FileEmptyDirectory(isFiltered: false)
@@ -1033,10 +1250,13 @@ class _EntryColumn extends HookConsumerWidget {
                 itemBuilder: (context, index) {
                   final entry = entryList[index];
                   final path = entry.path.path;
-                  return _EntryRow(
+                  final picked = markedPaths.contains(path);
+                  Widget row = _EntryRow(
                     entry: entry,
-                    highlighted:
-                        path == highlightedPath || markedPaths.contains(path),
+                    highlighted: selectionMode
+                        ? picked
+                        : path == highlightedPath || picked,
+                    checked: selectionMode ? picked : null,
                     showDetails: showDetails && !compact,
                     onTap: () => onTap(entry),
                     onSecondaryTap: onSecondaryTap == null
@@ -1046,6 +1266,34 @@ class _EntryColumn extends HookConsumerWidget {
                         ? (name) => onRenameDone?.call(path, name)
                         : null,
                   );
+                  if (dragDataFor != null && path != renamingPath) {
+                    final data = dragDataFor(entry);
+                    row = FilesDraggable(
+                      data: data,
+                      label: data.paths.length == 1
+                          ? p.basename(data.paths.single)
+                          : l10n.itemCount(data.paths.length),
+                      icon: filesDragIcon(
+                        data.paths,
+                        isDirectory: entry.isDirectory,
+                      ),
+                      onLongPressStart: onLongPress == null
+                          ? null
+                          : () => onLongPress!(entry),
+                      child: row,
+                    );
+                  }
+                  if (entry.isDirectory && onDrop != null) {
+                    row = FilesDropTarget(
+                      folder: path,
+                      onDrop: onDrop,
+                      onSpringLoad: onSpringLoad == null
+                          ? null
+                          : () => onSpringLoad!(entry),
+                      child: row,
+                    );
+                  }
+                  return row;
                 },
               ),
             ),
@@ -1053,6 +1301,11 @@ class _EntryColumn extends HookConsumerWidget {
           FileDirectoryError(path: DirectoryPath(path), error: error),
       loading: () => const Center(child: CircularProgressIndicator()),
     );
+    if (onDrop != null) {
+      // Beside the folder rows, a drop lands in the folder listed: from
+      // another tile, or from the parent column into the current folder.
+      list = FilesDropTarget(folder: path, onDrop: onDrop, child: list);
+    }
     if (onSecondaryTap == null) {
       return list;
     }
@@ -1072,12 +1325,16 @@ class _EntryRow extends StatelessWidget {
     required this.highlighted,
     required this.showDetails,
     required this.onTap,
+    this.checked,
     this.onSecondaryTap,
     this.onRenameDone,
   });
 
   final FileEntry entry;
   final bool highlighted;
+
+  /// In the selection mode, whether the entry is picked; null otherwise.
+  final bool? checked;
   final bool showDetails;
   final VoidCallback onTap;
   final ValueChanged<Offset>? onSecondaryTap;
@@ -1124,6 +1381,10 @@ class _EntryRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
+              if (checked case final checked?)
+                IgnorePointer(
+                  child: Checkbox(value: checked, onChanged: (_) {}),
+                ),
               FileKindIcon(kind: entry.kind, isDimmed: entry.isHidden),
               const SizedBox(width: 12),
               Expanded(
@@ -1175,6 +1436,7 @@ class _PreviewPane extends StatelessWidget {
     required this.entry,
     required this.selectionCount,
     required this.onOpen,
+    required this.onDrop,
     required this.onNavigate,
     this.onClose,
   });
@@ -1185,6 +1447,9 @@ class _PreviewPane extends StatelessWidget {
   /// one of them previewed.
   final int selectionCount;
   final ValueChanged<FileEntry> onOpen;
+
+  /// Takes entries dropped on a folder's mosaic: into that folder.
+  final void Function(FilesDragData data, String folder) onDrop;
   final void Function(String path, {String? select}) onNavigate;
 
   /// Closes a full-tile preview (the narrow layout).
@@ -1243,9 +1508,14 @@ class _PreviewPane extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: entry.isDirectory
-                      ? _FolderMosaic(
-                          folder: entry.path,
-                          onNavigate: onNavigate,
+                      ? FilesDropTarget(
+                          folder: entry.path.path,
+                          onDrop: onDrop,
+                          borderRadius: BorderRadius.circular(12),
+                          child: _FolderMosaic(
+                            folder: entry.path,
+                            onNavigate: onNavigate,
+                          ),
                         )
                       : FilePreviewView(path: entry.path),
                 ),

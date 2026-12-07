@@ -107,6 +107,32 @@ operations act on every picked entry; a plain click or arrow drops the extra
 picks. The picks are not persisted and a move to another folder drops them.
 With several picked, the preview pane counts them instead of previewing one.
 
+Under touch, a **long press** starts the selection mode (the Android model):
+the rows show check boxes, a tap toggles an entry instead of opening it, and
+the toolbar gives way to the selection's bar (close, the count, select all,
+cut, copy, rename for one entry, move to trash). The mode ends with its last
+pick, on close, on `Esc` or on a move to another folder.
+
+## Drag & drop
+
+Entries are dragged at once with a mouse, after a long press with a finger or
+a stylus (a short drag scrolls the list). A drag carries the picks the entry
+belongs to, else the entry alone, shown under the pointer as a chip (a name,
+or a count).
+
+- **Targets**: a folder row of the current or parent column, a folder's
+  mosaic in the preview, or a column beside its rows (the folder it lists),
+  in this tile or any other Files tile. A target is outlined while a drop
+  would land there; a folder never takes itself or its insides, and entries
+  are never dropped back where they all are.
+- **Spring-loaded folders**: a drag held over a folder row for
+  `filesSpringLoadDelay` opens it, so a drop can go deeper than what is in
+  view.
+- **Copy or move**: `Ctrl` copies, `Shift` moves; otherwise a drop moves on
+  the same filesystem and copies to another one (mount points from
+  `/proc/self/mountinfo`), as file managers do. The drop runs as an
+  operation of the target tile, with its bar, conflicts and undo.
+
 ## File operations
 
 Files copies, moves, renames, creates folders and trashes. Each operation runs
@@ -138,7 +164,11 @@ blocks a frame, and reports its progress in bytes a few times a second.
 The tile's bottom bar shows its operations, one row each: a conflict to
 resolve, the progress with *Cancel* (a cancelled copy removes its unfinished
 entry; what is done stays undoable), a failure naming the entry, and a done
-operation with its *Undo* for five seconds. The operations belong to the tile
+operation with its *Undo* for five seconds; only the last operation keeps its
+row, being the only one to undo. While a copy, a move or a trash runs, the
+tile's tab rings its icon with the progress. When one ends while its tile is
+out of view, a notification says so and brings the tile back when opened
+(`NotificationManager.notifyForTile`). The operations belong to the tile
 (`filesTasksProvider`), not to its widgets: they go on while the tile is
 closed. The listings they change are listed again at once, without waiting for
 the watcher's quiet time, and what they leave in the folder is selected.
@@ -242,9 +272,7 @@ glyph. No MIME database, no themed-icon lookup.
 From the application's design (#383), still to come:
 
 - *Open a terminal here*, once the Terminal application exists;
-- long press: multi-selection with an action bar (copy, cut, trash, ...),
-  and drag & drop to folders, other Files tiles and Wayland clients;
-- an operation's progress on the tab;
+- drag & drop to and from Wayland clients;
 - places (home folders, bookmarks, volumes through UDisks2, trash);
 - the picker built on the application's navigation (see the issue), and the
   Browser's file chooser;

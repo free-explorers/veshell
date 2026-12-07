@@ -4,6 +4,7 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:shell/files_app/model/file_operations.dart';
+import 'package:shell/files_app/model/files_task_labels.dart';
 import 'package:shell/files_app/provider/files_tasks.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -167,7 +168,7 @@ class _TaskRow extends HookConsumerWidget {
             height: 20,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-          label: text(_runningLabel(l10n, request)),
+          label: text(filesRunningLabel(l10n, request)),
           actions: [
             TextButton(
               onPressed: () => tasks.cancel(task.id),
@@ -191,7 +192,7 @@ class _TaskRow extends HookConsumerWidget {
       case FilesTaskDone(:final request, :final count):
         return row(
           leading: ShellIcon(MdiIcons.check, color: theme.colorScheme.primary),
-          label: text(_doneLabel(l10n, request, count)),
+          label: text(filesDoneLabel(l10n, request, count)),
           actions: [
             if (request is! FileUndoRequest && onUndo != null)
               TextButton(onPressed: onUndo, child: Text(l10n.undo)),
@@ -200,43 +201,4 @@ class _TaskRow extends HookConsumerWidget {
         );
     }
   }
-
-  static String _runningLabel(
-    AppLocalizations l10n,
-    FileOperationRequest request,
-  ) => switch (request) {
-    FileTransferRequest(kind: FileTransferKind.copy, :final sources) =>
-      l10n.copyingItems(sources.length),
-    FileTransferRequest(kind: FileTransferKind.move, :final sources) =>
-      l10n.movingItems(sources.length),
-    FileTrashRequest(:final paths) => l10n.trashingItems(paths.length),
-    _ => l10n.undoing,
-  };
-
-  static String _doneLabel(
-    AppLocalizations l10n,
-    FileOperationRequest request,
-    int count,
-  ) => switch (request) {
-    FileTransferRequest(kind: FileTransferKind.copy) => l10n.copiedItems(count),
-    FileTransferRequest(kind: FileTransferKind.move) => l10n.movedItems(count),
-    FileTrashRequest() => l10n.trashedItems(count),
-    _ => l10n.undone,
-  };
-}
-
-/// What went wrong, naming the entry it went wrong on.
-String fileErrorMessage(AppLocalizations l10n, FileOperationError error) {
-  final name = p.basename(error.path);
-  return switch (error.kind) {
-    FileErrorKind.notFound => l10n.fileErrorNotFound(name),
-    FileErrorKind.permissionDenied => l10n.fileErrorPermissionDenied(name),
-    FileErrorKind.alreadyExists => l10n.fileErrorAlreadyExists(name),
-    FileErrorKind.noSpace => l10n.fileErrorNoSpace(name),
-    FileErrorKind.readOnly => l10n.fileErrorReadOnly(name),
-    FileErrorKind.intoItself => l10n.fileErrorIntoItself(name),
-    FileErrorKind.invalidName => l10n.fileErrorInvalidName(error.path),
-    FileErrorKind.cannotTrash => l10n.fileErrorCannotTrash(name),
-    FileErrorKind.other => l10n.fileErrorOther(name, error.message),
-  };
 }

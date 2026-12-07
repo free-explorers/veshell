@@ -623,7 +623,7 @@
   "movedItems": "{count, plural, =1{1 elemento movido} other{{count} elementos movidos}}",
   "trashedItems": "{count, plural, =1{1 elemento movido a la papelera} other{{count} elementos movidos a la papelera}}",
   "undone": "Deshecho",
-  "selectedItemsCount": "{count} elementos seleccionados",
+  "selectedItemsCount": "{count, plural, =1{1 elemento seleccionado} other{{count} elementos seleccionados}}",
   "fileErrorNotFound": "«{name}» ya no existe",
   "fileErrorPermissionDenied": "No se permite modificar «{name}»",
   "fileErrorAlreadyExists": "«{name}» ya existe",

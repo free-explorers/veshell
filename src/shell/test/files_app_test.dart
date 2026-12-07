@@ -20,6 +20,7 @@ import 'package:shell/files_app/model/files_navigation.dart';
 import 'package:shell/files_app/provider/files_clipboard.dart';
 import 'package:shell/files_app/provider/files_tasks.dart';
 import 'package:shell/files_app/widget/files_app.dart';
+import 'package:shell/files_app/widget/files_drag.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.serializable.dart';
 import 'package:shell/window/model/persistent_window.serializable.dart';
@@ -144,6 +145,7 @@ class _RecordingOpener extends FileOpener {
 void main() {
   late ProviderContainer container;
   late _FakeOperations operations;
+  final notified = <String>[];
   final focusNode = FocusNode();
 
   FilesNativeState state() =>
@@ -157,11 +159,15 @@ void main() {
     addTearDown(tester.view.reset);
     _RecordingOpener.opened.clear();
     operations = _FakeOperations();
+    notified.clear();
     _FakeClipboard.content = null;
     _FakeClipboard.written.clear();
     container = ProviderContainer(
       overrides: [
         fileOperationServiceProvider.overrideWithValue(operations.service),
+        filesTaskNotifyProvider.overrideWithValue(
+          (windowId, summary) => notified.add(summary),
+        ),
         filesClipboardProvider.overrideWith(_FakeClipboard.new),
         persistentWindowStateProvider.overrideWith2((_) => _FilesTile()),
         fileExplorerSettingsProvider.overrideWithValue(
@@ -334,6 +340,8 @@ void main() {
       // The selection moves on to the next entry.
       expect(state().selectedPath, '/t/music');
       expect(find.text('1 item moved to the trash'), findsOneWidget);
+      // Told outside the tile too, when it is out of view.
+      expect(notified, ['1 item moved to the trash']);
 
       await chord(
         tester,
@@ -456,6 +464,112 @@ void main() {
       final rename = operations.requests.single as FileRenameRequest;
       expect(rename.path, '/t/docs');
       expect(rename.name, 'docs 2');
+    });
+
+    testWidgets('a long press starts the selection mode', (tester) async {
+      await pumpApp(tester, width: 800);
+
+      await tester.longPress(find.text('music'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 item selected'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNWidgets(3));
+      // Still in the folder: a tap now picks rather than enters.
+      await tester.tap(find.text('docs'));
+      await tester.pumpAndSettle();
+      expect(state().path, '/t');
+      // The bar counts them, and so does the preview pane.
+      expect(find.text('2 items selected'), findsWidgets);
+
+      await tester.tap(find.byTooltip('Move to trash'));
+      await tester.pumpAndSettle();
+      expect((operations.requests.single as FileTrashRequest).paths, [
+        '/t/docs',
+        '/t/music',
+      ]);
+      await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('the mode ends with its last pick, or on close', (
+      tester,
+    ) async {
+      await pumpApp(tester, width: 800);
+
+      await tester.longPress(find.text('music').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('music').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(Checkbox), findsNothing);
+
+      await tester.longPress(find.text('music').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Checkbox), findsNothing);
+    });
+
+    Future<TestGesture> dragWithMouse(
+      WidgetTester tester,
+      String from,
+      String to,
+    ) async {
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text(from)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await gesture.moveBy(const Offset(0, 8));
+      await tester.pump();
+      await gesture.moveTo(tester.getCenter(find.text(to).first));
+      await tester.pump();
+      return gesture;
+    }
+
+    testWidgets('a drop on a folder moves the entry into it', (tester) async {
+      await pumpApp(tester, width: 800);
+
+      final gesture = await dragWithMouse(tester, 'notes.txt', 'docs');
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      final move = operations.requests.single as FileTransferRequest;
+      expect(move.kind, FileTransferKind.move);
+      expect(move.sources, ['/t/notes.txt']);
+      expect(move.destination, '/t/docs');
+      await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('Ctrl makes a drop copy, and a folder never takes itself', (
+      tester,
+    ) async {
+      await pumpApp(tester, width: 800);
+
+      final onItself = await dragWithMouse(tester, 'music', 'music');
+      await onItself.up();
+      await tester.pumpAndSettle();
+      expect(operations.requests, isEmpty);
+
+      final gesture = await dragWithMouse(tester, 'notes.txt', 'music');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await gesture.up();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(
+        (operations.requests.single as FileTransferRequest).kind,
+        FileTransferKind.copy,
+      );
+      await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('a drag held over a folder opens it', (tester) async {
+      await pumpApp(tester, width: 800);
+
+      final gesture = await dragWithMouse(tester, 'notes.txt', 'music');
+      await tester.pump(filesSpringLoadDelay);
+      await tester.pumpAndSettle();
+      expect(state().path, '/t/music');
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      await tester.pump(filesTaskDoneDuration);
     });
 
     testWidgets('a right click opens the menu of the entries', (tester) async {
@@ -600,6 +714,39 @@ void main() {
     await tester.pump();
 
     expect(state().selectedPath, '/t/notes.txt');
+  });
+
+  group('filesTaskProgress', () {
+    FilesTaskRunning running(FileProgress? progress) => FilesTaskRunning(
+      id: 0,
+      request: const FileTrashRequest(paths: ['/a']),
+      job: _DoneJob(Future.value(const FileOperationResult(changes: []))),
+      progress: progress,
+    );
+
+    test('is the share done of the long operations', () {
+      expect(filesTaskProgress(const FilesTasksState()), isNull);
+      expect(filesTaskProgress(FilesTasksState(tasks: [running(null)])), (
+        value: null,
+      ));
+      expect(
+        filesTaskProgress(
+          FilesTasksState(
+            tasks: [
+              running(
+                const FileProgress(
+                  doneBytes: 25,
+                  totalBytes: 100,
+                  doneItems: 0,
+                  totalItems: 1,
+                ),
+              ),
+            ],
+          ),
+        ),
+        (value: 0.25),
+      );
+    });
   });
 
   group('FilesNavigation', () {
