@@ -87,44 +87,12 @@ class FilesApp extends HookConsumerWidget {
         ? null
         : _entryAt(entryList, state.selectedPath);
 
-    // An entry an operation just made is selected before the folder is
-    // listed again: the listing it was selected over, so that one is not
-    // taken for the entry being gone.
-    // The Places level lists no folder: it is its own listing.
-    final rawListing = isFilesPseudoPath(state.path)
-        ? entryList
-        : ref.watch(directoryListingProvider(current)).value;
-    final awaitedListing = useRef<({String path, Object? listing})?>(null);
-    if (awaitedListing.value case final awaited?
-        when entryList != null &&
-            (selected?.path.path == awaited.path ||
-                !identical(awaited.listing, rawListing))) {
-      awaitedListing.value = null;
-    }
-
-    // A folder shown without a selection (entered, or its selected entry gone)
-    // selects its first entry once listed, so the preview and the keyboard
-    // are ready to move on.
-    useEffect(() {
-      if (entryList == null ||
-          entryList.isEmpty ||
-          selected != null ||
-          awaitedListing.value != null) {
-        return null;
-      }
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) {
-          update((s) => s.select(entryList.first.path.path));
-        }
-      });
-      return null;
-    }, [rawListing, selected, state.path]);
-
     // Touch gets larger targets; a mouse or a touchpad keeps the list dense.
     final isTouch = useState(false);
 
     // The folders whose parent is the Places level.
-    final roots = {for (final root in ref.watch(filesRootsProvider)) root.path};
+    final rootPlaces = ref.watch(filesRootsProvider);
+    final roots = {for (final root in rootPlaces) root.path};
 
     // Which way the panes slide: from the depth of the folder we come from,
     // decided once per move. The builds that follow the move (the entered
@@ -244,12 +212,6 @@ class FilesApp extends HookConsumerWidget {
       if (here.isEmpty) {
         return;
       }
-      awaitedListing.value = (
-        path: here.first,
-        listing: ref
-            .read(directoryListingProvider(DirectoryPath(current.path)))
-            .value,
-      );
       update((s) => s.select(here.first));
       marked.value = here.length > 1 ? here.toSet() : const {};
       anchor.value = here.first;
@@ -1069,7 +1031,21 @@ class FilesApp extends HookConsumerWidget {
                           onTap: (entry) => tapCurrent(entry, layout),
                         );
                         final preview = _PreviewPane(
-                          entry: selected,
+                          // A folder entered shows nothing selected: the
+                          // preview is then the folder's own content.
+                          entry:
+                              selected ??
+                              (inPlaces
+                                  ? null
+                                  : FileEntry(
+                                      name: filesFolderLabel(
+                                        state.path,
+                                        rootPlaces,
+                                      ),
+                                      path: current,
+                                      isDirectory: true,
+                                      size: 0,
+                                    )),
                           selectionCount: marked.value.length,
                           onOpen: openEntry,
                           onDrop: dropInto,
@@ -1192,6 +1168,17 @@ class FilesApp extends HookConsumerWidget {
 }
 
 /// The entries of [directory], filtered and sorted by the view options.
+/// How the folder at [path] is named on its own: a root by its place's name
+/// (*Home*, *Trash*, a bookmark's label), any other by its own.
+String filesFolderLabel(String path, List<FilesPlace> roots) {
+  for (final root in roots) {
+    if (p.equals(root.path, path)) {
+      return root.name;
+    }
+  }
+  return path == '/' ? '/' : p.basename(path);
+}
+
 AsyncValue<List<FileEntry>> sortedEntriesOf(
   WidgetRef ref,
   DirectoryPath directory,

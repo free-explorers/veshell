@@ -269,7 +269,9 @@ void main() {
   }
 
   setUp(() {
-    _initial = const NativeState.files(path: '/t');
+    // An entry already picked, as after a click: arriving in a folder
+    // selects nothing (see its own test).
+    _initial = const NativeState.files(path: '/t', selectedPath: '/t/docs');
     _tree = _initialTree();
   });
 
@@ -740,7 +742,10 @@ void main() {
     testWidgets("a right click in the parent column opens its entry's menu", (
       tester,
     ) async {
-      _initial = const NativeState.files(path: '/t/docs');
+      _initial = const NativeState.files(
+        path: '/t/docs',
+        selectedPath: '/t/docs/report.txt',
+      );
       await pumpApp(tester, width: 1200);
 
       final selected = state().selectedPath;
@@ -764,7 +769,10 @@ void main() {
     testWidgets('trashing the folder shown from the parent column leaves it', (
       tester,
     ) async {
-      _initial = const NativeState.files(path: '/t/docs');
+      _initial = const NativeState.files(
+        path: '/t/docs',
+        selectedPath: '/t/docs/report.txt',
+      );
       await pumpApp(tester, width: 1200);
 
       // The parent column's row, not the breadcrumb's crumb.
@@ -783,7 +791,10 @@ void main() {
     testWidgets('renaming the folder shown from the parent column follows it', (
       tester,
     ) async {
-      _initial = const NativeState.files(path: '/t/docs');
+      _initial = const NativeState.files(
+        path: '/t/docs',
+        selectedPath: '/t/docs/report.txt',
+      );
       // Listed once renamed.
       _tree['/t/papers'] = [_file('/t/papers/report.txt')];
       await pumpApp(tester, width: 1200);
@@ -828,23 +839,32 @@ void main() {
     expect(find.byType(WindowPlaceholder), findsNothing);
   });
 
-  testWidgets('a folder shown without a selection selects its first entry', (
-    tester,
-  ) async {
+  testWidgets('a selected folder is previewed as a mosaic', (tester) async {
     await pumpApp(tester, width: 800);
 
     expect(state().selectedPath, '/t/docs');
-    // The medium layout previews the selected folder as a mosaic.
     expect(find.text('report.txt'), findsOneWidget);
   });
 
-  testWidgets('a folder is entered at once', (tester) async {
+  testWidgets('a folder is entered at once, nothing selected, and previewed', (
+    tester,
+  ) async {
     await pumpApp(tester, width: 800);
 
     await tester.tap(find.text('music').first);
     await tester.pumpAndSettle();
 
     expect(state().path, '/t/music');
+    // No entry is picked for the user: the preview shows the folder entered,
+    // its entries listed beside it and in its mosaic.
+    expect(state().selectedPath, isNull);
+    expect(find.text('song.ogg'), findsNWidgets(2));
+
+    // The keyboard starts from the first entry.
+    focusNode.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
     expect(state().selectedPath, '/t/music/song.ogg');
   });
 
@@ -879,7 +899,10 @@ void main() {
   testWidgets('the wide layout shows a sibling from the parent column', (
     tester,
   ) async {
-    _initial = const NativeState.files(path: '/t/docs');
+    _initial = const NativeState.files(
+      path: '/t/docs',
+      selectedPath: '/t/docs/report.txt',
+    );
     await pumpApp(tester, width: 1200);
 
     // The parent column lists /t: docs (highlighted), music and notes.txt.
@@ -945,7 +968,12 @@ void main() {
   });
 
   group('trash', () {
-    setUp(() => _initial = const NativeState.files(path: _trash));
+    setUp(
+      () => _initial = const NativeState.files(
+        path: _trash,
+        selectedPath: '$_trash/old.txt',
+      ),
+    );
 
     testWidgets('Delete there deletes for good, once confirmed', (
       tester,
@@ -999,7 +1027,10 @@ void main() {
     testWidgets('a trashed folder is only looked at and copied out', (
       tester,
     ) async {
-      _initial = const NativeState.files(path: '$_trash/dir');
+      _initial = const NativeState.files(
+        path: '$_trash/dir',
+        selectedPath: '$_trash/dir/inner.txt',
+      );
       await pumpApp(tester, width: 800);
       await focus(tester);
       _FakeClipboard.content = (paths: ['/t/notes.txt'], cut: false);

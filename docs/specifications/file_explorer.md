@@ -58,10 +58,10 @@ overview, a `Home` crumb for paths under `$HOME`) and the
   - A **file** is selected and previewed; activating it again opens it with
     its default application. In the narrow layout a tap selects it and opens
     the full-tile preview.
-  - A folder shown without a selection (just entered, or its selected entry
-    gone) selects its first entry once listed, so the preview and the
-    keyboard are ready.
-- **Preview**:
+  - A folder just entered selects nothing: its entries are listed and the
+    preview shows the folder itself. The keyboard starts from its first
+    entry (`↓` or `↑`); going up still selects the folder left.
+- **Preview** (of the selected entry, or of the folder shown when none is):
   - a file shows its content preview
     ([`design/file_preview.md`](../design/file_preview.md)) under its name
     and an **Open** action;
