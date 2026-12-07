@@ -545,4 +545,16 @@ void main() {
     expect(result.landedPaths, [path('dst/a.txt')]);
     expect(read('dst/a.txt'), 'alpha');
   });
+
+  test('the home trash is under the data home', () {
+    expect(
+      homeTrashOf({'HOME': '/home/u', 'XDG_DATA_HOME': '/data'}),
+      '/data/Trash',
+    );
+    expect(homeTrashOf({'HOME': '/home/u'}), '/home/u/.local/share/Trash');
+    expect(
+      homeTrashOf({'HOME': '/home/u', 'XDG_DATA_HOME': 'relative'}),
+      '/home/u/.local/share/Trash',
+    );
+  });
 }

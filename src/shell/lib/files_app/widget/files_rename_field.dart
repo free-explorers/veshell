@@ -69,7 +69,6 @@ class FilesRenameField extends HookWidget {
         controller: controller,
         focusNode: focusNode,
         style: style,
-        maxLines: 1,
         decoration: const InputDecoration(
           isDense: true,
           contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),

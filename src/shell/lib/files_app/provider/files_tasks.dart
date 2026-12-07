@@ -4,12 +4,12 @@ import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/file_explorer/provider/directory_listing.dart';
+import 'package:shell/files_app/model/file_operation_runner.dart';
+import 'package:shell/files_app/model/file_operations.dart';
 import 'package:shell/files_app/model/files_task_labels.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.serializable.dart';
 import 'package:shell/notification/provider/notification_manager.dart';
-import 'package:shell/files_app/model/file_operation_runner.dart';
-import 'package:shell/files_app/model/file_operations.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 part 'files_tasks.g.dart';
@@ -353,7 +353,7 @@ class FilesTasks extends _$FilesTasks {
     }
     // Its undo is spent.
     state = FilesTasksState(tasks: state.tasks);
-    return start(FileUndoRequest(changes: changes));
+    return await start(FileUndoRequest(changes: changes));
   }
 
   void _dropDone() {

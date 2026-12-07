@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:path/path.dart' as p;
 
 /// What kind of place a [FilesPlace] is, for its icon.
@@ -16,6 +17,7 @@ enum FilesPlaceKind {
 }
 
 /// A folder the places menu goes to.
+@immutable
 class FilesPlace {
   const FilesPlace({
     required this.path,
@@ -38,7 +40,7 @@ class FilesPlace {
   int get hashCode => Object.hash(path, name, kind);
 }
 
-const _userDirectoryKinds = {
+const Map<String, FilesPlaceKind> _userDirectoryKinds = {
   'XDG_DESKTOP_DIR': FilesPlaceKind.desktop,
   'XDG_DOCUMENTS_DIR': FilesPlaceKind.documents,
   'XDG_DOWNLOAD_DIR': FilesPlaceKind.download,
@@ -82,8 +84,7 @@ List<FilesPlace> parseUserDirectories(String content, {required String home}) {
 /// URI, then an optional label, per line. Remote ones are left out.
 List<FilesPlace> parseGtkBookmarks(String content) => [
   for (final line in content.split('\n'))
-    if (line.trim().isNotEmpty)
-      if (_bookmark(line.trim()) case final place?) place,
+    if (line.trim().isNotEmpty) ?_bookmark(line.trim()),
 ];
 
 FilesPlace? _bookmark(String line) {
@@ -95,6 +96,8 @@ FilesPlace? _bookmark(String line) {
   final String path;
   try {
     path = Uri.decodeComponent(uri.path);
+    // A malformed percent escape is an ArgumentError.
+    // ignore: avoid_catching_errors
   } on ArgumentError {
     return null;
   }

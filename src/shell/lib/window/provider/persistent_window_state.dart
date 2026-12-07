@@ -5,12 +5,15 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/experimental/persist.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/experimental/json_persist.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/application/model/launch_handle.dart';
 import 'package:shell/application/model/resume_launch_plan.dart';
 import 'package:shell/application/provider/app_launch.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
+import 'package:shell/files_app/model/file_operations.dart';
+import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/process_info_state.dart';
@@ -598,6 +601,10 @@ class PersistentWindowState extends _$PersistentWindowState
         title: nativeStateSummary(
           nativeState,
           homeDirectory: Platform.environment['HOME'],
+          trash: (
+            path: p.join(homeTrashOf(Platform.environment), 'files'),
+            label: ref.read(shellLocalizationsProvider).trash,
+          ),
         ),
       ),
     );

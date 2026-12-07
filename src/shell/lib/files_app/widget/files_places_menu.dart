@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +17,7 @@ import 'package:shell/shared/widget/shell_icon.dart';
 /// The places menu, beside the up button: the home and the user's folders,
 /// the bookmarks, the volumes (an unmounted one is mounted on the way), and
 /// the trash.
-class FilesPlacesMenu extends StatelessWidget {
+class FilesPlacesMenu extends HookWidget {
   const FilesPlacesMenu({
     required this.onGoTo,
     required this.density,
@@ -28,9 +29,12 @@ class FilesPlacesMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The first place takes the focus when the menu opens, so the keyboard
+    // walks the menu and Escape closes it.
+    final firstPlace = useFocusNode(debugLabel: 'files-places-first');
     return MenuAnchor(
       // Read when the menu opens, not while the tile shows.
-      menuChildren: [_PlaceItems(onGoTo: onGoTo)],
+      menuChildren: [_PlaceItems(onGoTo: onGoTo, firstFocus: firstPlace)],
       builder: (context, controller, _) => IconButton(
         visualDensity: density,
         tooltip: context.l10n.places,
@@ -42,15 +46,28 @@ class FilesPlacesMenu extends StatelessWidget {
   }
 }
 
-class _PlaceItems extends ConsumerWidget {
-  const _PlaceItems({required this.onGoTo});
+class _PlaceItems extends HookConsumerWidget {
+  const _PlaceItems({required this.onGoTo, required this.firstFocus});
 
   final ValueChanged<String> onGoTo;
+  final FocusNode firstFocus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final places = ref.watch(filesPlacesProvider).value ?? const [];
+    // The items are built when the menu opens, maybe before the places are
+    // read: focus the first one once it is there.
+    useEffect(() {
+      if (places.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (firstFocus.context != null) {
+            firstFocus.requestFocus();
+          }
+        });
+      }
+      return null;
+    }, [places.isNotEmpty]);
     final volumes = [
       for (final volume in ref.watch(volumesProvider))
         if (_listed(volume)) volume,
@@ -71,6 +88,7 @@ class _PlaceItems extends ConsumerWidget {
     ];
 
     Widget placeItem(FilesPlace place) => MenuItemButton(
+      focusNode: identical(place, places.firstOrNull) ? firstFocus : null,
       leadingIcon: ShellIcon(_iconOf(place.kind)),
       onPressed: () => onGoTo(place.path),
       child: Text(switch (place.kind) {

@@ -4,13 +4,29 @@ import 'package:shell/native_app/model/native_state.serializable.dart';
 /// placeholder's Resume action and the title of its tab.
 ///
 /// A Files window is summed up by its folder, with the home directory spelled
-/// `~` ([homeDirectory]), so `~/Documents` rather than `/home/user/Documents`.
-String nativeStateSummary(NativeState state, {String? homeDirectory}) =>
-    switch (state) {
-      FilesNativeState(:final path) => _displayPath(path, homeDirectory),
-    };
+/// `~` ([homeDirectory]), so `~/Documents` rather than `/home/user/Documents`,
+/// and the trash's files ([trash]) by its name.
+String nativeStateSummary(
+  NativeState state, {
+  String? homeDirectory,
+  ({String path, String label})? trash,
+}) => switch (state) {
+  FilesNativeState(:final path) => _displayPath(path, homeDirectory, trash),
+};
 
-String _displayPath(String path, String? home) {
+String _displayPath(
+  String path,
+  String? home,
+  ({String path, String label})? trash,
+) {
+  if (trash != null) {
+    if (path == trash.path) {
+      return trash.label;
+    }
+    if (path.startsWith('${trash.path}/')) {
+      return '${trash.label}${path.substring(trash.path.length)}';
+    }
+  }
   if (home == null || home.isEmpty || home == '/') {
     return path;
   }

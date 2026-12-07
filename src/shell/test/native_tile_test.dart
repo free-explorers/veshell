@@ -216,6 +216,18 @@ void main() {
       expect(summary('/home/username'), '/home/username');
       expect(summary('/etc'), '/etc');
     });
+
+    test("names the trash's files by the trash", () {
+      String summary(String path) => nativeStateSummary(
+        NativeState.files(path: path),
+        homeDirectory: '/home/user',
+        trash: (path: '/home/user/.local/share/Trash/files', label: 'Trash'),
+      );
+
+      expect(summary('/home/user/.local/share/Trash/files'), 'Trash');
+      expect(summary('/home/user/.local/share/Trash/files/a'), 'Trash/a');
+      expect(summary('/home/user/.local/share/Trash'), '~/.local/share/Trash');
+    });
   });
 
   group('nativeAppDesktopEntry', () {

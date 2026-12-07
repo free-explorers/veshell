@@ -17,6 +17,7 @@ import 'package:shell/file_explorer/provider/file_explorer_state.dart';
 import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
 import 'package:shell/file_explorer/widget/file_entry_icon.dart';
 import 'package:shell/file_explorer/widget/file_sort_editor.dart';
+import 'package:shell/files_app/model/file_operations.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/widget/overview_shortcuts.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
@@ -255,7 +256,11 @@ class FileBreadcrumb extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final crumbList = _crumbsFor(path, homeLabel: context.l10n.home);
+    final crumbList = _crumbsFor(
+      path,
+      homeLabel: context.l10n.home,
+      trashLabel: context.l10n.trash,
+    );
     final scrollController = useScrollController();
 
     useEffect(() {
@@ -301,11 +306,24 @@ class FileBreadcrumb extends HookWidget {
   }
 }
 
-/// The breadcrumb of [path]: `Home` then the segments below `$HOME`, or every
-/// segment from the root.
-List<_Crumb> _crumbsFor(DirectoryPath path, {required String homeLabel}) {
+/// The breadcrumb of [path]: `Trash` then the segments below the trash's
+/// files, `Home` then the segments below `$HOME`, or every segment from the
+/// root.
+List<_Crumb> _crumbsFor(
+  DirectoryPath path, {
+  required String homeLabel,
+  required String trashLabel,
+}) {
   final home = Platform.environment['HOME'];
   final crumbList = path.breadcrumb;
+  final trash = DirectoryPath('${homeTrashOf(Platform.environment)}/files');
+  if (path.path == trash.path || path.path.startsWith('${trash.path}/')) {
+    return [
+      (label: trashLabel, icon: MdiIcons.trashCanOutline, path: trash),
+      for (final crumb in crumbList.skip(trash.breadcrumb.length))
+        (label: crumb.name, icon: null, path: crumb.path),
+    ];
+  }
   if (home != null && home.length > 1) {
     final homePath = DirectoryPath(home);
     final homeDepth = homePath.breadcrumb.length;

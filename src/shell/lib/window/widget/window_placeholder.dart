@@ -7,9 +7,11 @@ import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:shell/application/provider/icon_background_image.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/logs_viewer.dart';
+import 'package:shell/files_app/model/file_operations.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state_summary.dart';
 import 'package:shell/platform/provider/platform_event_recorder.dart';
@@ -149,6 +151,10 @@ class WindowPlaceholder extends HookConsumerWidget {
         nativeStateSummary(
           nativeState,
           homeDirectory: Platform.environment['HOME'],
+          trash: (
+            path: p.join(homeTrashOf(Platform.environment), 'files'),
+            label: context.l10n.trash,
+          ),
         ),
       ),
       (null, _) => startLabel,

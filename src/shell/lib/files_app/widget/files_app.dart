@@ -544,7 +544,7 @@ class FilesApp extends HookConsumerWidget {
         );
         final next = (index + delta).clamp(0, entryList.length - 1);
         moved = entryList[next].path.path;
-        return current.select(moved!);
+        return current.select(moved);
       });
       final to = moved;
       if (to == null) {
@@ -1344,7 +1344,7 @@ class _EntryColumn extends HookConsumerWidget {
     final dragDataFor = this.dragDataFor;
     final onDrop = this.onDrop;
     final l10n = context.l10n;
-    Widget list = entries.when(
+    var list = entries.when(
       skipLoadingOnReload: true,
       data: (entryList) => entryList.isEmpty
           ? const FileEmptyDirectory(isFiltered: false)

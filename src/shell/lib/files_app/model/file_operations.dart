@@ -249,6 +249,16 @@ class FileProgress {
       : 0;
 }
 
+/// The home trash of [environment]: `$XDG_DATA_HOME/Trash`, holding `files/`
+/// and `info/`.
+String homeTrashOf(Map<String, String> environment) {
+  final dataHome = switch (environment['XDG_DATA_HOME']) {
+    final String path when path.isNotEmpty && p.isAbsolute(path) => path,
+    _ => p.join(environment['HOME'] ?? '/', '.local', 'share'),
+  };
+  return p.join(dataHome, 'Trash');
+}
+
 /// Where an operation finds the trash and the mounts.
 class FileOperationEnvironment {
   const FileOperationEnvironment({
@@ -259,13 +269,8 @@ class FileOperationEnvironment {
 
   /// The environment of the running user: `$XDG_DATA_HOME/Trash`.
   factory FileOperationEnvironment.current() {
-    final environment = Platform.environment;
-    final dataHome = switch (environment['XDG_DATA_HOME']) {
-      final String path when path.isNotEmpty && p.isAbsolute(path) => path,
-      _ => p.join(environment['HOME'] ?? '/', '.local', 'share'),
-    };
     return FileOperationEnvironment(
-      homeTrash: p.join(dataHome, 'Trash'),
+      homeTrash: homeTrashOf(Platform.environment),
       userId: _getuid(),
     );
   }
@@ -951,6 +956,8 @@ String? originalPathOfTrashInfo(String content, {required String trashRoot}) {
     final String decoded;
     try {
       decoded = Uri.decodeComponent(line.substring(5).trim());
+      // A malformed percent escape is an ArgumentError.
+      // ignore: avoid_catching_errors
     } on ArgumentError {
       return null;
     }
