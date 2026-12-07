@@ -267,15 +267,8 @@ class PersistentWindowTileable extends Tileable {
         ? FloatingWindowArea(
             parentWindowId: windowId,
             mainMetaWindowId: metaWindowId,
-            // A floating native tile does not float yet: the application
-            // fills the tile's area.
-            background: nativeOpen
-                ? NativeAppView(
-                    windowId: windowId,
-                    nativeState: nativeState,
-                    focusNode: primaryFocusNode,
-                  )
-                : metaWindowId == null
+            // Never a native tile: it is always maximized.
+            background: metaWindowId == null
                 ? placeholder
                 : const SizedBox.expand(),
             focusNode: floatingFocusNode,
@@ -532,55 +525,59 @@ class PersistentWindowTileable extends Tileable {
           leadingIcon: const ShellIcon(MdiIcons.headCog),
           child: Text(context.l10n.showExecutionLogs),
         ),
-      Consumer(
-        builder: (context, subref, child) {
-          final displayMode = subref.watch(
-            persistentWindowStateProvider(
-              windowId,
-            ).select((value) => value.displayMode),
-          );
-          return SubmenuButton(
-            menuChildren: [
-              ...DisplayMode.values.map(
-                (e) => MenuItemButton(
-                  leadingIcon: switch (e) {
-                    DisplayMode.maximized => const ShellIcon(
-                      MdiIcons.windowMaximize,
+      // A native application is always maximized: it has no other mode.
+      if (!isNative)
+        Consumer(
+          builder: (context, subref, child) {
+            final displayMode = subref.watch(
+              persistentWindowStateProvider(
+                windowId,
+              ).select((value) => value.displayMode),
+            );
+            return SubmenuButton(
+              menuChildren: [
+                ...DisplayMode.values.map(
+                  (e) => MenuItemButton(
+                    leadingIcon: switch (e) {
+                      DisplayMode.maximized => const ShellIcon(
+                        MdiIcons.windowMaximize,
+                      ),
+                      DisplayMode.fullscreen => const ShellIcon(
+                        MdiIcons.fullscreen,
+                      ),
+                      DisplayMode.game => const ShellIcon(MdiIcons.controller),
+                      DisplayMode.floating => SvgPicture.asset(
+                        'assets/float-symbolic.svg',
+                        width: 24,
+                        height: 24,
+                        renderingStrategy: RenderingStrategy.raster,
+                      ),
+                    },
+                    onPressed: () {
+                      ref
+                          .read(
+                            persistentWindowStateProvider(windowId).notifier,
+                          )
+                          .setDisplayMode(e);
+                    },
+                    style: MenuItemButton.styleFrom(
+                      foregroundColor: e == displayMode
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
                     ),
-                    DisplayMode.fullscreen => const ShellIcon(
-                      MdiIcons.fullscreen,
-                    ),
-                    DisplayMode.game => const ShellIcon(MdiIcons.controller),
-                    DisplayMode.floating => SvgPicture.asset(
-                      'assets/float-symbolic.svg',
-                      width: 24,
-                      height: 24,
-                      renderingStrategy: RenderingStrategy.raster,
-                    ),
-                  },
-                  onPressed: () {
-                    ref
-                        .read(persistentWindowStateProvider(windowId).notifier)
-                        .setDisplayMode(e);
-                  },
-                  style: MenuItemButton.styleFrom(
-                    foregroundColor: e == displayMode
-                        ? Theme.of(context).colorScheme.primary
-                        : null,
+                    child: Text(switch (e) {
+                      DisplayMode.maximized => context.l10n.maximized,
+                      DisplayMode.game => context.l10n.game,
+                      DisplayMode.fullscreen => context.l10n.fullscreen,
+                      DisplayMode.floating => context.l10n.floating,
+                    }),
                   ),
-                  child: Text(switch (e) {
-                    DisplayMode.maximized => context.l10n.maximized,
-                    DisplayMode.game => context.l10n.game,
-                    DisplayMode.fullscreen => context.l10n.fullscreen,
-                    DisplayMode.floating => context.l10n.floating,
-                  }),
                 ),
-              ),
-            ],
-            child: Text(context.l10n.displayMode),
-          );
-        },
-      ),
+              ],
+              child: Text(context.l10n.displayMode),
+            );
+          },
+        ),
       Consumer(
         builder: (context, subref, child) {
           final window = subref.read(persistentWindowStateProvider(windowId));

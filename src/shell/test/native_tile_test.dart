@@ -113,6 +113,21 @@ void main() {
       expect(window().isOpen, isFalse);
     });
 
+    test('a native tile is always maximized', () async {
+      await boot({
+        'windowId': {'uuid': 'abc', 'runtimeType': 'persistent'},
+        'properties': {'appId': NativeApp.files.appId, 'title': '~'},
+        // Saved floating by an earlier build.
+        'displayMode': 'floating',
+        'nativeState': {'runtimeType': 'files', 'path': '/home/user'},
+        'isNativeOpen': false,
+      }, version: 3);
+
+      expect(window().displayMode, DisplayMode.maximized);
+      notifier().setDisplayMode(DisplayMode.floating);
+      expect(window().displayMode, DisplayMode.maximized);
+    });
+
     group('a Files tile', () {
       setUp(() async {
         await boot({

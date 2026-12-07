@@ -56,6 +56,10 @@ The Terminal and the Browser are to follow on the same foundation.
 - **Close**: the close actions (tab button, middle click, menu, shortcut)
   return an open native tile to its placeholder, the state kept. A close on a
   closed tile removes it, as for any tile.
+- **Display mode**: a native application is always maximized. Floating,
+  fullscreen and game only make sense for a client, so the tile's menu and
+  the placeholder offer no mode, `setDisplayMode` ignores one, and a tile
+  saved in another mode is restored maximized.
 - **Matching**: native tiles are left out of `windowsAvailableForMatching`, so
   no Wayland window ever lands in one; they hold no `metaWindowId`. A tile not
   restored yet is left out too, and the list is made again once it is.

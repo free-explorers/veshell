@@ -233,16 +233,18 @@ class WindowPlaceholder extends HookConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  DisplayModeRow(
-                    selectedMode: window.displayMode,
-                    onSelectionChanged: (mode) => ref
-                        .read(
-                          persistentWindowStateProvider(
-                            window.windowId,
-                          ).notifier,
-                        )
-                        .setDisplayMode(mode),
-                  ),
+                  // A native application is always maximized.
+                  if (nativeState == null)
+                    DisplayModeRow(
+                      selectedMode: window.displayMode,
+                      onSelectionChanged: (mode) => ref
+                          .read(
+                            persistentWindowStateProvider(
+                              window.windowId,
+                            ).notifier,
+                          )
+                          .setDisplayMode(mode),
+                    ),
                   // A native tile has nothing in the menu: no launch to
                   // record, no resume context to forget.
                   if (nativeState == null) ...[

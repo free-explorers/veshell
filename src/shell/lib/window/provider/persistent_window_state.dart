@@ -137,6 +137,10 @@ class PersistentWindowState extends _$PersistentWindowState
           pid: null,
           resumeTimedOut: false,
           isNativeOpen: false,
+          // A native application is always maximized.
+          displayMode: state.isNative
+              ? DisplayMode.maximized
+              : state.displayMode,
         ),
       );
       return state;
@@ -367,7 +371,12 @@ class PersistentWindowState extends _$PersistentWindowState
     state = state.copyWith(customExec: exec);
   }
 
+  /// Sets how the tile shows its window. A native application is always
+  /// maximized: the other modes only make sense for a client.
   void setDisplayMode(DisplayMode mode) {
+    if (state.isNative) {
+      return;
+    }
     state = state.copyWith(displayMode: mode);
     updateMetaWindowDisplayMode();
   }
