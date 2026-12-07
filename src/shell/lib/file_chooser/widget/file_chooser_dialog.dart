@@ -13,6 +13,8 @@ import 'package:shell/file_explorer/model/file_entry.dart';
 import 'package:shell/file_explorer/provider/file_explorer_state.dart';
 import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
 import 'package:shell/file_explorer/widget/file_explorer_view.dart';
+import 'package:shell/files_app/widget/files_drag.dart';
+import 'package:shell/files_app/widget/files_places_menu.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
@@ -70,6 +72,9 @@ class FileChooserDialog extends HookConsumerWidget {
     // selection is this set, and a range extends from [anchorPath].
     final markedPathSet = useState<Set<DirectoryPath>>(const {});
     final anchorPath = useState<DirectoryPath?>(null);
+    // Entries dropped from a Files tile, marked together once the listing
+    // of their folder selects the first one.
+    final droppedPathSet = useRef<Set<DirectoryPath>>(const {});
     final nameText = useState(_initialName(request));
     final searchText = useState('');
     final selectedFilter = useState<int?>(request.filters.isEmpty ? null : 0);
@@ -165,6 +170,16 @@ class FileChooserDialog extends HookConsumerWidget {
       if (!allowMultiple) {
         return;
       }
+      final dropped = droppedPathSet.value;
+      if (dropped.contains(entry.path)) {
+        droppedPathSet.value = const {};
+        anchorPath.value = entry.path;
+        markedPathSet.value = {
+          for (final entry in entryList)
+            if (dropped.contains(entry.path) && isReturnable(entry)) entry.path,
+        };
+        return;
+      }
       final keyboard = HardwareKeyboard.instance;
       final anchorIndex = anchorPath.value == null
           ? -1
@@ -190,6 +205,35 @@ class FileChooserDialog extends HookConsumerWidget {
         return;
       }
       markedPathSet.value = isReturnable(entry) ? {entry.path} : const {};
+    }
+
+    /// Goes to [folder], from the places menu.
+    void goTo(String folder) {
+      selectedPath.value = null;
+      searchText.value = '';
+      searchController.clear();
+      notifier.setInitialLocation(DirectoryPath(folder));
+    }
+
+    /// Entries dropped from a Files tile: their folder opens with them
+    /// selected (the first one, or all of them with `multiple`).
+    void selectDropped(FilesDragData data) {
+      if (data.paths.isEmpty) {
+        return;
+      }
+      final folder = p.dirname(data.paths.first);
+      droppedPathSet.value = allowMultiple
+          ? {
+              for (final path in data.paths)
+                if (p.dirname(path) == folder) DirectoryPath(path),
+            }
+          : const {};
+      searchText.value = '';
+      searchController.clear();
+      notifier.setInitialLocation(
+        DirectoryPath(folder),
+        selected: DirectoryPath(data.paths.first),
+      );
     }
 
     void approveEntries(List<FileEntry> entries) => chooser.approve([
@@ -405,6 +449,11 @@ class FileChooserDialog extends HookConsumerWidget {
                   const SizedBox(height: 16),
                   Row(
                     children: [
+                      FilesPlacesMenu(
+                        onGoTo: goTo,
+                        density: VisualDensity.standard,
+                      ),
+                      const SizedBox(width: 4),
                       Expanded(child: searchField),
                       if (typeFilter != null) ...[
                         const SizedBox(width: 8),
@@ -426,29 +475,48 @@ class FileChooserDialog extends HookConsumerWidget {
                   ],
                   const SizedBox(height: 12),
                   Expanded(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerLowest,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: FileExplorerView(
-                          searchText: searchText.value,
-                          selectedIndex: selectedIndex,
-                          selectedIndexSet: allowMultiple
-                              ? {
-                                  for (var i = 0; i < entryList.length; i++)
-                                    if (markedPathSet.value.contains(
-                                      entryList[i].path,
-                                    ))
-                                      i,
-                                }
-                              : null,
-                          onSelect: select,
-                          onActivate: activate,
-                          onOpenDirectory: notifier.openBreadcrumb,
-                          onOpenParent: notifier.openParentDirectory,
+                    // A drop from a Files tile selects what was dropped.
+                    child: DragTarget<FilesDragData>(
+                      onWillAcceptWithDetails: (details) =>
+                          details.data.paths.isNotEmpty,
+                      onAcceptWithDetails: (details) =>
+                          selectDropped(details.data),
+                      builder: (context, candidates, _) => DecoratedBox(
+                        position: DecorationPosition.foreground,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: candidates.isEmpty
+                              ? null
+                              : Border.all(
+                                  color: colorScheme.primary,
+                                  width: 2,
+                                ),
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: FileExplorerView(
+                              searchText: searchText.value,
+                              selectedIndex: selectedIndex,
+                              selectedIndexSet: allowMultiple
+                                  ? {
+                                      for (var i = 0; i < entryList.length; i++)
+                                        if (markedPathSet.value.contains(
+                                          entryList[i].path,
+                                        ))
+                                          i,
+                                    }
+                                  : null,
+                              onSelect: select,
+                              onActivate: activate,
+                              onOpenDirectory: notifier.openBreadcrumb,
+                              onOpenParent: notifier.openParentDirectory,
+                            ),
+                          ),
                         ),
                       ),
                     ),

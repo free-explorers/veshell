@@ -314,7 +314,9 @@ From the application's design (#383), still to come:
 
 - *Open a terminal here*, once the Terminal application exists;
 - drops from a Wayland client into Files;
-- the picker built on the application's navigation (see the issue), and the
+- the picker rebuilt on the application's columns (the chooser keeps the
+  overview's explorer, with the places menu and drops from Files; its
+  placement as a sheet over the whole tile is still to design), and the
   Browser's file chooser;
 - a floating Files tile (it fills its tile's area for now).
 
@@ -469,3 +471,8 @@ its own browse state.
   current one when none is selected.
 - The selection is tracked by path, so filtering or re-sorting never moves it
   onto another entry.
+- The places menu of the Files application (`FilesPlacesMenu`) sits before
+  the search: home, user folders, bookmarks, volumes and trash.
+- Entries dragged from a Files tile drop onto the listing: their folder opens
+  with the first one selected, or all of them marked when the request allows
+  `multiple`, ready to accept.
