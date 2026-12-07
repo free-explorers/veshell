@@ -87,6 +87,34 @@ class FilesApp extends HookConsumerWidget {
         ? null
         : _entryAt(entryList, state.selectedPath);
 
+    // A folder entered from the keyboard selects its first entry once
+    // listed, so the keyboard goes on from there; one clicked selects
+    // nothing (the click's target is the folder).
+    final selectFirstIn = useRef<String?>(null);
+    useEffect(() {
+      final pending = selectFirstIn.value;
+      if (pending == null) {
+        return null;
+      }
+      if (pending != state.path) {
+        selectFirstIn.value = null;
+        return null;
+      }
+      if (entryList == null) {
+        return null;
+      }
+      selectFirstIn.value = null;
+      if (entryList.isNotEmpty && selected == null) {
+        final first = entryList.first.path.path;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) {
+            update((s) => s.path == state.path ? s.select(first) : s);
+          }
+        });
+      }
+      return null;
+    }, [entryList, state.path]);
+
     // Touch gets larger targets; a mouse or a touchpad keeps the list dense.
     final isTouch = useState(false);
 
@@ -519,6 +547,15 @@ class FilesApp extends HookConsumerWidget {
       }
     }
 
+    /// Opens [entry] from the keyboard: a folder is entered with its first
+    /// entry selected once listed, for the keyboard to go on.
+    void enterFromKeyboard(FileEntry entry) {
+      if (entry.isDirectory) {
+        selectFirstIn.value = entry.path.path;
+      }
+      openEntry(entry);
+    }
+
     void toggleMark(FileEntry entry) {
       final path = entry.path.path;
       final next = {...marked.value};
@@ -715,15 +752,16 @@ class FilesApp extends HookConsumerWidget {
         moveSelection(-1, extend: shift);
       } else if (key == LogicalKeyboardKey.arrowLeft ||
           key == LogicalKeyboardKey.backspace) {
-        update((s) => s.up(roots: roots));
+        // The keyboard keeps its place: on the folder it left.
+        update((s) => s.up(roots: roots, selectLeft: true));
       } else if (key == LogicalKeyboardKey.arrowRight) {
         if (selected != null && selected.isDirectory) {
-          openEntry(selected);
+          enterFromKeyboard(selected);
         }
       } else if (key == LogicalKeyboardKey.enter ||
           key == LogicalKeyboardKey.numpadEnter) {
         if (selected != null) {
-          openEntry(selected);
+          enterFromKeyboard(selected);
         }
       } else if (key == LogicalKeyboardKey.escape && marked.value.isNotEmpty) {
         leaveSelectionMode();

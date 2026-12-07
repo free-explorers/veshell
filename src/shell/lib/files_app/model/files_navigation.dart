@@ -78,11 +78,15 @@ extension FilesNavigation on FilesNativeState {
     return copyWith(path: normalized, selectedPath: select, scrollOffset: 0);
   }
 
-  /// Goes up to the parent folder, nothing selected; from a root of
-  /// [roots], to the Places level.
-  FilesNativeState up({Set<String> roots = const {}}) {
+  /// Goes up to the parent folder; from a root of [roots], to the Places
+  /// level. Nothing is selected there (the folder clicked is the target),
+  /// unless [selectLeft]: the keyboard keeps its place on the folder left.
+  FilesNativeState up({Set<String> roots = const {}, bool selectLeft = false}) {
     final parent = filesParentOf(path, roots: roots);
-    return parent == null ? this : goTo(parent);
+    if (parent == null) {
+      return this;
+    }
+    return goTo(parent, select: selectLeft ? path : null);
   }
 
   /// Selects [entryPath] in the current folder (or nothing).

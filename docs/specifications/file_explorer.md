@@ -47,8 +47,12 @@ The layout follows the **tile's** width, not the screen's
 **What is selected is the target of the click.** A file clicked is selected
 and previewed; a folder clicked (in either column, the breadcrumb, up) is
 shown and previewed itself, nothing selected inside it. No entry is ever
-picked for the user. The parent column's context menu is the one exception:
-it acts on its entry in place, without selecting it.
+picked for the user. The parent column's context menu is an exception: it
+acts on its entry in place, without selecting it.
+
+**The keyboard keeps a place instead**: a folder entered with `→` or
+`Enter` selects its first entry once listed, and going up with `←` or
+`Backspace` selects the folder left, so the keys go on from there.
 
 A toolbar runs across the top: up, the breadcrumb (as in the
 overview, a `Home` crumb for paths under `$HOME`) and the
@@ -66,8 +70,9 @@ overview, a `Home` crumb for paths under `$HOME`) and the
     the full-tile preview.
   - A folder just entered selects nothing: its entries are listed and the
     preview shows the folder itself. The keyboard starts from its first
-    entry (`↓` or `↑`). Going up is the same: the parent arrived in selects
-    nothing and previews itself.
+    entry (`↓` or `↑`). Going up with the mouse is the same: the parent
+    arrived in selects nothing and previews itself. The keyboard keeps a
+    place instead (see above).
 - **Preview** (of the selected entry, or of the folder shown when none is):
   - a file shows its content preview
     ([`design/file_preview.md`](../design/file_preview.md)) under its name
@@ -87,9 +92,9 @@ The keyboard always acts on the current column, whatever the layout:
 | Key | Action |
 |---|---|
 | `↑` / `↓` | Move the selection (clamped, kept in view) |
-| `→` | Enter the selected folder |
+| `→` | Enter the selected folder, its first entry selected |
 | `Enter` | Enter the selected folder, or open the selected file |
-| `←` / `Backspace` | Go up |
+| `←` / `Backspace` | Go up, selecting the folder left |
 | `Shift+↑` / `Shift+↓` | Extend the selection from its anchor |
 | `Ctrl+A` | Select every entry of the folder |
 | `Ctrl+C` / `Ctrl+Insert` | Copy the selection |
@@ -288,8 +293,10 @@ selection and the scroll position follow the same rules:
 
 - there is no back/forward history: going up, the breadcrumb and the parent
   column cover moving around a tree, and a tile reopens where it was;
-- any move to another folder, down or up (the breadcrumb included), selects
-  nothing there: the folder's own preview shows until an entry is picked;
+- a click that moves to another folder, down or up (the breadcrumb
+  included), selects nothing there: the folder's own preview shows until an
+  entry is picked; the keyboard selects the first entry going down and the
+  folder left going up;
 - the scroll position is reset on a move and recorded when a scroll ends.
 
 ## Sliding transitions

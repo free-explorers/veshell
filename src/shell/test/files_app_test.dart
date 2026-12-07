@@ -572,17 +572,20 @@ void main() {
       await focus(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.pumpAndSettle();
-      expect(state(), const NativeState.files(path: filesPlacesPath));
+      // The keyboard keeps its place, on the home it left.
+      expect(
+        state(),
+        const NativeState.files(path: filesPlacesPath, selectedPath: '/t'),
+      );
       expect(find.text('Places'), findsWidgets);
 
       // The places are only gone to: no up, no operation on them.
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       await tester.pumpAndSettle();
       expect(
         state(),
-        const NativeState.files(path: filesPlacesPath, selectedPath: '/'),
+        const NativeState.files(path: filesPlacesPath, selectedPath: '/t'),
       );
       expect(operations.requests, isEmpty);
     });
@@ -921,13 +924,32 @@ void main() {
     await tester.pump();
     expect(state().selectedPath, '/t/music');
 
+    // Entered from the keyboard, a folder selects its first entry, for the
+    // keyboard to go on.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(state().path, '/t/music');
+    expect(state().selectedPath, '/t/music/song.ogg');
 
-    // Up arrives in the parent with nothing selected: it previews itself.
+    // Up from the keyboard keeps its place, on the folder left.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pumpAndSettle();
+    expect(state().path, '/t');
+    expect(state().selectedPath, '/t/music');
+  });
+
+  testWidgets('the up button selects nothing: the parent previews itself', (
+    tester,
+  ) async {
+    _initial = const NativeState.files(
+      path: '/t/music',
+      selectedPath: '/t/music/song.ogg',
+    );
+    await pumpApp(tester, width: 800);
+
+    await tester.tap(find.byTooltip('Up'));
+    await tester.pumpAndSettle();
+
     expect(state().path, '/t');
     expect(state().selectedPath, isNull);
   });
