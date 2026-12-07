@@ -1,6 +1,7 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:shell/native_app/model/native_state.serializable.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/available_screen_list.dart';
 import 'package:shell/screen/provider/open_application_count.dart';
@@ -24,8 +25,11 @@ const _tilesOfWorkspace = {
   'ws-1': {'w1': true, 'w2': false},
   'ws-2': {'w3': true},
   'ws-3': {'w4': true, 'w5': true},
-  'ws-4': {'w6': false},
+  'ws-4': {'w6': false, 'w7': false},
 };
+
+/// The tiles that show an open native application rather than a client.
+const _nativeOpen = {'w7'};
 
 class _FixedScreenState extends ScreenState {
   @override
@@ -54,6 +58,10 @@ class _FixedWindowState extends PersistentWindowState {
     windowId: windowId,
     properties: const WindowProperties(appId: 'app'),
     metaWindowId: _isRunning(windowId.uuid) ? 'meta-${windowId.uuid}' : null,
+    nativeState: _nativeOpen.contains(windowId.uuid)
+        ? const NativeState.files(path: '/')
+        : null,
+    isNativeOpen: _nativeOpen.contains(windowId.uuid),
   );
 
   static bool _isRunning(String uuid) => _tilesOfWorkspace.values.firstWhere(
@@ -89,15 +97,16 @@ void main() {
     final container = _container();
 
     expect(container.read(openApplicationCountForScreenProvider('shown')), 2);
+    // An open native application runs like a client does.
     expect(
       container.read(openApplicationCountForScreenProvider('hidden-b')),
-      0,
+      1,
     );
   });
 
   test('the hidden count adds up only the screens no monitor shows', () {
     final container = _container();
 
-    expect(container.read(hiddenOpenApplicationCountProvider), 2);
+    expect(container.read(hiddenOpenApplicationCountProvider), 3);
   });
 }

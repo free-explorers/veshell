@@ -721,6 +721,7 @@ extension PersistentWindowStateAccess on Ref {
 
   ProviderSubscription<PersistentWindow> listenPersistentWindow(
     PersistentWindowId id,
-    void Function(PersistentWindow? previous, PersistentWindow next) listener,
-  ) => listen(persistentWindowStateProvider(id), listener);
+    void Function(PersistentWindow? previous, PersistentWindow next) listener, {
+    void Function(Object error, StackTrace stackTrace)? onError,
+  }) => listen(persistentWindowStateProvider(id), listener, onError: onError);
 }

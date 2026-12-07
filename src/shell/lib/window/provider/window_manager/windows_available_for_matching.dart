@@ -52,7 +52,13 @@ bool _isNativeTile(Ref ref, WindowId windowId) {
   try {
     return ref.readPersistentWindow(windowId).isNative;
   } on Object {
-    // Not restored yet: whatever it is, the matcher skips it until it is.
-    return false;
+    // Not restored yet: whatever it is, the matcher skips it until it is,
+    // and the list is made again then.
+    ref.listenPersistentWindow(
+      windowId,
+      (_, _) => ref.invalidateSelf(),
+      onError: (_, _) {},
+    );
+    return true;
   }
 }

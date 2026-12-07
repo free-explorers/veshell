@@ -1,14 +1,18 @@
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
+import 'package:shell/native_app/model/native_state.serializable.dart';
+import 'package:shell/native_app/widget/native_app_view.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
 import 'package:shell/wayland/widget/surface_visibility.dart';
 import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/widget/window_placeholder.dart';
 
 /// The content of a [PersistentWindow] tile as it is shown in its slot: the
-/// placeholder, or the window's live buffer.
+/// placeholder, the window's live buffer, or an open native application.
 ///
 /// A copy for display only: the placeholder must neither take focus nor
 /// launch, and a live window is drawn from its texture so a second
@@ -62,7 +66,20 @@ class TileFace extends ConsumerWidget {
         child: SizedBox.fromSize(
           size: layoutSize,
           child: metaWindowId == null
-              ? placeholder
+              ? switch (window.nativeState) {
+                  final nativeState? when window.isNativeOpen => OverflowBox(
+                    alignment: Alignment.topLeft,
+                    minWidth: windowSize.width,
+                    maxWidth: windowSize.width,
+                    minHeight: windowSize.height,
+                    maxHeight: windowSize.height,
+                    child: _LiveNativeApp(
+                      windowId: window.windowId,
+                      nativeState: nativeState,
+                    ),
+                  ),
+                  _ => placeholder,
+                }
               : OverflowBox(
                   alignment: Alignment.topLeft,
                   minWidth: windowSize.width,
@@ -78,6 +95,27 @@ class TileFace extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// An open native application, drawn again from its state: it has no buffer
+/// to copy. A copy for display only: it never takes focus.
+class _LiveNativeApp extends HookWidget {
+  const _LiveNativeApp({required this.windowId, required this.nativeState});
+
+  final PersistentWindowId windowId;
+  final NativeState nativeState;
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+    // Not under a disabled TickerMode: Riverpod pauses the providers there,
+    // and the application would wait for its content for ever.
+    child: NativeAppView(
+      windowId: windowId,
+      nativeState: nativeState,
+      // Its own node: the tile's is attached to the live application.
+      focusNode: useFocusNode(skipTraversal: true),
+    ),
+  );
 }
 
 /// The window's current buffer, fitted into the tile. Only the texture is

@@ -57,7 +57,13 @@ The Terminal and the Browser are to follow on the same foundation.
   return an open native tile to its placeholder, the state kept. A close on a
   closed tile removes it, as for any tile.
 - **Matching**: native tiles are left out of `windowsAvailableForMatching`, so
-  no Wayland window ever lands in one; they hold no `metaWindowId`.
+  no Wayland window ever lands in one; they hold no `metaWindowId`. A tile not
+  restored yet is left out too, and the list is made again once it is.
+- **Running**: `PersistentWindow.isOpen` (a client or an open native
+  application) is what counts as running: the open-application counts, and
+  the tile's face (`TileFace`, drawn by the tile grab and the removal ghost),
+  which draws an open native application again from its state, without
+  focus, since it has no buffer to copy.
 
 ## Closing animation and preview
 
