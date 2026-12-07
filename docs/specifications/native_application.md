@@ -93,8 +93,6 @@ logs for the same reason.
 
 ## Limits
 
-- A floating native tile does not float yet: the application fills the tile's
-  area.
-- Drag & drop between native applications and Wayland clients is still to
-  build. Files exchanges files through the shared clipboard (see
-  [Files](file_explorer.md#clipboard)).
+- Drag & drop from a native application into a Wayland client goes through a
+  compositor-owned drag (see [Files](file_explorer.md#drag--drop)); a drop
+  from a client into a native application is still to build.

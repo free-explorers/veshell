@@ -356,8 +356,7 @@ From the application's design (#383), still to come:
 - the picker rebuilt on the application's columns (the chooser keeps the
   overview's explorer, with the places menu and drops from Files; its
   placement as a sheet over the whole tile is still to design), and the
-  Browser's file chooser;
-- a floating Files tile (it fills its tile's area for now).
+  Browser's file chooser.
 
 ## Overview Files pane
 
