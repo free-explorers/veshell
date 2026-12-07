@@ -44,6 +44,12 @@ The layout follows the **tile's** width, not the screen's
 | Medium (600–1000) | Current folder + preview. |
 | Wide (≥ 1000) | Parent folder + current folder + preview. |
 
+**What is selected is the target of the click.** A file clicked is selected
+and previewed; a folder clicked (in either column, the breadcrumb, up) is
+shown and previewed itself, nothing selected inside it. No entry is ever
+picked for the user. The parent column's context menu is the one exception:
+it acts on its entry in place, without selecting it.
+
 A toolbar runs across the top: up, the breadcrumb (as in the
 overview, a `Home` crumb for paths under `$HOME`) and the
 [view options](#view-options).
