@@ -604,5 +604,6 @@
   "audioMono": "Mono",
   "audioStereo": "Stereo",
   "audioChannels": "{count} saluran",
-  "filesAppKeywords": "pengelola berkas;folder;penjelajah;telusuri;dokumen;"
+  "filesAppKeywords": "pengelola berkas;folder;penjelajah;telusuri;dokumen;",
+  "moreItemsCount": "+{count}"
 }

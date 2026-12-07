@@ -604,5 +604,6 @@
   "audioMono": "মোনো",
   "audioStereo": "স্টেরিও",
   "audioChannels": "{count}টি চ্যানেল",
-  "filesAppKeywords": "ফাইল ম্যানেজার;ফোল্ডার;এক্সপ্লোরার;ব্রাউজ;নথি;"
+  "filesAppKeywords": "ফাইল ম্যানেজার;ফোল্ডার;এক্সপ্লোরার;ব্রাউজ;নথি;",
+  "moreItemsCount": "+{count}"
 }

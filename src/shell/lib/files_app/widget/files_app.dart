@@ -1,0 +1,858 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shell/file_explorer/model/directory_path.dart';
+import 'package:shell/file_explorer/model/file_entry.dart';
+import 'package:shell/file_explorer/provider/directory_listing.dart';
+import 'package:shell/file_explorer/provider/file_explorer_settings.dart';
+import 'package:shell/file_explorer/provider/file_opener.dart';
+import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
+import 'package:shell/file_explorer/widget/file_entry_icon.dart';
+import 'package:shell/file_explorer/widget/file_explorer_view.dart';
+import 'package:shell/file_preview/widget/file_preview_view.dart';
+import 'package:shell/files_app/model/files_layout.dart';
+import 'package:shell/files_app/model/files_navigation.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/native_app/model/native_state.serializable.dart';
+import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/persistent_window_state.dart';
+
+/// How long the panes take to slide to the next folder.
+const filesSlideDuration = Duration(milliseconds: 220);
+
+/// How many entries the folder mosaic shows before "+N".
+const filesMosaicLimit = 12;
+
+/// The Files application in an open tile.
+///
+/// Everything it shows comes from the tile's [state] (folder, selection,
+/// scroll position) and every move writes it back through the tile,
+/// so the layout can change with the tile's width, and the tile can close and
+/// reopen, without losing the position.
+class FilesApp extends HookConsumerWidget {
+  const FilesApp({
+    required this.windowId,
+    required this.state,
+    required this.focusNode,
+    super.key,
+  });
+
+  final PersistentWindowId windowId;
+  final FilesNativeState state;
+
+  /// The tile's primary focus node: the keyboard always acts on the current
+  /// folder's list.
+  final FocusNode focusNode;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Each change applies to the tile's state as it is now, not to the one
+    // this build saw: two keys in one frame (a key repeat) both count.
+    void update(FilesNativeState Function(FilesNativeState) change) {
+      final current = ref
+          .read(persistentWindowStateProvider(windowId))
+          .nativeState;
+      if (current is! FilesNativeState) {
+        return;
+      }
+      ref
+          .read(persistentWindowStateProvider(windowId).notifier)
+          .updateNativeState(change(current));
+    }
+
+    final current = DirectoryPath(state.path);
+    final entries = sortedEntriesOf(ref, current);
+    final entryList = entries.value;
+    final selected = entryList == null
+        ? null
+        : _entryAt(entryList, state.selectedPath);
+
+    // A folder shown without a selection (entered, or its selected entry gone)
+    // selects its first entry once listed, so the preview and the keyboard
+    // are ready to move on.
+    useEffect(() {
+      if (entryList == null || entryList.isEmpty || selected != null) {
+        return null;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          update((s) => s.select(entryList.first.path.path));
+        }
+      });
+      return null;
+    }, [entryList, selected, state.path]);
+
+    // Touch gets larger targets; a mouse or a touchpad keeps the list dense.
+    final isTouch = useState(false);
+
+    // Which way the panes slide: from the depth of the folder we come from,
+    // decided once per move. The builds that follow the move (the entered
+    // folder's listing arriving, its first entry being selected) must keep
+    // it: they rebuild the running slide, which would otherwise stop dead.
+    final slide = useRef((
+      path: state.path,
+      direction: FilesNavigationDirection.none,
+    ));
+    if (slide.value.path != state.path) {
+      slide.value = (
+        path: state.path,
+        direction: filesNavigationDirection(slide.value.path, state.path),
+      );
+    }
+    final direction = slide.value.direction;
+
+    // The narrow layout's full-tile preview, closed again by any navigation.
+    final previewOpen = useState(false);
+    useEffect(() {
+      previewOpen.value = false;
+      return null;
+    }, [state.path]);
+
+    void openEntry(FileEntry entry) {
+      if (entry.isDirectory) {
+        update((s) => s.goTo(entry.path.path));
+      } else {
+        unawaited(ref.read(fileOpenerProvider.notifier).openFile(entry.path));
+      }
+    }
+
+    void tapCurrent(FileEntry entry, FilesLayout layout) {
+      if (entry.isDirectory) {
+        update((s) => s.goTo(entry.path.path));
+        return;
+      }
+      if (layout == FilesLayout.narrow) {
+        update((s) => s.select(entry.path.path));
+        previewOpen.value = true;
+        return;
+      }
+      // A file is selected first; activating it again opens it.
+      if (state.selectedPath == entry.path.path) {
+        openEntry(entry);
+      } else {
+        update((s) => s.select(entry.path.path));
+      }
+    }
+
+    void tapParent(FileEntry entry) {
+      // A sibling folder shows at once, at the same depth; a file makes the
+      // parent the current folder with the file selected.
+      if (entry.isDirectory) {
+        update((s) => s.goTo(entry.path.path));
+      } else if (filesParentOf(state.path) case final parent?) {
+        update((s) => s.goTo(parent, select: entry.path.path));
+      }
+    }
+
+    void moveSelection(int delta) {
+      if (entryList == null || entryList.isEmpty) {
+        return;
+      }
+      update((current) {
+        final index = entryList.indexWhere(
+          (entry) => entry.path.path == current.selectedPath,
+        );
+        final next = (index + delta).clamp(0, entryList.length - 1);
+        return current.select(entryList[next].path.path);
+      });
+    }
+
+    KeyEventResult onKey(FocusNode node, KeyEvent event) {
+      if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+        return KeyEventResult.ignored;
+      }
+      final key = event.logicalKey;
+      if (key == LogicalKeyboardKey.arrowDown) {
+        moveSelection(1);
+      } else if (key == LogicalKeyboardKey.arrowUp) {
+        moveSelection(-1);
+      } else if (key == LogicalKeyboardKey.arrowLeft ||
+          key == LogicalKeyboardKey.backspace) {
+        update((s) => s.up());
+      } else if (key == LogicalKeyboardKey.arrowRight) {
+        if (selected != null && selected.isDirectory) {
+          openEntry(selected);
+        }
+      } else if (key == LogicalKeyboardKey.enter ||
+          key == LogicalKeyboardKey.numpadEnter) {
+        if (selected != null) {
+          openEntry(selected);
+        }
+      } else if (key == LogicalKeyboardKey.escape && previewOpen.value) {
+        previewOpen.value = false;
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+
+    final rowExtent = isTouch.value
+        ? filesTouchRowExtent
+        : filesPointerRowExtent;
+    final animate = !MediaQuery.disableAnimationsOf(context);
+
+    return Focus(
+      focusNode: focusNode,
+      onKeyEvent: onKey,
+      child: Listener(
+        onPointerDown: (event) {
+          isTouch.value = event.kind == PointerDeviceKind.touch;
+          focusNode.requestFocus();
+        },
+        child: Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _FilesToolbar(
+                state: state,
+                onNavigate: update,
+                touch: isTouch.value,
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final layout = filesLayoutFor(constraints.maxWidth);
+                    final currentColumn = _EntryColumn(
+                      key: ValueKey(('current', state.path)),
+                      path: state.path,
+                      entries: entries,
+                      highlightedPath: state.selectedPath,
+                      rowExtent: rowExtent,
+                      initialScrollOffset: state.scrollOffset,
+                      onScrolled: (offset) =>
+                          update((s) => s.scrolledTo(offset)),
+                      onTap: (entry) => tapCurrent(entry, layout),
+                    );
+                    final preview = _PreviewPane(
+                      entry: selected,
+                      onOpen: openEntry,
+                      onNavigate: (path, {select}) =>
+                          update((s) => s.goTo(path, select: select)),
+                      onClose: layout == FilesLayout.narrow
+                          ? () => previewOpen.value = false
+                          : null,
+                    );
+                    return switch (layout) {
+                      FilesLayout.narrow => Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _SlidingPanes(
+                            path: state.path,
+                            direction: direction,
+                            animate: animate,
+                            child: currentColumn,
+                          ),
+                          _PreviewSheet(
+                            open:
+                                previewOpen.value &&
+                                selected != null &&
+                                !selected.isDirectory,
+                            animate: animate,
+                            child: preview,
+                          ),
+                        ],
+                      ),
+                      FilesLayout.medium => Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: _SlidingPanes(
+                              path: state.path,
+                              direction: direction,
+                              animate: animate,
+                              child: currentColumn,
+                            ),
+                          ),
+                          const VerticalDivider(width: 1),
+                          Expanded(flex: 2, child: preview),
+                        ],
+                      ),
+                      FilesLayout.wide => Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            flex: 5,
+                            child: _SlidingPanes(
+                              path: state.path,
+                              direction: direction,
+                              animate: animate,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    flex: 2,
+                                    child: _ParentColumn(
+                                      path: state.path,
+                                      rowExtent: rowExtent,
+                                      onTap: tapParent,
+                                    ),
+                                  ),
+                                  const VerticalDivider(width: 1),
+                                  Expanded(flex: 3, child: currentColumn),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const VerticalDivider(width: 1),
+                          Expanded(flex: 3, child: preview),
+                        ],
+                      ),
+                    };
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The entries of [directory], filtered and sorted by the view options.
+AsyncValue<List<FileEntry>> sortedEntriesOf(
+  WidgetRef ref,
+  DirectoryPath directory,
+) {
+  final settings = ref.watch(fileExplorerSettingsProvider);
+  return ref
+      .watch(directoryListingProvider(directory))
+      .whenData(
+        (entries) => filterAndSortFileEntries(
+          entries,
+          filterText: '',
+          settings: settings,
+        ),
+      );
+}
+
+FileEntry? _entryAt(List<FileEntry> entryList, String? path) {
+  if (path == null) {
+    return null;
+  }
+  for (final entry in entryList) {
+    if (entry.path.path == path) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+/// Up, the breadcrumb and the view options.
+class _FilesToolbar extends StatelessWidget {
+  const _FilesToolbar({
+    required this.state,
+    required this.onNavigate,
+    required this.touch,
+  });
+
+  final FilesNativeState state;
+  final void Function(FilesNativeState Function(FilesNativeState)) onNavigate;
+  final bool touch;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final density = touch ? VisualDensity.standard : VisualDensity.compact;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Row(
+        children: [
+          IconButton(
+            visualDensity: density,
+            tooltip: l10n.up,
+            onPressed: filesParentOf(state.path) == null
+                ? null
+                : () => onNavigate((s) => s.up()),
+            icon: const ShellIcon(MdiIcons.arrowUp),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FileBreadcrumb(
+              path: DirectoryPath(state.path),
+              onOpenDirectory: (path) => onNavigate((s) => s.goTo(path.path)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          const FileViewOptionsButton(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Slides [child] in and out when [path] changes: deeper folders come in from
+/// the right, shallower ones from the left, and a folder at the same depth (a
+/// sibling) replaces it in place.
+class _SlidingPanes extends StatelessWidget {
+  const _SlidingPanes({
+    required this.path,
+    required this.direction,
+    required this.animate,
+    required this.child,
+  });
+
+  final String path;
+  final FilesNavigationDirection direction;
+  final bool animate;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final key = ValueKey(path);
+    final sign = switch (direction) {
+      FilesNavigationDirection.forward => 1.0,
+      FilesNavigationDirection.backward => -1.0,
+      FilesNavigationDirection.none => 0.0,
+    };
+    return ClipRect(
+      child: AnimatedSwitcher(
+        // Always the same: a pane keeps the duration it came in with for its
+        // way out, so a pane shown without a slide (the first one, a sibling)
+        // would otherwise vanish at once when the next folder slides in.
+        duration: animate ? filesSlideDuration : Duration.zero,
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) =>
+            Stack(fit: StackFit.expand, children: [...previous, ?current]),
+        // A new closure on every build: the switcher then rebuilds the
+        // outgoing pane's transition too, so it leaves in the direction of
+        // this navigation rather than the one it came in with.
+        transitionBuilder: (pane, animation) {
+          final incoming = pane.key == key;
+          if (sign == 0) {
+            // Same depth: the contents change in place, nothing slides.
+            return incoming ? pane : const SizedBox.shrink();
+          }
+          final begin = Offset(incoming ? sign * 0.35 : -sign * 0.35, 0);
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween(
+                begin: begin,
+                end: Offset.zero,
+              ).animate(animation),
+              child: pane,
+            ),
+          );
+        },
+        child: KeyedSubtree(key: key, child: child),
+      ),
+    );
+  }
+}
+
+/// The narrow layout's preview: full-tile, sliding in over the list.
+class _PreviewSheet extends StatelessWidget {
+  const _PreviewSheet({
+    required this.open,
+    required this.animate,
+    required this.child,
+  });
+
+  final bool open;
+  final bool animate;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !open,
+      child: AnimatedSlide(
+        offset: open ? Offset.zero : const Offset(1, 0),
+        duration: animate ? filesSlideDuration : Duration.zero,
+        curve: Curves.easeOutCubic,
+        child: AnimatedOpacity(
+          opacity: open ? 1 : 0,
+          duration: animate ? filesSlideDuration : Duration.zero,
+          child: Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The parent folder, as narrower context: the current folder is highlighted
+/// in it.
+class _ParentColumn extends ConsumerWidget {
+  const _ParentColumn({
+    required this.path,
+    required this.rowExtent,
+    required this.onTap,
+  });
+
+  final String path;
+  final double rowExtent;
+  final ValueChanged<FileEntry> onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final parent = filesParentOf(path);
+    if (parent == null) {
+      return const SizedBox.shrink();
+    }
+    final entries = sortedEntriesOf(ref, DirectoryPath(parent));
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: _EntryColumn(
+        key: ValueKey(('parent', parent)),
+        path: parent,
+        entries: entries,
+        highlightedPath: path,
+        rowExtent: rowExtent,
+        compact: true,
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+/// One folder's entries as a list, the [highlightedPath] entry filled and
+/// kept in view.
+class _EntryColumn extends HookConsumerWidget {
+  const _EntryColumn({
+    required this.path,
+    required this.entries,
+    required this.highlightedPath,
+    required this.rowExtent,
+    required this.onTap,
+    this.initialScrollOffset = 0,
+    this.onScrolled,
+    this.compact = false,
+    super.key,
+  });
+
+  /// The folder listed.
+  final String path;
+  final AsyncValue<List<FileEntry>> entries;
+  final String? highlightedPath;
+  final double rowExtent;
+  final ValueChanged<FileEntry> onTap;
+  final double initialScrollOffset;
+  final ValueChanged<double>? onScrolled;
+
+  /// Context columns leave the details out.
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = useScrollController(
+      initialScrollOffset: initialScrollOffset,
+    );
+    final showDetails = ref.watch(
+      fileExplorerSettingsProvider.select((settings) => settings.showDetails),
+    );
+    final entryList = entries.value;
+    final extent = showDetails && !compact ? rowExtent + 16 : rowExtent;
+    final index = entryList?.indexWhere(
+      (entry) => entry.path.path == highlightedPath,
+    );
+
+    // Keep the highlighted entry in view, so the keyboard never moves the
+    // selection off screen.
+    useEffect(() {
+      if (index == null || index < 0) {
+        return null;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!controller.hasClients) {
+          return;
+        }
+        final position = controller.position;
+        final top = index * extent;
+        final bottom = top + extent;
+        final viewTop = position.pixels;
+        final viewBottom = viewTop + position.viewportDimension;
+        if (top < viewTop) {
+          controller.jumpTo(top);
+        } else if (bottom > viewBottom) {
+          controller.jumpTo(
+            (bottom - position.viewportDimension).clamp(
+              0,
+              position.maxScrollExtent,
+            ),
+          );
+        }
+      });
+      return null;
+    }, [index, extent]);
+
+    return entries.when(
+      skipLoadingOnReload: true,
+      data: (entryList) => entryList.isEmpty
+          ? const FileEmptyDirectory(isFiltered: false)
+          : NotificationListener<ScrollEndNotification>(
+              onNotification: (notification) {
+                onScrolled?.call(notification.metrics.pixels);
+                return false;
+              },
+              child: ListView.builder(
+                controller: controller,
+                itemExtent: extent,
+                itemCount: entryList.length,
+                itemBuilder: (context, index) {
+                  final entry = entryList[index];
+                  return _EntryRow(
+                    entry: entry,
+                    highlighted: entry.path.path == highlightedPath,
+                    showDetails: showDetails && !compact,
+                    onTap: () => onTap(entry),
+                  );
+                },
+              ),
+            ),
+      error: (error, _) =>
+          FileDirectoryError(path: DirectoryPath(path), error: error),
+      loading: () => const Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+class _EntryRow extends StatelessWidget {
+  const _EntryRow({
+    required this.entry,
+    required this.highlighted,
+    required this.showDetails,
+    required this.onTap,
+  });
+
+  final FileEntry entry;
+  final bool highlighted;
+  final bool showDetails;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final nameColor = highlighted
+        ? colorScheme.onPrimaryContainer
+        : colorScheme.onSurface;
+    final name = Text(
+      entry.name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: entry.isHidden ? nameColor.withValues(alpha: 0.6) : nameColor,
+      ),
+    );
+    return Material(
+      color: highlighted ? colorScheme.primaryContainer : Colors.transparent,
+      child: InkWell(
+        mouseCursor: WidgetStateMouseCursor.clickable,
+        canRequestFocus: false,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              FileKindIcon(kind: entry.kind, isDimmed: entry.isHidden),
+              const SizedBox(width: 12),
+              Expanded(
+                child: !showDetails
+                    ? name
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          name,
+                          const SizedBox(height: 2),
+                          FileEntryDetails(
+                            entry: entry,
+                            modifiedLabel: entry.modified == null
+                                ? null
+                                : formatModifiedDate(
+                                    entry.modified!,
+                                    now: DateTime.now(),
+                                    locale: Localizations.localeOf(
+                                      context,
+                                    ).toString(),
+                                  ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: highlighted
+                                  ? colorScheme.onPrimaryContainer.withValues(
+                                      alpha: 0.6,
+                                    )
+                                  : colorScheme.onSurfaceVariant.withValues(
+                                      alpha: 0.7,
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+              if (entry.isDirectory) const ShellIcon(MdiIcons.chevronRight),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The selected entry: a file's content preview with an Open action, or a
+/// folder as a mosaic of what it holds, so it never reads as a third list.
+class _PreviewPane extends StatelessWidget {
+  const _PreviewPane({
+    required this.entry,
+    required this.onOpen,
+    required this.onNavigate,
+    this.onClose,
+  });
+
+  final FileEntry? entry;
+  final ValueChanged<FileEntry> onOpen;
+  final void Function(String path, {String? select}) onNavigate;
+
+  /// Closes a full-tile preview (the narrow layout).
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = this.entry;
+    final theme = Theme.of(context);
+    // The content changes in place: no fade between entries.
+    return entry == null
+        ? const SizedBox.expand()
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 12, 0),
+                child: Row(
+                  children: [
+                    if (onClose != null)
+                      IconButton(
+                        tooltip: context.l10n.close,
+                        onPressed: onClose,
+                        icon: const ShellIcon(MdiIcons.arrowLeft),
+                      )
+                    else
+                      const SizedBox(width: 8),
+                    FileKindIcon(kind: entry.kind),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        entry.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    if (!entry.isDirectory)
+                      FilledButton.tonalIcon(
+                        onPressed: () => onOpen(entry),
+                        icon: const ShellIcon(MdiIcons.openInNew),
+                        label: Text(context.l10n.open),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: entry.isDirectory
+                      ? _FolderMosaic(
+                          folder: entry.path,
+                          onNavigate: onNavigate,
+                        )
+                      : FilePreviewView(path: entry.path),
+                ),
+              ),
+            ],
+          );
+  }
+}
+
+/// A folder's first entries as large icons and names, then "+N": a glance
+/// at what it holds. A tile enters the folder in one click.
+class _FolderMosaic extends HookConsumerWidget {
+  const _FolderMosaic({required this.folder, required this.onNavigate});
+
+  final DirectoryPath folder;
+  final void Function(String path, {String? select}) onNavigate;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final entries = sortedEntriesOf(ref, folder);
+    final theme = Theme.of(context);
+    return entries.when(
+      skipLoadingOnReload: true,
+      data: (entryList) {
+        if (entryList.isEmpty) {
+          return const FileEmptyDirectory(isFiltered: false);
+        }
+        final shown = entryList.take(filesMosaicLimit).toList();
+        final more = entryList.length - shown.length;
+        return GridView.extent(
+          maxCrossAxisExtent: 112,
+          // Taller than wide: two lines of name under the icon.
+          childAspectRatio: 0.8,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          children: [
+            for (final entry in shown)
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                canRequestFocus: false,
+                onTap: () => entry.isDirectory
+                    ? onNavigate(entry.path.path)
+                    : onNavigate(folder.path, select: entry.path.path),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      FileKindIcon(
+                        kind: entry.kind,
+                        size: 40,
+                        isDimmed: entry.isHidden,
+                      ),
+                      const SizedBox(height: 6),
+                      Flexible(
+                        child: Text(
+                          entry.name,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (more > 0)
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                canRequestFocus: false,
+                onTap: () => onNavigate(folder.path),
+                child: Center(
+                  child: Text(
+                    context.l10n.moreItemsCount(more),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+      error: (error, _) => const SizedBox.shrink(),
+      loading: () => const Center(child: CircularProgressIndicator()),
+    );
+  }
+}

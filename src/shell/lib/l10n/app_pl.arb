@@ -604,5 +604,6 @@
   "audioMono": "Mono",
   "audioStereo": "Stereo",
   "audioChannels": "Kanały: {count}",
-  "filesAppKeywords": "menedżer plików;folder;eksplorator;przeglądaj;dokumenty;"
+  "filesAppKeywords": "menedżer plików;folder;eksplorator;przeglądaj;dokumenty;",
+  "moreItemsCount": "+{count}"
 }

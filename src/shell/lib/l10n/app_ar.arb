@@ -604,5 +604,6 @@
   "audioMono": "أحادي",
   "audioStereo": "ستيريو",
   "audioChannels": "{count} قنوات",
-  "filesAppKeywords": "مدير الملفات;مجلد;مستكشف;تصفح;مستندات;"
+  "filesAppKeywords": "مدير الملفات;مجلد;مستكشف;تصفح;مستندات;",
+  "moreItemsCount": "+{count}"
 }

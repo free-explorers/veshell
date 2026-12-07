@@ -711,5 +711,7 @@
   "audioChannels": "{count} channels",
   "@audioChannels": {"description": "An audio device with more than two channels, in the detail line of the audio device pickers", "placeholders": {"count": {"type": "int"}}},
   "filesAppKeywords": "file manager;folder;explorer;browse;documents;",
-  "@filesAppKeywords": {"description": "Search keywords of the built-in Files application, separated by semicolons"}
+  "@filesAppKeywords": {"description": "Search keywords of the built-in Files application, separated by semicolons"},
+  "moreItemsCount": "+{count}",
+  "@moreItemsCount": {"description": "Files application: the last tile of a folder preview, counting the entries not shown", "placeholders": {"count": {"type": "int"}}}
 }

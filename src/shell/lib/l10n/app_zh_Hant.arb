@@ -604,5 +604,6 @@
   "audioMono": "單聲道",
   "audioStereo": "立體聲",
   "audioChannels": "{count} 聲道",
-  "filesAppKeywords": "檔案管理員;資料夾;檔案總管;瀏覽;文件;"
+  "filesAppKeywords": "檔案管理員;資料夾;檔案總管;瀏覽;文件;",
+  "moreItemsCount": "+{count}"
 }

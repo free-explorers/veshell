@@ -14,7 +14,7 @@ The applications are listed in `NativeApp`:
 
 | App | App id | State |
 | --- | --- | --- |
-| Files | `veshell.files` | folder, selected entry, scroll position |
+| [Files](file_explorer.md) | `veshell.files` | folder, selected entry, scroll position |
 
 The Terminal and the Browser are to follow on the same foundation.
 

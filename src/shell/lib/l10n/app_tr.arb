@@ -604,5 +604,6 @@
   "audioMono": "Mono",
   "audioStereo": "Stereo",
   "audioChannels": "{count} kanal",
-  "filesAppKeywords": "dosya yöneticisi;klasör;gezgin;göz at;belgeler;"
+  "filesAppKeywords": "dosya yöneticisi;klasör;gezgin;göz at;belgeler;",
+  "moreItemsCount": "+{count}"
 }

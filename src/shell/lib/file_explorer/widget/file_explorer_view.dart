@@ -172,7 +172,7 @@ class FileExplorerView extends HookConsumerWidget {
             Expanded(
               child: entryListAsync.when(
                 data: (entryList) => entryList.isEmpty
-                    ? _EmptyDirectory(
+                    ? FileEmptyDirectory(
                         isFiltered: fileExplorer.filterText.isNotEmpty,
                       )
                     : _FileEntryList(
@@ -185,7 +185,7 @@ class FileExplorerView extends HookConsumerWidget {
                         resultFocus: resultFocus,
                       ),
                 error: (error, stackTrace) =>
-                    _DirectoryError(path: fileExplorer.path, error: error),
+                    FileDirectoryError(path: fileExplorer.path, error: error),
                 loading: () => const Center(child: CircularProgressIndicator()),
               ),
             ),
@@ -223,10 +223,13 @@ class _ExplorerHeader extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Expanded(
-              child: _Breadcrumb(path: path, onOpenDirectory: onOpenDirectory),
+              child: FileBreadcrumb(
+                path: path,
+                onOpenDirectory: onOpenDirectory,
+              ),
             ),
             const SizedBox(width: 4),
-            const _ViewOptionsButton(),
+            const FileViewOptionsButton(),
           ],
         ),
       ),
@@ -243,8 +246,8 @@ typedef _Crumb = ({String label, IconData? icon, DirectoryPath path});
 /// `/home/<user>`. The crumbs are laid out from the left and the view scrolls
 /// to the end so the current directory stays visible when the path is too long
 /// to fit.
-class _Breadcrumb extends HookWidget {
-  const _Breadcrumb({required this.path, this.onOpenDirectory});
+class FileBreadcrumb extends HookWidget {
+  const FileBreadcrumb({required this.path, this.onOpenDirectory, super.key});
 
   final DirectoryPath path;
   final ValueChanged<DirectoryPath>? onOpenDirectory;
@@ -369,8 +372,8 @@ class _BreadcrumbSegment extends StatelessWidget {
 
 /// The top-right menu of persisted view options: hidden files, sort order,
 /// folders first and the details line.
-class _ViewOptionsButton extends ConsumerWidget {
-  const _ViewOptionsButton();
+class FileViewOptionsButton extends ConsumerWidget {
+  const FileViewOptionsButton({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -694,7 +697,7 @@ class _FileEntryRow extends StatelessWidget {
                         children: [
                           name,
                           const SizedBox(height: 2),
-                          _EntryDetails(
+                          FileEntryDetails(
                             entry: entry,
                             modifiedLabel: modifiedLabel,
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -715,11 +718,12 @@ class _FileEntryRow extends StatelessWidget {
 
 /// The details line of a row: the size of a file or the item count of a
 /// folder, then when it changed.
-class _EntryDetails extends ConsumerWidget {
-  const _EntryDetails({
+class FileEntryDetails extends ConsumerWidget {
+  const FileEntryDetails({
     required this.entry,
     required this.modifiedLabel,
     required this.style,
+    super.key,
   });
 
   final FileEntry entry;
@@ -752,8 +756,8 @@ class _EntryDetails extends ConsumerWidget {
 }
 
 /// Shown when the directory is empty or the filter matches nothing.
-class _EmptyDirectory extends StatelessWidget {
-  const _EmptyDirectory({required this.isFiltered});
+class FileEmptyDirectory extends StatelessWidget {
+  const FileEmptyDirectory({required this.isFiltered, super.key});
 
   final bool isFiltered;
 
@@ -786,8 +790,12 @@ class _EmptyDirectory extends StatelessWidget {
 }
 
 /// Shown when the directory cannot be listed, with a retry.
-class _DirectoryError extends HookConsumerWidget {
-  const _DirectoryError({required this.path, required this.error});
+class FileDirectoryError extends HookConsumerWidget {
+  const FileDirectoryError({
+    required this.path,
+    required this.error,
+    super.key,
+  });
 
   final DirectoryPath path;
   final Object error;

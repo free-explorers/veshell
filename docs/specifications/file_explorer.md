@@ -1,19 +1,188 @@
-# FileExplorer
+# Files
 
 ## Description
 
-The FileExplorer is the in-shell file browser shown by the overview's **Files**
-search mode. It replaces the `FileSearchResult` placeholder with a deliberately
-minimal browser: a **single list** of the current directory, with breadcrumbs
-and an up action to move around. A single click **selects** an entry (driving
-the in-overview preview) and a double click or `Enter` **opens** it.
+Files is the shell's file manager: a [native application](native_application.md)
+whose windows are tiles. It is drawn by the shell and uses only `dart:io`: no
+Rust, and **no GIO dependency** (trash, volumes and network shares, if they
+come, are implemented directly or stay out of scope).
 
-It lives entirely in the Dart shell and uses only `dart:io` for directory
-enumeration. No Rust, no platform-channel work, and **no GIO dependency**: the
-compositor is uninvolved, and GIO's value (trash, removable volumes, network
-shares, accurate MIME) is all out of scope for a plain local listing.
+The same building blocks (listing, sorting and filtering, view options,
+breadcrumb, icons, preview) also serve the overview's Files search mode and the
+portal file chooser, described at the end. The overview's pane was a
+deliberately minimal single list, to match the overview's other result lists;
+that constraint does not apply to the application.
 
-## Placement
+Code: `src/shell/lib/files_app/` (the application),
+`src/shell/lib/file_explorer/` (the shared listing, view options and widgets),
+`src/shell/lib/file_preview/` (previews).
+
+## Tile
+
+- Files is listed as an application (`veshell.files`, *Files*). Picking it
+  opens a tile in `$HOME`; several can be open at once, each with its own
+  state.
+- The tile's state is `NativeState.files`: the current folder, the selected
+  entry (by path) and the current list's scroll position. Every move writes
+  it to the tile, so:
+  - closed, the tile keeps it and reopens exactly there on click (*Resume
+    ~/Documents*);
+  - the tab shows the current folder (`~` for the home directory);
+  - resizing or moving the tile never loses the position, whatever layout it
+    switches to.
+- Closing captures a frosted preview of the tile, shown by its placeholder.
+- A twin-panel layout is not built in: two Files tiles in a split cover it.
+
+## Layout
+
+The layout follows the **tile's** width, not the screen's
+(`filesLayoutFor`):
+
+| Tile width | Layout |
+|---|---|
+| Narrow (< 600) | The current folder alone. A file's preview opens full-tile over it, with a back arrow (or `Esc`). |
+| Medium (600–1000) | Current folder + preview. |
+| Wide (≥ 1000) | Parent folder + current folder + preview. |
+
+A toolbar runs across the top: up, the breadcrumb (as in the
+overview, a `Home` crumb for paths under `$HOME`) and the
+[view options](#view-options).
+
+- **Parent column** (wide): narrower context on a lower surface, the current
+  folder highlighted in it, no details line.
+  - A **folder** (a sibling of the current one) is shown in the middle column
+    at once; the parent column stays.
+  - A **file** makes the parent the current folder, with that file selected.
+- **Current column**: always the middle one, the selected entry filled.
+  - A **folder** is entered at once.
+  - A **file** is selected and previewed; activating it again opens it with
+    its default application. In the narrow layout a tap selects it and opens
+    the full-tile preview.
+  - A folder shown without a selection (just entered, or its selected entry
+    gone) selects its first entry once listed, so the preview and the
+    keyboard are ready.
+- **Preview**:
+  - a file shows its content preview
+    ([`design/file_preview.md`](../design/file_preview.md)) under its name
+    and an **Open** action;
+  - a folder is shown as a **mosaic** of its first 12 entries (large type
+    icons and names, then *+N*), so it does not read as a third list. A tile
+    of the mosaic enters the folder: a sub-folder directly, a file with that
+    file selected; *+N* enters the folder.
+- **Density** follows the last pointer: 56 px rows under touch (Material's 48
+  dp minimum target and room), 40 px under a mouse or a touchpad; the
+  toolbar buttons follow too.
+
+## Keyboard
+
+The keyboard always acts on the current column, whatever the layout:
+
+| Key | Action |
+|---|---|
+| `↑` / `↓` | Move the selection (clamped, kept in view) |
+| `→` | Enter the selected folder |
+| `Enter` | Enter the selected folder, or open the selected file |
+| `←` / `Backspace` | Go up, selecting the folder left |
+| `Esc` | Close the narrow layout's full-tile preview |
+
+## Navigation
+
+All moves go through `FilesNavigation.goTo` (pure, on the state), so the
+selection and the scroll position follow the same rules:
+
+- there is no back/forward history: going up, the breadcrumb and the parent
+  column cover moving around a tree, and a tile reopens where it was;
+- going to an ancestor of the current folder (up, the breadcrumb) selects
+  the entry leading back to where we came from;
+- the scroll position is reset on a move and recorded when a scroll ends.
+
+## Sliding transitions
+
+The panes slide with the navigation, its direction taken from the folders'
+depth (`filesNavigationDirection`):
+
+- deeper (entering a folder): the panes slide out to the left and the new
+  ones come in from the right;
+- shallower (up, an ancestor from the breadcrumb): the reverse;
+- same depth (a sibling from the parent column): nothing slides, only the
+  contents change;
+- the narrow layout's preview slides in from the right and out again;
+- the preview's content changes in place, without a fade.
+
+In the wide layout the parent and current columns slide together as one
+group. Everything is instant with the shell's animations disabled.
+
+## Refresh
+
+A listed folder is watched (`Directory.watch`, inotify) while it is shown, in
+the application, the overview and the chooser alike: a change by any program
+lists it again after 300 ms of quiet, without a loading state.
+
+## View options
+
+Persisted in `settings.json` under `files` (the shell Settings list them under
+**Files** too) and shared by every Files tile, the overview's Files pane and
+the portal file chooser:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `showHidden` | `false` | List dotfiles. |
+| `sortBy` | `name` | `name` (natural, case-insensitive: `file2` before `file10`), `modified`, `size` (folders keep their name order) or `type` (broad type, then extension). Ties fall back to the name. |
+| `sortDescending` | `false` | Reverse the order. |
+| `foldersFirst` | `true` | Folders before files whatever the sort; reversing applies within each group. |
+| `showDetails` | `false` | Two-line rows with size/type and date; off gives the regular one-line rows. |
+
+## Listing model
+
+`FileExplorerState` (Freezed) describes the pane:
+
+- `DirectoryPath path` — the directory currently listed.
+- `String filterText` — the live filter from the shared search input.
+- `List<String> typePatternList` — the portal chooser's type filter: globs
+  (`*.png`, matched case-insensitively on the whole name) or MIME types
+  (`image/*`, `image/png`, approximated from the extension; an unknown MIME
+  type filters nothing). Empty lists every file; folders always pass.
+- `bool isDirectoryOnly` — list folders only (the portal's folder picker).
+
+The hidden-files flag is a [view option](#view-options), not pane state.
+
+`FileEntry` is the immutable row model:
+
+- `String name`, `DirectoryPath path`;
+- `bool isDirectory`;
+- `int size` (files only; sentinel for directories);
+- `DateTime? modified`.
+
+`DirectoryPath` is the shell's path value type (normalised absolute path) so
+providers can be keyed by it and equality works.
+
+## Icons
+
+A small `extension → glyph` map for the common cases (image, video, audio,
+text, pdf, archive, code, executable); anything unknown gets a generic file
+glyph. No MIME database, no themed-icon lookup.
+
+## Not yet built
+
+From the application's design (#383), still to come:
+
+- *Open a terminal here*, once the Terminal application exists;
+- long press: multi-selection with an action bar (copy, cut, trash, ...),
+  and drag & drop to folders, other Files tiles and Wayland clients;
+- file operations in a dedicated isolate (create folder, rename, copy, move,
+  trash with the freedesktop Trash spec, undo), progress on the tab;
+- clipboard (`text/uri-list`, `x-special/gnome-copied-files`);
+- places (home folders, bookmarks, volumes through UDisks2, trash);
+- the picker built on the application's navigation (see the issue), and the
+  Browser's file chooser;
+- a floating Files tile (it fills its tile's area for now).
+
+## Overview Files pane
+
+The overview's **Files** search mode shows the same listing as a single list,
+driven by the overview's selection and keyboard contract.
+
+### Placement
 
 - New module `src/shell/lib/file_explorer/` with `model/`, `provider/` and
   `widget/` subdirectories.
@@ -23,7 +192,7 @@ shares, accurate MIME) is all out of scope for a plain local listing.
   a **live filter of the current directory** (case-insensitive name match over
   every entry, directories included), not a global file search.
 
-## Layout
+### Layout
 
 A single scrollable list inside the same card as the other search modes.
 
@@ -50,45 +219,7 @@ A single scrollable list inside the same card as the other search modes.
 
 There is no locations column, no grid and no properties pane.
 
-## View options
-
-Persisted in `settings.json` under `files` (the shell Settings list them under
-**Files** too) and shared by the overview's Files pane and the portal file
-chooser:
-
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `showHidden` | `false` | List dotfiles. |
-| `sortBy` | `name` | `name` (natural, case-insensitive: `file2` before `file10`), `modified`, `size` (folders keep their name order) or `type` (broad type, then extension). Ties fall back to the name. |
-| `sortDescending` | `false` | Reverse the order. |
-| `foldersFirst` | `true` | Folders before files whatever the sort; reversing applies within each group. |
-| `showDetails` | `false` | Two-line rows with size/type and date; off gives the regular one-line rows. |
-
-## Model
-
-`FileExplorerState` (Freezed) describes the pane:
-
-- `DirectoryPath path` — the directory currently listed.
-- `String filterText` — the live filter from the shared search input.
-- `List<String> typePatternList` — the portal chooser's type filter: globs
-  (`*.png`, matched case-insensitively on the whole name) or MIME types
-  (`image/*`, `image/png`, approximated from the extension; an unknown MIME
-  type filters nothing). Empty lists every file; folders always pass.
-- `bool isDirectoryOnly` — list folders only (the portal's folder picker).
-
-The hidden-files flag is a [view option](#view-options), not pane state.
-
-`FileEntry` is the immutable row model:
-
-- `String name`, `DirectoryPath path`;
-- `bool isDirectory`;
-- `int size` (files only; sentinel for directories);
-- `DateTime? modified`.
-
-`DirectoryPath` is the shell's path value type (normalised absolute path) so
-providers can be keyed by it and equality works.
-
-## State and providers
+### State and providers
 
 - `fileExplorerStateProvider` — the pane's state (Notifier), keyed by
   `ScreenId` because the overview is per screen.
@@ -104,7 +235,7 @@ providers can be keyed by it and equality works.
   A change to the filter focuses the first entry (opening its preview); a
   change of the search mode clears the selection.
 
-## Navigation and selection
+### Navigation and selection
 
 - A single click **selects** any entry; a double click **opens** it — a
   directory is entered, a file goes to its handler.
@@ -130,13 +261,7 @@ providers can be keyed by it and equality works.
 - A path that is missing, not a directory or unreadable puts the pane in an
   **error state** with the failing path and a retry, never a crash.
 
-## Icons
-
-A small `extension → glyph` map for the common cases (image, video, audio,
-text, pdf, archive, code, executable); anything unknown gets a generic file
-glyph. No MIME database, no themed-icon lookup.
-
-## Opening entries
+### Opening entries
 
 - Opening is triggered by a **double click**, `Enter`, or `Super+D` on the
   selected row; a single click only selects and previews.
@@ -155,28 +280,7 @@ glyph. No MIME database, no themed-icon lookup.
 > is explored in
 > [`design/file_explorer_ephemeral_launch.md`](../design/file_explorer_ephemeral_launch.md).
 
-## Performance and refresh
-
-- Enumeration consumes `Directory.list` asynchronously and fills the list
-  progressively; very large directories must not block the shell's frame.
-- No filesystem watcher. The listing refreshes when a directory is (re)entered.
-
-## Out of scope (future milestones)
-
-- **Mutations**: create folder/file, rename, delete, copy, move, move-to-trash,
-  undo.
-- **Recursive search** — the original intent of the file search mode; the
-  filter only narrows the current directory.
-- Locations column, grid view.
-- `open with` chooser, running `.desktop` files, a *Properties* dialog.
-- Multi-selection, drag & drop, clipboard, share/export.
-- Thumbnails and content previews, archives, tags/ratings (previews are
-  explored in [`design/file_preview.md`](../design/file_preview.md)).
-- Trash, removable volumes/device browsing, network shares, *Recent* — all the
-  places where GIO (gvfs/`gio`) would be worth adding.
-- Persisting the last path across shell restarts.
-
-## Milestones
+### Milestones
 
 1. **M1 — list and navigate.** Module skeleton; `DirectoryPath` and
    `FileEntry`; `directoryListingProvider`; `FileExplorerState`; list rows with

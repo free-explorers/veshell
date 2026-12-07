@@ -604,5 +604,6 @@
   "audioMono": "モノラル",
   "audioStereo": "ステレオ",
   "audioChannels": "{count} チャンネル",
-  "filesAppKeywords": "ファイルマネージャー;フォルダー;エクスプローラー;参照;ドキュメント;"
+  "filesAppKeywords": "ファイルマネージャー;フォルダー;エクスプローラー;参照;ドキュメント;",
+  "moreItemsCount": "+{count}"
 }

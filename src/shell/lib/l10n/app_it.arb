@@ -604,5 +604,6 @@
   "audioMono": "Mono",
   "audioStereo": "Stereo",
   "audioChannels": "{count} canali",
-  "filesAppKeywords": "gestore file;cartella;esplora;sfoglia;documenti;"
+  "filesAppKeywords": "gestore file;cartella;esplora;sfoglia;documenti;",
+  "moreItemsCount": "+{count}"
 }

@@ -604,5 +604,6 @@
   "audioMono": "모노",
   "audioStereo": "스테레오",
   "audioChannels": "{count}채널",
-  "filesAppKeywords": "파일 관리자;폴더;탐색기;찾아보기;문서;"
+  "filesAppKeywords": "파일 관리자;폴더;탐색기;찾아보기;문서;",
+  "moreItemsCount": "+{count}"
 }

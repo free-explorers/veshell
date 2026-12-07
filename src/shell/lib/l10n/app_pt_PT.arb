@@ -604,5 +604,6 @@
   "audioMono": "Mono",
   "audioStereo": "Estéreo",
   "audioChannels": "{count} canais",
-  "filesAppKeywords": "gestor de ficheiros;pasta;explorador;navegar;documentos;"
+  "filesAppKeywords": "gestor de ficheiros;pasta;explorador;navegar;documentos;",
+  "moreItemsCount": "+{count}"
 }

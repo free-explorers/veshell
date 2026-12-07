@@ -604,5 +604,6 @@
   "audioMono": "Моно",
   "audioStereo": "Стерео",
   "audioChannels": "Каналов: {count}",
-  "filesAppKeywords": "файловый менеджер;папка;проводник;обзор;документы;"
+  "filesAppKeywords": "файловый менеджер;папка;проводник;обзор;документы;",
+  "moreItemsCount": "+{count}"
 }

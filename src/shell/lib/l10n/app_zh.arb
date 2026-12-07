@@ -604,5 +604,6 @@
   "audioMono": "单声道",
   "audioStereo": "立体声",
   "audioChannels": "{count} 声道",
-  "filesAppKeywords": "文件管理器;文件夹;资源管理器;浏览;文档;"
+  "filesAppKeywords": "文件管理器;文件夹;资源管理器;浏览;文档;",
+  "moreItemsCount": "+{count}"
 }

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/files_app/widget/files_app.dart';
 import 'package:shell/native_app/model/native_state.serializable.dart';
-import 'package:shell/native_app/model/native_state_summary.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// The live content of an open native tile: the application its
@@ -26,29 +26,10 @@ class NativeAppView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (nativeState) {
-    FilesNativeState() => _NativeAppStub(
+    final FilesNativeState state => FilesApp(
+      windowId: windowId,
+      state: state,
       focusNode: focusNode,
-      summary: nativeStateSummary(nativeState),
     ),
   };
-}
-
-/// Stands in for an application whose view is not built yet: it holds the
-/// tile's keyboard and names the saved state.
-class _NativeAppStub extends StatelessWidget {
-  const _NativeAppStub({required this.focusNode, required this.summary});
-
-  final FocusNode focusNode;
-  final String summary;
-
-  @override
-  Widget build(BuildContext context) => Focus(
-    focusNode: focusNode,
-    child: ColoredBox(
-      color: Theme.of(context).colorScheme.surface,
-      child: Center(
-        child: Text(summary, style: Theme.of(context).textTheme.headlineSmall),
-      ),
-    ),
-  );
 }

@@ -604,5 +604,6 @@
   "audioMono": "Mono",
   "audioStereo": "Stereo",
   "audioChannels": "{count} kênh",
-  "filesAppKeywords": "trình quản lý tệp;thư mục;trình duyệt tệp;duyệt;tài liệu;"
+  "filesAppKeywords": "trình quản lý tệp;thư mục;trình duyệt tệp;duyệt;tài liệu;",
+  "moreItemsCount": "+{count}"
 }
