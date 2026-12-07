@@ -303,7 +303,8 @@ class NotificationManager extends _$NotificationManager {
 
   /// Tells about something that happened in the tile [windowId] (a file
   /// copy that ended, say) while the tile is out of view: a notification that
-  /// brings the tile back when opened. A tile in view says it itself.
+  /// brings the tile back when opened. A tile in view, on any monitor, says
+  /// it itself.
   void notifyForTile(
     PersistentWindowId windowId, {
     required String appId,
@@ -311,6 +312,10 @@ class NotificationManager extends _$NotificationManager {
     required String summary,
     String body = '',
   }) {
+    // In view on any monitor, focused or not.
+    if (ref.read(windowIdsInViewProvider).contains(windowId)) {
+      return;
+    }
     final route = routeForWindow(
       windowId,
       windowWorkspaceMap: ref.read(windowWorkspaceMapProvider),

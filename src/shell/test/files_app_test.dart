@@ -31,6 +31,8 @@ import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/widget/window_placeholder.dart';
+import 'package:shell/workspace/widget/tile_face.dart';
 
 const _windowId = PersistentWindowId('files');
 
@@ -57,6 +59,8 @@ Map<String, List<FileEntry>> _initialTree() => {
   // Listed once a test creates it in `/t`.
   '/t/Untitled folder': [],
   _trash: [_file('$_trash/old.txt'), _file('$_trash/older.txt')],
+  // A trashed folder, opened by a test.
+  '$_trash/dir': [_file('$_trash/dir/inner.txt')],
 };
 
 const _trash = '/home/me/.local/share/Trash/files';
@@ -102,6 +106,16 @@ class _FakeOperations {
       final changes = <FileChange>[
         if (request case FileCreateFolderRequest(:final directory, :final name))
           FileCreated('$directory/$name'),
+        if (request case FileTransferRequest(
+          kind: FileTransferKind.move,
+          :final sources,
+          :final destination,
+        ))
+          for (final source in sources)
+            FileMoved(
+              from: source,
+              to: '$destination/${source.split('/').last}',
+            ),
         if (request case FileTrashRequest(:final paths))
           for (final path in paths)
             FileTrashed(
@@ -170,7 +184,11 @@ void main() {
       container.read(persistentWindowStateProvider(_windowId)).nativeState!
           as FilesNativeState;
 
-  Future<void> pumpApp(WidgetTester tester, {required double width}) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    required double width,
+    bool face = false,
+  }) async {
     tester.view
       ..physicalSize = Size(width, 700)
       ..devicePixelRatio = 1;
@@ -218,15 +236,25 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Consumer(
-              builder: (context, ref, _) => FilesApp(
-                windowId: _windowId,
-                state:
-                    ref
-                            .watch(persistentWindowStateProvider(_windowId))
-                            .nativeState!
-                        as FilesNativeState,
-                focusNode: focusNode,
-              ),
+              builder: (context, ref, _) => face
+                  ? TileFace(
+                      window: ref.watch(
+                        persistentWindowStateProvider(_windowId),
+                      ),
+                      layoutSize: Size(width, 700),
+                      windowSize: Size(width, 700),
+                    )
+                  : FilesApp(
+                      windowId: _windowId,
+                      state:
+                          ref
+                                  .watch(
+                                    persistentWindowStateProvider(_windowId),
+                                  )
+                                  .nativeState!
+                              as FilesNativeState,
+                      focusNode: focusNode,
+                    ),
             ),
           ),
         ),
@@ -313,6 +341,23 @@ void main() {
       expect(paste.kind, FileTransferKind.move);
       expect(paste.sources, ['/t/docs']);
       expect(paste.destination, '/t');
+      await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('a cut is pasted once, then copies from where it landed', (
+      tester,
+    ) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+      _FakeClipboard.content = (paths: ['/x/a.txt'], cut: true);
+
+      await chord(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyV);
+      expect(
+        (operations.requests.single as FileTransferRequest).kind,
+        FileTransferKind.move,
+      );
+      expect(_FakeClipboard.content?.paths, ['/t/a.txt']);
+      expect(_FakeClipboard.content?.cut, isFalse);
       await tester.pump(filesTaskDoneDuration);
     });
 
@@ -718,6 +763,16 @@ void main() {
     });
   });
 
+  testWidgets("a tile's face shows the open application, not a placeholder", (
+    tester,
+  ) async {
+    await pumpApp(tester, width: 800, face: true);
+    // Grabbed or left behind as it is removed, the tile keeps its content.
+    expect(find.byType(FilesApp), findsOneWidget);
+    expect(find.text('music'), findsOneWidget);
+    expect(find.byType(WindowPlaceholder), findsNothing);
+  });
+
   testWidgets('a folder shown without a selection selects its first entry', (
     tester,
   ) async {
@@ -884,6 +939,42 @@ void main() {
         '$_trash/older.txt',
       ]);
       await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('a trashed folder is only looked at and copied out', (
+      tester,
+    ) async {
+      _initial = const NativeState.files(path: '$_trash/dir');
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+      _FakeClipboard.content = (paths: ['/t/notes.txt'], cut: false);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await chord(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyV);
+      await chord(
+        tester,
+        LogicalKeyboardKey.control,
+        LogicalKeyboardKey.keyN,
+        second: LogicalKeyboardKey.shift,
+      );
+      await tester.pumpAndSettle();
+      expect(operations.requests, isEmpty);
+
+      await tester.tap(find.text('inner.txt').first, buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Copy'), findsOneWidget);
+      expect(find.text('Rename'), findsNothing);
+      expect(find.text('Move to trash'), findsNothing);
+      expect(find.text('Restore'), findsNothing);
+    });
+
+    test('nothing is dropped into a trash or its folders', () {
+      const data = FilesDragData(paths: ['/t/notes.txt'], directory: '/t');
+      expect(filesCanDrop(data, _trash), isFalse);
+      expect(filesCanDrop(data, '$_trash/dir'), isFalse);
+      expect(filesCanDrop(data, '/t/docs'), isTrue);
+      expect(isInTrashFiles('$_trash/dir/deeper'), isTrue);
+      expect(isInTrashFiles('/home/me/.local/share/Trash'), isFalse);
     });
   });
 

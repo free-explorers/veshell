@@ -137,7 +137,7 @@ or a count).
   (`src/embedder/files_drag.rs`), offered as `x-special/gnome-copied-files`,
   `text/uri-list` and the paths as text, with the copy action only (the shell
   never removes what a client says it moved). The release drops it; leaving
-  the window takes it back. Surfaces take the drag through
+  the window, or the window going away under it, takes it back. Surfaces take the drag through
   `FilesClientDropTarget`, inside the surface's `DeferPointer` (a target
   around it would be skipped by the deferred hit test). A touch drag stays in
   the shell, and a drag from a client onto a Files tile is not taken yet: the
@@ -194,7 +194,10 @@ one URI per line), `text/uri-list`, KDE's `application/x-kde-cutselection`
 when cut, and their paths as text. A paste reads
 `x-special/gnome-copied-files`, else `text/uri-list` (cut when KDE marks it
 so), and keeps the local `file://` URIs: files copied in another file manager
-paste in Files, and the other way round. A cut is moved by its paste.
+paste in Files, and the other way round. A cut is moved by its paste, once:
+the clipboard then holds the files where they landed, as a copy (unless
+something else was copied meanwhile). The shell's own text fields paste
+copied files as their paths.
 
 ## Places
 
@@ -245,6 +248,15 @@ instead of going to the trash:
   that cannot be undone, and they only ever delete entries of a trash (with
   their info), whatever is asked.
 - Cut, paste, rename, new folder and drops are off there.
+- Inside a trashed folder, entries are only opened and copied out: nothing
+  is made, moved, renamed, trashed or deleted there, and no drag or drop
+  goes in or out (each trash entry goes with its `.trashinfo`). Nothing is
+  ever dropped into a trash, from any tile.
+
+A *Replace* never trashes a folder that holds the source being moved or
+copied there; that entry fails as already taken. A copy only ever removes an
+unfinished entry it made itself: a target someone else creates meanwhile is
+left alone.
 
 ## Context menu
 

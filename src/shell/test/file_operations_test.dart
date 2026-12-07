@@ -211,6 +211,28 @@ void main() {
       expect(trashed(), ['a.txt']);
     });
 
+    test('never replaces the folder holding the source', () async {
+      write('d/photos/photos/a.jpg', 'picture');
+
+      final result = await run(
+        FileTransferRequest(
+          kind: FileTransferKind.move,
+          sources: [path('d/photos/photos')],
+          destination: path('d'),
+          resolutions: {
+            path('d/photos/photos'): FileConflictResolution.replace,
+          },
+        ),
+      );
+
+      expect(result.error?.kind, FileErrorKind.alreadyExists);
+      expect(read('d/photos/photos/a.jpg'), 'picture');
+      expect(
+        Directory(p.join(environment.homeTrash, 'files')).existsSync(),
+        isFalse,
+      );
+    });
+
     test('keep both and skip', () async {
       await run(
         request.withResolutions({

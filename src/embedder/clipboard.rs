@@ -148,6 +148,16 @@ impl NativeSelection {
         }
     }
 
+    /// The text this payload pastes as, when it is offered as text: copied
+    /// files paste their paths, one per line.
+    pub fn text(&self) -> Option<String> {
+        match self {
+            Self::Screenshot(_) => None,
+            Self::Text(text) => Some(text.to_string()),
+            Self::Files(files) => Some(files.paths.join("\n")),
+        }
+    }
+
     /// Writes the payload to a requesting client's pipe when it is offered as
     /// `mime_type`. Returns whether it did: a type the payload is not offered
     /// as is refused rather than answered with the wrong bytes.
@@ -164,7 +174,7 @@ impl NativeSelection {
                 URI_LIST_MIME => Arc::from(files.uri_list().as_bytes()),
                 KDE_CUT_SELECTION_MIME if files.cut => Arc::from(b"1".as_slice()),
                 _ if TEXT_MIME_TYPES.contains(&mime_type) => {
-                    Arc::from(files.paths.join("\n").as_bytes())
+                    Arc::from(self.text().unwrap_or_default().as_bytes())
                 }
                 _ => return false,
             },
@@ -233,7 +243,7 @@ pub fn clipboard_has_text<BackendData: Backend + 'static>(state: &State<BackendD
 /// Reads the clipboard as text and hands it to `reply`: `None` when there is
 /// no text to paste.
 ///
-/// Text the shell copied is answered at once. Text a client or Xwayland owns
+/// Text or files the shell copied are answered at once. Text a client or Xwayland owns
 /// is read from a pipe on the event loop, which also serves that client, so
 /// `reply` runs once the owner has written it, or after [`PASTE_TIMEOUT`].
 pub fn read_clipboard_text<BackendData: Backend + 'static>(
@@ -241,8 +251,9 @@ pub fn read_clipboard_text<BackendData: Backend + 'static>(
     reply: impl FnOnce(Option<String>) + 'static,
 ) {
     if let Some(selection) = current_data_device_selection_userdata(&state.seat) {
-        if let Some(NativeSelection::Text(text)) = selection.as_ref() {
-            let text = text.to_string();
+        // What the shell copied (text, or files as their paths) is its own
+        // to answer: no client or Xwayland holds it.
+        if let Some(text) = selection.as_ref().and_then(NativeSelection::text) {
             drop(selection);
             reply(Some(text));
             return;
@@ -480,6 +491,18 @@ mod tests {
             assert!(selection.send(mime_type, OwnedFd::from(writer)));
             assert_eq!(read_all(reader), "héllo".as_bytes(), "{mime_type}");
         }
+    }
+
+    #[test]
+    fn copied_files_paste_as_their_paths() {
+        let files = NativeSelection::Files(Arc::new(CopiedFiles {
+            uris: vec!["file:///a".to_owned(), "file:///b%20c".to_owned()],
+            paths: vec!["/a".to_owned(), "/b c".to_owned()],
+            cut: false,
+        }));
+        assert_eq!(files.text().as_deref(), Some("/a\n/b c"));
+        let screenshot = NativeSelection::Screenshot(Arc::new(vec![]));
+        assert_eq!(screenshot.text(), None);
     }
 
     #[test]

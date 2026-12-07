@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -254,18 +255,19 @@ class FilesApp extends HookConsumerWidget {
       anchor.value = here.first;
     }
 
-    Future<void> run(
+    Future<FileOperationResult?> run(
       FileOperationRequest request, {
       bool thenRename = false,
     }) async {
       final result = await tasks.start(request);
       if (result == null || !context.mounted) {
-        return;
+        return result;
       }
       selectLanded(result.landedPaths);
       if (thenRename && result.error == null) {
         renaming.value = result.landedPaths.firstOrNull;
       }
+      return result;
     }
 
     void copy({required bool cut}) {
@@ -278,21 +280,39 @@ class FilesApp extends HookConsumerWidget {
     }
 
     Future<void> paste() async {
-      final files = await ref.read(filesClipboardProvider.notifier).read();
+      if (isInTrashFiles(state.path)) {
+        return;
+      }
+      final clipboard = ref.read(filesClipboardProvider.notifier);
+      final files = await clipboard.read();
       if (files == null || !context.mounted) {
         return;
       }
-      await run(
+      final result = await run(
         FileTransferRequest(
           kind: files.cut ? FileTransferKind.move : FileTransferKind.copy,
           sources: files.paths,
           destination: state.path,
         ),
       );
+      // A cut is pasted once: the clipboard then holds the files where they
+      // landed, to be copied, unless something else was copied meanwhile.
+      if (!files.cut ||
+          result == null ||
+          result.error != null ||
+          result.cancelled) {
+        return;
+      }
+      final now = await clipboard.read();
+      if (now != null && now.cut && listEquals(now.paths, files.paths)) {
+        await clipboard.write(result.landedPaths, cut: false);
+      }
     }
 
     // In a trash, entries restore or go for good instead.
     final inTrash = isTrashFilesFolder(state.path);
+    // Inside a trashed folder too: nothing is made, moved or renamed there.
+    final trashed = isInTrashFiles(state.path);
 
     // The Places level: roots to go to, nothing to copy, rename or drop on.
     final inPlaces = isFilesPseudoPath(state.path);
@@ -386,6 +406,11 @@ class FilesApp extends HookConsumerWidget {
     }
 
     void trash() {
+      // A trashed folder's entries go with it: only the trash's own restore
+      // or delete for good.
+      if (trashed && !inTrash) {
+        return;
+      }
       final paths = selection();
       removeFromFolder(
         paths,
@@ -409,7 +434,7 @@ class FilesApp extends HookConsumerWidget {
       }
     }
 
-    void newFolder() => inTrash
+    void newFolder() => trashed
         ? null
         : unawaited(
             run(
@@ -539,6 +564,9 @@ class FilesApp extends HookConsumerWidget {
 
     /// Moves or copies dropped entries into [folder].
     void dropInto(FilesDragData data, String folder) {
+      if (isInTrashFiles(folder)) {
+        return;
+      }
       final sources = [
         for (final path in data.paths)
           if (!p.equals(p.dirname(path), folder)) path,
@@ -663,14 +691,14 @@ class FilesApp extends HookConsumerWidget {
               key == LogicalKeyboardKey.insert)) {
         if (press) copy(cut: false);
       } else if (control && key == LogicalKeyboardKey.keyX) {
-        if (press && !inTrash) copy(cut: true);
+        if (press && !trashed) copy(cut: true);
       } else if ((control && key == LogicalKeyboardKey.keyV) ||
           (shift && key == LogicalKeyboardKey.insert)) {
-        if (press && !inTrash) unawaited(paste());
+        if (press && !trashed) unawaited(paste());
       } else if (control && key == LogicalKeyboardKey.keyZ) {
         if (press) unawaited(undo());
       } else if (key == LogicalKeyboardKey.f2) {
-        if (press && !inTrash) startRename();
+        if (press && !trashed) startRename();
       } else if (key == LogicalKeyboardKey.delete) {
         if (press) trash();
       } else if (key == LogicalKeyboardKey.arrowDown) {
@@ -759,6 +787,29 @@ class FilesApp extends HookConsumerWidget {
         () => unawaited(paste()),
         const SingleActivator(LogicalKeyboardKey.keyV, control: true),
       );
+      if (trashed && !inTrash) {
+        // A trashed folder's contents are only looked at and copied out.
+        if (entry == null) {
+          return [
+            item(
+              material.selectAllButtonLabel,
+              MdiIcons.selectAll,
+              selectAll,
+              const SingleActivator(LogicalKeyboardKey.keyA, control: true),
+            ),
+          ];
+        }
+        return [
+          if (selection().length <= 1)
+            item(l10n.open, MdiIcons.openInNew, () => openEntry(entry)),
+          item(
+            material.copyButtonLabel,
+            MdiIcons.contentCopy,
+            () => copy(cut: false),
+            const SingleActivator(LogicalKeyboardKey.keyC, control: true),
+          ),
+        ];
+      }
       if (inTrash) {
         if (entry == null) {
           return [
@@ -878,11 +929,11 @@ class FilesApp extends HookConsumerWidget {
                   count: marked.value.length,
                   onClose: leaveSelectionMode,
                   onSelectAll: selectAll,
-                  onCut: inTrash ? null : () => copy(cut: true),
+                  onCut: trashed ? null : () => copy(cut: true),
                   onCopy: () => copy(cut: false),
                   onRestore: inTrash ? restore : null,
                   inTrash: inTrash,
-                  onRename: marked.value.length == 1 && !inTrash
+                  onRename: marked.value.length == 1 && !trashed
                       ? () {
                           selectionMode.value = false;
                           startRename();
@@ -919,11 +970,11 @@ class FilesApp extends HookConsumerWidget {
                           onRenameDone: finishRename,
                           onSecondaryTap: openMenu,
                           selectionMode: selectionMode.value,
-                          dragDataFor: inTrash || inPlaces
+                          dragDataFor: trashed || inPlaces
                               ? null
                               : (entry) => dragDataFor(entry, state.path),
                           onLongPress: inPlaces ? null : enterSelectionMode,
-                          onDrop: inTrash || inPlaces ? null : dropInto,
+                          onDrop: trashed || inPlaces ? null : dropInto,
                           onSpringLoad: (entry) =>
                               update((s) => s.goTo(entry.path.path)),
                           rowExtent: rowExtent,
@@ -1366,6 +1417,8 @@ class _ParentColumn extends ConsumerWidget {
     final entries = sortedEntriesOf(ref, DirectoryPath(parent));
     // The places are roots to go to, not entries to move.
     final places = isFilesPseudoPath(parent);
+    // Neither are they, nor the trash's contents, dragged or dropped on.
+    final fixed = places || isInTrashFiles(parent);
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: _EntryColumn(
@@ -1384,10 +1437,10 @@ class _ParentColumn extends ConsumerWidget {
                   onSecondaryTap!(entry, position);
                 }
               },
-        dragDataFor: dragDataFor == null || places
+        dragDataFor: dragDataFor == null || fixed
             ? null
             : (entry) => dragDataFor!(entry, parent),
-        onDrop: places ? null : onDrop,
+        onDrop: fixed ? null : onDrop,
         onSpringLoad: onSpringLoad,
       ),
     );

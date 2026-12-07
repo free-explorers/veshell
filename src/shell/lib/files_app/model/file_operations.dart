@@ -495,6 +495,12 @@ class _Operation {
     }
   }
 
+  /// Whether [stop] is [target] found taken: created by someone else
+  /// between the check and the copy.
+  static bool _isTaken(_Stop stop, String target) =>
+      stop.error?.kind == FileErrorKind.alreadyExists &&
+      p.equals(stop.error!.path, target);
+
   // ---- Transfers ----
 
   Future<void> _transfer(FileTransferRequest request) async {
@@ -542,6 +548,11 @@ class _Operation {
             name = uniqueChildName(destination, name, isDirectory: isDirectory);
             target = p.join(destination, name);
           case FileConflictResolution.replace:
+            // The folder holding the source is never replaced by it: the
+            // source would go to the trash with it.
+            if (p.isWithin(target, source)) {
+              _fail(FileErrorKind.alreadyExists, target);
+            }
             await _trashOne(target);
         }
       }
@@ -565,8 +576,11 @@ class _Operation {
     try {
       await _copyEntity(source, target);
     } on _Stop catch (stop) {
-      if (stop.error == null) {
+      // A target taken meanwhile is someone else's: not ours to undo.
+      if (stop.error == null || _isTaken(stop, target)) {
         changes.removeLast();
+      }
+      if (stop.error == null) {
         await _deleteQuietly(target);
       }
       rethrow;
@@ -594,8 +608,12 @@ class _Operation {
     }
     try {
       await _copyEntity(from, to);
-    } on _Stop {
-      await _deleteQuietly(to);
+    } on _Stop catch (stop) {
+      // Only the copy's own unfinished entry: a target taken meanwhile is
+      // someone else's.
+      if (!_isTaken(stop, to)) {
+        await _deleteQuietly(to);
+      }
       rethrow;
     }
     await _guard(from, () => _deleteEntity(from));
@@ -636,9 +654,16 @@ class _Operation {
   Future<void> _copyFile(String source, String target) async {
     final stat = await _guard(source, () => FileStat.stat(source));
     final input = await _guard(source, () => File(source).open());
+    try {
+      // Outside the cleanup below: a target that exists is not this copy's
+      // to delete.
+      await _guard(target, () => File(target).create(exclusive: true));
+    } on _Stop {
+      await input.close();
+      rethrow;
+    }
     RandomAccessFile? output;
     try {
-      await _guard(target, () => File(target).create(exclusive: true));
       output = await _guard(
         target,
         () => File(target).open(mode: FileMode.writeOnly),

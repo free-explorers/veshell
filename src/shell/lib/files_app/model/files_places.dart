@@ -141,3 +141,20 @@ bool isTrashFilesFolder(String folder) {
       p.basename(root).startsWith('.Trash-') ||
       p.basename(p.dirname(root)) == '.Trash';
 }
+
+/// Whether [path] is a trash's `files/` directory or inside one: the trash's
+/// contents, which are copied out, restored or deleted for good, never
+/// changed in place (a `.trashinfo` describes each of its entries).
+bool isInTrashFiles(String path) {
+  var folder = p.normalize(path);
+  while (true) {
+    if (isTrashFilesFolder(folder)) {
+      return true;
+    }
+    final parent = p.dirname(folder);
+    if (parent == folder) {
+      return false;
+    }
+    folder = parent;
+  }
+}

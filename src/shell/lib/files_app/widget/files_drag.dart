@@ -8,6 +8,7 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:shell/files_app/model/file_operations.dart';
+import 'package:shell/files_app/model/files_places.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// How long a drag hovers a folder before the folder opens under it, so a
@@ -25,9 +26,10 @@ class FilesDragData {
 }
 
 /// Whether [data] can be dropped into [folder]: not into one of the dragged
-/// entries or their insides, and not back where they all are.
+/// entries or their insides, not back where they all are, and never into a
+/// trash, whose entries each come with their `.trashinfo`.
 bool filesCanDrop(FilesDragData data, String folder) {
-  if (data.paths.isEmpty) {
+  if (data.paths.isEmpty || isInTrashFiles(folder)) {
     return false;
   }
   for (final path in data.paths) {
