@@ -9,6 +9,7 @@ use crate::state::State;
 
 pub(crate) mod activate_window;
 mod adjust_brightness;
+mod clipboard_files;
 mod close_window;
 mod file_chooser_decision;
 mod get_environment_variables;
@@ -48,6 +49,7 @@ mod window_preview;
 
 use self::activate_window::activate_window;
 use self::adjust_brightness::adjust_brightness;
+use self::clipboard_files::{get_clipboard_files, set_clipboard_files};
 use self::close_window::close_window;
 use self::get_environment_variables::get_environment_variables;
 use self::get_keyboard_layouts::get_keyboard_layouts;
@@ -99,6 +101,8 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "get_keyboard_options" => get_keyboard_options(method_call, result, data),
             "get_system_cursor_theme" => get_system_cursor_theme(method_call, result, data),
             "get_process_info" => get_process_info(method_call, result, data),
+            "set_clipboard_files" => set_clipboard_files(method_call, result, data),
+            "get_clipboard_files" => get_clipboard_files(method_call, result, data),
             "meta_window_patches" => meta_window_patches(method_call, result, data),
             "meta_popup_patches" => meta_popup_patches(method_call, result, data),
             "shell_ready" => on_shell_ready(method_call, result, data),
