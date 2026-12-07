@@ -84,6 +84,22 @@ class FileTrashRequest extends FileOperationRequest {
   final List<String> paths;
 }
 
+/// Puts [paths], entries of a trash's `files/` directory, back where their
+/// `.trashinfo` says they were.
+class FileRestoreRequest extends FileOperationRequest {
+  const FileRestoreRequest({required this.paths});
+
+  final List<String> paths;
+}
+
+/// Deletes [paths] for good: only entries of a trash's `files/` directory,
+/// with their `.trashinfo`. Nothing else is ever deleted.
+class FileDeleteForeverRequest extends FileOperationRequest {
+  const FileDeleteForeverRequest({required this.paths});
+
+  final List<String> paths;
+}
+
 /// Undoes [changes], the record of an earlier operation.
 class FileUndoRequest extends FileOperationRequest {
   const FileUndoRequest({required this.changes});
@@ -116,6 +132,13 @@ class FileTrashed extends FileChange {
   const FileTrashed(this.item);
 
   final TrashedFile item;
+}
+
+/// An entry came back from the trash, to [path].
+class FileRestored extends FileChange {
+  const FileRestored(this.path);
+
+  final String path;
 }
 
 /// An entry in a trash directory, as the freedesktop trash specification
@@ -198,6 +221,7 @@ class FileOperationResult {
       switch (change) {
         FileCreated(:final path) => path,
         FileMoved(:final to) => to,
+        FileRestored(:final path) => path,
         FileTrashed() => null,
       },
   ].nonNulls.toList();
@@ -406,6 +430,10 @@ class _Operation {
           await _rename(request);
         case FileTrashRequest():
           await _trashAll(request.paths);
+        case FileRestoreRequest():
+          await _restoreAll(request.paths);
+        case FileDeleteForeverRequest():
+          await _deleteForever(request.paths);
         case FileUndoRequest():
           await _undo(request.changes);
       }
@@ -739,6 +767,61 @@ class _Operation {
     }
   }
 
+  // ---- Restore and delete ----
+
+  Future<void> _restoreAll(List<String> paths) async {
+    _totalItems = paths.length;
+    for (final raw in paths) {
+      await _checkpoint();
+      final path = p.normalize(raw);
+      final info = trashInfoPathOf(path);
+      if (info == null) {
+        _fail(FileErrorKind.other, path);
+      }
+      final original = await _guard(
+        path,
+        () async => originalPathOfTrashInfo(
+          await File(info).readAsString(),
+          trashRoot: p.dirname(p.dirname(path)),
+        ),
+      );
+      if (original == null) {
+        _fail(FileErrorKind.other, path);
+      }
+      final back = await _freePathFor(original);
+      await _guard(
+        back,
+        () => Directory(p.dirname(back)).create(recursive: true),
+      );
+      await _renameAcrossDevices(path, back);
+      await _guard(info, () => File(info).delete());
+      changes.add(FileRestored(back));
+      _doneItems++;
+      _report();
+    }
+  }
+
+  Future<void> _deleteForever(List<String> paths) async {
+    _totalItems = paths.length;
+    for (final raw in paths) {
+      await _checkpoint();
+      final path = p.normalize(raw);
+      final info = trashInfoPathOf(path);
+      if (info == null) {
+        // Only what is in a trash is ever deleted.
+        _fail(FileErrorKind.permissionDenied, path);
+      }
+      await _guard(path, () => _deleteEntity(path));
+      try {
+        await File(info).delete();
+      } on FileSystemException {
+        // An entry without its info is gone all the same.
+      }
+      _doneItems++;
+      _report();
+    }
+  }
+
   // ---- Undo ----
 
   Future<void> _undo(List<FileChange> changes) async {
@@ -763,6 +846,11 @@ class _Operation {
             await File(item.infoPath).delete();
           });
           this.changes.add(FileMoved(from: item.filesPath, to: back));
+        case FileRestored(:final path):
+          if (await FileSystemEntity.type(path, followLinks: false) !=
+              FileSystemEntityType.notFound) {
+            await _trashOne(path);
+          }
       }
       _doneItems++;
       _report();
@@ -832,6 +920,53 @@ Future<TrashedFile> _trashInto(
       infoPath: infoFile.path,
     );
   }
+}
+
+/// The `.trashinfo` of [path] when it is an entry of a trash's `files/`
+/// directory (a sibling `info/` beside it), else null.
+String? trashInfoPathOf(String path) {
+  final files = p.dirname(path);
+  if (p.basename(files) != 'files') {
+    return null;
+  }
+  final root = p.dirname(files);
+  final isTrash =
+      p.basename(root) == 'Trash' ||
+      p.basename(root).startsWith('.Trash-') ||
+      p.basename(p.dirname(root)) == '.Trash';
+  if (!isTrash) {
+    return null;
+  }
+  return p.join(root, 'info', '${p.basename(path)}.trashinfo');
+}
+
+/// Where a trashed entry came from, from its `.trashinfo` [content]: an
+/// absolute path, or one relative to the top directory of the trash at
+/// [trashRoot] (`/mnt/disk/.Trash-1000` → `/mnt/disk`).
+String? originalPathOfTrashInfo(String content, {required String trashRoot}) {
+  for (final line in content.split('\n')) {
+    if (!line.startsWith('Path=')) {
+      continue;
+    }
+    final String decoded;
+    try {
+      decoded = Uri.decodeComponent(line.substring(5).trim());
+    } on ArgumentError {
+      return null;
+    }
+    if (decoded.isEmpty) {
+      return null;
+    }
+    if (p.isAbsolute(decoded)) {
+      return decoded;
+    }
+    // `.Trash-<uid>` or `.Trash/<uid>` at the top directory.
+    final top = p.basename(trashRoot).startsWith('.Trash-')
+        ? p.dirname(trashRoot)
+        : p.dirname(p.dirname(trashRoot));
+    return p.normalize(p.join(top, decoded));
+  }
+  return null;
 }
 
 /// A `.trashinfo` file's content: the path URL-escaped, the deletion time in

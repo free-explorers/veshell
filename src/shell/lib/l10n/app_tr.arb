@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "“{name}” kendi içine taşınamaz",
   "fileErrorInvalidName": "“{name}” geçerli bir ad değil",
   "fileErrorCannotTrash": "“{name}” çöpe taşınamıyor",
-  "fileErrorOther": "“{name}” değiştirilemedi: {message}"
+  "fileErrorOther": "“{name}” değiştirilemedi: {message}",
+  "places": "Konumlar",
+  "trash": "Çöp",
+  "restore": "Geri yükle",
+  "deleteForever": "Kalıcı olarak sil",
+  "emptyTrash": "Çöpü boşalt",
+  "deleteForeverConfirm": "{count} öğe kalıcı olarak silinsin mi? Bu geri alınamaz.",
+  "restoringItems": "{count} öğe geri yükleniyor",
+  "restoredItems": "{count} öğe geri yüklendi",
+  "deletingItems": "{count} öğe siliniyor",
+  "deletedItems": "{count} öğe silindi"
 }

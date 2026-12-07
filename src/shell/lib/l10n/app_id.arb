@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "“{name}” tidak dapat dimasukkan ke dalam dirinya sendiri",
   "fileErrorInvalidName": "“{name}” bukan nama yang valid",
   "fileErrorCannotTrash": "“{name}” tidak dapat dipindahkan ke tempat sampah",
-  "fileErrorOther": "Tidak dapat mengubah “{name}”: {message}"
+  "fileErrorOther": "Tidak dapat mengubah “{name}”: {message}",
+  "places": "Tempat",
+  "trash": "Tempat sampah",
+  "restore": "Pulihkan",
+  "deleteForever": "Hapus permanen",
+  "emptyTrash": "Kosongkan tempat sampah",
+  "deleteForeverConfirm": "Hapus {count} item secara permanen? Ini tidak dapat diurungkan.",
+  "restoringItems": "Memulihkan {count} item",
+  "restoredItems": "{count} item dipulihkan",
+  "deletingItems": "Menghapus {count} item",
+  "deletedItems": "{count} item dihapus"
 }

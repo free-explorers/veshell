@@ -631,5 +631,15 @@
   "fileErrorIntoItself": "«{name}» не можна помістити всередину самого себе",
   "fileErrorInvalidName": "«{name}» — неприпустима назва",
   "fileErrorCannotTrash": "«{name}» не можна перемістити до смітника",
-  "fileErrorOther": "Не вдалося змінити «{name}»: {message}"
+  "fileErrorOther": "Не вдалося змінити «{name}»: {message}",
+  "places": "Місця",
+  "trash": "Смітник",
+  "restore": "Відновити",
+  "deleteForever": "Видалити назавжди",
+  "emptyTrash": "Очистити смітник",
+  "deleteForeverConfirm": "Видалити назавжди об’єктів: {count}? Це не можна скасувати.",
+  "restoringItems": "Відновлення об’єктів: {count}",
+  "restoredItems": "Відновлено об’єктів: {count}",
+  "deletingItems": "Видалення об’єктів: {count}",
+  "deletedItems": "Видалено об’єктів: {count}"
 }

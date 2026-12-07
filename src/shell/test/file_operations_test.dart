@@ -367,6 +367,91 @@ void main() {
     });
   });
 
+  group('restore and delete forever', () {
+    String trashed(String name) => p.join(environment.homeTrash, 'files', name);
+
+    test('a trashed entry comes back where it was, undoably', () async {
+      write('dir/my notes.txt', 'alpha');
+      await run(FileTrashRequest(paths: [path('dir/my notes.txt')]));
+      // Taken again meanwhile: it comes back beside.
+      write('dir/my notes.txt', 'beta');
+
+      final restore = await run(
+        FileRestoreRequest(paths: [trashed('my notes.txt')]),
+      );
+
+      expect(restore.error, isNull);
+      expect(restore.landedPaths, [path('dir/my notes (2).txt')]);
+      expect(read('dir/my notes (2).txt'), 'alpha');
+      expect(
+        Directory(p.join(environment.homeTrash, 'info')).listSync(),
+        isEmpty,
+      );
+
+      await run(FileUndoRequest(changes: restore.changes));
+      expect(exists('dir/my notes (2).txt'), isFalse);
+      expect(
+        Directory(p.join(environment.homeTrash, 'files')).listSync(),
+        hasLength(1),
+      );
+    });
+
+    test('only what is in a trash is deleted for good', () async {
+      write('a.txt');
+      await run(FileTrashRequest(paths: [path('a.txt')]));
+
+      final outside = await run(FileDeleteForeverRequest(paths: [path('dir')]));
+      expect(outside.error?.kind, FileErrorKind.permissionDenied);
+
+      final delete = await run(
+        FileDeleteForeverRequest(paths: [trashed('a.txt')]),
+      );
+      expect(delete.error, isNull);
+      expect(
+        Directory(p.join(environment.homeTrash, 'files')).listSync(),
+        isEmpty,
+      );
+      expect(
+        Directory(p.join(environment.homeTrash, 'info')).listSync(),
+        isEmpty,
+      );
+    });
+
+    test('a trash info gives the original path', () {
+      expect(
+        trashInfoPathOf('/home/me/.local/share/Trash/files/a b'),
+        '/home/me/.local/share/Trash/info/a b.trashinfo',
+      );
+      expect(
+        trashInfoPathOf('/mnt/disk/.Trash-1000/files/x'),
+        '/mnt/disk/.Trash-1000/info/x.trashinfo',
+      );
+      expect(trashInfoPathOf('/home/me/files/x'), isNull);
+
+      expect(
+        originalPathOfTrashInfo(
+          '[Trash Info]\nPath=/home/me/a%20b\nDeletionDate=2026-01-01T00:00:00\n',
+          trashRoot: '/home/me/.local/share/Trash',
+        ),
+        '/home/me/a b',
+      );
+      expect(
+        originalPathOfTrashInfo(
+          '[Trash Info]\nPath=photos/x.jpg\n',
+          trashRoot: '/mnt/disk/.Trash-1000',
+        ),
+        '/mnt/disk/photos/x.jpg',
+      );
+      expect(
+        originalPathOfTrashInfo(
+          '[Trash Info]\nPath=x\n',
+          trashRoot: '/mnt/disk/.Trash/1000',
+        ),
+        '/mnt/disk/x',
+      );
+    });
+  });
+
   group('undo', () {
     test('restores what went to the trash', () async {
       write('dir/a.txt', 'alpha');

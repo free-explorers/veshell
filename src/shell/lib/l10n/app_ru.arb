@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "«{name}» нельзя поместить внутрь самого себя",
   "fileErrorInvalidName": "«{name}» — недопустимое имя",
   "fileErrorCannotTrash": "«{name}» нельзя переместить в корзину",
-  "fileErrorOther": "Не удалось изменить «{name}»: {message}"
+  "fileErrorOther": "Не удалось изменить «{name}»: {message}",
+  "places": "Места",
+  "trash": "Корзина",
+  "restore": "Восстановить",
+  "deleteForever": "Удалить навсегда",
+  "emptyTrash": "Очистить корзину",
+  "deleteForeverConfirm": "Удалить навсегда объектов: {count}? Это нельзя отменить.",
+  "restoringItems": "Восстановление объектов: {count}",
+  "restoredItems": "Восстановлено объектов: {count}",
+  "deletingItems": "Удаление объектов: {count}",
+  "deletedItems": "Удалено объектов: {count}"
 }

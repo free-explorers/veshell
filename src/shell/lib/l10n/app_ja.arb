@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "「{name}」をそれ自身の中に入れることはできません",
   "fileErrorInvalidName": "「{name}」は有効な名前ではありません",
   "fileErrorCannotTrash": "「{name}」をゴミ箱に移動できません",
-  "fileErrorOther": "「{name}」を変更できませんでした: {message}"
+  "fileErrorOther": "「{name}」を変更できませんでした: {message}",
+  "places": "場所",
+  "trash": "ゴミ箱",
+  "restore": "復元",
+  "deleteForever": "完全に削除",
+  "emptyTrash": "ゴミ箱を空にする",
+  "deleteForeverConfirm": "{count} 項目を完全に削除しますか？元に戻せません。",
+  "restoringItems": "{count} 項目を復元中",
+  "restoredItems": "{count} 項目を復元しました",
+  "deletingItems": "{count} 項目を削除中",
+  "deletedItems": "{count} 項目を削除しました"
 }

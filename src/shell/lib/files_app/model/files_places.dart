@@ -1,0 +1,119 @@
+import 'package:path/path.dart' as p;
+
+/// What kind of place a [FilesPlace] is, for its icon.
+enum FilesPlaceKind {
+  home,
+  desktop,
+  documents,
+  download,
+  music,
+  pictures,
+  videos,
+  templates,
+  publicShare,
+  bookmark,
+  trash,
+}
+
+/// A folder the places menu goes to.
+class FilesPlace {
+  const FilesPlace({
+    required this.path,
+    required this.name,
+    required this.kind,
+  });
+
+  final String path;
+  final String name;
+  final FilesPlaceKind kind;
+
+  @override
+  bool operator ==(Object other) =>
+      other is FilesPlace &&
+      other.path == path &&
+      other.name == name &&
+      other.kind == kind;
+
+  @override
+  int get hashCode => Object.hash(path, name, kind);
+}
+
+const _userDirectoryKinds = {
+  'XDG_DESKTOP_DIR': FilesPlaceKind.desktop,
+  'XDG_DOCUMENTS_DIR': FilesPlaceKind.documents,
+  'XDG_DOWNLOAD_DIR': FilesPlaceKind.download,
+  'XDG_MUSIC_DIR': FilesPlaceKind.music,
+  'XDG_PICTURES_DIR': FilesPlaceKind.pictures,
+  'XDG_VIDEOS_DIR': FilesPlaceKind.videos,
+  'XDG_TEMPLATES_DIR': FilesPlaceKind.templates,
+  'XDG_PUBLICSHARE_DIR': FilesPlaceKind.publicShare,
+};
+
+/// The user's folders from `user-dirs.dirs` ([content]), in the menu's order:
+/// `XDG_DOCUMENTS_DIR="$HOME/Documents"` lines, `$HOME` expanded to [home].
+/// A folder set to the home itself means "none" and is left out.
+List<FilesPlace> parseUserDirectories(String content, {required String home}) {
+  final byKind = <FilesPlaceKind, String>{};
+  for (final line in content.split('\n')) {
+    final match = RegExp(
+      r'^\s*(XDG_\w+_DIR)\s*=\s*"(.*)"\s*$',
+    ).firstMatch(line);
+    final kind = match == null ? null : _userDirectoryKinds[match.group(1)];
+    if (kind == null) {
+      continue;
+    }
+    var value = match!.group(2)!;
+    if (value.startsWith(r'$HOME')) {
+      value = home + value.substring(5);
+    }
+    if (!p.isAbsolute(value) || p.equals(value, home)) {
+      continue;
+    }
+    byKind[kind] = p.normalize(value);
+  }
+  return [
+    for (final kind in FilesPlaceKind.values)
+      if (byKind[kind] case final path?)
+        FilesPlace(path: path, name: p.basename(path), kind: kind),
+  ];
+}
+
+/// The GTK bookmarks ([content], `~/.config/gtk-3.0/bookmarks`): a `file://`
+/// URI, then an optional label, per line. Remote ones are left out.
+List<FilesPlace> parseGtkBookmarks(String content) => [
+  for (final line in content.split('\n'))
+    if (line.trim().isNotEmpty)
+      if (_bookmark(line.trim()) case final place?) place,
+];
+
+FilesPlace? _bookmark(String line) {
+  final space = line.indexOf(' ');
+  final uri = Uri.tryParse(space < 0 ? line : line.substring(0, space));
+  if (uri == null || uri.scheme != 'file') {
+    return null;
+  }
+  final String path;
+  try {
+    path = Uri.decodeComponent(uri.path);
+  } on ArgumentError {
+    return null;
+  }
+  final label = space < 0 ? '' : line.substring(space + 1).trim();
+  return FilesPlace(
+    path: path,
+    name: label.isNotEmpty ? label : p.basename(path),
+    kind: FilesPlaceKind.bookmark,
+  );
+}
+
+/// Whether [folder] is a trash's `files/` directory, whose entries restore
+/// and delete for good rather than go to the trash.
+bool isTrashFilesFolder(String folder) {
+  if (p.basename(folder) != 'files') {
+    return false;
+  }
+  final root = p.dirname(folder);
+  return p.basename(root) == 'Trash' ||
+      p.basename(root).startsWith('.Trash-') ||
+      p.basename(p.dirname(root)) == '.Trash';
+}

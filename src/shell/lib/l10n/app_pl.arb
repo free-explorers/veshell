@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "„{name}” nie może trafić do samego siebie",
   "fileErrorInvalidName": "„{name}” nie jest prawidłową nazwą",
   "fileErrorCannotTrash": "Nie można przenieść „{name}” do kosza",
-  "fileErrorOther": "Nie udało się zmienić „{name}”: {message}"
+  "fileErrorOther": "Nie udało się zmienić „{name}”: {message}",
+  "places": "Miejsca",
+  "trash": "Kosz",
+  "restore": "Przywróć",
+  "deleteForever": "Usuń trwale",
+  "emptyTrash": "Opróżnij kosz",
+  "deleteForeverConfirm": "Usunąć trwale elementy ({count})? Tego nie można cofnąć.",
+  "restoringItems": "Przywracanie elementów: {count}",
+  "restoredItems": "Przywrócono elementów: {count}",
+  "deletingItems": "Usuwanie elementów: {count}",
+  "deletedItems": "Usunięto elementów: {count}"
 }

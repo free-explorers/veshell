@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "«{name}» non può andare dentro se stesso",
   "fileErrorInvalidName": "«{name}» non è un nome valido",
   "fileErrorCannotTrash": "«{name}» non può essere spostato nel cestino",
-  "fileErrorOther": "Impossibile modificare «{name}»: {message}"
+  "fileErrorOther": "Impossibile modificare «{name}»: {message}",
+  "places": "Risorse",
+  "trash": "Cestino",
+  "restore": "Ripristina",
+  "deleteForever": "Elimina definitivamente",
+  "emptyTrash": "Svuota il cestino",
+  "deleteForeverConfirm": "{count, plural, =1{Eliminare definitivamente 1 elemento? Non si può annullare.} other{Eliminare definitivamente {count} elementi? Non si può annullare.}}",
+  "restoringItems": "{count, plural, =1{Ripristino di 1 elemento} other{Ripristino di {count} elementi}}",
+  "restoredItems": "{count, plural, =1{1 elemento ripristinato} other{{count} elementi ripristinati}}",
+  "deletingItems": "{count, plural, =1{Eliminazione di 1 elemento} other{Eliminazione di {count} elementi}}",
+  "deletedItems": "{count, plural, =1{1 elemento eliminato} other{{count} elementi eliminati}}"
 }

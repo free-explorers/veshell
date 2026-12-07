@@ -52,7 +52,10 @@ Map<String, List<FileEntry>> _initialTree() => {
   '/t/music': [_file('/t/music/song.ogg')],
   // Listed once a test creates it in `/t`.
   '/t/Untitled folder': [],
+  _trash: [_file('$_trash/old.txt'), _file('$_trash/older.txt')],
 };
+
+const _trash = '/home/me/.local/share/Trash/files';
 
 /// The listings the tile sees; an operation the fake service runs changes
 /// them.
@@ -714,6 +717,59 @@ void main() {
     await tester.pump();
 
     expect(state().selectedPath, '/t/notes.txt');
+  });
+
+  group('trash', () {
+    setUp(() => _initial = const NativeState.files(path: _trash));
+
+    testWidgets('Delete there deletes for good, once confirmed', (
+      tester,
+    ) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Delete 1 item forever? This cannot be undone.'),
+        findsOneWidget,
+      );
+      expect(operations.requests, isEmpty);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete forever'));
+      await tester.pumpAndSettle();
+      expect((operations.requests.single as FileDeleteForeverRequest).paths, [
+        '$_trash/old.txt',
+      ]);
+      await tester.pump(filesTaskDoneDuration);
+    });
+
+    testWidgets('a cancelled deletion deletes nothing', (tester) async {
+      await pumpApp(tester, width: 800);
+
+      await tester.tap(find.text('Empty trash'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(operations.requests, isEmpty);
+      expect(find.textContaining('forever?'), findsNothing);
+    });
+
+    testWidgets('the menu restores an entry', (tester) async {
+      await pumpApp(tester, width: 800);
+
+      await tester.tap(find.text('older.txt'), buttons: kSecondaryButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Cut'), findsNothing);
+      await tester.tap(find.text('Restore'));
+      await tester.pumpAndSettle();
+
+      expect((operations.requests.single as FileRestoreRequest).paths, [
+        '$_trash/older.txt',
+      ]);
+      await tester.pump(filesTaskDoneDuration);
+    });
   });
 
   group('filesTaskProgress', () {

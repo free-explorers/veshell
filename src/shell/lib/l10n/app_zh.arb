@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "无法将“{name}”放入其自身",
   "fileErrorInvalidName": "“{name}”不是有效的名称",
   "fileErrorCannotTrash": "无法将“{name}”移到回收站",
-  "fileErrorOther": "无法更改“{name}”：{message}"
+  "fileErrorOther": "无法更改“{name}”：{message}",
+  "places": "位置",
+  "trash": "回收站",
+  "restore": "还原",
+  "deleteForever": "永久删除",
+  "emptyTrash": "清空回收站",
+  "deleteForeverConfirm": "永久删除 {count} 项？此操作无法撤销。",
+  "restoringItems": "正在还原 {count} 项",
+  "restoredItems": "已还原 {count} 项",
+  "deletingItems": "正在删除 {count} 项",
+  "deletedItems": "已删除 {count} 项"
 }

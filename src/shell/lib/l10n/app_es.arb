@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "«{name}» no puede ir dentro de sí mismo",
   "fileErrorInvalidName": "«{name}» no es un nombre válido",
   "fileErrorCannotTrash": "«{name}» no se puede mover a la papelera",
-  "fileErrorOther": "No se pudo modificar «{name}»: {message}"
+  "fileErrorOther": "No se pudo modificar «{name}»: {message}",
+  "places": "Lugares",
+  "trash": "Papelera",
+  "restore": "Restaurar",
+  "deleteForever": "Eliminar para siempre",
+  "emptyTrash": "Vaciar la papelera",
+  "deleteForeverConfirm": "{count, plural, =1{¿Eliminar 1 elemento para siempre? No se puede deshacer.} other{¿Eliminar {count} elementos para siempre? No se puede deshacer.}}",
+  "restoringItems": "{count, plural, =1{Restaurando 1 elemento} other{Restaurando {count} elementos}}",
+  "restoredItems": "{count, plural, =1{1 elemento restaurado} other{{count} elementos restaurados}}",
+  "deletingItems": "{count, plural, =1{Eliminando 1 elemento} other{Eliminando {count} elementos}}",
+  "deletedItems": "{count, plural, =1{1 elemento eliminado} other{{count} elementos eliminados}}"
 }

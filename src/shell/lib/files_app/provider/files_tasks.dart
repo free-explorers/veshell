@@ -59,6 +59,8 @@ void Function(PersistentWindowId windowId, String summary) filesTaskNotify(
       if (task case FilesTaskRunning(:final request)
           when request is FileTransferRequest ||
               request is FileTrashRequest ||
+              request is FileRestoreRequest ||
+              request is FileDeleteForeverRequest ||
               request is FileUndoRequest)
         task,
   ];
@@ -107,6 +109,17 @@ class FilesTaskResolving extends FilesTask {
 
   /// The conflicts after this one.
   int get remaining => conflicts.length - index - 1;
+}
+
+/// A deletion for good waiting for the user to confirm it: it cannot be
+/// undone.
+class FilesTaskConfirming extends FilesTask {
+  const FilesTaskConfirming({
+    required super.id,
+    required FileDeleteForeverRequest super.request,
+  });
+
+  int get count => (request as FileDeleteForeverRequest).paths.length;
 }
 
 /// An operation under way.
@@ -162,6 +175,7 @@ class FilesTasksState {
 class FilesTasks extends _$FilesTasks {
   var _nextId = 0;
   final _resolutions = <int, Completer<Map<String, FileConflictResolution>?>>{};
+  final _confirmations = <int, Completer<bool>>{};
 
   @override
   FilesTasksState build(PersistentWindowId windowId) => const FilesTasksState();
@@ -175,6 +189,17 @@ class FilesTasks extends _$FilesTasks {
     // Only the last operation can be undone: the rows of the earlier ones go.
     _dropDone();
     var effective = request;
+    if (request is FileDeleteForeverRequest) {
+      final completer = Completer<bool>();
+      _confirmations[id] = completer;
+      _put(FilesTaskConfirming(id: id, request: request));
+      final confirmed = await completer.future;
+      _confirmations.remove(id);
+      if (!confirmed) {
+        _remove(id);
+        return null;
+      }
+    }
     if (request is FileTransferRequest) {
       final conflicts = await ref
           .read(fileOperationServiceProvider)
@@ -223,7 +248,10 @@ class FilesTasks extends _$FilesTasks {
     final l10n = ref.read(shellLocalizationsProvider);
     final notify = ref.read(filesTaskNotifyProvider);
     final long =
-        effective is FileTransferRequest || effective is FileTrashRequest;
+        effective is FileTransferRequest ||
+        effective is FileTrashRequest ||
+        effective is FileRestoreRequest ||
+        effective is FileDeleteForeverRequest;
     if (result.error case final error?) {
       _put(FilesTaskFailed(id: id, request: effective, error: error));
       if (long) {
@@ -241,6 +269,8 @@ class FilesTasks extends _$FilesTasks {
         count: switch (effective) {
           FileTransferRequest(:final sources) => sources.length,
           FileTrashRequest(:final paths) => paths.length,
+          FileRestoreRequest(:final paths) => paths.length,
+          FileDeleteForeverRequest(:final paths) => paths.length,
           _ => result.changes.length,
         },
       );
@@ -289,12 +319,17 @@ class FilesTasks extends _$FilesTasks {
     );
   }
 
+  /// Confirms the deletion for good of task [id].
+  void confirm(int id) => _confirmations[id]?.complete(true);
+
   /// Gives up on task [id]: before it starts, nothing happens; under way, it
   /// stops at the next chunk, what is done staying undoable.
   void cancel(int id) {
     switch (_task(id)) {
       case FilesTaskResolving():
         _resolutions[id]?.complete(null);
+      case FilesTaskConfirming():
+        _confirmations[id]?.complete(false);
       case FilesTaskRunning(:final job):
         job.cancel();
       case _:
@@ -379,11 +414,16 @@ class FilesTasks extends _$FilesTasks {
     final folders = <String>{
       if (request case FileTransferRequest(:final destination)) destination,
       if (request case FileCreateFolderRequest(:final directory)) directory,
+      if (request case FileRestoreRequest(:final paths))
+        for (final path in paths) p.dirname(path),
+      if (request case FileDeleteForeverRequest(:final paths))
+        for (final path in paths) p.dirname(path),
       for (final change in result.changes)
         ...switch (change) {
           FileCreated(:final path) => [p.dirname(path)],
           FileMoved(:final from, :final to) => [p.dirname(from), p.dirname(to)],
           FileTrashed(:final item) => [p.dirname(item.originalPath)],
+          FileRestored(:final path) => [p.dirname(path)],
         },
     };
     if (!ref.mounted) {

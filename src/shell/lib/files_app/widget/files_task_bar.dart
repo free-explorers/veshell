@@ -161,6 +161,29 @@ class _TaskRow extends HookConsumerWidget {
             ],
           ),
         );
+      case FilesTaskConfirming(:final count):
+        return row(
+          leading: ShellIcon(
+            MdiIcons.alertOutline,
+            color: theme.colorScheme.error,
+          ),
+          label: text(l10n.deleteForeverConfirm(count)),
+          actions: [
+            TextButton(
+              onPressed: () => tasks.cancel(task.id),
+              child: Text(l10n.cancel),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
+              ),
+              onPressed: () => tasks.confirm(task.id),
+              child: Text(l10n.deleteForever),
+            ),
+          ],
+        );
       case FilesTaskRunning(:final request, :final progress):
         return row(
           leading: const SizedBox(

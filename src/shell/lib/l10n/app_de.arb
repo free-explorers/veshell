@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "„{name}“ kann nicht in sich selbst abgelegt werden",
   "fileErrorInvalidName": "„{name}“ ist kein gültiger Name",
   "fileErrorCannotTrash": "„{name}“ kann nicht in den Papierkorb verschoben werden",
-  "fileErrorOther": "„{name}“ konnte nicht geändert werden: {message}"
+  "fileErrorOther": "„{name}“ konnte nicht geändert werden: {message}",
+  "places": "Orte",
+  "trash": "Papierkorb",
+  "restore": "Wiederherstellen",
+  "deleteForever": "Endgültig löschen",
+  "emptyTrash": "Papierkorb leeren",
+  "deleteForeverConfirm": "{count, plural, =1{1 Element endgültig löschen? Das kann nicht rückgängig gemacht werden.} other{{count} Elemente endgültig löschen? Das kann nicht rückgängig gemacht werden.}}",
+  "restoringItems": "{count, plural, =1{1 Element wird wiederhergestellt} other{{count} Elemente werden wiederhergestellt}}",
+  "restoredItems": "{count, plural, =1{1 Element wiederhergestellt} other{{count} Elemente wiederhergestellt}}",
+  "deletingItems": "{count, plural, =1{1 Element wird gelöscht} other{{count} Elemente werden gelöscht}}",
+  "deletedItems": "{count, plural, =1{1 Element gelöscht} other{{count} Elemente gelöscht}}"
 }

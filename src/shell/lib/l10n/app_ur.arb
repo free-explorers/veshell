@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "“{name}” کو خود اپنے اندر نہیں رکھا جا سکتا",
   "fileErrorInvalidName": "“{name}” درست نام نہیں ہے",
   "fileErrorCannotTrash": "“{name}” کو ردی کی ٹوکری میں منتقل نہیں کیا جا سکتا",
-  "fileErrorOther": "“{name}” کو بدلا نہیں جا سکا: {message}"
+  "fileErrorOther": "“{name}” کو بدلا نہیں جا سکا: {message}",
+  "places": "مقامات",
+  "trash": "ردی کی ٹوکری",
+  "restore": "بحال کریں",
+  "deleteForever": "ہمیشہ کے لیے حذف کریں",
+  "emptyTrash": "ردی کی ٹوکری خالی کریں",
+  "deleteForeverConfirm": "{count} آئٹمز ہمیشہ کے لیے حذف کریں؟ اسے کالعدم نہیں کیا جا سکتا۔",
+  "restoringItems": "{count} آئٹمز بحال ہو رہے ہیں",
+  "restoredItems": "{count} آئٹمز بحال ہو گئے",
+  "deletingItems": "{count} آئٹمز حذف ہو رہے ہیں",
+  "deletedItems": "{count} آئٹمز حذف ہو گئے"
 }

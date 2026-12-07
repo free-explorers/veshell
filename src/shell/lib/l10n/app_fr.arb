@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "« {name} » ne peut pas aller dans lui-même",
   "fileErrorInvalidName": "« {name} » n’est pas un nom valide",
   "fileErrorCannotTrash": "« {name} » ne peut pas être mis à la corbeille",
-  "fileErrorOther": "Impossible de modifier « {name} » : {message}"
+  "fileErrorOther": "Impossible de modifier « {name} » : {message}",
+  "places": "Emplacements",
+  "trash": "Corbeille",
+  "restore": "Restaurer",
+  "deleteForever": "Supprimer définitivement",
+  "emptyTrash": "Vider la corbeille",
+  "deleteForeverConfirm": "{count, plural, =1{Supprimer définitivement 1 élément ? C’est irréversible.} other{Supprimer définitivement {count} éléments ? C’est irréversible.}}",
+  "restoringItems": "{count, plural, =1{Restauration de 1 élément} other{Restauration de {count} éléments}}",
+  "restoredItems": "{count, plural, =1{1 élément restauré} other{{count} éléments restaurés}}",
+  "deletingItems": "{count, plural, =1{Suppression de 1 élément} other{Suppression de {count} éléments}}",
+  "deletedItems": "{count, plural, =1{1 élément supprimé} other{{count} éléments supprimés}}"
 }

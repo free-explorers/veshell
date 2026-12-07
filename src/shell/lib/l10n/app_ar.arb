@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "لا يمكن وضع «{name}» داخل نفسه",
   "fileErrorInvalidName": "«{name}» ليس اسمًا صالحًا",
   "fileErrorCannotTrash": "تعذّر نقل «{name}» إلى المهملات",
-  "fileErrorOther": "تعذّر تغيير «{name}»: {message}"
+  "fileErrorOther": "تعذّر تغيير «{name}»: {message}",
+  "places": "الأماكن",
+  "trash": "المهملات",
+  "restore": "استعادة",
+  "deleteForever": "حذف نهائي",
+  "emptyTrash": "إفراغ المهملات",
+  "deleteForeverConfirm": "حذف العناصر نهائيًا: {count}؟ لا يمكن التراجع عن ذلك.",
+  "restoringItems": "جارٍ استعادة العناصر: {count}",
+  "restoredItems": "العناصر المستعادة: {count}",
+  "deletingItems": "جارٍ حذف العناصر: {count}",
+  "deletedItems": "العناصر المحذوفة: {count}"
 }

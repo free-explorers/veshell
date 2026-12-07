@@ -183,6 +183,37 @@ when cut, and their paths as text. A paste reads
 so), and keeps the local `file://` URIs: files copied in another file manager
 paste in Files, and the other way round. A cut is moved by its paste.
 
+## Places
+
+The places menu, beside the up button, goes to:
+
+- the home and the user's folders of `user-dirs.dirs` that exist (their
+  names are the folders', localized by `xdg-user-dirs`);
+- the GTK bookmarks (`gtk-3.0/bookmarks`), local ones only, with their
+  labels;
+- the volumes a user keeps files on (removable, or mounted under `/media`
+  or `/run/media`), from the same reading as the Helm's disk card; an
+  unmounted one is mounted through UDisks2 on the way;
+- the trash (`$XDG_DATA_HOME/Trash/files`, created on the way if needed).
+
+The menu is read when it opens, not while the tile shows.
+
+## Trash
+
+In a trash's `files/` folder (the home trash, or a `.Trash-<uid>` /
+`.Trash/<uid>` of a top directory), entries restore and delete for good
+instead of going to the trash:
+
+- **Restore** (menu, selection bar) puts an entry back where its
+  `.trashinfo` says (a path relative to the top directory for a top
+  directory's trash), beside it under a free name when taken again, and
+  removes the info; it is undoable (the entry goes back to the trash).
+- **Delete forever** (`Delete`, menu, selection bar) and **Empty trash**
+  (toolbar, menu) ask first, in the tile's bar: they are the only operations
+  that cannot be undone, and they only ever delete entries of a trash (with
+  their info), whatever is asked.
+- Cut, paste, rename, new folder and drops are off there.
+
 ## Context menu
 
 A right click on an entry selects it (unless it is already picked) and opens

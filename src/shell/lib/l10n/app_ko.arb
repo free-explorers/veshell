@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "‘{name}’을(를) 자기 자신 안에 넣을 수 없습니다",
   "fileErrorInvalidName": "‘{name}’은(는) 올바른 이름이 아닙니다",
   "fileErrorCannotTrash": "‘{name}’을(를) 휴지통으로 이동할 수 없습니다",
-  "fileErrorOther": "‘{name}’을(를) 변경할 수 없습니다: {message}"
+  "fileErrorOther": "‘{name}’을(를) 변경할 수 없습니다: {message}",
+  "places": "위치",
+  "trash": "휴지통",
+  "restore": "복원",
+  "deleteForever": "영구 삭제",
+  "emptyTrash": "휴지통 비우기",
+  "deleteForeverConfirm": "항목 {count}개를 영구 삭제할까요? 되돌릴 수 없습니다.",
+  "restoringItems": "항목 {count}개 복원 중",
+  "restoredItems": "항목 {count}개 복원됨",
+  "deletingItems": "항목 {count}개 삭제 중",
+  "deletedItems": "항목 {count}개 삭제됨"
 }

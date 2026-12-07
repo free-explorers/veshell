@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "“{name}” não pode ir para dentro de si próprio",
   "fileErrorInvalidName": "“{name}” não é um nome válido",
   "fileErrorCannotTrash": "“{name}” não pode ser movido para o lixo",
-  "fileErrorOther": "Não foi possível alterar “{name}”: {message}"
+  "fileErrorOther": "Não foi possível alterar “{name}”: {message}",
+  "places": "Locais",
+  "trash": "Lixo",
+  "restore": "Restaurar",
+  "deleteForever": "Eliminar definitivamente",
+  "emptyTrash": "Esvaziar o lixo",
+  "deleteForeverConfirm": "{count, plural, =1{Eliminar definitivamente 1 item? Não é possível anular.} other{Eliminar definitivamente {count} itens? Não é possível anular.}}",
+  "restoringItems": "{count, plural, =1{A restaurar 1 item} other{A restaurar {count} itens}}",
+  "restoredItems": "{count, plural, =1{1 item restaurado} other{{count} itens restaurados}}",
+  "deletingItems": "{count, plural, =1{A eliminar 1 item} other{A eliminar {count} itens}}",
+  "deletedItems": "{count, plural, =1{1 item eliminado} other{{count} itens eliminados}}"
 }

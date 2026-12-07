@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "Không thể đặt “{name}” vào bên trong chính nó",
   "fileErrorInvalidName": "“{name}” không phải là tên hợp lệ",
   "fileErrorCannotTrash": "Không thể chuyển “{name}” vào thùng rác",
-  "fileErrorOther": "Không thể thay đổi “{name}”: {message}"
+  "fileErrorOther": "Không thể thay đổi “{name}”: {message}",
+  "places": "Vị trí",
+  "trash": "Thùng rác",
+  "restore": "Khôi phục",
+  "deleteForever": "Xóa vĩnh viễn",
+  "emptyTrash": "Dọn sạch thùng rác",
+  "deleteForeverConfirm": "Xóa vĩnh viễn {count} mục? Không thể hoàn tác.",
+  "restoringItems": "Đang khôi phục {count} mục",
+  "restoredItems": "Đã khôi phục {count} mục",
+  "deletingItems": "Đang xóa {count} mục",
+  "deletedItems": "Đã xóa {count} mục"
 }

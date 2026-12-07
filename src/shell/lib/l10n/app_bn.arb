@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "“{name}”-কে তার নিজের ভেতরে রাখা যায় না",
   "fileErrorInvalidName": "“{name}” বৈধ নাম নয়",
   "fileErrorCannotTrash": "“{name}” ট্র্যাশে সরানো যাচ্ছে না",
-  "fileErrorOther": "“{name}” পরিবর্তন করা যায়নি: {message}"
+  "fileErrorOther": "“{name}” পরিবর্তন করা যায়নি: {message}",
+  "places": "স্থান",
+  "trash": "ট্র্যাশ",
+  "restore": "পুনরুদ্ধার",
+  "deleteForever": "চিরতরে মুছুন",
+  "emptyTrash": "ট্র্যাশ খালি করুন",
+  "deleteForeverConfirm": "{count}টি আইটেম চিরতরে মুছবেন? এটি পূর্বাবস্থায় ফেরানো যাবে না।",
+  "restoringItems": "{count}টি আইটেম পুনরুদ্ধার হচ্ছে",
+  "restoredItems": "{count}টি আইটেম পুনরুদ্ধার হয়েছে",
+  "deletingItems": "{count}টি আইটেম মোছা হচ্ছে",
+  "deletedItems": "{count}টি আইটেম মোছা হয়েছে"
 }

@@ -632,5 +632,15 @@
   "fileErrorIntoItself": "“{name}” को उसी के अंदर नहीं रखा जा सकता",
   "fileErrorInvalidName": "“{name}” मान्य नाम नहीं है",
   "fileErrorCannotTrash": "“{name}” को कचरा पेटी में नहीं ले जाया जा सकता",
-  "fileErrorOther": "“{name}” को बदला नहीं जा सका: {message}"
+  "fileErrorOther": "“{name}” को बदला नहीं जा सका: {message}",
+  "places": "स्थान",
+  "trash": "कचरा पेटी",
+  "restore": "पुनर्स्थापित करें",
+  "deleteForever": "हमेशा के लिए हटाएँ",
+  "emptyTrash": "कचरा पेटी खाली करें",
+  "deleteForeverConfirm": "{count} आइटम हमेशा के लिए हटाएँ? इसे पूर्ववत नहीं किया जा सकता।",
+  "restoringItems": "{count} आइटम पुनर्स्थापित हो रहे हैं",
+  "restoredItems": "{count} आइटम पुनर्स्थापित हुए",
+  "deletingItems": "{count} आइटम हटाए जा रहे हैं",
+  "deletedItems": "{count} आइटम हटाए गए"
 }

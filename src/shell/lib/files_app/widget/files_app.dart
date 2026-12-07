@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -19,9 +20,11 @@ import 'package:shell/file_preview/widget/file_preview_view.dart';
 import 'package:shell/files_app/model/file_operations.dart';
 import 'package:shell/files_app/model/files_layout.dart';
 import 'package:shell/files_app/model/files_navigation.dart';
+import 'package:shell/files_app/model/files_places.dart';
 import 'package:shell/files_app/provider/files_clipboard.dart';
 import 'package:shell/files_app/provider/files_tasks.dart';
 import 'package:shell/files_app/widget/files_drag.dart';
+import 'package:shell/files_app/widget/files_places_menu.dart';
 import 'package:shell/files_app/widget/files_rename_field.dart';
 import 'package:shell/files_app/widget/files_task_bar.dart';
 import 'package:shell/l10n/l10n.dart';
@@ -272,8 +275,13 @@ class FilesApp extends HookConsumerWidget {
       );
     }
 
-    void trash() {
-      final paths = selection();
+    // In a trash, entries restore or go for good instead.
+    final inTrash = isTrashFilesFolder(state.path);
+
+    /// Runs [request] on [paths], which leave the folder: the selection moves
+    /// to the entry after them (before, at the end of the list), as it would
+    /// after a removal from any list.
+    void removeFromFolder(List<String> paths, FileOperationRequest request) {
       final list = entryList;
       if (paths.isEmpty || list == null) {
         return;
@@ -296,18 +304,56 @@ class FilesApp extends HookConsumerWidget {
         update((s) => s.select(path));
       }
       unmark(null);
-      unawaited(run(FileTrashRequest(paths: paths)));
+      unawaited(run(request));
     }
 
-    void newFolder() => unawaited(
-      run(
-        FileCreateFolderRequest(
-          directory: state.path,
-          name: context.l10n.untitledFolder,
-        ),
-        thenRename: true,
-      ),
-    );
+    void trash() {
+      final paths = selection();
+      removeFromFolder(
+        paths,
+        inTrash
+            ? FileDeleteForeverRequest(paths: paths)
+            : FileTrashRequest(paths: paths),
+      );
+    }
+
+    void restore() {
+      final paths = selection();
+      removeFromFolder(paths, FileRestoreRequest(paths: paths));
+    }
+
+    void emptyTrash() {
+      final paths = [
+        for (final entry in entryList ?? const <FileEntry>[]) entry.path.path,
+      ];
+      if (paths.isNotEmpty) {
+        unawaited(run(FileDeleteForeverRequest(paths: paths)));
+      }
+    }
+
+    void goToPlace(String path) {
+      // The trash has no `files/` before its first entry.
+      if (isTrashFilesFolder(path)) {
+        try {
+          Directory(path).createSync(recursive: true);
+        } on FileSystemException {
+          // Shown as the folder's error.
+        }
+      }
+      update((s) => s.goTo(path));
+    }
+
+    void newFolder() => inTrash
+        ? null
+        : unawaited(
+            run(
+              FileCreateFolderRequest(
+                directory: state.path,
+                name: context.l10n.untitledFolder,
+              ),
+              thenRename: true,
+            ),
+          );
 
     void startRename() {
       final paths = selection();
@@ -534,14 +580,14 @@ class FilesApp extends HookConsumerWidget {
               key == LogicalKeyboardKey.insert)) {
         if (press) copy(cut: false);
       } else if (control && key == LogicalKeyboardKey.keyX) {
-        if (press) copy(cut: true);
+        if (press && !inTrash) copy(cut: true);
       } else if ((control && key == LogicalKeyboardKey.keyV) ||
           (shift && key == LogicalKeyboardKey.insert)) {
-        if (press) unawaited(paste());
+        if (press && !inTrash) unawaited(paste());
       } else if (control && key == LogicalKeyboardKey.keyZ) {
         if (press) unawaited(undo());
       } else if (key == LogicalKeyboardKey.f2) {
-        if (press) startRename();
+        if (press && !inTrash) startRename();
       } else if (key == LogicalKeyboardKey.delete) {
         if (press) trash();
       } else if (key == LogicalKeyboardKey.arrowDown) {
@@ -609,6 +655,35 @@ class FilesApp extends HookConsumerWidget {
         () => unawaited(paste()),
         const SingleActivator(LogicalKeyboardKey.keyV, control: true),
       );
+      if (inTrash) {
+        if (entry == null) {
+          return [
+            item(l10n.emptyTrash, MdiIcons.trashCanOutline, emptyTrash),
+            item(
+              material.selectAllButtonLabel,
+              MdiIcons.selectAll,
+              selectAll,
+              const SingleActivator(LogicalKeyboardKey.keyA, control: true),
+            ),
+          ];
+        }
+        return [
+          item(l10n.restore, MdiIcons.restore, restore),
+          item(
+            material.copyButtonLabel,
+            MdiIcons.contentCopy,
+            () => copy(cut: false),
+            const SingleActivator(LogicalKeyboardKey.keyC, control: true),
+          ),
+          const Divider(),
+          item(
+            l10n.deleteForever,
+            MdiIcons.deleteForeverOutline,
+            trash,
+            const SingleActivator(LogicalKeyboardKey.delete),
+          ),
+        ];
+      }
       if (entry == null) {
         return [
           item(
@@ -694,9 +769,11 @@ class FilesApp extends HookConsumerWidget {
                   count: marked.value.length,
                   onClose: leaveSelectionMode,
                   onSelectAll: selectAll,
-                  onCut: () => copy(cut: true),
+                  onCut: inTrash ? null : () => copy(cut: true),
                   onCopy: () => copy(cut: false),
-                  onRename: marked.value.length == 1
+                  onRestore: inTrash ? restore : null,
+                  inTrash: inTrash,
+                  onRename: marked.value.length == 1 && !inTrash
                       ? () {
                           selectionMode.value = false;
                           startRename();
@@ -708,6 +785,10 @@ class FilesApp extends HookConsumerWidget {
                 _FilesToolbar(
                   state: state,
                   onNavigate: update,
+                  onGoTo: goToPlace,
+                  onEmptyTrash: inTrash && (entryList?.isNotEmpty ?? false)
+                      ? emptyTrash
+                      : null,
                   touch: isTouch.value,
                 ),
               const Divider(height: 1),
@@ -735,9 +816,11 @@ class FilesApp extends HookConsumerWidget {
                         onRenameDone: finishRename,
                         onSecondaryTap: openMenu,
                         selectionMode: selectionMode.value,
-                        dragDataFor: (entry) => dragDataFor(entry, state.path),
+                        dragDataFor: inTrash
+                            ? null
+                            : (entry) => dragDataFor(entry, state.path),
                         onLongPress: enterSelectionMode,
-                        onDrop: dropInto,
+                        onDrop: inTrash ? null : dropInto,
                         onSpringLoad: (entry) =>
                             update((s) => s.goTo(entry.path.path)),
                         rowExtent: rowExtent,
@@ -880,12 +963,18 @@ class _FilesToolbar extends StatelessWidget {
   const _FilesToolbar({
     required this.state,
     required this.onNavigate,
+    required this.onGoTo,
     required this.touch,
+    this.onEmptyTrash,
   });
 
   final FilesNativeState state;
   final void Function(FilesNativeState Function(FilesNativeState)) onNavigate;
+  final ValueChanged<String> onGoTo;
   final bool touch;
+
+  /// Shown in a trash that holds something.
+  final VoidCallback? onEmptyTrash;
 
   @override
   Widget build(BuildContext context) {
@@ -903,6 +992,7 @@ class _FilesToolbar extends StatelessWidget {
                 : () => onNavigate((s) => s.up()),
             icon: const ShellIcon(MdiIcons.arrowUp),
           ),
+          FilesPlacesMenu(onGoTo: onGoTo, density: density),
           const SizedBox(width: 8),
           Expanded(
             child: FileBreadcrumb(
@@ -911,6 +1001,14 @@ class _FilesToolbar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+          if (onEmptyTrash case final onEmptyTrash?) ...[
+            TextButton.icon(
+              onPressed: onEmptyTrash,
+              icon: const ShellIcon(MdiIcons.deleteForeverOutline),
+              label: Text(l10n.emptyTrash),
+            ),
+            const SizedBox(width: 8),
+          ],
           const FileViewOptionsButton(),
         ],
       ),
@@ -925,19 +1023,25 @@ class _SelectionBar extends StatelessWidget {
     required this.count,
     required this.onClose,
     required this.onSelectAll,
-    required this.onCut,
     required this.onCopy,
     required this.onTrash,
+    this.onCut,
     this.onRename,
+    this.onRestore,
+    this.inTrash = false,
   });
 
   final int count;
   final VoidCallback onClose;
   final VoidCallback onSelectAll;
-  final VoidCallback onCut;
+  final VoidCallback? onCut;
   final VoidCallback onCopy;
   final VoidCallback onTrash;
   final VoidCallback? onRename;
+  final VoidCallback? onRestore;
+
+  /// In a trash, the entries delete for good.
+  final bool inTrash;
 
   @override
   Widget build(BuildContext context) {
@@ -973,11 +1077,17 @@ class _SelectionBar extends StatelessWidget {
               MdiIcons.selectAll,
               onSelectAll,
             ),
-            action(material.cutButtonLabel, MdiIcons.contentCut, onCut),
+            if (onRestore case final onRestore?)
+              action(l10n.restore, MdiIcons.restore, onRestore),
+            if (onCut case final onCut?)
+              action(material.cutButtonLabel, MdiIcons.contentCut, onCut),
             action(material.copyButtonLabel, MdiIcons.contentCopy, onCopy),
             if (onRename case final onRename?)
               action(l10n.rename, MdiIcons.renameOutline, onRename),
-            action(l10n.moveToTrash, MdiIcons.trashCanOutline, onTrash),
+            if (inTrash)
+              action(l10n.deleteForever, MdiIcons.deleteForeverOutline, onTrash)
+            else
+              action(l10n.moveToTrash, MdiIcons.trashCanOutline, onTrash),
           ],
         ),
       ),

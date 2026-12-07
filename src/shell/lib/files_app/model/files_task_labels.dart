@@ -10,6 +10,10 @@ String filesRunningLabel(AppLocalizations l10n, FileOperationRequest request) =>
       FileTransferRequest(kind: FileTransferKind.move, :final sources) =>
         l10n.movingItems(sources.length),
       FileTrashRequest(:final paths) => l10n.trashingItems(paths.length),
+      FileRestoreRequest(:final paths) => l10n.restoringItems(paths.length),
+      FileDeleteForeverRequest(:final paths) => l10n.deletingItems(
+        paths.length,
+      ),
       _ => l10n.undoing,
     };
 
@@ -22,6 +26,8 @@ String filesDoneLabel(
   FileTransferRequest(kind: FileTransferKind.copy) => l10n.copiedItems(count),
   FileTransferRequest(kind: FileTransferKind.move) => l10n.movedItems(count),
   FileTrashRequest() => l10n.trashedItems(count),
+  FileRestoreRequest() => l10n.restoredItems(count),
+  FileDeleteForeverRequest() => l10n.deletedItems(count),
   _ => l10n.undone,
 };
 
