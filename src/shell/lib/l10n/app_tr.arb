@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "Kullanmak kulaklığı kulaklık moduna geçirir",
   "audioMono": "Mono",
   "audioStereo": "Stereo",
-  "audioChannels": "{count} kanal"
+  "audioChannels": "{count} kanal",
+  "filesAppKeywords": "dosya yöneticisi;klasör;gezgin;göz at;belgeler;"
 }

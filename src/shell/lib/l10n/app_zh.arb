@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "使用它会将耳机切换到耳机模式",
   "audioMono": "单声道",
   "audioStereo": "立体声",
-  "audioChannels": "{count} 声道"
+  "audioChannels": "{count} 声道",
+  "filesAppKeywords": "文件管理器;文件夹;资源管理器;浏览;文档;"
 }

@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "Usarlo passa le cuffie alla modalità cuffie con microfono",
   "audioMono": "Mono",
   "audioStereo": "Stereo",
-  "audioChannels": "{count} canali"
+  "audioChannels": "{count} canali",
+  "filesAppKeywords": "gestore file;cartella;esplora;sfoglia;documenti;"
 }

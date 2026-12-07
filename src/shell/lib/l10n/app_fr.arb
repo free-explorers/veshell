@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "L’utiliser passe le casque en mode casque-micro",
   "audioMono": "Mono",
   "audioStereo": "Stéréo",
-  "audioChannels": "{count} canaux"
+  "audioChannels": "{count} canaux",
+  "filesAppKeywords": "gestionnaire de fichiers;dossier;explorateur;parcourir;documents;"
 }

@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "Usá-lo muda os auscultadores para o modo com microfone",
   "audioMono": "Mono",
   "audioStereo": "Estéreo",
-  "audioChannels": "{count} canais"
+  "audioChannels": "{count} canais",
+  "filesAppKeywords": "gestor de ficheiros;pasta;explorador;navegar;documentos;"
 }

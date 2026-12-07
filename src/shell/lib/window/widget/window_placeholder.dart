@@ -11,6 +11,7 @@ import 'package:shell/application/provider/icon_background_image.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/logs_viewer.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/native_app/model/native_state_summary.dart';
 import 'package:shell/platform/provider/platform_event_recorder.dart';
 import 'package:shell/shared/widget/frosted_surface.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -141,7 +142,15 @@ class WindowPlaceholder extends HookConsumerWidget {
                 window.customExec ??
                 entry?.desktopEntry.entries[DesktopEntryKey.exec.string]?.value,
           );
+    // A native tile reopens exactly where it was: its own state names it.
+    final nativeState = window.nativeState;
     final primaryLabel = switch ((window.resumeContext, resumeSummary)) {
+      _ when nativeState != null => context.l10n.resumeWith(
+        nativeStateSummary(
+          nativeState,
+          homeDirectory: Platform.environment['HOME'],
+        ),
+      ),
       (null, _) => startLabel,
       (_, null) => context.l10n.resume,
       (_, final summary?) => context.l10n.resumeWith(summary),
@@ -234,57 +243,64 @@ class WindowPlaceholder extends HookConsumerWidget {
                         )
                         .setDisplayMode(mode),
                   ),
-                  const SizedBox(width: 16),
-                  // An RTL directionality makes MenuAnchor right-align the menu
-                  // with the trigger, so its trailing icon lines up under the
-                  // three-dot icon. The menu item is forced back to LTR so the
-                  // label stays left-aligned and the icon stays at the end.
-                  Directionality(
-                    textDirection: TextDirection.rtl,
-                    child: MenuAnchor(
-                      controller: moreMenuController,
-                      consumeOutsideTap: true,
-                      style: const MenuStyle(
-                        alignment: AlignmentDirectional.bottomStart,
-                      ),
-                      alignmentOffset: const Offset(0, 4),
-                      menuChildren: [
-                        Directionality(
-                          textDirection: Directionality.of(context),
-                          child: MenuItemButton(
-                            trailingIcon: const ShellIcon(MdiIcons.bug),
-                            onPressed: () {
-                              ref
-                                  .read(platformEventRecorderProvider.notifier)
-                                  .recordLaunch(window.windowId);
-                              moreMenuController.close();
-                            },
-                            child: Text(moreMenuLabel),
-                          ),
+                  // A native tile has nothing in the menu: no launch to
+                  // record, no resume context to forget.
+                  if (nativeState == null) ...[
+                    const SizedBox(width: 16),
+                    // An RTL directionality makes MenuAnchor right-align the
+                    // menu with the trigger, so its trailing icon lines up
+                    // under the three-dot icon. The menu item is forced back
+                    // to LTR so the label stays left-aligned and the icon
+                    // stays at the end.
+                    Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: MenuAnchor(
+                        controller: moreMenuController,
+                        consumeOutsideTap: true,
+                        style: const MenuStyle(
+                          alignment: AlignmentDirectional.bottomStart,
                         ),
-                        if (window.resumeContext != null ||
-                            window.properties.title != null)
+                        alignmentOffset: const Offset(0, 4),
+                        menuChildren: [
                           Directionality(
                             textDirection: Directionality.of(context),
                             child: MenuItemButton(
-                              trailingIcon: const ShellIcon(MdiIcons.eraser),
+                              trailingIcon: const ShellIcon(MdiIcons.bug),
                               onPressed: () {
-                                forgetResumeContext();
+                                ref
+                                    .read(
+                                      platformEventRecorderProvider.notifier,
+                                    )
+                                    .recordLaunch(window.windowId);
                                 moreMenuController.close();
                               },
-                              child: Text(context.l10n.forgetSavedContext),
+                              child: Text(moreMenuLabel),
                             ),
                           ),
-                      ],
-                      builder: (context, controller, child) => IconButton(
-                        tooltip: context.l10n.more,
-                        onPressed: () => controller.isOpen
-                            ? controller.close()
-                            : controller.open(),
-                        icon: const ShellIcon(MdiIcons.dotsVertical),
+                          if (window.resumeContext != null ||
+                              window.properties.title != null)
+                            Directionality(
+                              textDirection: Directionality.of(context),
+                              child: MenuItemButton(
+                                trailingIcon: const ShellIcon(MdiIcons.eraser),
+                                onPressed: () {
+                                  forgetResumeContext();
+                                  moreMenuController.close();
+                                },
+                                child: Text(context.l10n.forgetSavedContext),
+                              ),
+                            ),
+                        ],
+                        builder: (context, controller, child) => IconButton(
+                          tooltip: context.l10n.more,
+                          onPressed: () => controller.isOpen
+                              ? controller.close()
+                              : controller.open(),
+                          icon: const ShellIcon(MdiIcons.dotsVertical),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -326,27 +342,29 @@ class WindowPlaceholder extends HookConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          ExecCommandEditor(
-                            maxWidth: displayDirection == Axis.horizontal
-                                ? constraints.maxWidth / 3 - artworkSize.width
-                                : constraints.maxWidth / 4,
-                            originalExec:
-                                entry?.entries[DesktopEntryKey.exec.string] ??
-                                entry?.entries[DesktopEntryKey
-                                    .tryExec
-                                    .string] ??
-                                savedExec ??
-                                context.l10n.unknown,
-                            customExec: window.customExec,
-                            onChanged: (customExec) => ref
-                                .read(
-                                  persistentWindowStateProvider(
-                                    window.windowId,
-                                  ).notifier,
-                                )
-                                .setCustomExec(customExec),
-                          ),
+                          if (nativeState == null) ...[
+                            const SizedBox(height: 16),
+                            ExecCommandEditor(
+                              maxWidth: displayDirection == Axis.horizontal
+                                  ? constraints.maxWidth / 3 - artworkSize.width
+                                  : constraints.maxWidth / 4,
+                              originalExec:
+                                  entry?.entries[DesktopEntryKey.exec.string] ??
+                                  entry?.entries[DesktopEntryKey
+                                      .tryExec
+                                      .string] ??
+                                  savedExec ??
+                                  context.l10n.unknown,
+                              customExec: window.customExec,
+                              onChanged: (customExec) => ref
+                                  .read(
+                                    persistentWindowStateProvider(
+                                      window.windowId,
+                                    ).notifier,
+                                  )
+                                  .setCustomExec(customExec),
+                            ),
+                          ],
                         ],
                       ),
                     ),

@@ -602,5 +602,6 @@
   "bluetoothMicrophoneSwitchesMode": "Під час використання навушники перемикаються в режим гарнітури",
   "audioMono": "Моно",
   "audioStereo": "Стерео",
-  "audioChannels": "Каналів: {count}"
+  "audioChannels": "Каналів: {count}",
+  "filesAppKeywords": "файловий менеджер;тека;провідник;огляд;документи;"
 }

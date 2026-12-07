@@ -4,6 +4,10 @@
 
 a TileableWindow is a [Tileable](tileable.md) that represent an application window that persist in the layout even when it's closed.
 
+A tile can also show an application the shell draws itself, with its exact
+state instead of a resume context: see
+[NativeApplication](native_application.md).
+
 ## Launch lifecycle
 
 A launch runs the application through `AppLaunch` in a tracked

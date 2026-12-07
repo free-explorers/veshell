@@ -24,6 +24,7 @@ answer. Each service specification records its exact split.
       - [Workspace](/specifications/workspace.md)
         - [WorkspacePanel](/specifications/workspace_panel.md)
         - [Tileable](/specifications/tileable.md) ( [PersistentWindow](/specifications/persistent_window.md), [PersistentApplicationLauncher](/specifications/persistent_application_launcher.md) )
+          - [NativeApplication](/specifications/native_application.md)
       - [Overview](/specifications/overview.md)
         - [EphemeralApplicationLauncher](/specifications/ephemeral_application_launcher.md)
         - [EphemeralWindow](/specifications/ephemeral_window.md)

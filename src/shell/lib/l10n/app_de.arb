@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "Bei Verwendung wechselt das Headset in den Headset-Modus",
   "audioMono": "Mono",
   "audioStereo": "Stereo",
-  "audioChannels": "{count} Kanäle"
+  "audioChannels": "{count} Kanäle",
+  "filesAppKeywords": "Dateimanager;Ordner;Explorer;durchsuchen;Dokumente;"
 }

@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
+import 'package:shell/native_app/model/native_state.serializable.dart';
 import 'package:shell/window/model/resume_context.serializable.dart';
 import 'package:shell/window/model/window_base.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -22,10 +23,26 @@ abstract class PersistentWindow extends Window with _$PersistentWindow {
     int? pid,
     ResumeContext? resumeContext,
     @Default(false) bool resumeTimedOut,
+
+    /// The state of a tile the shell draws itself (a Files window), or `null`
+    /// for a tile that shows a Wayland client. A native tile never holds a
+    /// [metaWindowId] and is never a matching candidate.
+    NativeState? nativeState,
+
+    /// Whether a native tile is open (live) rather than shown as its
+    /// placeholder. Runtime-only: cleared on boot, like [metaWindowId].
+    @Default(false) bool isNativeOpen,
   }) = _PersistentWindow;
 
   const PersistentWindow._();
 
   factory PersistentWindow.fromJson(Map<String, dynamic> json) =>
       _$PersistentWindowFromJson(json);
+
+  /// Whether the shell draws this tile itself.
+  bool get isNative => nativeState != null;
+
+  /// Whether the tile shows a live window: a Wayland client, or a native
+  /// application that is open.
+  bool get isOpen => metaWindowId != null || isNativeOpen;
 }

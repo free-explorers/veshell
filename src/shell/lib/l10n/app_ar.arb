@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "استخدامه يحوّل سماعة الرأس إلى وضع سماعة الرأس",
   "audioMono": "أحادي",
   "audioStereo": "ستيريو",
-  "audioChannels": "{count} قنوات"
+  "audioChannels": "{count} قنوات",
+  "filesAppKeywords": "مدير الملفات;مجلد;مستكشف;تصفح;مستندات;"
 }

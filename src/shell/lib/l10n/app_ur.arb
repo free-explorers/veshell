@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "اسے استعمال کرنے سے ہیڈسیٹ، ہیڈسیٹ موڈ میں چلا جاتا ہے",
   "audioMono": "مونو",
   "audioStereo": "سٹیریو",
-  "audioChannels": "{count} چینلز"
+  "audioChannels": "{count} چینلز",
+  "filesAppKeywords": "فائل منیجر;فولڈر;ایکسپلورر;براؤز;دستاویزات;"
 }

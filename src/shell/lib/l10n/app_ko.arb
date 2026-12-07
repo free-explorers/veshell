@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "사용하면 헤드셋이 헤드셋 모드로 전환됩니다",
   "audioMono": "모노",
   "audioStereo": "스테레오",
-  "audioChannels": "{count}채널"
+  "audioChannels": "{count}채널",
+  "filesAppKeywords": "파일 관리자;폴더;탐색기;찾아보기;문서;"
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -14,9 +16,12 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/widget/tile_popup_host.dart';
+import 'package:shell/native_app/model/native_preview.dart';
+import 'package:shell/native_app/widget/native_app_view.dart';
 import 'package:shell/platform/model/request/release_texture/release_texture.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/util/keyboard_hold.dart';
+import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/ellipsized_text.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
@@ -165,10 +170,30 @@ class PersistentWindowTileable extends Tileable {
     // captured as the shell asks it to close; a window closing on its own
     // wraps up without one. A floating tile has no card to wrap into.
     final frameKey = useMemoized(GlobalKey.new);
+    final nativeState = window.nativeState;
+    final nativeOpen = nativeState != null && window.isNativeOpen;
+    // A native tile closes like a window: while it is open it stands for one
+    // to the closing, under an id no Wayland window can have, and wraps up
+    // from the frame the shell captures as the close is requested.
+    final closingWindowId =
+        metaWindowId ?? (nativeOpen ? nativeClosingWindowId(windowId) : null);
+    // Its last frame is stored the way the compositor stores a Wayland
+    // window's: captured before the application is torn down, frosted beyond
+    // reading, then shown by the placeholder.
+    ref.listen(windowCloseRequestsProvider(windowId), (previous, next) {
+      if (!nativeOpen || next <= (previous ?? 0)) {
+        return;
+      }
+      _storeNativePreview(
+        ProviderScope.containerOf(context, listen: false),
+        windowId,
+        frameKey,
+      );
+    });
     final closing = useWindowClosing(
       ref: ref,
       windowId: windowId,
-      metaWindowId: metaWindowId,
+      metaWindowId: closingWindowId,
       closeRequests: ref.watch(windowCloseRequestsProvider(windowId)),
       frameKey: frameKey,
       // The window's own texture: the compositor keeps it past a close the
@@ -201,11 +226,12 @@ class PersistentWindowTileable extends Tileable {
     // another one shows at once.
     final content = AnimatedSwitcher(
       key: useWindowSwitcherKey(
-        hasWindow: metaWindowId != null,
+        hasWindow: window.isOpen,
         launching: window.isWaitingForSurface || window.resumeTimedOut,
       ),
       duration: windowOpenTransitionDuration,
-      transitionBuilder: (child, animation) => child is WindowWidget
+      transitionBuilder: (child, animation) =>
+          child is WindowWidget || child is NativeAppView
           ? WindowOpenTransition(animation: animation, child: child)
           : PlaceholderSwapTransition(
               animation: animation,
@@ -219,6 +245,12 @@ class PersistentWindowTileable extends Tileable {
               displayMode: window.displayMode,
               activationTarget: selectedDialogMetaWindow,
               immersiveFullscreen: true,
+            )
+          : nativeOpen
+          ? NativeAppView(
+              windowId: windowId,
+              nativeState: nativeState,
+              focusNode: primaryFocusNode,
             )
           : placeholder,
     );
@@ -235,7 +267,15 @@ class PersistentWindowTileable extends Tileable {
         ? FloatingWindowArea(
             parentWindowId: windowId,
             mainMetaWindowId: metaWindowId,
-            background: metaWindowId == null
+            // A floating native tile does not float yet: the application
+            // fills the tile's area.
+            background: nativeOpen
+                ? NativeAppView(
+                    windowId: windowId,
+                    nativeState: nativeState,
+                    focusNode: primaryFocusNode,
+                  )
+                : metaWindowId == null
                 ? placeholder
                 : const SizedBox.expand(),
             focusNode: floatingFocusNode,
@@ -362,7 +402,7 @@ class PersistentWindowTileable extends Tileable {
   @override
   Widget buildPanelWidget(BuildContext context, WidgetRef ref) {
     final window = ref.watch(persistentWindowStateProvider(windowId));
-    final isRunning = window.metaWindowId != null;
+    final isRunning = window.isOpen;
     final metaWindowId = window.metaWindowId;
     // The tab shows the live window title. `properties.title` is the tile's
     // durable identity and deliberately keeps a specific title while the
@@ -476,17 +516,22 @@ class PersistentWindowTileable extends Tileable {
 
   @override
   List<Widget> buildMenuChildren(BuildContext context, WidgetRef ref) {
+    // A native tile runs no process of its own and keeps no resume context.
+    final isNative = ref.read(persistentWindowStateProvider(windowId)).isNative;
     return [
-      MenuItemButton(
-        onPressed: () {
-          final pid = ref.read(persistentWindowStateProvider(windowId)).pid;
-          if (pid != null) {
-            ref.read(logsForPidProvider(pid).notifier).openLogsDialog(context);
-          }
-        },
-        leadingIcon: const ShellIcon(MdiIcons.headCog),
-        child: Text(context.l10n.showExecutionLogs),
-      ),
+      if (!isNative)
+        MenuItemButton(
+          onPressed: () {
+            final pid = ref.read(persistentWindowStateProvider(windowId)).pid;
+            if (pid != null) {
+              ref
+                  .read(logsForPidProvider(pid).notifier)
+                  .openLogsDialog(context);
+            }
+          },
+          leadingIcon: const ShellIcon(MdiIcons.headCog),
+          child: Text(context.l10n.showExecutionLogs),
+        ),
       Consumer(
         builder: (context, subref, child) {
           final displayMode = subref.watch(
@@ -539,7 +584,9 @@ class PersistentWindowTileable extends Tileable {
       Consumer(
         builder: (context, subref, child) {
           final window = subref.read(persistentWindowStateProvider(windowId));
-          if (window.resumeContext == null && window.properties.title == null) {
+          if (window.isNative ||
+              (window.resumeContext == null &&
+                  window.properties.title == null)) {
             return const SizedBox.shrink();
           }
           return MenuItemButton(
@@ -564,6 +611,48 @@ class PersistentWindowTileable extends Tileable {
       ),
     ];
   }
+}
+
+/// The id an open native tile stands for a window under while it closes; no
+/// Wayland window has one like it.
+MetaWindowId nativeClosingWindowId(PersistentWindowId windowId) =>
+    'native:${windowId.uuid}';
+
+/// Captures what the native tile [windowId] paints at [frameKey] and stores
+/// it as the tile's preview, then reloads the preview.
+///
+/// The capture is synchronous, in the close request's own notification: the
+/// application's view is gone by the next frame.
+void _storeNativePreview(
+  ProviderContainer container,
+  PersistentWindowId windowId,
+  GlobalKey frameKey,
+) {
+  final boundary = frameKey.currentContext?.findRenderObject();
+  if (boundary is! RenderRepaintBoundary || !boundary.attached) {
+    return;
+  }
+  final ui.Image image;
+  try {
+    // One pixel per logical pixel, as the compositor bakes its previews.
+    image = boundary.toImageSync();
+  } on Object {
+    // Not painted yet: the previous preview stays.
+    return;
+  }
+  unawaited(() async {
+    try {
+      final directory = container.read(windowPreviewDirectoryProvider);
+      if (await storeNativePreview(windowId, directory, image)) {
+        container.invalidate(windowPreviewImageProvider(windowId));
+      }
+    } on Object catch (error) {
+      // Only a preview: the placeholder falls back to the icon.
+      captureLog.fine('No preview for native tile $windowId: $error');
+    } finally {
+      image.dispose();
+    }
+  }());
 }
 
 /// The texture of the window [metaWindowId] shows, if it is painting.

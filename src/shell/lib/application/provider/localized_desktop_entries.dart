@@ -4,6 +4,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/application/model/application_identity.dart';
 import 'package:shell/application/provider/desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/native_app/model/native_app_entry.dart';
+import 'package:shell/native_app/model/native_state.serializable.dart';
 
 part 'localized_desktop_entries.g.dart';
 
@@ -13,23 +15,31 @@ Future<Map<String, LocalizedDesktopEntry>> localizedDesktopEntries(
 ) async {
   final locales = ref.watch(systemLocalesProvider);
   final locale = locales.isEmpty ? null : locales.first;
+  // Read before the first suspension point (see `LocalizedDesktopEntryForId`).
+  final l10n = ref.watch(shellLocalizationsProvider);
   final desktopEntries = await ref.watch(
     installedDesktopEntriesProvider.future,
   );
-  return desktopEntries.map(
-    (key, value) => MapEntry(
-      key,
-      value.localize(
-        lang: locale?.languageCode ?? 'en',
-        country: locale?.countryCode,
-        modifier: switch (locale?.scriptCode) {
-          'Latn' => 'latin',
-          'Cyrl' => 'cyrillic',
-          _ => null,
-        },
+  return {
+    ...desktopEntries.map(
+      (key, value) => MapEntry(
+        key,
+        value.localize(
+          lang: locale?.languageCode ?? 'en',
+          country: locale?.countryCode,
+          modifier: switch (locale?.scriptCode) {
+            'Latn' => 'latin',
+            'Cyrl' => 'cyrillic',
+            _ => null,
+          },
+        ),
       ),
     ),
-  );
+    // The shell's own applications, listed like installed ones. Their ids
+    // are reserved: an installed file of the same id cannot replace them.
+    for (final app in NativeApp.values)
+      app.appId: nativeAppDesktopEntry(app, l10n),
+  };
 }
 
 @Riverpod(keepAlive: true)

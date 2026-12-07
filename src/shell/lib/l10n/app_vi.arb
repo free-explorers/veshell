@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "Dùng nó sẽ chuyển tai nghe sang chế độ có mic",
   "audioMono": "Mono",
   "audioStereo": "Stereo",
-  "audioChannels": "{count} kênh"
+  "audioChannels": "{count} kênh",
+  "filesAppKeywords": "trình quản lý tệp;thư mục;trình duyệt tệp;duyệt;tài liệu;"
 }

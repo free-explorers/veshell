@@ -603,5 +603,6 @@
   "bluetoothMicrophoneSwitchesMode": "Menggunakannya mengalihkan headset ke mode headset",
   "audioMono": "Mono",
   "audioStereo": "Stereo",
-  "audioChannels": "{count} saluran"
+  "audioChannels": "{count} saluran",
+  "filesAppKeywords": "pengelola berkas;folder;penjelajah;telusuri;dokumen;"
 }
