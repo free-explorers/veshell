@@ -1,6 +1,7 @@
 //! A PDF's first pages, rendered by hayro.
 
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 
 use hayro::hayro_interpret::InterpreterSettings;
@@ -12,6 +13,14 @@ use super::{Preview, RENDERED_IMAGE_SIZE};
 
 /// Pages rendered for a preview.
 pub const PAGE_LIMIT: usize = 8;
+
+/// Prints a line naming a page just written, out of [page_count].
+fn announce_page(file: &str, page_count: usize) {
+    let line = serde_json::json!({ "page": file, "pageCount": page_count });
+    let mut stdout = std::io::stdout().lock();
+    let _ = writeln!(stdout, "{line}");
+    let _ = stdout.flush();
+}
 
 pub fn preview(path: &Path, directory: &Path) -> Result<Preview, String> {
     let bytes = fs::read(path).map_err(|error| error.to_string())?;
@@ -40,6 +49,9 @@ pub fn preview(path: &Path, directory: &Path) -> Result<Preview, String> {
         // Zero-padded, so the names sort in page order.
         let file = format!("page-{:02}.png", index + 1);
         fs::write(directory.join(&file), png).map_err(|error| error.to_string())?;
+        // Each page as soon as it is written: the shell shows the first one
+        // while the next render.
+        announce_page(&file, pages.len());
         rendered.push(file);
     }
     Ok(Preview::Pages {

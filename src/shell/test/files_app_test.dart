@@ -227,8 +227,9 @@ void main() {
           for (final entry in entries)
             if (!entry.isDirectory)
               filePreviewProvider(entry.path).overrideWith(
-                (ref) async =>
-                    const FilePreview.text(content: 'hi', isTruncated: false),
+                (ref) => Stream.value(
+                  const FilePreview.text(content: 'hi', isTruncated: false),
+                ),
               ),
       ],
     );

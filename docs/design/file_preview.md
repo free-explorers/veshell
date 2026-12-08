@@ -108,7 +108,12 @@ run: a preview relies only on Veshell and the GStreamer it already requires.
   depending on the kind) or when the preview is dropped (`autoDispose`: the
   selection moved on).
   - `pdf`: [hayro](https://crates.io/crates/hayro) renders the first 8 pages,
-    1200 px on their long side.
+    1200 px on their long side. It prints a line per page as soon as the
+    page is written (`{"page":"page-01.png","pageCount":13}`), and the
+    preview, a stream, shows the pages read so far from the staging
+    directory: the first page shows while the next are rendered. The last
+    step is the published entry; its pages replace the staged ones without a
+    blank (`gaplessPlayback`).
   - `document` (doc/docx, xls/xlsx, ppt/pptx, odt, ods, odp, rtf, epub):
     [anydoc](https://crates.io/crates/anydoc) converts it to Markdown, in a
     few milliseconds. The shell renders it with its own widgets

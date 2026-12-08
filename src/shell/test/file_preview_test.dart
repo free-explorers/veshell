@@ -109,19 +109,13 @@ void main() {
   test('summarises a directory', () async {
     await Directory('${tempDirectory.path}/sub').create();
     await File('${tempDirectory.path}/sub/a.txt').writeAsString('a');
-    final preview = await container.read(
-      filePreviewProvider(DirectoryPath('${tempDirectory.path}/sub')).future,
-    );
+    final preview = await previewAt('${tempDirectory.path}/sub');
     expect(preview, isA<DirectoryFilePreview>());
     expect((preview as DirectoryFilePreview).entryCount, 1);
   });
 
   test('errors on a missing path', () async {
-    final preview = await container.read(
-      filePreviewProvider(
-        DirectoryPath('${tempDirectory.path}/missing'),
-      ).future,
-    );
+    final preview = await previewOf('missing');
     expect(preview, isA<ErrorFilePreview>());
   });
 
@@ -154,6 +148,49 @@ void main() {
     );
     expect((again as DocumentFilePreview).pages, preview.pages);
     expect(runs().readAsLinesSync(), hasLength(1));
+  });
+
+  test("shows a PDF's first page while the next are rendered", () async {
+    await File('${tempDirectory.path}/long.pdf').writeAsString('%PDF');
+    final go = File('${tempDirectory.path}/go');
+    final helper =
+        '''
+      printf png > "\$out/page-01.png"
+      echo '{"page":"page-01.png","pageCount":40}'
+      while [ ! -e "${go.path}" ]; do sleep 0.02; done
+      printf png > "\$out/page-02.png"
+      echo '{"page":"page-02.png","pageCount":40}'
+      printf '{"kind":"pages","pages":["page-01.png","page-02.png"],"pageCount":40}' > "\$out/preview.json"
+    ''';
+    container.dispose();
+    container = containerWith(helper: helper);
+    final steps = <DocumentFilePreview>[];
+    final subscription = container.listen(
+      filePreviewProvider(DirectoryPath('${tempDirectory.path}/long.pdf')),
+      (_, next) => steps.add(next.requireValue as DocumentFilePreview),
+    );
+    addTearDown(subscription.close);
+    Future<void> until(bool Function() condition) async {
+      while (!condition()) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    // The first page shows while the helper is still running.
+    await until(() => steps.isNotEmpty);
+    expect(steps.single.pageCount, 40);
+    expect(File(steps.single.pages.single).existsSync(), isTrue);
+    expect(go.existsSync(), isFalse);
+
+    go.createSync();
+    await until(
+      () =>
+          steps.last.pages.length == 2 &&
+          !steps.last.pages.first.contains('/.'),
+    );
+    // The last step is the published entry, not the staging directory.
+    expect(steps.last.pages.every((page) => File(page).existsSync()), isTrue);
+    expect(steps.last.pages.first, isNot(steps.first.pages.single));
   });
 
   test('shows an office document as Markdown', () async {

@@ -36,8 +36,13 @@ class PreviewJob {
   }
 
   /// Runs the helper with [arguments], failing with [PreviewToolFailed] when
-  /// it does or takes longer than [timeout].
-  Future<void> run(List<String> arguments, {required Duration timeout}) async {
+  /// it does or takes longer than [timeout]. Each line it prints goes to
+  /// [onLine] as it comes: what it has made so far, such as a page.
+  Future<void> run(
+    List<String> arguments, {
+    required Duration timeout,
+    void Function(String line)? onLine,
+  }) async {
     final kind = arguments.firstOrNull ?? '';
     if (_cancelled) {
       throw PreviewToolFailed(kind, null);
@@ -52,7 +57,11 @@ class PreviewJob {
       throw PreviewToolFailed(kind, null);
     }
     _running.add(process);
-    unawaited(process.stdout.drain<void>().catchError((Object _) {}));
+    final lines = process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .forEach((line) => onLine?.call(line))
+        .catchError((Object _) {});
     unawaited(process.stderr.drain<void>().catchError((Object _) {}));
     final exitCode = await process.exitCode.timeout(
       timeout,
@@ -61,6 +70,8 @@ class PreviewJob {
         return -1;
       },
     );
+    // Every line read before the run ends: none comes after its result.
+    await lines;
     _running.remove(process);
     if (exitCode != 0 || _cancelled) {
       throw PreviewToolFailed(kind, exitCode);

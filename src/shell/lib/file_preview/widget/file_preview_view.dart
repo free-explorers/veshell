@@ -197,6 +197,9 @@ class _DocumentPreview extends StatelessWidget {
                 child: Image.file(
                   File(pages[index]),
                   fit: BoxFit.contain,
+                  // A page rendered while the next were is published to the
+                  // cache under another path: no blank in between.
+                  gaplessPlayback: true,
                   errorBuilder: (context, error, stackTrace) =>
                       const SizedBox.shrink(),
                 ),

@@ -14,7 +14,7 @@ Future<void> _pump(WidgetTester tester, FilePreview preview) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        filePreviewProvider(_path).overrideWith((ref) async => preview),
+        filePreviewProvider(_path).overrideWith((ref) => Stream.value(preview)),
       ],
       child: const MaterialApp(
         localizationsDelegates: shellLocalizationsDelegates,

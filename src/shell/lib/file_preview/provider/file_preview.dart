@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -138,9 +139,25 @@ List<String> previewHelperCommand(Ref ref) => [
 ];
 
 /// Builds the preview for [path]. The result is cached by the provider while
-/// the selection stays on this path.
+/// the selection stays on this path. A preview made in steps, a PDF's pages,
+/// comes as it grows: the first page shows while the next are rendered.
 @riverpod
-Future<FilePreview> filePreview(Ref ref, DirectoryPath path) async {
+Stream<FilePreview> filePreview(Ref ref, DirectoryPath path) {
+  final previews = StreamController<FilePreview>();
+  unawaited(
+    _filePreview(ref, path, onStep: previews.add)
+        .then(previews.add, onError: previews.addError)
+        .whenComplete(previews.close),
+  );
+  return previews.stream;
+}
+
+/// The preview of [path], each step of it made before going to [onStep].
+Future<FilePreview> _filePreview(
+  Ref ref,
+  DirectoryPath path, {
+  required void Function(FilePreview preview) onStep,
+}) async {
   final file = File(path.path);
   final FileStat stat;
   try {
@@ -196,6 +213,7 @@ Future<FilePreview> filePreview(Ref ref, DirectoryPath path) async {
         ref.read(previewCacheProvider),
         kind: kind,
         timeout: timeout,
+        onStep: onStep,
         path: path.path,
         name: name,
         stat: stat,
@@ -257,6 +275,7 @@ Future<FilePreview> _helperPreview(
   PreviewCache cache, {
   required String kind,
   required Duration timeout,
+  required void Function(FilePreview preview) onStep,
   required String path,
   required String name,
   required FileStat stat,
@@ -264,7 +283,27 @@ Future<FilePreview> _helperPreview(
   final directory = await cache.entry('$kind-$_helperFormat', path, stat, (
     directory,
   ) async {
-    await job.run([kind, path, directory.path], timeout: timeout);
+    // The pages as they are written, `{"page":…,"pageCount":…}` a line.
+    final pages = <String>[];
+    void onLine(String line) {
+      try {
+        if (jsonDecode(line) case {
+          'page': final String page,
+          'pageCount': final int pageCount,
+        }) {
+          pages.add(p.join(directory.path, page));
+          onStep(FilePreview.document(pages: [...pages], pageCount: pageCount));
+        }
+      } on FormatException {
+        // Not a step: nothing to show yet.
+      }
+    }
+
+    await job.run(
+      [kind, path, directory.path],
+      timeout: timeout,
+      onLine: onLine,
+    );
     if (!File(p.join(directory.path, _previewFile)).existsSync()) {
       throw PreviewToolFailed(kind, 0);
     }
