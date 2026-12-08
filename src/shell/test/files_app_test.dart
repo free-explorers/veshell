@@ -952,6 +952,54 @@ void main() {
     expect(_RecordingOpener.opened, ['/t/notes.txt']);
   });
 
+  testWidgets("the preview's header acts on the entry previewed", (
+    tester,
+  ) async {
+    await pumpApp(tester, width: 800);
+    // /t/docs is selected: its actions, all in view.
+    for (final label in ['Rename', 'Cut', 'Copy', 'Move to trash']) {
+      expect(find.byTooltip(label), findsOneWidget, reason: label);
+    }
+
+    await tester.tap(find.byTooltip('Cut'));
+    await tester.pump();
+    expect(_FakeClipboard.written.single.paths, ['/t/docs']);
+    expect(_FakeClipboard.written.single.cut, isTrue);
+
+    await tester.tap(find.byTooltip('Move to trash'));
+    await tester.pumpAndSettle();
+    final trash = operations.requests.single as FileTrashRequest;
+    expect(trash.paths, ['/t/docs']);
+    await tester.pump(filesTaskDoneDuration);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Rename in the header names the entry in place', (tester) async {
+    await pumpApp(tester, width: 800);
+    await tester.tap(find.byTooltip('Rename'));
+    await tester.pumpAndSettle();
+    // The row of the list became a field holding the name.
+    expect(find.byType(EditableText), findsOneWidget);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      'docs',
+    );
+  });
+
+  testWidgets('a narrow header folds its actions into a menu', (tester) async {
+    await pumpApp(tester, width: 360);
+    await tester.tap(find.text('notes.txt'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Copy'), findsNothing);
+
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
+    expect(_FakeClipboard.written.single.paths, ['/t/notes.txt']);
+    expect(_FakeClipboard.written.single.cut, isFalse);
+  });
+
   testWidgets('the wide layout shows a sibling from the parent column', (
     tester,
   ) async {

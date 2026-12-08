@@ -83,6 +83,11 @@ overview, a `Home` crumb for paths under `$HOME`) and the
     ([`design/file_preview.md`](../design/file_preview.md)) under its name
     and an **Open** action, on the pane itself: no frame or filled bar
     around it;
+  - the header also holds the actions on the entry selected, as the
+    selection bar has them: rename (in place, in the list), cut, copy, move
+    to the trash; in the trash restore, copy and delete for good; in a
+    trashed folder copy alone; none at the Places level, nor for the folder
+    shown itself. Those the header has no room for are in a *More* menu;
   - a folder is shown as a **grid** of its first 60 entries, each a picture
     above its name, then *+N*, so it does not read as a third list. The
     picture is a thumbnail: an image itself, an SVG, a video's frame, a PDF's

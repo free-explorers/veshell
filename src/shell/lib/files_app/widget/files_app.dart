@@ -784,6 +784,63 @@ class FilesApp extends HookConsumerWidget {
       return KeyEventResult.handled;
     }
 
+    /// The actions on [entry] shown in the preview's header: the selection
+    /// bar's, for this one entry.
+    List<_EntryAction> entryActions(FileEntry entry) {
+      if (inPlaces) {
+        return const [];
+      }
+      final l10n = context.l10n;
+      final material = MaterialLocalizations.of(context);
+      final path = entry.path.path;
+      final copyAction = _EntryAction(
+        material.copyButtonLabel,
+        MdiIcons.contentCopy,
+        () => copy(cut: false, paths: [path]),
+      );
+      if (inTrash) {
+        return [
+          _EntryAction(
+            l10n.restore,
+            MdiIcons.restore,
+            () => removeFromFolder([path], FileRestoreRequest(paths: [path])),
+          ),
+          copyAction,
+          _EntryAction(
+            l10n.deleteForever,
+            MdiIcons.deleteForeverOutline,
+            () => removeFromFolder([
+              path,
+            ], FileDeleteForeverRequest(paths: [path])),
+          ),
+        ];
+      }
+      // A trashed folder's entries are only looked at and copied out.
+      if (trashed) {
+        return [copyAction];
+      }
+      return [
+        _EntryAction(l10n.rename, MdiIcons.renameOutline, () {
+          // Named in place, in the list: the narrow layout's preview, over
+          // the list, makes way.
+          previewOpen.value = false;
+          unmark(path);
+          renaming.value = path;
+        }),
+        _EntryAction(
+          material.cutButtonLabel,
+          MdiIcons.contentCut,
+          () => copy(cut: true, paths: [path]),
+        ),
+        copyAction,
+        _EntryAction(
+          l10n.moveToTrash,
+          MdiIcons.trashCanOutline,
+          () => removeFromFolder([path], FileTrashRequest(paths: [path])),
+        ),
+      ];
+    }
+
     void resizePreview(double fraction) =>
         update((s) => s.copyWith(previewFraction: fraction));
     void resetPreviewSize() => update((s) => s.copyWith(previewFraction: null));
@@ -1102,6 +1159,11 @@ class FilesApp extends HookConsumerWidget {
                                         size: 0,
                                       )),
                             selectionCount: marked.value.length,
+                            // The folder shown itself has none: it is acted
+                            // on from where it is listed.
+                            actions: selected == null
+                                ? const []
+                                : entryActions(selected),
                             onOpen: openEntry,
                             onDrop: dropInto,
                             onNavigate: (path, {select}) =>
@@ -1889,6 +1951,7 @@ class _PreviewPane extends StatelessWidget {
   const _PreviewPane({
     required this.entry,
     required this.selectionCount,
+    required this.actions,
     required this.onOpen,
     required this.onDrop,
     required this.onNavigate,
@@ -1900,6 +1963,9 @@ class _PreviewPane extends StatelessWidget {
   /// How many entries are picked: past one, they are counted rather than
   /// one of them previewed.
   final int selectionCount;
+
+  /// What can be done to the entry, in the header beside Open.
+  final List<_EntryAction> actions;
   final ValueChanged<FileEntry> onOpen;
 
   /// Takes entries dropped on a folder's mosaic: into that folder.
@@ -1927,36 +1993,56 @@ class _PreviewPane extends StatelessWidget {
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 12, 0),
-                child: Row(
-                  children: [
-                    if (onClose != null)
-                      IconButton(
-                        tooltip: context.l10n.close,
-                        onPressed: onClose,
-                        icon: const ShellIcon(MdiIcons.arrowLeft),
-                      )
-                    else
-                      const SizedBox(width: 8),
-                    FilesEntryIcon(entry: entry),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        entry.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
-                      ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 12, 0),
+                    child: Row(
+                      children: [
+                        if (onClose != null)
+                          IconButton(
+                            tooltip: context.l10n.close,
+                            onPressed: onClose,
+                            icon: const ShellIcon(MdiIcons.arrowLeft),
+                          )
+                        else
+                          const SizedBox(width: 8),
+                        FilesEntryIcon(entry: entry),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            entry.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                        _HeaderActions(
+                          // Rebuilt for each entry: no menu left open on the
+                          // last one.
+                          key: ValueKey(entry.path),
+                          actions: actions,
+                          // What the name (at least a few words of it), the
+                          // icons and Open leave.
+                          room:
+                              width -
+                              (onClose != null ? 48 : 8) -
+                              36 -
+                              _nameLeastWidth -
+                              (entry.isDirectory ? 0 : _openButtonWidth) -
+                              20,
+                        ),
+                        if (!entry.isDirectory)
+                          FilledButton.tonalIcon(
+                            onPressed: () => onOpen(entry),
+                            icon: const ShellIcon(MdiIcons.openInNew),
+                            label: Text(context.l10n.open),
+                          ),
+                      ],
                     ),
-                    if (!entry.isDirectory)
-                      FilledButton.tonalIcon(
-                        onPressed: () => onOpen(entry),
-                        icon: const ShellIcon(MdiIcons.openInNew),
-                        label: Text(context.l10n.open),
-                      ),
-                  ],
-                ),
+                  );
+                },
               ),
               // The content on the pane itself: no inset frame around it.
               Expanded(
@@ -2111,6 +2197,78 @@ class _EntryThumbnail extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The least of the previewed entry's name shown beside its actions.
+const _nameLeastWidth = 96.0;
+
+/// About the width of the Open button.
+const _openButtonWidth = 112.0;
+
+/// An action on the previewed entry.
+class _EntryAction {
+  const _EntryAction(this.label, this.icon, this.onPressed);
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+}
+
+/// The previewed entry's [actions] as icon buttons, as many as the header
+/// leaves room for; the others in a menu behind a last button.
+class _HeaderActions extends StatelessWidget {
+  const _HeaderActions({required this.actions, required this.room, super.key});
+
+  final List<_EntryAction> actions;
+
+  /// The width the buttons may take.
+  final double room;
+
+  /// The width of an icon button.
+  static const _buttonWidth = 40.0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (actions.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    var inline = (room.clamp(0, 1000) / _buttonWidth).floor();
+    if (inline < actions.length) {
+      // One place for the menu's button.
+      inline = (inline - 1).clamp(0, actions.length);
+    }
+    final shown = actions.take(inline);
+    final folded = actions.skip(inline).toList();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final action in shown)
+          IconButton(
+            tooltip: action.label,
+            onPressed: action.onPressed,
+            icon: ShellIcon(action.icon),
+          ),
+        if (folded.isNotEmpty)
+          MenuAnchor(
+            menuChildren: [
+              for (final action in folded)
+                MenuItemButton(
+                  leadingIcon: ShellIcon(action.icon),
+                  onPressed: action.onPressed,
+                  child: Text(action.label),
+                ),
+            ],
+            builder: (context, controller, _) => IconButton(
+              tooltip: context.l10n.more,
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              icon: const ShellIcon(MdiIcons.dotsVertical),
+            ),
+          ),
+        const SizedBox(width: 4),
+      ],
     );
   }
 }
