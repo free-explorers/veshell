@@ -1424,7 +1424,7 @@ class _FilesToolbar extends StatelessWidget {
             onPressed: filesParentOf(state.path, roots: roots) == null
                 ? null
                 : () => onNavigate((s) => s.up(roots: roots)),
-            icon: const ShellIcon(MdiIcons.arrowUp),
+            icon: const ShellIcon(MdiIcons.arrowLeft),
           ),
           const SizedBox(width: 8),
           Expanded(
