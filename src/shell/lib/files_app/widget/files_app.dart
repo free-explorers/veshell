@@ -17,6 +17,7 @@ import 'package:shell/file_explorer/provider/file_opener.dart';
 import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
 import 'package:shell/file_explorer/widget/file_explorer_view.dart';
 import 'package:shell/file_preview/widget/file_preview_view.dart';
+import 'package:shell/file_preview/widget/media_preview.dart';
 import 'package:shell/files_app/model/file_operations.dart';
 import 'package:shell/files_app/model/files_layout.dart';
 import 'package:shell/files_app/model/files_navigation.dart';
@@ -144,6 +145,7 @@ class FilesApp extends HookConsumerWidget {
 
     // The narrow layout's full-tile preview, closed again by any navigation.
     final previewOpen = useState(false);
+    final playbackKeys = useMemoized(MediaPlaybackKeys.new);
     useEffect(() {
       previewOpen.value = false;
       return null;
@@ -763,6 +765,9 @@ class FilesApp extends HookConsumerWidget {
         if (selected != null) {
           enterFromKeyboard(selected);
         }
+      } else if (key == LogicalKeyboardKey.space && playbackKeys.hasPlayer) {
+        // The video or song previewed plays or pauses, as in a player.
+        if (press) playbackKeys.togglePlayback();
       } else if (key == LogicalKeyboardKey.escape && marked.value.isNotEmpty) {
         leaveSelectionMode();
       } else if (key == LogicalKeyboardKey.escape && previewOpen.value) {
@@ -991,213 +996,216 @@ class FilesApp extends HookConsumerWidget {
         : filesPointerRowExtent;
     final animate = !MediaQuery.disableAnimationsOf(context);
 
-    return Focus(
-      focusNode: focusNode,
-      onKeyEvent: onKey,
-      child: Listener(
-        onPointerDown: (event) {
-          isTouch.value = event.kind == PointerDeviceKind.touch;
-          // A press in the name being edited places the cursor there.
-          if (FilesRenameField.pressedInside(event)) {
-            return;
-          }
-          pressEndedRename.value = renaming.value != null;
-          focusNode.requestFocus();
-        },
-        child: Material(
-          color: Theme.of(context).colorScheme.surface,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (selectionMode.value)
-                _SelectionBar(
-                  count: marked.value.length,
-                  onClose: leaveSelectionMode,
-                  onSelectAll: selectAll,
-                  onCut: trashed ? null : () => copy(cut: true),
-                  onCopy: () => copy(cut: false),
-                  onRestore: inTrash ? restore : null,
-                  inTrash: inTrash,
-                  onRename: marked.value.length == 1 && !trashed
-                      ? () {
-                          selectionMode.value = false;
-                          startRename();
-                        }
-                      : null,
-                  onTrash: trash,
-                )
-              else
-                _FilesToolbar(
-                  state: state,
-                  onNavigate: update,
-                  roots: roots,
-                  onEmptyTrash: inTrash && (entryList?.isNotEmpty ?? false)
-                      ? emptyTrash
-                      : null,
-                  touch: isTouch.value,
-                ),
-              const Divider(height: 1),
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    LayoutBuilder(
-                      key: menuArea,
-                      builder: (context, constraints) {
-                        final layout = filesLayoutFor(constraints.maxWidth);
-                        final currentColumn = _EntryColumn(
-                          key: ValueKey(('current', state.path)),
-                          path: state.path,
-                          entries: entries,
-                          highlightedPath: state.selectedPath,
-                          markedPaths: marked.value,
-                          renamingPath: renaming.value,
-                          onRenameDone: finishRename,
-                          onSecondaryTap: openMenu,
-                          selectionMode: selectionMode.value,
-                          dragDataFor: trashed || inPlaces
-                              ? null
-                              : (entry) => dragDataFor(entry, state.path),
-                          onLongPress: inPlaces ? null : enterSelectionMode,
-                          onDrop: trashed || inPlaces ? null : dropInto,
-                          onSpringLoad: (entry) =>
-                              update((s) => s.goTo(entry.path.path)),
-                          rowExtent: rowExtent,
-                          initialScrollOffset: state.scrollOffset,
-                          onScrolled: (offset) =>
-                              update((s) => s.scrolledTo(offset)),
-                          onTap: (entry) => tapCurrent(entry, layout),
-                        );
-                        final preview = _PreviewPane(
-                          // A folder entered shows nothing selected: the
-                          // preview is then the folder's own content.
-                          entry:
-                              selected ??
-                              (inPlaces
-                                  ? null
-                                  : FileEntry(
-                                      name: filesFolderLabel(
-                                        state.path,
-                                        rootPlaces,
-                                      ),
-                                      path: current,
-                                      isDirectory: true,
-                                      size: 0,
-                                    )),
-                          selectionCount: marked.value.length,
-                          onOpen: openEntry,
-                          onDrop: dropInto,
-                          onNavigate: (path, {select}) =>
-                              update((s) => s.goTo(path, select: select)),
-                          onClose: layout == FilesLayout.narrow
-                              ? () => previewOpen.value = false
-                              : null,
-                        );
-                        return switch (layout) {
-                          FilesLayout.narrow => Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              _SlidingPanes(
-                                path: state.path,
-                                direction: direction,
-                                animate: animate,
-                                child: currentColumn,
-                              ),
-                              _PreviewSheet(
-                                open:
-                                    previewOpen.value &&
-                                    selected != null &&
-                                    !selected.isDirectory,
-                                animate: animate,
-                                child: preview,
-                              ),
-                            ],
-                          ),
-                          FilesLayout.medium => Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                flex: 3,
-                                child: _SlidingPanes(
+    return MediaPlaybackScope(
+      keys: playbackKeys,
+      child: Focus(
+        focusNode: focusNode,
+        onKeyEvent: onKey,
+        child: Listener(
+          onPointerDown: (event) {
+            isTouch.value = event.kind == PointerDeviceKind.touch;
+            // A press in the name being edited places the cursor there.
+            if (FilesRenameField.pressedInside(event)) {
+              return;
+            }
+            pressEndedRename.value = renaming.value != null;
+            focusNode.requestFocus();
+          },
+          child: Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (selectionMode.value)
+                  _SelectionBar(
+                    count: marked.value.length,
+                    onClose: leaveSelectionMode,
+                    onSelectAll: selectAll,
+                    onCut: trashed ? null : () => copy(cut: true),
+                    onCopy: () => copy(cut: false),
+                    onRestore: inTrash ? restore : null,
+                    inTrash: inTrash,
+                    onRename: marked.value.length == 1 && !trashed
+                        ? () {
+                            selectionMode.value = false;
+                            startRename();
+                          }
+                        : null,
+                    onTrash: trash,
+                  )
+                else
+                  _FilesToolbar(
+                    state: state,
+                    onNavigate: update,
+                    roots: roots,
+                    onEmptyTrash: inTrash && (entryList?.isNotEmpty ?? false)
+                        ? emptyTrash
+                        : null,
+                    touch: isTouch.value,
+                  ),
+                const Divider(height: 1),
+                Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      LayoutBuilder(
+                        key: menuArea,
+                        builder: (context, constraints) {
+                          final layout = filesLayoutFor(constraints.maxWidth);
+                          final currentColumn = _EntryColumn(
+                            key: ValueKey(('current', state.path)),
+                            path: state.path,
+                            entries: entries,
+                            highlightedPath: state.selectedPath,
+                            markedPaths: marked.value,
+                            renamingPath: renaming.value,
+                            onRenameDone: finishRename,
+                            onSecondaryTap: openMenu,
+                            selectionMode: selectionMode.value,
+                            dragDataFor: trashed || inPlaces
+                                ? null
+                                : (entry) => dragDataFor(entry, state.path),
+                            onLongPress: inPlaces ? null : enterSelectionMode,
+                            onDrop: trashed || inPlaces ? null : dropInto,
+                            onSpringLoad: (entry) =>
+                                update((s) => s.goTo(entry.path.path)),
+                            rowExtent: rowExtent,
+                            initialScrollOffset: state.scrollOffset,
+                            onScrolled: (offset) =>
+                                update((s) => s.scrolledTo(offset)),
+                            onTap: (entry) => tapCurrent(entry, layout),
+                          );
+                          final preview = _PreviewPane(
+                            // A folder entered shows nothing selected: the
+                            // preview is then the folder's own content.
+                            entry:
+                                selected ??
+                                (inPlaces
+                                    ? null
+                                    : FileEntry(
+                                        name: filesFolderLabel(
+                                          state.path,
+                                          rootPlaces,
+                                        ),
+                                        path: current,
+                                        isDirectory: true,
+                                        size: 0,
+                                      )),
+                            selectionCount: marked.value.length,
+                            onOpen: openEntry,
+                            onDrop: dropInto,
+                            onNavigate: (path, {select}) =>
+                                update((s) => s.goTo(path, select: select)),
+                            onClose: layout == FilesLayout.narrow
+                                ? () => previewOpen.value = false
+                                : null,
+                          );
+                          return switch (layout) {
+                            FilesLayout.narrow => Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                _SlidingPanes(
                                   path: state.path,
                                   direction: direction,
                                   animate: animate,
                                   child: currentColumn,
                                 ),
-                              ),
-                              const VerticalDivider(width: 1),
-                              Expanded(flex: 2, child: preview),
-                            ],
-                          ),
-                          FilesLayout.wide => Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(
-                                flex: 5,
-                                child: _SlidingPanes(
-                                  path: state.path,
-                                  direction: direction,
+                                _PreviewSheet(
+                                  open:
+                                      previewOpen.value &&
+                                      selected != null &&
+                                      !selected.isDirectory,
                                   animate: animate,
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Expanded(
-                                        flex: 2,
-                                        child: _ParentColumn(
-                                          path: state.path,
-                                          roots: roots,
-                                          rowExtent: rowExtent,
-                                          onTap: tapParent,
-                                          onSecondaryTap: openParentMenu,
-                                          renamingPath: renaming.value,
-                                          onRenameDone: finishRename,
-                                          dragDataFor: dragDataFor,
-                                          onDrop: dropInto,
-                                          onSpringLoad: (entry) => update(
-                                            (s) => s.goTo(entry.path.path),
-                                          ),
-                                        ),
-                                      ),
-                                      const VerticalDivider(width: 1),
-                                      Expanded(flex: 3, child: currentColumn),
-                                    ],
+                                  child: preview,
+                                ),
+                              ],
+                            ),
+                            FilesLayout.medium => Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: _SlidingPanes(
+                                    path: state.path,
+                                    direction: direction,
+                                    animate: animate,
+                                    child: currentColumn,
                                   ),
                                 ),
-                              ),
-                              const VerticalDivider(width: 1),
-                              Expanded(flex: 3, child: preview),
-                            ],
-                          ),
-                        };
-                      },
-                    ),
-                    // The menu's anchor is a point at the area's corner, not
-                    // the area: a press anywhere in the columns is outside
-                    // the menu, so it closes it (and does nothing else).
-                    Positioned(
-                      left: 0,
-                      top: 0,
-                      child: MenuAnchor(
-                        controller: menu,
-                        consumeOutsideTap: true,
-                        onClose: () {
-                          if (renaming.value == null) {
-                            focusNode.requestFocus();
-                          }
+                                const VerticalDivider(width: 1),
+                                Expanded(flex: 2, child: preview),
+                              ],
+                            ),
+                            FilesLayout.wide => Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  flex: 5,
+                                  child: _SlidingPanes(
+                                    path: state.path,
+                                    direction: direction,
+                                    animate: animate,
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Expanded(
+                                          flex: 2,
+                                          child: _ParentColumn(
+                                            path: state.path,
+                                            roots: roots,
+                                            rowExtent: rowExtent,
+                                            onTap: tapParent,
+                                            onSecondaryTap: openParentMenu,
+                                            renamingPath: renaming.value,
+                                            onRenameDone: finishRename,
+                                            dragDataFor: dragDataFor,
+                                            onDrop: dropInto,
+                                            onSpringLoad: (entry) => update(
+                                              (s) => s.goTo(entry.path.path),
+                                            ),
+                                          ),
+                                        ),
+                                        const VerticalDivider(width: 1),
+                                        Expanded(flex: 3, child: currentColumn),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const VerticalDivider(width: 1),
+                                Expanded(flex: 3, child: preview),
+                              ],
+                            ),
+                          };
                         },
-                        menuChildren: menuItems(),
-                        child: const SizedBox.shrink(),
                       ),
-                    ),
-                  ],
+                      // The menu's anchor is a point at the area's corner, not
+                      // the area: a press anywhere in the columns is outside
+                      // the menu, so it closes it (and does nothing else).
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        child: MenuAnchor(
+                          controller: menu,
+                          consumeOutsideTap: true,
+                          onClose: () {
+                            if (renaming.value == null) {
+                              focusNode.requestFocus();
+                            }
+                          },
+                          menuChildren: menuItems(),
+                          child: const SizedBox.shrink(),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              FilesTaskBar(
-                windowId: windowId,
-                onUndo: canUndo ? () => unawaited(undo()) : null,
-              ),
-            ],
+                FilesTaskBar(
+                  windowId: windowId,
+                  onUndo: canUndo ? () => unawaited(undo()) : null,
+                ),
+              ],
+            ),
           ),
         ),
       ),

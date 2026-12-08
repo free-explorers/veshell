@@ -154,6 +154,10 @@ GStreamer `playbin`:
   seek, volume), `_state` (polled every 250 ms while shown) and `_close`.
 - **Lifetime:** the file is opened on the first play, not on selection, and
   closed when the preview goes. Playing again at the end starts over.
+- **Keys:** the Files app keeps the keyboard on its list, so Space reaches it,
+  not the preview: it hands Space to the media preview it shows
+  (`MediaPlaybackScope`), which plays or pauses. Without one, Space is left
+  alone.
 
 The notes below were written before it was built.
 

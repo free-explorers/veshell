@@ -179,6 +179,9 @@ class _RecordingOpener extends FileOpener {
   }
 }
 
+/// The previews of some files; any other shows a line of text.
+var _previews = <String, FilePreview>{};
+
 void main() {
   late ProviderContainer container;
   late _FakeOperations operations;
@@ -228,7 +231,8 @@ void main() {
             if (!entry.isDirectory)
               filePreviewProvider(entry.path).overrideWith(
                 (ref) => Stream.value(
-                  const FilePreview.text(content: 'hi', isTruncated: false),
+                  _previews[entry.path.path] ??
+                      const FilePreview.text(content: 'hi', isTruncated: false),
                 ),
               ),
       ],
@@ -274,6 +278,7 @@ void main() {
     // selects nothing (see its own test).
     _initial = const NativeState.files(path: '/t', selectedPath: '/t/docs');
     _tree = _initialTree();
+    _previews = {};
   });
 
   Future<void> focus(WidgetTester tester) async {
@@ -937,6 +942,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(state().path, '/t');
     expect(state().selectedPath, '/t/music');
+  });
+
+  testWidgets('Space plays and pauses the song previewed', (tester) async {
+    final commands = <String>[];
+    const channel = MethodChannel('platform', JSONMethodCodec());
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      final arguments = call.arguments as Map;
+      switch (call.method) {
+        case 'media_player_open':
+          commands.add('open');
+          return {'playerId': 1, 'textureId': 2};
+        case 'media_player_command':
+          commands.add(arguments['command'] as String);
+        case 'media_player_state':
+          return {'positionMs': 0, 'isPlaying': commands.last == 'play'};
+      }
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    _initial = const NativeState.files(
+      path: '/t/music',
+      selectedPath: '/t/music/song.ogg',
+    );
+    _previews = {
+      '/t/music/song.ogg': const FilePreview.media(
+        path: '/t/music/song.ogg',
+        name: 'song.ogg',
+        isVideo: false,
+      ),
+    };
+    await pumpApp(tester, width: 800);
+    await focus(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(commands, ['open', 'play']);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(commands, ['open', 'play', 'pause']);
+    expect(find.byTooltip('Play'), findsOneWidget);
+
+    // The player goes with the preview.
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Space without a song or a video does nothing', (tester) async {
+    await pumpApp(tester, width: 800);
+    await focus(tester);
+    final result = await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    // Left to whatever is above the app.
+    expect(result, isFalse);
   });
 
   testWidgets('the up button selects nothing: the parent previews itself', (

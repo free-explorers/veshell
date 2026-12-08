@@ -15,6 +15,37 @@ import 'package:shell/shared/widget/shell_icon.dart';
 /// How often a playing file's position is read.
 const _pollInterval = Duration(milliseconds: 250);
 
+/// Where the [MediaPreview]s shown in an app take its play/pause key from:
+/// the Files app keeps the keyboard on its list, and hands Space to the
+/// preview through this. The last preview shown holds it.
+class MediaPlaybackKeys {
+  final _toggles = <Object, VoidCallback>{};
+
+  /// Whether a preview shown plays or pauses on [togglePlayback].
+  bool get hasPlayer => _toggles.isNotEmpty;
+
+  /// Plays or pauses the last preview shown.
+  void togglePlayback() => _toggles.values.lastOrNull?.call();
+}
+
+/// Gives the [MediaPreview]s below the play/pause key of [keys].
+class MediaPlaybackScope extends InheritedWidget {
+  const MediaPlaybackScope({
+    required this.keys,
+    required super.child,
+    super.key,
+  });
+
+  final MediaPlaybackKeys keys;
+
+  static MediaPlaybackKeys? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<MediaPlaybackScope>()?.keys;
+
+  @override
+  bool updateShouldNotify(MediaPlaybackScope oldWidget) =>
+      keys != oldWidget.keys;
+}
+
 /// A video or audio file: its poster (or cover), its details, and a player.
 /// The file is opened in the compositor's player on the first play, and
 /// closed when the preview goes (the selection moved on).
@@ -91,6 +122,19 @@ class MediaPreview extends HookWidget {
       }
       await refresh();
     }
+
+    // The play/pause key of the app showing it, while it can play.
+    final latestToggle = useRef(togglePlay)..value = togglePlay;
+    final keys = MediaPlaybackScope.maybeOf(context);
+    final canPlay = !failed.value;
+    useEffect(() {
+      if (keys == null || !canPlay) {
+        return null;
+      }
+      final token = Object();
+      keys._toggles[token] = () => unawaited(latestToggle.value());
+      return () => keys._toggles.remove(token);
+    }, [keys, canPlay]);
 
     Future<void> seek(Duration position) async {
       final current = await ensurePlayer();
