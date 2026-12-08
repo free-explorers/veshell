@@ -2076,7 +2076,8 @@ class _PreviewPane extends StatelessWidget {
                                         style: theme.textTheme.titleMedium,
                                       ),
                                     ),
-                                    if (onRename case final onRename?)
+                                    if (onRename case final onRename?) ...[
+                                      const SizedBox(width: 6),
                                       IconButton(
                                         tooltip: context.l10n.rename,
                                         visualDensity: VisualDensity.compact,
@@ -2086,6 +2087,7 @@ class _PreviewPane extends StatelessWidget {
                                           size: 18,
                                         ),
                                       ),
+                                    ],
                                   ],
                                 ),
                         ),
@@ -2106,7 +2108,7 @@ class _PreviewPane extends StatelessWidget {
                               20,
                         ),
                         if (!entry.isDirectory)
-                          FilledButton.tonalIcon(
+                          FilledButton.icon(
                             onPressed: () => onOpen(entry),
                             icon: const ShellIcon(MdiIcons.openInNew),
                             label: Text(context.l10n.open),
@@ -2276,8 +2278,11 @@ class _EntryThumbnail extends ConsumerWidget {
 /// The least of the previewed entry's name shown beside its actions.
 const _nameLeastWidth = 96.0;
 
-/// The rename pencil by the name.
-const _pencilWidth = 40.0;
+/// The rename pencil by the name, and the space before it.
+const _pencilWidth = 46.0;
+
+/// The size of the header's action icons: smaller than the title's line.
+const _actionIconSize = 20.0;
 
 /// About the width of the Open button.
 const _openButtonWidth = 112.0;
@@ -2322,8 +2327,9 @@ class _HeaderActions extends StatelessWidget {
         for (final action in shown)
           IconButton(
             tooltip: action.label,
+            visualDensity: VisualDensity.compact,
             onPressed: action.onPressed,
-            icon: ShellIcon(action.icon),
+            icon: ShellIcon(action.icon, size: _actionIconSize),
           ),
         if (folded.isNotEmpty)
           MenuAnchor(
@@ -2337,9 +2343,13 @@ class _HeaderActions extends StatelessWidget {
             ],
             builder: (context, controller, _) => IconButton(
               tooltip: context.l10n.more,
+              visualDensity: VisualDensity.compact,
               onPressed: () =>
                   controller.isOpen ? controller.close() : controller.open(),
-              icon: const ShellIcon(MdiIcons.dotsVertical),
+              icon: const ShellIcon(
+                MdiIcons.dotsVertical,
+                size: _actionIconSize,
+              ),
             ),
           ),
         const SizedBox(width: 4),
