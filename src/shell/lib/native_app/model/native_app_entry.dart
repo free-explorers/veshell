@@ -1,4 +1,6 @@
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.serializable.dart';
 
@@ -13,11 +15,7 @@ LocalizedDesktopEntry nativeAppDesktopEntry(
   AppLocalizations l10n,
 ) {
   final (name, icon, keywords) = switch (app) {
-    NativeApp.files => (
-      l10n.files,
-      'system-file-manager',
-      l10n.filesAppKeywords,
-    ),
+    NativeApp.files => (l10n.files, _filesIconName, l10n.filesAppKeywords),
   };
   final source = [
     '[Desktop Entry]',
@@ -36,6 +34,17 @@ LocalizedDesktopEntry nativeAppDesktopEntry(
     },
   );
 }
+
+/// The icon name of Files' desktop entry: no icon theme has it, the shell
+/// draws it ([nativeAppGlyph]).
+const _filesIconName = 'veshell-files';
+
+/// The glyph the shell draws for a native application's icon [name], the
+/// same whatever the icon theme; null for any other icon.
+IconData? nativeAppGlyph(String? name) => switch (name) {
+  _filesIconName => MdiIcons.folder,
+  _ => null,
+};
 
 /// A translation never spans lines, but a stray newline would end the key.
 String _singleLine(String value) => value.replaceAll('\n', ' ');

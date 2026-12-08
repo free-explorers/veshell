@@ -10,6 +10,7 @@ import 'package:shell/application/provider/png_pixel_size.dart';
 import 'package:shell/application/util/icon_size.dart';
 import 'package:shell/application/widget/grid_fit_svg_icon.dart';
 import 'package:shell/application/widget/letter_app_icon.dart';
+import 'package:shell/native_app/model/native_app_entry.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// Below this fraction of the icon box, a raster icon is not stretched to the
@@ -27,6 +28,19 @@ class AppIconByPath extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = title?.trim();
+    // A native application's own glyph, in the folders' color.
+    if (nativeAppGlyph(path) case final glyph?) {
+      return LayoutBuilder(
+        builder: (context, constraints) => ShellIcon(
+          glyph,
+          size: constraints.biggest.shortestSide.isFinite
+              ? constraints.biggest.shortestSide
+              : null,
+          color: Theme.of(context).colorScheme.primary,
+          semanticLabel: label,
+        ),
+      );
+    }
     if (path == null || path!.isEmpty) {
       return label == null || label.isEmpty
           ? const SizedBox()

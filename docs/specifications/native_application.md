@@ -34,7 +34,9 @@ The Terminal and the Browser are to follow on the same foundation.
 ## Launching
 
 - Each application has a built-in desktop entry under its app id (name and
-  keywords from the shell's catalog, an icon from the icon theme, no `Exec`),
+  keywords from the shell's catalog, an icon the shell draws itself, the
+  same whatever the icon theme (Files: the Material folder, in the primary
+  color), no `Exec`),
   merged into `localizedDesktopEntries`. The launchers, the search, the icons
   and the launch history treat it like any installed application, and an
   installed file with the same id cannot replace it.

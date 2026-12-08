@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart'
     hide Locale;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:shell/application/model/launch_config.serializable.dart';
 import 'package:shell/application/model/launch_handle.dart';
 import 'package:shell/application/model/launch_scope_tracker.dart';
@@ -240,6 +241,12 @@ void main() {
       expect(entry.desktopEntry.id, 'veshell.files');
       expect(entry.entries[DesktopEntryKey.name.string], 'Fichiers');
       expect(entry.entries[DesktopEntryKey.exec.string], isNull);
+      // The icon is the shell's own folder, whatever the icon theme.
+      expect(
+        nativeAppGlyph(entry.entries[DesktopEntryKey.icon.string]),
+        MdiIcons.folder,
+      );
+      expect(nativeAppGlyph('system-file-manager'), isNull);
       expect(NativeApp.forAppId(entry.desktopEntry.id!), NativeApp.files);
       expect(NativeApp.forAppId('org.gnome.Nautilus'), isNull);
     });
