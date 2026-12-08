@@ -19,11 +19,11 @@ import 'package:shell/file_preview/widget/media_preview.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/util/format_bytes.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
-import 'package:shell/theme/provider/theme.dart';
 import 'package:vector_graphics/vector_graphics_compat.dart'
     show RenderingStrategy;
 
-/// Renders the preview of [path] in the overview's content slot.
+/// Renders the preview of [path]: the content alone, on the surface it is
+/// put on (the Files pane, a frame of the overview).
 class FilePreviewView extends ConsumerWidget {
   const FilePreviewView({required this.path, super.key});
 
@@ -32,48 +32,43 @@ class FilePreviewView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final previewAsync = ref.watch(filePreviewProvider(path));
-    return Material(
-      borderRadius: BorderRadius.circular(surfaceRadius),
-      clipBehavior: Clip.antiAlias,
-      color: Theme.of(context).colorScheme.surface,
-      child: previewAsync.when(
-        data: (preview) => switch (preview) {
-          TextFilePreview(:final content, :final isTruncated) => _TextPreview(
-            content: content,
-            isTruncated: isTruncated,
-          ),
-          ImageFilePreview(:final path) => _ImagePreview(path: path),
-          SvgFilePreview(:final path) => _SvgPreview(path: path),
-          BinaryFilePreview(:final hexDump, :final size) => _BinaryPreview(
-            hexDump: hexDump,
-            size: size,
-          ),
-          DocumentFilePreview(:final pages, :final pageCount) =>
-            _DocumentPreview(pages: pages, pageCount: pageCount),
-          MarkdownFilePreview(:final content, :final isTruncated) =>
-            _MarkdownPreview(content: content, isTruncated: isTruncated),
-          final MediaFilePreview media => MediaPreview(media: media),
-          ArchiveFilePreview(:final entries, :final isTruncated) =>
-            _ArchivePreview(entries: entries, isTruncated: isTruncated),
-          FontFilePreview(:final path, :final name) => _FontPreview(
-            path: path,
-            name: name,
-          ),
-          MetadataFilePreview(:final name, :final size, :final modified) =>
-            _MetadataPreview(name: name, size: size, modified: modified),
-          DirectoryFilePreview(:final name, :final entryCount) =>
-            _DirectoryPreview(name: name, entryCount: entryCount),
-          ErrorFilePreview(:final message) => _MessagePreview(
-            icon: MdiIcons.alertCircleOutline,
-            message: message,
-          ),
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => _MessagePreview(
-          icon: MdiIcons.alertCircleOutline,
-          message: '$error',
+    return previewAsync.when(
+      data: (preview) => switch (preview) {
+        TextFilePreview(:final content, :final isTruncated) => _TextPreview(
+          content: content,
+          isTruncated: isTruncated,
         ),
-      ),
+        ImageFilePreview(:final path) => _ImagePreview(path: path),
+        SvgFilePreview(:final path) => _SvgPreview(path: path),
+        BinaryFilePreview(:final hexDump, :final size) => _BinaryPreview(
+          hexDump: hexDump,
+          size: size,
+        ),
+        DocumentFilePreview(:final pages, :final pageCount) => _DocumentPreview(
+          pages: pages,
+          pageCount: pageCount,
+        ),
+        MarkdownFilePreview(:final content, :final isTruncated) =>
+          _MarkdownPreview(content: content, isTruncated: isTruncated),
+        final MediaFilePreview media => MediaPreview(media: media),
+        ArchiveFilePreview(:final entries, :final isTruncated) =>
+          _ArchivePreview(entries: entries, isTruncated: isTruncated),
+        FontFilePreview(:final path, :final name) => _FontPreview(
+          path: path,
+          name: name,
+        ),
+        MetadataFilePreview(:final name, :final size, :final modified) =>
+          _MetadataPreview(name: name, size: size, modified: modified),
+        DirectoryFilePreview(:final name, :final entryCount) =>
+          _DirectoryPreview(name: name, entryCount: entryCount),
+        ErrorFilePreview(:final message) => _MessagePreview(
+          icon: MdiIcons.alertCircleOutline,
+          message: message,
+        ),
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stackTrace) =>
+          _MessagePreview(icon: MdiIcons.alertCircleOutline, message: '$error'),
     );
   }
 }
@@ -467,12 +462,15 @@ class _InfoBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A line about the content, not a bar over it.
     final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Text(label, style: theme.textTheme.labelMedium),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Text(
+        label,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }

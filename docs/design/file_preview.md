@@ -131,6 +131,10 @@ run: a preview relies only on Veshell and the GStreamer it already requires.
     up to 1000. A zip's are read from its central directory, without
     decompressing anything.
   - `image` (tiff, tga): converted to PNG, at most 1200 px.
+  - `thumbnail-<kind>` (pdf, video, audio, image): one picture at most
+    256 px for a folder's grid, `thumbnail.png` (a song's embedded cover as
+    it is), or `nothing`. The shell runs two at once, caches them apart from
+    the previews, and decodes raster images and SVGs itself.
 - **Fonts** (`ttf otf`) are loaded with `FontLoader` under a family of their
   own, once per file version, and set in a few sizes with a pangram of the
   shell's language.

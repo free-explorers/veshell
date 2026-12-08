@@ -31,11 +31,13 @@ enum NativeApp {
 @freezed
 sealed class NativeState with _$NativeState {
   /// A Files window: the folder it shows (absolute path), the entry selected
-  /// in it, and where its list was scrolled to.
+  /// in it, where its list was scrolled to, and the share of its width its
+  /// preview takes when dragged (none: the default share).
   const factory NativeState.files({
     required String path,
     String? selectedPath,
     @Default(0) double scrollOffset,
+    double? previewFraction,
   }) = FilesNativeState;
 
   factory NativeState.fromJson(Map<String, dynamic> json) =>

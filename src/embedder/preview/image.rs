@@ -7,23 +7,23 @@ use image::imageops::FilterType;
 use super::{write_png, Preview, RENDERED_IMAGE_SIZE};
 
 pub fn preview(path: &Path, directory: &Path) -> Result<Preview, String> {
+    convert(path, directory, RENDERED_IMAGE_SIZE, "image.png")
+}
+
+/// The image, at most [size] pixels on its long side, as the PNG [file].
+pub fn convert(path: &Path, directory: &Path, size: u32, file: &str) -> Result<Preview, String> {
     let image = image::ImageReader::open(path)
         .map_err(|error| error.to_string())?
         .with_guessed_format()
         .map_err(|error| error.to_string())?
         .decode()
         .map_err(|error| error.to_string())?;
-    let image = if image.width().max(image.height()) > RENDERED_IMAGE_SIZE {
-        image.resize(
-            RENDERED_IMAGE_SIZE,
-            RENDERED_IMAGE_SIZE,
-            FilterType::Triangle,
-        )
+    let image = if image.width().max(image.height()) > size {
+        image.resize(size, size, FilterType::Triangle)
     } else {
         image
     };
     let rgba = image.to_rgba8();
-    let file = "image.png";
     write_png(
         &directory.join(file),
         rgba.width(),

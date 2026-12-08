@@ -286,6 +286,60 @@ void main() {
     expect(preview.name, 'face.ttf');
   });
 
+  group('thumbnails', () {
+    Future<FileThumbnail?> thumbnailOf(String name) async {
+      final provider = fileThumbnailProvider(
+        DirectoryPath('${tempDirectory.path}/$name'),
+      );
+      final subscription = container.listen(provider, (_, _) {});
+      try {
+        return await container.read(provider.future);
+      } finally {
+        subscription.close();
+      }
+    }
+
+    test('an image is its own', () async {
+      await File('${tempDirectory.path}/photo.jpg').writeAsString('jpg');
+      final thumbnail = await thumbnailOf('photo.jpg') as ImageFileThumbnail;
+      expect(thumbnail.path, '${tempDirectory.path}/photo.jpg');
+      expect(thumbnail.isPage, isFalse);
+      expect(runs().existsSync(), isFalse);
+    });
+
+    test("a PDF's is its first page, made once", () async {
+      container.dispose();
+      container = containerWith(
+        helper: r'''
+          [ "$kind" = thumbnail-pdf ] || exit 2
+          printf png > "$out/thumbnail.png"
+          printf '{"kind":"image","file":"thumbnail.png"}' > "$out/preview.json"
+        ''',
+      );
+      await File('${tempDirectory.path}/paper.pdf').writeAsString('%PDF');
+      final thumbnail = await thumbnailOf('paper.pdf') as ImageFileThumbnail;
+      expect(thumbnail.path, startsWith(cacheDirectory.path));
+      expect(thumbnail.path, endsWith('/thumbnail.png'));
+      expect(thumbnail.isPage, isTrue);
+      // Not the preview's entry: a thumbnail is cached apart.
+      expect(cacheDirectory.listSync(), hasLength(1));
+      container.invalidate(fileThumbnailProvider);
+      await thumbnailOf('paper.pdf');
+      expect(runs().readAsLinesSync(), hasLength(1));
+    });
+
+    test('a song without a cover, or a text, has none', () async {
+      container.dispose();
+      container = containerWith(
+        helper: r'''printf '{"kind":"nothing"}' > "$out/preview.json"''',
+      );
+      await File('${tempDirectory.path}/song.flac').writeAsString('flac');
+      await File('${tempDirectory.path}/notes.txt').writeAsString('notes');
+      expect(await thumbnailOf('song.flac'), isNull);
+      expect(await thumbnailOf('notes.txt'), isNull);
+    });
+  });
+
   test('a cancelled preview stops the helper', () async {
     final job = PreviewJob(['sleep']);
     final stopwatch = Stopwatch()..start();

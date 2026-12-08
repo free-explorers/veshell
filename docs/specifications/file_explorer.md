@@ -44,6 +44,11 @@ The layout follows the **tile's** width, not the screen's
 | Medium (600–1000) | Current folder + preview. |
 | Wide (≥ 1000) | Parent folder + current folder + preview. |
 
+In the medium and wide layouts the preview takes **half the tile** until its
+divider is dragged; the share dragged to is kept with the tile, and a double
+click on the divider brings back the half. The lists keep at least 240 px
+(420 px for the two columns), the preview 280 px.
+
 **What is selected is the target of the click.** A file clicked is selected
 and previewed; a folder clicked (in either column, the breadcrumb, up) is
 shown and previewed itself, nothing selected inside it. No entry is ever
@@ -76,11 +81,16 @@ overview, a `Home` crumb for paths under `$HOME`) and the
 - **Preview** (of the selected entry, or of the folder shown when none is):
   - a file shows its content preview
     ([`design/file_preview.md`](../design/file_preview.md)) under its name
-    and an **Open** action;
-  - a folder is shown as a **mosaic** of its first 12 entries (large type
-    icons and names, then *+N*), so it does not read as a third list. A tile
-    of the mosaic enters the folder: a sub-folder directly, a file with that
-    file selected; *+N* enters the folder.
+    and an **Open** action, on the pane itself: no frame or filled bar
+    around it;
+  - a folder is shown as a **grid** of its first 60 entries, each a picture
+    above its name, then *+N*, so it does not read as a third list. The
+    picture is a thumbnail: an image itself, an SVG, a video's frame, a PDF's
+    first page, a song's cover, a converted TIFF (`veshell preview
+    thumbnail-<kind>`, 256 px, cached, two made at once); any other entry
+    shows its large type icon. A tile of the grid enters the folder: a
+    sub-folder directly, a file with that file selected; *+N* enters the
+    folder.
 - **Density** follows the last pointer: 56 px rows under touch (Material's 48
   dp minimum target and room), 40 px under a mouse or a touchpad; the
   toolbar buttons follow too.
@@ -105,6 +115,7 @@ The keyboard always acts on the current column, whatever the layout:
 | `Ctrl+Shift+N` | New folder, named in place |
 | `Ctrl+Z` | Undo the last operation |
 | `Esc` | Drop the extra picks, else close the narrow layout's preview |
+| `Space` | Play or pause the video or song previewed |
 
 An operation runs once per press, never on a key repeat. `Shift+Delete` is
 not mapped: file managers use it to delete for good, which Files never does.

@@ -241,6 +241,122 @@ Future<FilePreview> _filePreview(
   }
 }
 
+/// How a file shows in a folder's grid.
+sealed class FileThumbnail {
+  const FileThumbnail();
+}
+
+/// An image file the shell decodes itself, small.
+class ImageFileThumbnail extends FileThumbnail {
+  const ImageFileThumbnail(this.path, {required this.isPage});
+
+  final String path;
+
+  /// A document's page: shown whole, not cropped.
+  final bool isPage;
+}
+
+/// An SVG drawn small.
+class SvgFileThumbnail extends FileThumbnail {
+  const SvgFileThumbnail(this.path);
+
+  final String path;
+}
+
+/// The helper's kinds that make a thumbnail.
+const _thumbnailKinds = {'pdf', 'video', 'audio', 'image'};
+
+/// Thumbnails made at once: a folder of videos starts no more processes.
+final _thumbnailSlots = _Slots(2);
+
+/// The picture of [path] in a folder's grid, or null for its icon: the image
+/// itself when the shell decodes it, else one `veshell preview` makes (a
+/// PDF's first page, a video's frame, a song's cover), cached.
+@riverpod
+Future<FileThumbnail?> fileThumbnail(Ref ref, DirectoryPath path) async {
+  final name = p.basename(path.path);
+  final extension = _extensionOf(name);
+  if (_rasterImageExtensions.contains(extension)) {
+    return ImageFileThumbnail(path.path, isPage: false);
+  }
+  if (_svgExtensions.contains(extension)) {
+    return SvgFileThumbnail(path.path);
+  }
+  final kind = _helperKindOf(name, extension)?.$1;
+  if (kind == null || !_thumbnailKinds.contains(kind)) {
+    return null;
+  }
+  final job = PreviewJob(ref.read(previewHelperCommandProvider));
+  ref.onDispose(job.cancel);
+  try {
+    // Asynchronous on purpose: stat'ing synchronously would block the frame.
+    // ignore: avoid_slow_async_io
+    final stat = await File(path.path).stat();
+    if (stat.type != FileSystemEntityType.file) {
+      return null;
+    }
+    final directory = await ref.read(previewCacheProvider).entry(
+      'thumbnail-$kind-$_helperFormat',
+      path.path,
+      stat,
+      (directory) async {
+        await _thumbnailSlots.use(
+          () => job.run([
+            'thumbnail-$kind',
+            path.path,
+            directory.path,
+          ], timeout: const Duration(seconds: 15)),
+        );
+        if (!File(p.join(directory.path, _previewFile)).existsSync()) {
+          throw PreviewToolFailed(kind, 0);
+        }
+      },
+    );
+    final preview = jsonDecode(
+      await File(p.join(directory.path, _previewFile)).readAsString(),
+    );
+    return switch (preview) {
+      {'kind': 'image', 'file': final String file} => ImageFileThumbnail(
+        p.join(directory.path, file),
+        isPage: kind == 'pdf',
+      ),
+      _ => null,
+    };
+  } on Exception {
+    // Unreadable, or scrolled away: its icon.
+    return null;
+  }
+}
+
+/// Runs at most [count] tasks at once, the others waiting in turn.
+class _Slots {
+  _Slots(this.count);
+
+  final int count;
+  var _busy = 0;
+  final _waiting = <Completer<void>>[];
+
+  Future<T> use<T>(Future<T> Function() task) async {
+    if (_busy < count) {
+      _busy++;
+    } else {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      await turn.future;
+    }
+    try {
+      return await task();
+    } finally {
+      if (_waiting.isNotEmpty) {
+        // The slot passes on: still busy.
+        _waiting.removeAt(0).complete();
+      } else {
+        _busy--;
+      }
+    }
+  }
+}
+
 /// The kind `veshell preview` makes of a file of this [name] and
 /// [extension], and the longest it may take, if it previews it.
 (String, Duration)? _helperKindOf(String name, String extension) {

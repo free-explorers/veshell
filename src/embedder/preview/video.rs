@@ -61,7 +61,12 @@ pub(crate) fn playbin(path: &Path, video_sink: &gst::Element) -> Result<gst::Ele
 }
 
 pub fn preview(path: &Path, directory: &Path) -> Result<Preview, String> {
-    let (video_sink, appsink) = rgba_video_sink(RENDERED_IMAGE_SIZE)?;
+    preview_sized(path, directory, RENDERED_IMAGE_SIZE)
+}
+
+/// The preview, its poster at most [size] pixels on its long side.
+pub fn preview_sized(path: &Path, directory: &Path, size: u32) -> Result<Preview, String> {
+    let (video_sink, appsink) = rgba_video_sink(size)?;
     let playbin = playbin(path, &video_sink)?;
     let fakesink = gst::ElementFactory::make("fakesink")
         .build()

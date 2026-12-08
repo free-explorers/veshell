@@ -5,10 +5,12 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:shell/application/util/normalizing_svg_file_loader.dart';
 import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/file_explorer/model/file_entry.dart';
 import 'package:shell/file_explorer/provider/directory_listing.dart';
@@ -16,6 +18,7 @@ import 'package:shell/file_explorer/provider/file_explorer_settings.dart';
 import 'package:shell/file_explorer/provider/file_opener.dart';
 import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
 import 'package:shell/file_explorer/widget/file_explorer_view.dart';
+import 'package:shell/file_preview/provider/file_preview.dart';
 import 'package:shell/file_preview/widget/file_preview_view.dart';
 import 'package:shell/file_preview/widget/media_preview.dart';
 import 'package:shell/files_app/model/file_operations.dart';
@@ -28,6 +31,7 @@ import 'package:shell/files_app/provider/files_tasks.dart';
 import 'package:shell/files_app/widget/files_drag.dart';
 import 'package:shell/files_app/widget/files_entry_icon.dart';
 import 'package:shell/files_app/widget/files_rename_field.dart';
+import 'package:shell/files_app/widget/files_split.dart';
 import 'package:shell/files_app/widget/files_task_bar.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.serializable.dart';
@@ -37,12 +41,14 @@ import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:vector_graphics/vector_graphics_compat.dart'
+    show RenderingStrategy;
 
 /// How long the panes take to slide to the next folder.
 const filesSlideDuration = Duration(milliseconds: 220);
 
 /// How many entries the folder mosaic shows before "+N".
-const filesMosaicLimit = 12;
+const filesMosaicLimit = 60;
 
 /// The Files application in an open tile.
 ///
@@ -778,6 +784,10 @@ class FilesApp extends HookConsumerWidget {
       return KeyEventResult.handled;
     }
 
+    void resizePreview(double fraction) =>
+        update((s) => s.copyWith(previewFraction: fraction));
+    void resetPreviewSize() => update((s) => s.copyWith(previewFraction: null));
+
     final menu = useMemoized(MenuController.new);
     final menuArea = useMemoized(GlobalKey.new);
     // The entry the context menu is for; null for the folder itself.
@@ -1120,61 +1130,55 @@ class FilesApp extends HookConsumerWidget {
                                 ),
                               ],
                             ),
-                            FilesLayout.medium => Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  flex: 3,
-                                  child: _SlidingPanes(
-                                    path: state.path,
-                                    direction: direction,
-                                    animate: animate,
-                                    child: currentColumn,
-                                  ),
-                                ),
-                                const VerticalDivider(width: 1),
-                                Expanded(flex: 2, child: preview),
-                              ],
+                            FilesLayout.medium => FilesSplit(
+                              fraction: state.previewFraction,
+                              minStartWidth: 240,
+                              onChanged: resizePreview,
+                              onReset: resetPreviewSize,
+                              start: _SlidingPanes(
+                                path: state.path,
+                                direction: direction,
+                                animate: animate,
+                                child: currentColumn,
+                              ),
+                              end: preview,
                             ),
-                            FilesLayout.wide => Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(
-                                  flex: 5,
-                                  child: _SlidingPanes(
-                                    path: state.path,
-                                    direction: direction,
-                                    animate: animate,
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Expanded(
-                                          flex: 2,
-                                          child: _ParentColumn(
-                                            path: state.path,
-                                            roots: roots,
-                                            rowExtent: rowExtent,
-                                            onTap: tapParent,
-                                            onSecondaryTap: openParentMenu,
-                                            renamingPath: renaming.value,
-                                            onRenameDone: finishRename,
-                                            dragDataFor: dragDataFor,
-                                            onDrop: dropInto,
-                                            onSpringLoad: (entry) => update(
-                                              (s) => s.goTo(entry.path.path),
-                                            ),
-                                          ),
+                            FilesLayout.wide => FilesSplit(
+                              fraction: state.previewFraction,
+                              minStartWidth: 420,
+                              onChanged: resizePreview,
+                              onReset: resetPreviewSize,
+                              end: preview,
+                              start: _SlidingPanes(
+                                path: state.path,
+                                direction: direction,
+                                animate: animate,
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Expanded(
+                                      flex: 2,
+                                      child: _ParentColumn(
+                                        path: state.path,
+                                        roots: roots,
+                                        rowExtent: rowExtent,
+                                        onTap: tapParent,
+                                        onSecondaryTap: openParentMenu,
+                                        renamingPath: renaming.value,
+                                        onRenameDone: finishRename,
+                                        dragDataFor: dragDataFor,
+                                        onDrop: dropInto,
+                                        onSpringLoad: (entry) => update(
+                                          (s) => s.goTo(entry.path.path),
                                         ),
-                                        const VerticalDivider(width: 1),
-                                        Expanded(flex: 3, child: currentColumn),
-                                      ],
+                                      ),
                                     ),
-                                  ),
+                                    const VerticalDivider(width: 1),
+                                    Expanded(flex: 3, child: currentColumn),
+                                  ],
                                 ),
-                                const VerticalDivider(width: 1),
-                                Expanded(flex: 3, child: preview),
-                              ],
+                              ),
                             ),
                           };
                         },
@@ -1954,29 +1958,28 @@ class _PreviewPane extends StatelessWidget {
                   ],
                 ),
               ),
+              // The content on the pane itself: no inset frame around it.
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: entry.isDirectory
-                      ? FilesDropTarget(
-                          folder: entry.path.path,
-                          onDrop: onDrop,
-                          borderRadius: BorderRadius.circular(12),
-                          child: _FolderMosaic(
-                            folder: entry.path,
-                            onNavigate: onNavigate,
-                          ),
-                        )
-                      : FilePreviewView(path: entry.path),
-                ),
+                child: entry.isDirectory
+                    ? FilesDropTarget(
+                        folder: entry.path.path,
+                        onDrop: onDrop,
+                        borderRadius: BorderRadius.circular(12),
+                        child: _FolderMosaic(
+                          folder: entry.path,
+                          onNavigate: onNavigate,
+                        ),
+                      )
+                    : FilePreviewView(path: entry.path),
               ),
             ],
           );
   }
 }
 
-/// A folder's first entries as large icons and names, then "+N": a glance
-/// at what it holds. A tile enters the folder in one click.
+/// A folder's first entries as pictures (an image, a video's frame, a PDF's
+/// first page, else a large icon) and names, then "+N": a glance at what it
+/// holds. A tile enters the folder in one click.
 class _FolderMosaic extends HookConsumerWidget {
   const _FolderMosaic({required this.folder, required this.onNavigate});
 
@@ -1996,9 +1999,10 @@ class _FolderMosaic extends HookConsumerWidget {
         final shown = entryList.take(filesMosaicLimit).toList();
         final more = entryList.length - shown.length;
         return GridView.extent(
-          maxCrossAxisExtent: 112,
-          // Taller than wide: two lines of name under the icon.
-          childAspectRatio: 0.8,
+          padding: const EdgeInsets.all(12),
+          maxCrossAxisExtent: 152,
+          // The picture about square, two lines of name under it.
+          childAspectRatio: 0.78,
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
           children: [
@@ -2010,24 +2014,18 @@ class _FolderMosaic extends HookConsumerWidget {
                     ? onNavigate(entry.path.path)
                     : onNavigate(folder.path, select: entry.path.path),
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(6),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      FilesEntryIcon(
-                        entry: entry,
-                        size: 40,
-                        isDimmed: entry.isHidden,
-                      ),
+                      // The room the name leaves: about square.
+                      Expanded(child: _EntryThumbnail(entry: entry)),
                       const SizedBox(height: 6),
-                      Flexible(
-                        child: Text(
-                          entry.name,
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
+                      Text(
+                        entry.name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
                       ),
                     ],
                   ),
@@ -2052,6 +2050,67 @@ class _FolderMosaic extends HookConsumerWidget {
       },
       error: (error, _) => const SizedBox.shrink(),
       loading: () => const Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+/// An entry's picture in a folder's grid: its thumbnail once made, its icon
+/// meanwhile or when it has none.
+class _EntryThumbnail extends ConsumerWidget {
+  const _EntryThumbnail({required this.entry});
+
+  final FileEntry entry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final icon = Center(
+      child: FilesEntryIcon(entry: entry, size: 56, isDimmed: entry.isHidden),
+    );
+    if (entry.isDirectory) {
+      return icon;
+    }
+    final thumbnail = ref.watch(fileThumbnailProvider(entry.path)).value;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pixels =
+            (constraints.biggest.shortestSide *
+                    MediaQuery.devicePixelRatioOf(context))
+                .round()
+                .clamp(1, 1024);
+        final picture = switch (thumbnail) {
+          ImageFileThumbnail(:final path, :final isPage) => Image(
+            // Decoded small, its aspect kept: within the square for a page,
+            // within twice it for a picture so its short side still covers.
+            image: ResizeImage(
+              FileImage(File(path)),
+              width: isPage ? pixels : pixels * 2,
+              height: isPage ? pixels : pixels * 2,
+              policy: ResizeImagePolicy.fit,
+            ),
+            // A page whole, a picture filling its square.
+            fit: isPage ? BoxFit.contain : BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => icon,
+          ),
+          SvgFileThumbnail(:final path) => Padding(
+            padding: const EdgeInsets.all(8),
+            child: SvgPicture(
+              NormalizingSvgFileLoader(File(path)),
+              renderingStrategy: RenderingStrategy.raster,
+            ),
+          ),
+          null => null,
+        };
+        if (picture == null) {
+          return icon;
+        }
+        return Opacity(
+          opacity: entry.isHidden ? 0.5 : 1,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: picture,
+          ),
+        );
+      },
     );
   }
 }

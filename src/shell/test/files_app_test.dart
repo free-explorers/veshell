@@ -25,6 +25,7 @@ import 'package:shell/files_app/provider/files_places.dart';
 import 'package:shell/files_app/provider/files_tasks.dart';
 import 'package:shell/files_app/widget/files_app.dart';
 import 'package:shell/files_app/widget/files_drag.dart';
+import 'package:shell/files_app/widget/files_split.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.serializable.dart';
 import 'package:shell/window/model/persistent_window.serializable.dart';
@@ -226,6 +227,13 @@ void main() {
           directoryListingProvider(
             DirectoryPath(key),
           ).overrideWith((ref) async => _tree[key]!),
+        for (final entries in _tree.values)
+          for (final entry in entries)
+            if (!entry.isDirectory)
+              // No helper runs: the files are made up.
+              fileThumbnailProvider(
+                entry.path,
+              ).overrideWith((ref) async => null),
         for (final entries in _tree.values)
           for (final entry in entries)
             if (!entry.isDirectory)
@@ -833,6 +841,40 @@ void main() {
       expect(filesLayoutFor(600), FilesLayout.medium);
       expect(filesLayoutFor(999), FilesLayout.medium);
       expect(filesLayoutFor(1000), FilesLayout.wide);
+    });
+
+    test("keeps both sides of the split usable", () {
+      // Half by default.
+      expect(FilesSplit.previewWidth(800, null, minStartWidth: 240), 400);
+      // A drag never squeezes either side below its least width.
+      expect(FilesSplit.previewWidth(800, 0.95, minStartWidth: 240), 560);
+      expect(
+        FilesSplit.previewWidth(800, 0.05, minStartWidth: 240),
+        filesPreviewMinWidth,
+      );
+    });
+
+    testWidgets('the preview divider drags, and a double click resets it', (
+      tester,
+    ) async {
+      await pumpApp(tester, width: 800);
+      final handle = find.byKey(const ValueKey('files-split-handle'));
+      // The preview takes half the tile by default.
+      expect(tester.getCenter(handle).dx, closeTo(400, 1));
+
+      await tester.drag(handle, const Offset(-120, 0));
+      await tester.pumpAndSettle();
+      // Kept with the tile, as a share of its width.
+      expect(state().previewFraction, isNotNull);
+      expect(state().previewFraction! * 800, greaterThan(480));
+      expect(tester.getCenter(handle).dx, lessThan(320));
+
+      await tester.tap(handle);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(handle);
+      await tester.pumpAndSettle();
+      expect(state().previewFraction, isNull);
+      expect(tester.getCenter(handle).dx, closeTo(400, 1));
     });
   });
 

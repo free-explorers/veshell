@@ -4,7 +4,7 @@
 //! The shell picks the `kind` from the file's extension and runs this
 //! subcommand of the compositor's own binary, so a preview needs no program
 //! besides Veshell. It writes `preview.json` (the [Preview]) and the images it
-//! names into `directory`, which the shell then publishes in its preview
+//! names into `directory` (or, for `thumbnail-<kind>`, one small image), which the shell then publishes in its preview
 //! cache. A file that crashes or hangs a decoder takes this process down, not
 //! the compositor: the shell kills it when it takes too long or the selection
 //! moves on.
@@ -14,6 +14,7 @@ mod audio;
 mod document;
 mod image;
 mod pdf;
+mod thumbnail;
 pub(crate) mod video;
 
 use std::fs;
@@ -100,6 +101,9 @@ pub fn make(kind: &str, path: &Path, directory: &Path) -> Result<Preview, String
         "video" => video::preview(path, directory),
         "archive" => archive::preview(path),
         "image" => image::preview(path, directory),
+        other if other.starts_with(thumbnail::PREFIX) => {
+            thumbnail::make(&other[thumbnail::PREFIX.len()..], path, directory)
+        }
         other => Err(format!("unknown preview kind `{other}`")),
     }
 }

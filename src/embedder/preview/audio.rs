@@ -11,8 +11,14 @@ use lofty::tag::Accessor;
 use super::{non_empty, video, MediaDetails, Preview};
 
 pub fn preview(path: &Path, directory: &Path) -> Result<Preview, String> {
+    preview_sized(path, directory, super::RENDERED_IMAGE_SIZE)
+}
+
+/// The preview; a cover GStreamer grabs is at most [size] pixels on its long
+/// side (an embedded one is kept as it is).
+pub fn preview_sized(path: &Path, directory: &Path, size: u32) -> Result<Preview, String> {
     let Ok(file) = lofty::read_from_path(path) else {
-        return video::preview(path, directory);
+        return video::preview_sized(path, directory, size);
     };
     let tag = file.primary_tag().or_else(|| file.first_tag());
     let poster = match tag.and_then(|tag| tag.pictures().first()) {

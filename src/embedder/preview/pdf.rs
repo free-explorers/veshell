@@ -23,15 +23,55 @@ fn announce_page(file: &str, page_count: usize) {
 }
 
 pub fn preview(path: &Path, directory: &Path) -> Result<Preview, String> {
+    let (pages, page_count) = render_pages(
+        path,
+        PAGE_LIMIT,
+        RENDERED_IMAGE_SIZE,
+        |index| {
+            // Zero-padded, so the names sort in page order.
+            let file = format!("page-{:02}.png", index + 1);
+            let png = directory.join(&file);
+            (file, png)
+        },
+        Some(announce_page),
+    )?;
+    Ok(Preview::Pages { pages, page_count })
+}
+
+/// The first page, [size] pixels on its long side, as `thumbnail.png`.
+pub fn thumbnail(path: &Path, directory: &Path, size: u32) -> Result<Preview, String> {
+    let (mut pages, _) = render_pages(
+        path,
+        1,
+        size,
+        |_| ("thumbnail.png".to_owned(), directory.join("thumbnail.png")),
+        None,
+    )?;
+    Ok(match pages.pop() {
+        Some(file) => Preview::Image { file },
+        None => Preview::Nothing,
+    })
+}
+
+/// Renders the first [limit] pages, [size] pixels on their long side, each to
+/// the file [named] gives (its name, its path), announcing each to [announce]
+/// with the page count. Answers the names and the page count.
+fn render_pages(
+    path: &Path,
+    limit: usize,
+    size: u32,
+    named: impl Fn(usize) -> (String, std::path::PathBuf),
+    announce: Option<fn(&str, usize)>,
+) -> Result<(Vec<String>, usize), String> {
     let bytes = fs::read(path).map_err(|error| error.to_string())?;
     let pdf = Pdf::new(bytes).map_err(|error| format!("unreadable PDF: {error:?}"))?;
     let pages = pdf.pages();
     let cache = RenderCache::new();
     let settings = InterpreterSettings::default();
     let mut rendered = Vec::new();
-    for (index, page) in pages.iter().take(PAGE_LIMIT).enumerate() {
+    for (index, page) in pages.iter().take(limit).enumerate() {
         let (width, height) = page.render_dimensions();
-        let scale = RENDERED_IMAGE_SIZE as f32 / width.max(height).max(1.0);
+        let scale = size as f32 / width.max(height).max(1.0);
         let pixmap = render(
             page,
             &cache,
@@ -46,18 +86,16 @@ pub fn preview(path: &Path, directory: &Path) -> Result<Preview, String> {
         let png = pixmap
             .into_png()
             .map_err(|error| format!("unable to encode page {}: {error:?}", index + 1))?;
-        // Zero-padded, so the names sort in page order.
-        let file = format!("page-{:02}.png", index + 1);
-        fs::write(directory.join(&file), png).map_err(|error| error.to_string())?;
+        let (file, destination) = named(index);
+        fs::write(destination, png).map_err(|error| error.to_string())?;
         // Each page as soon as it is written: the shell shows the first one
         // while the next render.
-        announce_page(&file, pages.len());
+        if let Some(announce) = announce {
+            announce(&file, pages.len());
+        }
         rendered.push(file);
     }
-    Ok(Preview::Pages {
-        pages: rendered,
-        page_count: pages.len(),
-    })
+    Ok((rendered, pages.len()))
 }
 
 #[cfg(test)]
@@ -105,6 +143,25 @@ mod tests {
             (info.width, info.height),
             (RENDERED_IMAGE_SIZE, RENDERED_IMAGE_SIZE / 2)
         );
+    }
+
+    #[test]
+    fn the_thumbnail_is_the_first_page_small() {
+        let directory = temporary_directory("pdf-thumbnail");
+        let path = directory.join("paper.pdf");
+        fs::write(&path, pdf(3)).unwrap();
+        assert_eq!(
+            thumbnail(&path, &directory, 256).unwrap(),
+            Preview::Image {
+                file: "thumbnail.png".to_owned()
+            }
+        );
+        let image = fs::read(directory.join("thumbnail.png")).unwrap();
+        let decoder = png::Decoder::new(std::io::Cursor::new(image));
+        let info = decoder.read_info().unwrap().info().clone();
+        assert_eq!((info.width, info.height), (256, 128));
+        // Only it: no page is announced or written besides.
+        assert!(!directory.join("page-01.png").exists());
     }
 
     #[test]
