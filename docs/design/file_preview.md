@@ -135,6 +135,10 @@ run: a preview relies only on Veshell and the GStreamer it already requires.
     256 px for a folder's grid, `thumbnail.png` (a song's embedded cover as
     it is), or `nothing`. The shell runs two at once, caches them apart from
     the previews, and decodes raster images and SVGs itself.
+- **Images and SVGs** zoom and pan (`zoomable_view.dart`): the wheel or a
+  pinch zooms where the pointer is, up to 16×, never out past the whole
+  picture; a drag pans; a double click zooms in 3× there, or back out. An SVG
+  is drawn as vectors, sharp at any zoom. A new file shows whole.
 - **Fonts** (`ttf otf`) are loaded with `FontLoader` under a family of their
   own, once per file version, and set in a few sizes with a pangram of the
   shell's language.

@@ -16,11 +16,10 @@ import 'package:shell/file_preview/model/file_preview.dart';
 import 'package:shell/file_preview/provider/file_preview.dart';
 import 'package:shell/file_preview/widget/markdown_view.dart';
 import 'package:shell/file_preview/widget/media_preview.dart';
+import 'package:shell/file_preview/widget/zoomable_view.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/util/format_bytes.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
-import 'package:vector_graphics/vector_graphics_compat.dart'
-    show RenderingStrategy;
 
 /// Renders the preview of [path]: the content alone, on the surface it is
 /// put on (the Files pane, a frame of the overview).
@@ -106,16 +105,15 @@ class _ImagePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: Image.file(
-          File(path),
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => _MessagePreview(
-            icon: MdiIcons.imageBrokenVariant,
-            message: context.l10n.cannotDecodeFile(p.basename(path)),
-          ),
+    // A view of its own per file: a new picture shows whole.
+    return ZoomableView(
+      key: ValueKey(path),
+      child: Image.file(
+        File(path),
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => _MessagePreview(
+          icon: MdiIcons.imageBrokenVariant,
+          message: context.l10n.cannotDecodeFile(p.basename(path)),
         ),
       ),
     );
@@ -129,13 +127,11 @@ class _SvgPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: SvgPicture(
-          NormalizingSvgFileLoader(File(path)),
-          renderingStrategy: RenderingStrategy.raster,
-        ),
+    return ZoomableView(
+      key: ValueKey(path),
+      child: SvgPicture(
+        NormalizingSvgFileLoader(File(path)),
+        // Drawn as vectors (not rasterised once): sharp at any zoom.
       ),
     );
   }
