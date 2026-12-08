@@ -11,6 +11,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use gstreamer as gst;
 use gstreamer::prelude::*;
@@ -46,7 +47,14 @@ pub struct MediaPlayer {
     size: Option<(u32, u32)>,
     ended: bool,
     error: Option<String>,
+    /// A seek GStreamer has not completed yet: its target, reported as the
+    /// position meanwhile (the pipeline still answers the old one), and when
+    /// it was asked.
+    seeking: Option<(u64, Instant)>,
 }
+
+/// The longest a seek is reported as its target without completing.
+const SEEK_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// The players the shell opened, by id.
 #[derive(Default)]
@@ -126,6 +134,7 @@ pub fn open<BackendData: Backend + 'static>(
             size: None,
             ended: false,
             error: None,
+            seeking: None,
         },
     );
     Ok((id, texture_id))
@@ -240,7 +249,7 @@ pub fn command<BackendData: Backend + 'static>(
             if player.ended {
                 // Playing again from the end starts over.
                 player.ended = false;
-                seek(&player.playbin, 0)?;
+                seek(player, 0)?;
             }
             player
                 .playbin
@@ -255,7 +264,7 @@ pub fn command<BackendData: Backend + 'static>(
         }
         "seek" => {
             player.ended = false;
-            seek(&player.playbin, position_ms.unwrap_or(0))?;
+            seek(player, position_ms.unwrap_or(0))?;
         }
         "volume" => {
             player
@@ -267,13 +276,75 @@ pub fn command<BackendData: Backend + 'static>(
     Ok(())
 }
 
-fn seek(playbin: &gst::Element, position_ms: u64) -> Result<(), String> {
-    playbin
+/// Seeks [player] to exactly [position_ms], not the keyframe before it: the
+/// position clicked on the bar is the one played.
+fn seek(player: &mut MediaPlayer, position_ms: u64) -> Result<(), String> {
+    // Messages from before the seek must not complete it.
+    read_bus(player);
+    player
+        .playbin
         .seek_simple(
-            gst::SeekFlags::FLUSH | gst::SeekFlags::KEY_UNIT,
+            gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE,
             gst::ClockTime::from_mseconds(position_ms),
         )
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    player.seeking = Some((position_ms, Instant::now()));
+    Ok(())
+}
+
+/// Takes in what [player]'s pipeline posted: its end, an error, a seek done.
+fn read_bus(player: &mut MediaPlayer) {
+    let Some(bus) = player.playbin.bus() else {
+        return;
+    };
+    while let Some(message) = bus.pop() {
+        match message.view() {
+            gst::MessageView::Eos(_) => {
+                player.ended = true;
+                let _ = player.playbin.set_state(gst::State::Paused);
+            }
+            gst::MessageView::Error(error) => {
+                player.error = Some(error.error().to_string());
+            }
+            gst::MessageView::AsyncDone(_) => player.seeking = None,
+            _ => {}
+        }
+    }
+}
+
+impl MediaPlayer {
+    /// Its position, length and whether it plays, ended or failed.
+    fn state(&mut self) -> MediaPlayerState {
+        let player = self;
+        read_bus(player);
+        if player
+            .seeking
+            .is_some_and(|(_, asked)| asked.elapsed() > SEEK_TIMEOUT)
+        {
+            player.seeking = None;
+        }
+        let (_, current, pending) = player.playbin.state(gst::ClockTime::ZERO);
+        let is_playing = pending == gst::State::Playing
+            || (current == gst::State::Playing && pending == gst::State::VoidPending);
+        MediaPlayerState {
+            position_ms: match player.seeking {
+                Some((target, _)) => Some(target),
+                None => player
+                    .playbin
+                    .query_position::<gst::ClockTime>()
+                    .map(|position| position.mseconds()),
+            },
+            duration_ms: player
+                .playbin
+                .query_duration::<gst::ClockTime>()
+                .map(|duration| duration.mseconds()),
+            is_playing: is_playing && !player.ended,
+            has_ended: player.ended,
+            width: player.size.map(|(width, _)| width),
+            height: player.size.map(|(_, height)| height),
+            error: player.error.clone(),
+        }
+    }
 }
 
 /// Player [id]'s position, length and whether it plays, ended or failed.
@@ -281,39 +352,7 @@ pub fn player_state<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     id: i64,
 ) -> Option<MediaPlayerState> {
-    let player = state.media_players.players.get_mut(&id)?;
-    if let Some(bus) = player.playbin.bus() {
-        while let Some(message) = bus.pop() {
-            match message.view() {
-                gst::MessageView::Eos(_) => {
-                    player.ended = true;
-                    let _ = player.playbin.set_state(gst::State::Paused);
-                }
-                gst::MessageView::Error(error) => {
-                    player.error = Some(error.error().to_string());
-                }
-                _ => {}
-            }
-        }
-    }
-    let (_, current, pending) = player.playbin.state(gst::ClockTime::ZERO);
-    let is_playing = pending == gst::State::Playing
-        || (current == gst::State::Playing && pending == gst::State::VoidPending);
-    Some(MediaPlayerState {
-        position_ms: player
-            .playbin
-            .query_position::<gst::ClockTime>()
-            .map(|position| position.mseconds()),
-        duration_ms: player
-            .playbin
-            .query_duration::<gst::ClockTime>()
-            .map(|duration| duration.mseconds()),
-        is_playing: is_playing && !player.ended,
-        has_ended: player.ended,
-        width: player.size.map(|(width, _)| width),
-        height: player.size.map(|(_, height)| height),
-        error: player.error.clone(),
-    })
+    Some(state.media_players.players.get_mut(&id)?.state())
 }
 
 /// Stops player [id] and releases its texture.
@@ -321,5 +360,55 @@ pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, id:
     if let Some(player) = state.media_players.players.remove(&id) {
         let _ = player.playbin.set_state(gst::State::Null);
         state.release_texture_id(player.texture_id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::preview::tests::temporary_directory;
+    use crate::preview::video::tests::webm;
+
+    /// A player of a two-second video, its sinks discarding everything.
+    fn player() -> MediaPlayer {
+        let directory = temporary_directory("player");
+        let path = directory.join("clip.webm");
+        webm(&path);
+        let sink = gst::ElementFactory::make("fakesink").build().unwrap();
+        let playbin = playbin(&path, &sink).unwrap();
+        playbin.set_property(
+            "audio-sink",
+            gst::ElementFactory::make("fakesink").build().unwrap(),
+        );
+        playbin.set_state(gst::State::Paused).unwrap();
+        let (result, ..) = playbin.state(gst::ClockTime::from_seconds(10));
+        result.unwrap();
+        MediaPlayer {
+            playbin,
+            texture_id: 0,
+            pending: Arc::new(Mutex::new(None)),
+            size: None,
+            ended: false,
+            error: None,
+            seeking: None,
+        }
+    }
+
+    #[test]
+    fn a_seek_reports_its_target_then_lands_on_it() {
+        let mut player = player();
+        seek(&mut player, 1500).unwrap();
+        // At once, while GStreamer still answers the old position.
+        assert_eq!(player.state().position_ms, Some(1500));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while player.seeking.is_some() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+            player.state();
+        }
+        assert!(player.seeking.is_none(), "the seek never completed");
+        // Where it was asked, not on the keyframe before it.
+        let position = player.state().position_ms.unwrap();
+        assert!(position.abs_diff(1500) <= 40, "landed at {position} ms");
+        let _ = player.playbin.set_state(gst::State::Null);
     }
 }

@@ -214,12 +214,12 @@ pub(crate) fn rgba_rows(data: &[u8], width: u32, height: u32) -> Result<Vec<u8>,
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::super::tests::temporary_directory;
     use super::*;
 
     /// A two-second 320×240 WebM, with the encoder recording already needs.
-    fn webm(path: &Path) {
+    pub(crate) fn webm(path: &Path) {
         gst::init().unwrap();
         let pipeline = gst::parse::launch(&format!(
             "videotestsrc num-buffers=50 ! video/x-raw,width=320,height=240,framerate=25/1 \
