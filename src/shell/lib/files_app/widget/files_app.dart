@@ -167,6 +167,10 @@ class FilesApp extends HookConsumerWidget {
     final marked = useState<Set<String>>(const {});
     // Where a Shift range starts.
     final anchor = useRef<String?>(null);
+    // Entries an operation takes out of their folder (trashed, restored,
+    // deleted): dimmed while it runs, until their folder is listed again
+    // without them, rather than looking untouched then vanishing.
+    final leaving = useState<Set<String>>(const {});
     // The entry whose name is being edited in place.
     final renaming = useState<String?>(null);
     // Whether it is edited in the preview's header (from its pencil) rather
@@ -386,6 +390,35 @@ class FilesApp extends HookConsumerWidget {
       return null;
     }, [state.path]);
 
+    /// Runs [request], which takes [paths] out of their folders, those
+    /// entries dimmed until it is done and their folders listed again.
+    Future<FileOperationResult?> runLeaving(
+      List<String> paths,
+      FileOperationRequest request,
+    ) async {
+      leaving.value = {...leaving.value, ...paths};
+      try {
+        final result = await run(request);
+        if (result != null && context.mounted) {
+          // The rows go with the new listing, never back for a frame.
+          for (final folder in {for (final path in paths) p.dirname(path)}) {
+            try {
+              await ref.read(
+                directoryListingProvider(DirectoryPath(folder)).future,
+              );
+            } on Object {
+              // Shown as the folder's error.
+            }
+          }
+        }
+        return result;
+      } finally {
+        if (context.mounted) {
+          leaving.value = {...leaving.value}..removeAll(paths);
+        }
+      }
+    }
+
     /// Runs [request] on [paths], which leave the folder: the selection moves
     /// to the entry after them (before, at the end of the list), as it would
     /// after a removal from any list.
@@ -412,7 +445,7 @@ class FilesApp extends HookConsumerWidget {
         update((s) => s.select(path));
       }
       unmark(null);
-      unawaited(run(request));
+      unawaited(runLeaving(paths, request));
     }
 
     void trash() {
@@ -507,7 +540,7 @@ class FilesApp extends HookConsumerWidget {
       String folder,
       FileOperationRequest request,
     ) async {
-      final result = await run(request);
+      final result = await runLeaving([path], request);
       if (result != null &&
           result.error == null &&
           !result.cancelled &&
@@ -1146,6 +1179,7 @@ class FilesApp extends HookConsumerWidget {
                             entries: entries,
                             highlightedPath: state.selectedPath,
                             markedPaths: marked.value,
+                            leavingPaths: leaving.value,
                             renamingPath: renamingInList,
                             onRenameDone: finishRename,
                             onSecondaryTap: openMenu,
@@ -1262,6 +1296,7 @@ class FilesApp extends HookConsumerWidget {
                                         onSecondaryTap: openParentMenu,
                                         renamingPath: renamingInList,
                                         onRenameDone: finishRename,
+                                        leavingPaths: leaving.value,
                                         dragDataFor: dragDataFor,
                                         onDrop: dropInto,
                                         onSpringLoad: (entry) => update(
@@ -1614,12 +1649,16 @@ class _ParentColumn extends ConsumerWidget {
     this.onSecondaryTap,
     this.renamingPath,
     this.onRenameDone,
+    this.leavingPaths = const {},
     this.dragDataFor,
     this.onDrop,
     this.onSpringLoad,
   });
 
   final String path;
+
+  /// The entries an operation is taking out of their folder.
+  final Set<String> leavingPaths;
 
   /// The entry whose name is edited in place, when it is one of these.
   final String? renamingPath;
@@ -1659,6 +1698,7 @@ class _ParentColumn extends ConsumerWidget {
         onTap: onTap,
         renamingPath: renamingPath,
         onRenameDone: onRenameDone,
+        leavingPaths: leavingPaths,
         // Beside the entries, a right click is for no entry: nothing.
         onSecondaryTap: onSecondaryTap == null || places
             ? null
@@ -1687,6 +1727,7 @@ class _EntryColumn extends HookConsumerWidget {
     required this.rowExtent,
     required this.onTap,
     this.markedPaths = const {},
+    this.leavingPaths = const {},
     this.renamingPath,
     this.onRenameDone,
     this.onSecondaryTap,
@@ -1710,6 +1751,10 @@ class _EntryColumn extends HookConsumerWidget {
 
   /// The entries picked besides the highlighted one.
   final Set<String> markedPaths;
+
+  /// The entries an operation is taking out of the folder: dimmed, and
+  /// past clicking, until they go.
+  final Set<String> leavingPaths;
 
   /// The entry whose name is edited in place.
   final String? renamingPath;
@@ -1845,7 +1890,15 @@ class _EntryColumn extends HookConsumerWidget {
                       child: row,
                     );
                   }
-                  return row;
+                  final isLeaving = leavingPaths.contains(path);
+                  return IgnorePointer(
+                    ignoring: isLeaving,
+                    child: AnimatedOpacity(
+                      opacity: isLeaving ? 0.4 : 1,
+                      duration: const Duration(milliseconds: 150),
+                      child: row,
+                    ),
+                  );
                 },
               ),
             ),

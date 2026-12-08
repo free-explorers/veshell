@@ -101,6 +101,9 @@ class _FakeOperations {
   final requests = <FileOperationRequest>[];
   List<FileConflict> conflicts = <FileConflict>[];
 
+  /// Holds the operations under way until it completes.
+  Completer<void>? hold;
+
   FileOperationService get service => FileOperationService(
     run: (request) {
       requests.add(request);
@@ -137,7 +140,8 @@ class _FakeOperations {
           _tree['/t'] = [..._tree['/t']!, _folder(path)];
         }
       }
-      return _DoneJob(Future.value(FileOperationResult(changes: changes)));
+      final held = hold?.future ?? Future<void>.value();
+      return _DoneJob(held.then((_) => FileOperationResult(changes: changes)));
     },
     findConflicts: (request) async => conflicts,
   );
@@ -975,6 +979,35 @@ void main() {
     await tester.pumpAndSettle();
     final trash = operations.requests.single as FileTrashRequest;
     expect(trash.paths, ['/t/docs']);
+    await tester.pump(filesTaskDoneDuration);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('entries being trashed are dimmed until they go', (tester) async {
+    await pumpApp(tester, width: 800);
+    final hold = operations.hold = Completer<void>();
+    double opacityOf(String name) => tester
+        .widget<AnimatedOpacity>(
+          find
+              .ancestor(
+                of: find.text(name).first,
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        )
+        .opacity;
+
+    await tester.tap(find.byTooltip('Move to trash'));
+    // The bar's progress turns while it runs: no settling.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(opacityOf('docs'), lessThan(1));
+    expect(opacityOf('notes.txt'), 1);
+
+    // Done (and, here, still listed, as after a failure): back as it was.
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(opacityOf('docs'), 1);
     await tester.pump(filesTaskDoneDuration);
     await tester.pumpAndSettle();
   });

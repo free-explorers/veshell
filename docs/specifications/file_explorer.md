@@ -196,7 +196,10 @@ blocks a frame, and reports its progress in bytes a few times a second.
   another filesystem goes to its top directory's trash (`.Trash/<uid>` when
   the shared `.Trash` is a sticky directory, else `.Trash-<uid>`), its top
   directory read from `/proc/self/mountinfo`. Nothing is ever deleted for
-  good; the selection moves to the next entry.
+  good; the selection moves to the next entry. The entries trashed (as
+  those restored or deleted for good) stay dimmed, past clicking, until their
+  folder is listed again without them; back as they were if it fails or is
+  cancelled.
 - **Conflicts**: a paste whose names the folder already holds asks in the
   tile's bar, one name at a time: *Replace* (the existing entry goes to the
   trash), *Keep both* or *Skip*, with *Apply to all* when more follow.
