@@ -419,30 +419,14 @@ class FilesApp extends HookConsumerWidget {
       }
     }
 
-    /// Runs [request] on [paths], which leave the folder: the selection moves
-    /// to the entry after them (before, at the end of the list), as it would
-    /// after a removal from any list.
+    /// Runs [request] on [paths], which leave the folder: nothing is
+    /// selected after them, so the preview shows no other entry unasked.
     void removeFromFolder(List<String> paths, FileOperationRequest request) {
-      final list = entryList;
-      if (paths.isEmpty || list == null) {
+      if (paths.isEmpty) {
         return;
       }
-      // The selection moves to the entry after the trashed ones (before, at
-      // the end of the list), as it would after a removal from any list.
-      final first = list.indexWhere((entry) => paths.contains(entry.path.path));
-      FileEntry? neighbor;
-      for (final entry in [
-        ...list.skip(first),
-        ...list.take(first).toList().reversed,
-      ]) {
-        if (!paths.contains(entry.path.path)) {
-          neighbor = entry;
-          break;
-        }
-      }
-      if (neighbor != null) {
-        final path = neighbor.path.path;
-        update((s) => s.select(path));
+      if (paths.contains(state.selectedPath)) {
+        update((s) => s.select(null));
       }
       unmark(null);
       unawaited(runLeaving(paths, request));

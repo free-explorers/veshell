@@ -429,8 +429,8 @@ void main() {
       await tester.pumpAndSettle();
       final trash = operations.requests.single as FileTrashRequest;
       expect(trash.paths, ['/t/docs']);
-      // The selection moves on to the next entry.
-      expect(state().selectedPath, '/t/music');
+      // Nothing else is selected in its place.
+      expect(state().selectedPath, isNull);
       expect(find.text('1 item moved to the trash'), findsOneWidget);
       // Told outside the tile too, when it is out of view.
       expect(notified, ['1 item moved to the trash']);
@@ -459,6 +459,9 @@ void main() {
       await focus(tester);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      // The list's row, not the folder's grid in the preview.
+      await tester.tap(find.text('notes.txt').first);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       await tester.pumpAndSettle();
