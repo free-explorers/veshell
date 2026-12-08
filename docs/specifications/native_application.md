@@ -55,6 +55,13 @@ The Terminal and the Browser are to follow on the same foundation.
   `PersistentWindowState.updateNativeState`, which persists it and keeps the
   tile's title in step (`nativeStateSummary`, e.g. `~/Documents` for Files),
   so the tab and the placeholder name what the tile reopens on.
+- **Off screen**: an open native tile stays built when it leaves the
+  screen (another tile shown in its place, the row scrolled), as the
+  workspaces do (`SlidingContainer.keepsPageAlive`): the application is its
+  widgets, so coming back finds it as it was (selection, listings, decoded
+  pictures, a running terminal) instead of starting over. Off screen it is
+  neither laid out nor painted, and its animations stop. A client's tile
+  needs no such thing: its window lives in its own process.
 - **Close**: the close actions (tab button, middle click, menu, shortcut)
   return an open native tile to its placeholder, the state kept. A close on a
   closed tile removes it, as for any tile.

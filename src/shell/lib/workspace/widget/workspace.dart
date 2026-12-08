@@ -148,6 +148,16 @@ class WorkspaceWidget extends HookConsumerWidget {
     }
     tileableList.add(appLauncher);
 
+    // Which tiles show an open native application, by index.
+    final nativeOpen = [
+      for (final windowId in workspaceState.tileableWindowList)
+        ref.watch(
+          persistentWindowStateProvider(
+            windowId,
+          ).select((window) => window.isNativeOpen),
+        ),
+    ];
+
     // Emphasize the focused tile only when it shares the screen with others.
     final focusIndicator = ref.watch(focusIndicatorSettingProvider);
     final showsFocusIndicator = workspaceState.visibleLength > 1;
@@ -396,6 +406,12 @@ class WorkspaceWidget extends HookConsumerWidget {
                           // off screen, and the launcher slides off it when a
                           // launched tile takes its place.
                           buildsNeighbors: isGrabbing || isLaunching,
+                          // A native application is its widgets: unbuilt off
+                          // screen, it would come back listing and decoding
+                          // everything again. A client's window lives in its
+                          // own process, and needs no such thing.
+                          keepsPageAlive: (page) =>
+                              page < nativeOpen.length && nativeOpen[page],
                           children: [
                             // Always wrapped, even when not filtering, so
                             // changing the setting or the selection never
