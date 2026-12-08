@@ -624,6 +624,8 @@
   "trashingItems": "{count} öğe çöpe taşınıyor",
   "undoing": "Geri alınıyor",
   "copiedItems": "{count} öğe kopyalandı",
+  "copiedToClipboard": "{count, plural, =1{1 öğe kopyalandı, yapıştırmaya hazır} other{{count} öğe kopyalandı, yapıştırmaya hazır}}",
+  "cutToClipboard": "{count, plural, =1{1 öğe kesildi, yapıştırmaya hazır} other{{count} öğe kesildi, yapıştırmaya hazır}}",
   "movedItems": "{count} öğe taşındı",
   "trashedItems": "{count} öğe çöpe taşındı",
   "undone": "Geri alındı",

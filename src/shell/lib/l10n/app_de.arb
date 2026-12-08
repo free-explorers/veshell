@@ -624,6 +624,8 @@
   "trashingItems": "{count, plural, =1{1 Element wird in den Papierkorb verschoben} other{{count} Elemente werden in den Papierkorb verschoben}}",
   "undoing": "Wird rückgängig gemacht",
   "copiedItems": "{count, plural, =1{1 Element kopiert} other{{count} Elemente kopiert}}",
+  "copiedToClipboard": "{count, plural, =1{1 Element kopiert, bereit zum Einfügen} other{{count} Elemente kopiert, bereit zum Einfügen}}",
+  "cutToClipboard": "{count, plural, =1{1 Element ausgeschnitten, bereit zum Einfügen} other{{count} Elemente ausgeschnitten, bereit zum Einfügen}}",
   "movedItems": "{count, plural, =1{1 Element verschoben} other{{count} Elemente verschoben}}",
   "trashedItems": "{count, plural, =1{1 Element in den Papierkorb verschoben} other{{count} Elemente in den Papierkorb verschoben}}",
   "undone": "Rückgängig gemacht",

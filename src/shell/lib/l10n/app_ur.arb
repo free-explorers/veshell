@@ -624,6 +624,8 @@
   "trashingItems": "{count} آئٹمز ردی کی ٹوکری میں منتقل ہو رہے ہیں",
   "undoing": "کالعدم کیا جا رہا ہے",
   "copiedItems": "{count} آئٹمز کاپی ہو گئے",
+  "copiedToClipboard": "{count, plural, =1{1 آئٹم کاپی ہو گیا، چسپاں کرنے کے لیے تیار} other{{count} آئٹمز کاپی ہو گئے، چسپاں کرنے کے لیے تیار}}",
+  "cutToClipboard": "{count, plural, =1{1 آئٹم کاٹا گیا، چسپاں کرنے کے لیے تیار} other{{count} آئٹمز کاٹے گئے، چسپاں کرنے کے لیے تیار}}",
   "movedItems": "{count} آئٹمز منتقل ہو گئے",
   "trashedItems": "{count} آئٹمز ردی کی ٹوکری میں منتقل ہو گئے",
   "undone": "کالعدم ہو گیا",

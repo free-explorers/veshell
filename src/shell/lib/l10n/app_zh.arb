@@ -624,6 +624,8 @@
   "trashingItems": "正在将 {count} 项移到回收站",
   "undoing": "正在撤销",
   "copiedItems": "已复制 {count} 项",
+  "copiedToClipboard": "{count, plural, other{已复制 {count} 项，可以粘贴}}",
+  "cutToClipboard": "{count, plural, other{已剪切 {count} 项，可以粘贴}}",
   "movedItems": "已移动 {count} 项",
   "trashedItems": "已将 {count} 项移到回收站",
   "undone": "已撤销",

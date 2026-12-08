@@ -624,6 +624,8 @@
   "trashingItems": "{count, plural, =1{Moviendo 1 elemento a la papelera} other{Moviendo {count} elementos a la papelera}}",
   "undoing": "Deshaciendo",
   "copiedItems": "{count, plural, =1{1 elemento copiado} other{{count} elementos copiados}}",
+  "copiedToClipboard": "{count, plural, =1{1 elemento copiado, listo para pegar} other{{count} elementos copiados, listos para pegar}}",
+  "cutToClipboard": "{count, plural, =1{1 elemento cortado, listo para pegar} other{{count} elementos cortados, listos para pegar}}",
   "movedItems": "{count, plural, =1{1 elemento movido} other{{count} elementos movidos}}",
   "trashedItems": "{count, plural, =1{1 elemento movido a la papelera} other{{count} elementos movidos a la papelera}}",
   "undone": "Deshecho",

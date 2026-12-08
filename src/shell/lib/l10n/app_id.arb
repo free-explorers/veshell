@@ -624,6 +624,8 @@
   "trashingItems": "Memindahkan {count} item ke tempat sampah",
   "undoing": "Mengurungkan",
   "copiedItems": "{count} item disalin",
+  "copiedToClipboard": "{count, plural, other{{count} item disalin, siap ditempel}}",
+  "cutToClipboard": "{count, plural, other{{count} item dipotong, siap ditempel}}",
   "movedItems": "{count} item dipindahkan",
   "trashedItems": "{count} item dipindahkan ke tempat sampah",
   "undone": "Diurungkan",

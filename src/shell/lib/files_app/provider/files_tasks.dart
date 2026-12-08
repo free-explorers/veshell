@@ -158,14 +158,31 @@ class FilesTaskDone extends FilesTask {
   final int count;
 }
 
+/// Entries just put on the clipboard from a Files tile: [count] of them, by
+/// Cut when [cut]. Its bar says so for a moment, ready to paste.
+class FilesClipboardNotice {
+  const FilesClipboardNotice({
+    required this.id,
+    required this.count,
+    required this.cut,
+  });
+
+  final int id;
+  final int count;
+  final bool cut;
+}
+
 /// A Files tile's operations, and the record of the last one it can undo.
 class FilesTasksState {
-  const FilesTasksState({this.tasks = const [], this.undo});
+  const FilesTasksState({this.tasks = const [], this.undo, this.clipboard});
 
   final List<FilesTask> tasks;
 
   /// What the last operation changed, for Ctrl+Z.
   final List<FileChange>? undo;
+
+  /// What was just copied or cut, while its bar tells.
+  final FilesClipboardNotice? clipboard;
 }
 
 /// The file operations started from a Files tile. They outlive the tile's
@@ -188,6 +205,10 @@ class FilesTasks extends _$FilesTasks {
     final id = _nextId++;
     // Only the last operation can be undone: the rows of the earlier ones go.
     _dropDone();
+    // A paste takes over from the copy's notice.
+    if (request is FileTransferRequest) {
+      dismissClipboard();
+    }
     var effective = request;
     if (request is FileDeleteForeverRequest) {
       final completer = Completer<bool>();
@@ -243,7 +264,11 @@ class FilesTasks extends _$FilesTasks {
       return result;
     }
     if (effective is! FileUndoRequest && result.changes.isNotEmpty) {
-      state = FilesTasksState(tasks: state.tasks, undo: result.changes);
+      state = FilesTasksState(
+        tasks: state.tasks,
+        undo: result.changes,
+        clipboard: state.clipboard,
+      );
     }
     final l10n = ref.read(shellLocalizationsProvider);
     final notify = ref.read(filesTaskNotifyProvider);
@@ -344,6 +369,30 @@ class FilesTasks extends _$FilesTasks {
     }
   }
 
+  /// Tells, for a moment, that [count] entries were put on the clipboard (by
+  /// Cut when [cut]), ready to paste.
+  void noteClipboard(int count, {required bool cut}) {
+    final notice = FilesClipboardNotice(id: _nextId++, count: count, cut: cut);
+    state = FilesTasksState(
+      tasks: state.tasks,
+      undo: state.undo,
+      clipboard: notice,
+    );
+    Timer(filesTaskDoneDuration, () {
+      if (ref.mounted && state.clipboard?.id == notice.id) {
+        dismissClipboard();
+      }
+    });
+  }
+
+  /// Hides the clipboard's notice.
+  void dismissClipboard() {
+    if (!ref.mounted || state.clipboard == null) {
+      return;
+    }
+    state = FilesTasksState(tasks: state.tasks, undo: state.undo);
+  }
+
   /// Undoes the last operation, once. Returns what the undo did, or null when
   /// there was nothing to undo.
   Future<FileOperationResult?> undo() async {
@@ -352,7 +401,7 @@ class FilesTasks extends _$FilesTasks {
       return null;
     }
     // Its undo is spent.
-    state = FilesTasksState(tasks: state.tasks);
+    state = FilesTasksState(tasks: state.tasks, clipboard: state.clipboard);
     return await start(FileUndoRequest(changes: changes));
   }
 
@@ -366,6 +415,7 @@ class FilesTasks extends _$FilesTasks {
           if (task is! FilesTaskDone) task,
       ],
       undo: state.undo,
+      clipboard: state.clipboard,
     );
   }
 
@@ -389,7 +439,11 @@ class FilesTasks extends _$FilesTasks {
     } else {
       tasks[index] = task;
     }
-    state = FilesTasksState(tasks: tasks, undo: state.undo);
+    state = FilesTasksState(
+      tasks: tasks,
+      undo: state.undo,
+      clipboard: state.clipboard,
+    );
   }
 
   void _remove(int id) {
@@ -402,6 +456,7 @@ class FilesTasks extends _$FilesTasks {
           if (task.id != id) task,
       ],
       undo: state.undo,
+      clipboard: state.clipboard,
     );
   }
 

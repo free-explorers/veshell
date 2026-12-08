@@ -624,6 +624,8 @@
   "trashingItems": "{count} आइटम कचरा पेटी में ले जाए जा रहे हैं",
   "undoing": "पूर्ववत हो रहा है",
   "copiedItems": "{count} आइटम कॉपी हुए",
+  "copiedToClipboard": "{count, plural, =1{1 आइटम कॉपी किया गया, चिपकाने के लिए तैयार} other{{count} आइटम कॉपी किए गए, चिपकाने के लिए तैयार}}",
+  "cutToClipboard": "{count, plural, =1{1 आइटम काटा गया, चिपकाने के लिए तैयार} other{{count} आइटम काटे गए, चिपकाने के लिए तैयार}}",
   "movedItems": "{count} आइटम ले जाए गए",
   "trashedItems": "{count} आइटम कचरा पेटी में ले जाए गए",
   "undone": "पूर्ववत हुआ",

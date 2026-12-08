@@ -624,6 +624,8 @@
   "trashingItems": "{count} 項目をゴミ箱に移動中",
   "undoing": "元に戻しています",
   "copiedItems": "{count} 項目をコピーしました",
+  "copiedToClipboard": "{count, plural, other{{count} 項目をコピーしました。貼り付けできます}}",
+  "cutToClipboard": "{count, plural, other{{count} 項目を切り取りました。貼り付けできます}}",
   "movedItems": "{count} 項目を移動しました",
   "trashedItems": "{count} 項目をゴミ箱に移動しました",
   "undone": "元に戻しました",

@@ -624,6 +624,8 @@
   "trashingItems": "{count, plural, =1{Movendo 1 item para a lixeira} other{Movendo {count} itens para a lixeira}}",
   "undoing": "Desfazendo",
   "copiedItems": "{count, plural, =1{1 item copiado} other{{count} itens copiados}}",
+  "copiedToClipboard": "{count, plural, =1{1 item copiado, pronto para colar} other{{count} itens copiados, prontos para colar}}",
+  "cutToClipboard": "{count, plural, =1{1 item recortado, pronto para colar} other{{count} itens recortados, prontos para colar}}",
   "movedItems": "{count, plural, =1{1 item movido} other{{count} itens movidos}}",
   "trashedItems": "{count, plural, =1{1 item movido para a lixeira} other{{count} itens movidos para a lixeira}}",
   "undone": "Desfeito",

@@ -624,6 +624,8 @@
   "trashingItems": "正在將 {count} 個項目移到垃圾桶",
   "undoing": "正在復原",
   "copiedItems": "已拷貝 {count} 個項目",
+  "copiedToClipboard": "{count, plural, other{已複製 {count} 個項目，可以貼上}}",
+  "cutToClipboard": "{count, plural, other{已剪下 {count} 個項目，可以貼上}}",
   "movedItems": "已移動 {count} 個項目",
   "trashedItems": "已將 {count} 個項目移到垃圾桶",
   "undone": "已復原",

@@ -624,6 +624,8 @@
   "trashingItems": "{count, plural, =1{Mise à la corbeille de 1 élément} other{Mise à la corbeille de {count} éléments}}",
   "undoing": "Annulation",
   "copiedItems": "{count, plural, =1{1 élément copié} other{{count} éléments copiés}}",
+  "copiedToClipboard": "{count, plural, one{{count} élément copié, prêt à coller} other{{count} éléments copiés, prêts à coller}}",
+  "cutToClipboard": "{count, plural, one{{count} élément coupé, prêt à coller} other{{count} éléments coupés, prêts à coller}}",
   "movedItems": "{count, plural, =1{1 élément déplacé} other{{count} éléments déplacés}}",
   "trashedItems": "{count, plural, =1{1 élément mis à la corbeille} other{{count} éléments mis à la corbeille}}",
   "undone": "Annulé",

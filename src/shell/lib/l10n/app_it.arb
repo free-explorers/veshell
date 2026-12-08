@@ -624,6 +624,8 @@
   "trashingItems": "{count, plural, =1{Spostamento di 1 elemento nel cestino} other{Spostamento di {count} elementi nel cestino}}",
   "undoing": "Annullamento",
   "copiedItems": "{count, plural, =1{1 elemento copiato} other{{count} elementi copiati}}",
+  "copiedToClipboard": "{count, plural, =1{1 elemento copiato, pronto da incollare} other{{count} elementi copiati, pronti da incollare}}",
+  "cutToClipboard": "{count, plural, =1{1 elemento tagliato, pronto da incollare} other{{count} elementi tagliati, pronti da incollare}}",
   "movedItems": "{count, plural, =1{1 elemento spostato} other{{count} elementi spostati}}",
   "trashedItems": "{count, plural, =1{1 elemento spostato nel cestino} other{{count} elementi spostati nel cestino}}",
   "undone": "Annullato",

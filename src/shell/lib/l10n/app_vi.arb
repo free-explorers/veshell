@@ -624,6 +624,8 @@
   "trashingItems": "Đang chuyển {count} mục vào thùng rác",
   "undoing": "Đang hoàn tác",
   "copiedItems": "Đã sao chép {count} mục",
+  "copiedToClipboard": "{count, plural, other{Đã sao chép {count} mục, sẵn sàng để dán}}",
+  "cutToClipboard": "{count, plural, other{Đã cắt {count} mục, sẵn sàng để dán}}",
   "movedItems": "Đã di chuyển {count} mục",
   "trashedItems": "Đã chuyển {count} mục vào thùng rác",
   "undone": "Đã hoàn tác",

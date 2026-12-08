@@ -13,24 +13,33 @@ import 'package:shell/window/model/window_id.serializable.dart';
 /// The bottom of a Files tile: its operations' conflicts, progress, failures
 /// and undo, one row each, in the tile rather than in dialogs over it.
 class FilesTaskBar extends ConsumerWidget {
-  const FilesTaskBar({required this.windowId, this.onUndo, super.key});
+  const FilesTaskBar({
+    required this.windowId,
+    this.onUndo,
+    this.onPaste,
+    super.key,
+  });
 
   final PersistentWindowId windowId;
 
   /// Undoes the last operation, then selects what it brought back.
   final VoidCallback? onUndo;
 
+  /// Pastes the clipboard into the folder shown, when it takes entries.
+  final VoidCallback? onPaste;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tasks = ref.watch(filesTasksProvider(windowId)).tasks;
+    final state = ref.watch(filesTasksProvider(windowId));
     final visible = [
-      for (final task in tasks)
+      for (final task in state.tasks)
         if (_shows(task)) task,
     ];
+    final clipboard = state.clipboard;
     return AnimatedSize(
       duration: const Duration(milliseconds: 150),
       alignment: Alignment.topCenter,
-      child: visible.isEmpty
+      child: visible.isEmpty && clipboard == null
           ? const SizedBox(width: double.infinity)
           : Material(
               color: Theme.of(context).colorScheme.surfaceContainer,
@@ -45,6 +54,15 @@ class FilesTaskBar extends ConsumerWidget {
                       task: task,
                       onUndo: onUndo,
                     ),
+                  if (clipboard != null)
+                    _ClipboardRow(
+                      key: ValueKey(('clipboard', clipboard.id)),
+                      notice: clipboard,
+                      onPaste: onPaste,
+                      onClose: () => ref
+                          .read(filesTasksProvider(windowId).notifier)
+                          .dismissClipboard(),
+                    ),
                 ],
               ),
             ),
@@ -57,6 +75,58 @@ class FilesTaskBar extends ConsumerWidget {
       request is! FileCreateFolderRequest && request is! FileRenameRequest,
     _ => true,
   };
+}
+
+/// Entries just copied or cut: said so, with Paste at hand.
+class _ClipboardRow extends StatelessWidget {
+  const _ClipboardRow({
+    required this.notice,
+    required this.onPaste,
+    required this.onClose,
+    super.key,
+  });
+
+  final FilesClipboardNotice notice;
+  final VoidCallback? onPaste;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      child: Row(
+        children: [
+          ShellIcon(
+            notice.cut ? MdiIcons.contentCut : MdiIcons.contentCopy,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              notice.cut
+                  ? l10n.cutToClipboard(notice.count)
+                  : l10n.copiedToClipboard(notice.count),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (onPaste != null)
+            TextButton(
+              onPressed: onPaste,
+              child: Text(MaterialLocalizations.of(context).pasteButtonLabel),
+            ),
+          IconButton(
+            tooltip: l10n.close,
+            visualDensity: VisualDensity.compact,
+            onPressed: onClose,
+            icon: const ShellIcon(MdiIcons.close),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _TaskRow extends HookConsumerWidget {

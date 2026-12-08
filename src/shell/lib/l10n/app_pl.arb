@@ -624,6 +624,8 @@
   "trashingItems": "Przenoszenie do kosza elementów: {count}",
   "undoing": "Cofanie",
   "copiedItems": "Skopiowano elementów: {count}",
+  "copiedToClipboard": "{count, plural, one{Skopiowano {count} element, gotowy do wklejenia} few{Skopiowano {count} elementy, gotowe do wklejenia} many{Skopiowano {count} elementów, gotowych do wklejenia} other{Skopiowano {count} elementu, gotowe do wklejenia}}",
+  "cutToClipboard": "{count, plural, one{Wycięto {count} element, gotowy do wklejenia} few{Wycięto {count} elementy, gotowe do wklejenia} many{Wycięto {count} elementów, gotowych do wklejenia} other{Wycięto {count} elementu, gotowe do wklejenia}}",
   "movedItems": "Przeniesiono elementów: {count}",
   "trashedItems": "Przeniesiono do kosza elementów: {count}",
   "undone": "Cofnięto",

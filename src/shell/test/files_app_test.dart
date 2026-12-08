@@ -510,6 +510,8 @@ void main() {
         LogicalKeyboardKey.keyA,
       );
       expect(find.text('3 items selected'), findsOneWidget);
+      // The copy's notice goes.
+      await tester.pump(filesTaskDoneDuration);
     });
 
     testWidgets('a new folder is named in place', (tester) async {
@@ -752,6 +754,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Move to trash'), findsNothing);
       expect(state().selectedPath, '/t/music');
+      // The copy's notice goes.
+      await tester.pump(filesTaskDoneDuration);
     });
 
     testWidgets("a right click in the parent column opens its entry's menu", (
@@ -956,7 +960,8 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, width: 800);
-    // /t/docs is selected: its actions, all in view.
+    // /t/docs is selected: its actions, all in view, and the pencil by its
+    // name.
     for (final label in ['Rename', 'Cut', 'Copy', 'Move to trash']) {
       expect(find.byTooltip(label), findsOneWidget, reason: label);
     }
@@ -974,16 +979,66 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Rename in the header names the entry in place', (tester) async {
+  testWidgets("the header's pencil names the entry in the header", (
+    tester,
+  ) async {
     await pumpApp(tester, width: 800);
     await tester.tap(find.byTooltip('Rename'));
     await tester.pumpAndSettle();
-    // The row of the list became a field holding the name.
-    expect(find.byType(EditableText), findsOneWidget);
+    // The title became a field holding the name; the list's row did not.
+    final field = find.byType(EditableText);
+    expect(field, findsOneWidget);
+    expect(tester.widget<EditableText>(field).controller.text, 'docs');
     expect(
-      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
-      'docs',
+      find.byWidgetPredicate(
+        (widget) => widget is Text && widget.data == 'docs',
+      ),
+      findsOneWidget,
     );
+    expect(find.byTooltip('Rename'), findsNothing);
+
+    await tester.enterText(field, 'papers');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    final rename = operations.requests.single as FileRenameRequest;
+    expect((rename.path, rename.name), ('/t/docs', 'papers'));
+    expect(find.byType(EditableText), findsNothing);
+  });
+
+  testWidgets('a copy or a cut is told in the bar, ready to paste', (
+    tester,
+  ) async {
+    await pumpApp(tester, width: 800);
+    await focus(tester);
+    await chord(
+      tester,
+      LogicalKeyboardKey.controlLeft,
+      LogicalKeyboardKey.keyC,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 item copied, ready to paste'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Cut'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 item copied, ready to paste'), findsNothing);
+    expect(find.text('1 item cut, ready to paste'), findsOneWidget);
+
+    // Its Paste pastes into the folder shown, and the notice gives way.
+    await tester.tap(find.text('Paste'));
+    await tester.pumpAndSettle();
+    final paste = operations.requests.single as FileTransferRequest;
+    expect((paste.kind, paste.destination), (FileTransferKind.move, '/t'));
+    expect(find.text('1 item cut, ready to paste'), findsNothing);
+    await tester.pump(filesTaskDoneDuration);
+    await tester.pumpAndSettle();
+
+    // Left alone, it goes after a moment.
+    await tester.tap(find.byTooltip('Copy'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 item copied, ready to paste'), findsOneWidget);
+    await tester.pump(filesTaskDoneDuration);
+    await tester.pumpAndSettle();
+    expect(find.text('1 item copied, ready to paste'), findsNothing);
   });
 
   testWidgets('a narrow header folds its actions into a menu', (tester) async {
@@ -998,6 +1053,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(_FakeClipboard.written.single.paths, ['/t/notes.txt']);
     expect(_FakeClipboard.written.single.cut, isFalse);
+    // The copy's notice goes.
+    await tester.pump(filesTaskDoneDuration);
   });
 
   testWidgets('the wide layout shows a sibling from the parent column', (

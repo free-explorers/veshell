@@ -169,6 +169,9 @@ class FilesApp extends HookConsumerWidget {
     final anchor = useRef<String?>(null);
     // The entry whose name is being edited in place.
     final renaming = useState<String?>(null);
+    // Whether it is edited in the preview's header (from its pencil) rather
+    // than in the list.
+    final renamingInHeader = useState(false);
     // A press while a name is edited: it ends the edit (by taking the
     // keyboard from the field), and its click selects or opens nothing.
     final pressEndedRename = useRef(false);
@@ -179,6 +182,7 @@ class FilesApp extends HookConsumerWidget {
       marked.value = const {};
       anchor.value = null;
       renaming.value = null;
+      renamingInHeader.value = false;
       selectionMode.value = false;
       return null;
     }, [state.path]);
@@ -264,6 +268,7 @@ class FilesApp extends HookConsumerWidget {
       selectLanded(result.landedPaths);
       if (thenRename && result.error == null) {
         renaming.value = result.landedPaths.firstOrNull;
+        renamingInHeader.value = false;
       }
       return result;
     }
@@ -275,6 +280,10 @@ class FilesApp extends HookConsumerWidget {
         unawaited(
           ref.read(filesClipboardProvider.notifier).write(paths, cut: cut),
         );
+        // Nothing moves before a paste: the bar says the entries are ready.
+        ref
+            .read(filesTasksProvider(windowId).notifier)
+            .noteClipboard(paths.length, cut: cut);
       }
     }
 
@@ -452,6 +461,7 @@ class FilesApp extends HookConsumerWidget {
       if (paths.length == 1) {
         unmark(paths.single);
         renaming.value = paths.single;
+        renamingInHeader.value = false;
       }
     }
 
@@ -482,6 +492,7 @@ class FilesApp extends HookConsumerWidget {
 
     void finishRename(String path, String? name) {
       renaming.value = null;
+      renamingInHeader.value = false;
       focusNode.requestFocus();
       if (name != null) {
         unawaited(renameEntry(path, name));
@@ -820,13 +831,6 @@ class FilesApp extends HookConsumerWidget {
         return [copyAction];
       }
       return [
-        _EntryAction(l10n.rename, MdiIcons.renameOutline, () {
-          // Named in place, in the list: the narrow layout's preview, over
-          // the list, makes way.
-          previewOpen.value = false;
-          unmark(path);
-          renaming.value = path;
-        }),
         _EntryAction(
           material.cutButtonLabel,
           MdiIcons.contentCut,
@@ -840,6 +844,22 @@ class FilesApp extends HookConsumerWidget {
         ),
       ];
     }
+
+    /// Edits [entry]'s name in the preview's header; null when it cannot be
+    /// renamed there.
+    VoidCallback? renameInHeader(FileEntry entry) {
+      if (inPlaces || trashed) {
+        return null;
+      }
+      return () {
+        unmark(entry.path.path);
+        renamingInHeader.value = true;
+        renaming.value = entry.path.path;
+      };
+    }
+
+    // The name edited in the list, if it is there.
+    final renamingInList = renamingInHeader.value ? null : renaming.value;
 
     void resizePreview(double fraction) =>
         update((s) => s.copyWith(previewFraction: fraction));
@@ -954,6 +974,7 @@ class FilesApp extends HookConsumerWidget {
       void renameTarget() {
         if (inParent) {
           renaming.value = entry.path.path;
+          renamingInHeader.value = false;
         } else {
           startRename();
         }
@@ -1125,7 +1146,7 @@ class FilesApp extends HookConsumerWidget {
                             entries: entries,
                             highlightedPath: state.selectedPath,
                             markedPaths: marked.value,
-                            renamingPath: renaming.value,
+                            renamingPath: renamingInList,
                             onRenameDone: finishRename,
                             onSecondaryTap: openMenu,
                             selectionMode: selectionMode.value,
@@ -1164,6 +1185,18 @@ class FilesApp extends HookConsumerWidget {
                             actions: selected == null
                                 ? const []
                                 : entryActions(selected),
+                            onRename: selected == null
+                                ? null
+                                : renameInHeader(selected),
+                            renaming:
+                                renamingInHeader.value &&
+                                selected != null &&
+                                renaming.value == selected.path.path,
+                            onRenameDone: (name) {
+                              if (renaming.value case final path?) {
+                                finishRename(path, name);
+                              }
+                            },
                             onOpen: openEntry,
                             onDrop: dropInto,
                             onNavigate: (path, {select}) =>
@@ -1227,7 +1260,7 @@ class FilesApp extends HookConsumerWidget {
                                         rowExtent: rowExtent,
                                         onTap: tapParent,
                                         onSecondaryTap: openParentMenu,
-                                        renamingPath: renaming.value,
+                                        renamingPath: renamingInList,
                                         onRenameDone: finishRename,
                                         dragDataFor: dragDataFor,
                                         onDrop: dropInto,
@@ -1269,6 +1302,9 @@ class FilesApp extends HookConsumerWidget {
                 FilesTaskBar(
                   windowId: windowId,
                   onUndo: canUndo ? () => unawaited(undo()) : null,
+                  onPaste: trashed || inPlaces
+                      ? null
+                      : () => unawaited(paste()),
                 ),
               ],
             ),
@@ -1955,6 +1991,9 @@ class _PreviewPane extends StatelessWidget {
     required this.onOpen,
     required this.onDrop,
     required this.onNavigate,
+    required this.renaming,
+    required this.onRenameDone,
+    this.onRename,
     this.onClose,
   });
 
@@ -1966,6 +2005,15 @@ class _PreviewPane extends StatelessWidget {
 
   /// What can be done to the entry, in the header beside Open.
   final List<_EntryAction> actions;
+
+  /// Edits the entry's name in the header: the pencil by it; null when it
+  /// cannot be renamed.
+  final VoidCallback? onRename;
+
+  /// Whether the name is edited in the header, until [onRenameDone] tells
+  /// the new name (null when given up).
+  final bool renaming;
+  final ValueChanged<String?> onRenameDone;
   final ValueChanged<FileEntry> onOpen;
 
   /// Takes entries dropped on a folder's mosaic: into that folder.
@@ -2011,12 +2059,35 @@ class _PreviewPane extends StatelessWidget {
                         FilesEntryIcon(entry: entry),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(
-                            entry.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium,
-                          ),
+                          child: renaming
+                              ? FilesRenameField(
+                                  name: entry.name,
+                                  isDirectory: entry.isDirectory,
+                                  onDone: onRenameDone,
+                                  style: theme.textTheme.titleMedium,
+                                )
+                              : Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        entry.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.titleMedium,
+                                      ),
+                                    ),
+                                    if (onRename case final onRename?)
+                                      IconButton(
+                                        tooltip: context.l10n.rename,
+                                        visualDensity: VisualDensity.compact,
+                                        onPressed: onRename,
+                                        icon: const ShellIcon(
+                                          MdiIcons.pencilOutline,
+                                          size: 18,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                         ),
                         _HeaderActions(
                           // Rebuilt for each entry: no menu left open on the
@@ -2030,6 +2101,7 @@ class _PreviewPane extends StatelessWidget {
                               (onClose != null ? 48 : 8) -
                               36 -
                               _nameLeastWidth -
+                              (onRename != null ? _pencilWidth : 0) -
                               (entry.isDirectory ? 0 : _openButtonWidth) -
                               20,
                         ),
@@ -2203,6 +2275,9 @@ class _EntryThumbnail extends ConsumerWidget {
 
 /// The least of the previewed entry's name shown beside its actions.
 const _nameLeastWidth = 96.0;
+
+/// The rename pencil by the name.
+const _pencilWidth = 40.0;
 
 /// About the width of the Open button.
 const _openButtonWidth = 112.0;

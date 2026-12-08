@@ -83,11 +83,14 @@ overview, a `Home` crumb for paths under `$HOME`) and the
     ([`design/file_preview.md`](../design/file_preview.md)) under its name
     and an **Open** action, on the pane itself: no frame or filled bar
     around it;
+  - a pencil by the entry's name renames it there, the name becoming a
+    field in the header (F2 and the context menu still rename in the list);
+    none in a trash, at the Places level, nor for the folder shown itself;
   - the header also holds the actions on the entry selected, as the
-    selection bar has them: rename (in place, in the list), cut, copy, move
-    to the trash; in the trash restore, copy and delete for good; in a
-    trashed folder copy alone; none at the Places level, nor for the folder
-    shown itself. Those the header has no room for are in a *More* menu;
+    selection bar has them: cut, copy, move to the trash; in the trash
+    restore, copy and delete for good; in a trashed folder copy alone; none
+    at the Places level, nor for the folder shown itself. Those the header
+    has no room for are in a *More* menu;
   - a folder is shown as a **grid** of its first 60 entries, each a picture
     above its name, then *+N*, so it does not read as a third list. The
     picture is a thumbnail: an image itself, an SVG, a video's frame, a PDF's
@@ -226,6 +229,12 @@ paste in Files, and the other way round. A cut is moved by its paste, once:
 the clipboard then holds the files where they landed, as a copy (unless
 something else was copied meanwhile). The shell's own text fields paste
 copied files as their paths.
+
+Nothing moves before the paste, so a copy or a cut is told in the tile's
+bottom bar instead: *N items copied (cut), ready to paste*, with **Paste**
+into the folder shown (none in a trash or at the Places level) and a close
+button. It goes after 5 seconds, or when a paste starts, whose progress then
+shows in the same bar.
 
 ## Places
 

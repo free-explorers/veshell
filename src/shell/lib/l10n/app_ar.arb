@@ -624,6 +624,8 @@
   "trashingItems": "جارٍ نقل العناصر إلى المهملات: {count}",
   "undoing": "جارٍ التراجع",
   "copiedItems": "العناصر المنسوخة: {count}",
+  "copiedToClipboard": "{count, plural, zero{لم يُنسخ أي عنصر} one{نُسخ عنصر واحد، جاهز للصق} two{نُسخ عنصران، جاهزان للصق} few{نُسخت {count} عناصر، جاهزة للصق} many{نُسخ {count} عنصرًا، جاهزة للصق} other{نُسخ {count} عنصر، جاهزة للصق}}",
+  "cutToClipboard": "{count, plural, zero{لم يُقص أي عنصر} one{قُص عنصر واحد، جاهز للصق} two{قُص عنصران، جاهزان للصق} few{قُصت {count} عناصر، جاهزة للصق} many{قُص {count} عنصرًا، جاهزة للصق} other{قُص {count} عنصر، جاهزة للصق}}",
   "movedItems": "العناصر المنقولة: {count}",
   "trashedItems": "العناصر المنقولة إلى المهملات: {count}",
   "undone": "تم التراجع",
