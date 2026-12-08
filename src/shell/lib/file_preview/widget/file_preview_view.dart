@@ -1,5 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show FontLoader;
+
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -10,14 +14,15 @@ import 'package:shell/application/util/normalizing_svg_file_loader.dart';
 import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/file_preview/model/file_preview.dart';
 import 'package:shell/file_preview/provider/file_preview.dart';
+import 'package:shell/file_preview/widget/markdown_view.dart';
+import 'package:shell/file_preview/widget/media_preview.dart';
+import 'package:shell/file_preview/widget/zoomable_view.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/util/format_bytes.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
-import 'package:shell/theme/provider/theme.dart';
-import 'package:vector_graphics/vector_graphics_compat.dart'
-    show RenderingStrategy;
 
-/// Renders the preview of [path] in the overview's content slot.
+/// Renders the preview of [path]: the content alone, on the surface it is
+/// put on (the Files pane, a frame of the overview).
 class FilePreviewView extends ConsumerWidget {
   const FilePreviewView({required this.path, super.key});
 
@@ -26,37 +31,43 @@ class FilePreviewView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final previewAsync = ref.watch(filePreviewProvider(path));
-    return Material(
-      borderRadius: BorderRadius.circular(surfaceRadius),
-      clipBehavior: Clip.antiAlias,
-      color: Theme.of(context).colorScheme.surface,
-      child: previewAsync.when(
-        data: (preview) => switch (preview) {
-          TextFilePreview(:final content, :final isTruncated) => _TextPreview(
-            content: content,
-            isTruncated: isTruncated,
-          ),
-          ImageFilePreview(:final path) => _ImagePreview(path: path),
-          SvgFilePreview(:final path) => _SvgPreview(path: path),
-          BinaryFilePreview(:final hexDump, :final size) => _BinaryPreview(
-            hexDump: hexDump,
-            size: size,
-          ),
-          MetadataFilePreview(:final name, :final size, :final modified) =>
-            _MetadataPreview(name: name, size: size, modified: modified),
-          DirectoryFilePreview(:final name, :final entryCount) =>
-            _DirectoryPreview(name: name, entryCount: entryCount),
-          ErrorFilePreview(:final message) => _MessagePreview(
-            icon: MdiIcons.alertCircleOutline,
-            message: message,
-          ),
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => _MessagePreview(
-          icon: MdiIcons.alertCircleOutline,
-          message: '$error',
+    return previewAsync.when(
+      data: (preview) => switch (preview) {
+        TextFilePreview(:final content, :final isTruncated) => _TextPreview(
+          content: content,
+          isTruncated: isTruncated,
         ),
-      ),
+        ImageFilePreview(:final path) => _ImagePreview(path: path),
+        SvgFilePreview(:final path) => _SvgPreview(path: path),
+        BinaryFilePreview(:final hexDump, :final size) => _BinaryPreview(
+          hexDump: hexDump,
+          size: size,
+        ),
+        DocumentFilePreview(:final pages, :final pageCount) => _DocumentPreview(
+          pages: pages,
+          pageCount: pageCount,
+        ),
+        MarkdownFilePreview(:final content, :final isTruncated) =>
+          _MarkdownPreview(content: content, isTruncated: isTruncated),
+        final MediaFilePreview media => MediaPreview(media: media),
+        ArchiveFilePreview(:final entries, :final isTruncated) =>
+          _ArchivePreview(entries: entries, isTruncated: isTruncated),
+        FontFilePreview(:final path, :final name) => _FontPreview(
+          path: path,
+          name: name,
+        ),
+        MetadataFilePreview(:final name, :final size, :final modified) =>
+          _MetadataPreview(name: name, size: size, modified: modified),
+        DirectoryFilePreview(:final name, :final entryCount) =>
+          _DirectoryPreview(name: name, entryCount: entryCount),
+        ErrorFilePreview(:final message) => _MessagePreview(
+          icon: MdiIcons.alertCircleOutline,
+          message: message,
+        ),
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stackTrace) =>
+          _MessagePreview(icon: MdiIcons.alertCircleOutline, message: '$error'),
     );
   }
 }
@@ -94,16 +105,15 @@ class _ImagePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: Image.file(
-          File(path),
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => _MessagePreview(
-            icon: MdiIcons.imageBrokenVariant,
-            message: context.l10n.cannotDecodeFile(p.basename(path)),
-          ),
+    // A view of its own per file: a new picture shows whole.
+    return ZoomableView(
+      key: ValueKey(path),
+      child: Image.file(
+        File(path),
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => _MessagePreview(
+          icon: MdiIcons.imageBrokenVariant,
+          message: context.l10n.cannotDecodeFile(p.basename(path)),
         ),
       ),
     );
@@ -117,13 +127,11 @@ class _SvgPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: SvgPicture(
-          NormalizingSvgFileLoader(File(path)),
-          renderingStrategy: RenderingStrategy.raster,
-        ),
+    return ZoomableView(
+      key: ValueKey(path),
+      child: SvgPicture(
+        NormalizingSvgFileLoader(File(path)),
+        // Drawn as vectors (not rasterised once): sharp at any zoom.
       ),
     );
   }
@@ -151,6 +159,189 @@ class _BinaryPreview extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _DocumentPreview extends StatelessWidget {
+  const _DocumentPreview({required this.pages, required this.pageCount});
+
+  final List<String> pages;
+  final int pageCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _InfoBar(label: context.l10n.pageCount(pageCount)),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: pages.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 16),
+            itemBuilder: (context, index) => Center(
+              child: Material(
+                // A page is paper, whatever the theme.
+                color: Colors.white,
+                elevation: 2,
+                child: Image.file(
+                  File(pages[index]),
+                  fit: BoxFit.contain,
+                  // A page rendered while the next were is published to the
+                  // cache under another path: no blank in between.
+                  gaplessPlayback: true,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MarkdownPreview extends StatelessWidget {
+  const _MarkdownPreview({required this.content, required this.isTruncated});
+
+  final String content;
+  final bool isTruncated;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isTruncated) _InfoBar(label: context.l10n.previewTruncatedDocument),
+        Expanded(child: MarkdownView(content: content)),
+      ],
+    );
+  }
+}
+
+class _ArchivePreview extends StatelessWidget {
+  const _ArchivePreview({required this.entries, required this.isTruncated});
+
+  final List<String> entries;
+  final bool isTruncated;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _InfoBar(
+          label: isTruncated
+              ? context.l10n.manyItems
+              : context.l10n.itemCount(entries.length),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            itemCount: entries.length,
+            itemExtent: 28,
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              final isFolder = entry.endsWith('/');
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    ShellIcon(
+                      isFolder ? MdiIcons.folderOutline : MdiIcons.fileOutline,
+                      size: 18,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        entry,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The families the previewed fonts are loaded under, by file version: a
+/// font is loaded once per run.
+final _loadedFonts = <String, Future<String>>{};
+
+Future<String> _loadFont(String path) {
+  final modified = File(path).lastModifiedSync().microsecondsSinceEpoch;
+  return _loadedFonts.putIfAbsent('$path\u0000$modified', () async {
+    final family = 'veshell-preview-${_loadedFonts.length}';
+    final loader = FontLoader(family)
+      ..addFont(File(path).readAsBytes().then(ByteData.sublistView));
+    await loader.load();
+    return family;
+  });
+}
+
+class _FontPreview extends HookWidget {
+  const _FontPreview({required this.path, required this.name});
+
+  final String path;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final family = useFuture(useMemoized(() => _loadFont(path), [path]));
+    if (family.hasError) {
+      return _MessagePreview(
+        icon: MdiIcons.formatFont,
+        message: context.l10n.cannotDecodeFile(name),
+      );
+    }
+    final fontFamily = family.data;
+    if (fontFamily == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final sample = context.l10n.fontSample;
+    final color = theme.colorScheme.onSurface;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(name, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 16),
+          Text(
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZ\n'
+            'abcdefghijklmnopqrstuvwxyz\n'
+            '0123456789 &@?!',
+            style: TextStyle(
+              fontFamily: fontFamily,
+              fontSize: 28,
+              color: color,
+            ),
+          ),
+          for (final size in const [48.0, 32.0, 20.0, 14.0]) ...[
+            const SizedBox(height: 16),
+            Text(
+              sample,
+              style: TextStyle(
+                fontFamily: fontFamily,
+                fontSize: size,
+                color: color,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -267,12 +458,15 @@ class _InfoBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A line about the content, not a bar over it.
     final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Text(label, style: theme.textTheme.labelMedium),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Text(
+        label,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }

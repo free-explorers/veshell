@@ -29,7 +29,8 @@ extension PersistenceStoreSchema on PersistenceStore {
   int get currentVersion => switch (this) {
     // Version 1 is the first versioned on-disk layout (the envelope).
     // Version 2 adds the per-tile resume context and its runtime timeout flag.
-    PersistenceStore.persistentWindow => 2,
+    // Version 3 adds the native tile state and its runtime open flag.
+    PersistenceStore.persistentWindow => 3,
     _ => 1,
   };
 }
@@ -234,6 +235,8 @@ _persistenceMigrations = {
       0: (data) => data,
       if (store == PersistenceStore.persistentWindow)
         1: _persistentWindowV1ToV2,
+      if (store == PersistenceStore.persistentWindow)
+        2: _persistentWindowV2ToV3,
     },
 };
 
@@ -245,4 +248,12 @@ Map<String, dynamic> _persistentWindowV1ToV2(Map<String, dynamic> data) => {
   ...data,
   'resumeContext': data['resumeContext'],
   'resumeTimedOut': data['resumeTimedOut'] ?? false,
+};
+
+/// Adds the native-tile fields: every tile written before them shows a
+/// Wayland client.
+Map<String, dynamic> _persistentWindowV2ToV3(Map<String, dynamic> data) => {
+  ...data,
+  'nativeState': data['nativeState'],
+  'isNativeOpen': data['isNativeOpen'] ?? false,
 };

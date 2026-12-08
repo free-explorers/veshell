@@ -29,6 +29,7 @@ mod capture;
 mod cli;
 mod clipboard;
 mod cursor;
+mod files_drag;
 mod flutter_engine;
 mod focus;
 mod gamepad;
@@ -37,6 +38,7 @@ mod idle;
 mod input_handling;
 mod keyboard;
 mod lock;
+mod media_player;
 mod meta_window_state;
 mod mouse_button_tracker;
 mod night_light;
@@ -44,6 +46,7 @@ mod notification;
 mod output_layout;
 mod pointer_constraints;
 mod portal;
+mod preview;
 // `veshell-probe`'s control socket: debug builds only.
 #[cfg(debug_assertions)]
 mod probe;
@@ -69,7 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Answer informational flags before touching logging, the font cache, the
     // display backend or Flutter. `--version` has to work from a plain TTY and
     // from inside a running session.
-    match cli.action {
+    match cli.action.clone() {
         Action::Help => {
             print!("{}", Cli::USAGE);
             return Ok(());
@@ -77,6 +80,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Action::Version => {
             println!("{}", BuildInfo::current());
             return Ok(());
+        }
+        Action::Preview {
+            kind,
+            path,
+            directory,
+        } => {
+            // Nothing else of the compositor: this process only reads [path].
+            std::process::exit(preview::run(kind, path, directory));
         }
         Action::Run => {}
     }

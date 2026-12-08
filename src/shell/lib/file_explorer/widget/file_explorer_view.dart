@@ -17,6 +17,8 @@ import 'package:shell/file_explorer/provider/file_explorer_state.dart';
 import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
 import 'package:shell/file_explorer/widget/file_entry_icon.dart';
 import 'package:shell/file_explorer/widget/file_sort_editor.dart';
+import 'package:shell/files_app/model/file_operations.dart';
+import 'package:shell/files_app/model/files_places.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/widget/overview_shortcuts.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
@@ -172,7 +174,7 @@ class FileExplorerView extends HookConsumerWidget {
             Expanded(
               child: entryListAsync.when(
                 data: (entryList) => entryList.isEmpty
-                    ? _EmptyDirectory(
+                    ? FileEmptyDirectory(
                         isFiltered: fileExplorer.filterText.isNotEmpty,
                       )
                     : _FileEntryList(
@@ -185,7 +187,7 @@ class FileExplorerView extends HookConsumerWidget {
                         resultFocus: resultFocus,
                       ),
                 error: (error, stackTrace) =>
-                    _DirectoryError(path: fileExplorer.path, error: error),
+                    FileDirectoryError(path: fileExplorer.path, error: error),
                 loading: () => const Center(child: CircularProgressIndicator()),
               ),
             ),
@@ -223,10 +225,13 @@ class _ExplorerHeader extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Expanded(
-              child: _Breadcrumb(path: path, onOpenDirectory: onOpenDirectory),
+              child: FileBreadcrumb(
+                path: path,
+                onOpenDirectory: onOpenDirectory,
+              ),
             ),
             const SizedBox(width: 4),
-            const _ViewOptionsButton(),
+            const FileViewOptionsButton(),
           ],
         ),
       ),
@@ -243,8 +248,8 @@ typedef _Crumb = ({String label, IconData? icon, DirectoryPath path});
 /// `/home/<user>`. The crumbs are laid out from the left and the view scrolls
 /// to the end so the current directory stays visible when the path is too long
 /// to fit.
-class _Breadcrumb extends HookWidget {
-  const _Breadcrumb({required this.path, this.onOpenDirectory});
+class FileBreadcrumb extends HookWidget {
+  const FileBreadcrumb({required this.path, this.onOpenDirectory, super.key});
 
   final DirectoryPath path;
   final ValueChanged<DirectoryPath>? onOpenDirectory;
@@ -252,7 +257,12 @@ class _Breadcrumb extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final crumbList = _crumbsFor(path, homeLabel: context.l10n.home);
+    final crumbList = _crumbsFor(
+      path,
+      homeLabel: context.l10n.home,
+      trashLabel: context.l10n.trash,
+      placesLabel: context.l10n.places,
+    );
     final scrollController = useScrollController();
 
     useEffect(() {
@@ -298,11 +308,30 @@ class _Breadcrumb extends HookWidget {
   }
 }
 
-/// The breadcrumb of [path]: `Home` then the segments below `$HOME`, or every
-/// segment from the root.
-List<_Crumb> _crumbsFor(DirectoryPath path, {required String homeLabel}) {
+/// The breadcrumb of [path]: `Trash` then the segments below the trash's
+/// files, `Home` then the segments below `$HOME`, or every segment from the
+/// root.
+List<_Crumb> _crumbsFor(
+  DirectoryPath path, {
+  required String homeLabel,
+  required String trashLabel,
+  required String placesLabel,
+}) {
+  if (isFilesPseudoPath(path.path)) {
+    return [
+      (label: placesLabel, icon: MdiIcons.bookmarkMultipleOutline, path: path),
+    ];
+  }
   final home = Platform.environment['HOME'];
   final crumbList = path.breadcrumb;
+  final trash = DirectoryPath('${homeTrashOf(Platform.environment)}/files');
+  if (path.path == trash.path || path.path.startsWith('${trash.path}/')) {
+    return [
+      (label: trashLabel, icon: MdiIcons.trashCanOutline, path: trash),
+      for (final crumb in crumbList.skip(trash.breadcrumb.length))
+        (label: crumb.name, icon: null, path: crumb.path),
+    ];
+  }
   if (home != null && home.length > 1) {
     final homePath = DirectoryPath(home);
     final homeDepth = homePath.breadcrumb.length;
@@ -369,8 +398,8 @@ class _BreadcrumbSegment extends StatelessWidget {
 
 /// The top-right menu of persisted view options: hidden files, sort order,
 /// folders first and the details line.
-class _ViewOptionsButton extends ConsumerWidget {
-  const _ViewOptionsButton();
+class FileViewOptionsButton extends ConsumerWidget {
+  const FileViewOptionsButton({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -694,7 +723,7 @@ class _FileEntryRow extends StatelessWidget {
                         children: [
                           name,
                           const SizedBox(height: 2),
-                          _EntryDetails(
+                          FileEntryDetails(
                             entry: entry,
                             modifiedLabel: modifiedLabel,
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -715,11 +744,12 @@ class _FileEntryRow extends StatelessWidget {
 
 /// The details line of a row: the size of a file or the item count of a
 /// folder, then when it changed.
-class _EntryDetails extends ConsumerWidget {
-  const _EntryDetails({
+class FileEntryDetails extends ConsumerWidget {
+  const FileEntryDetails({
     required this.entry,
     required this.modifiedLabel,
     required this.style,
+    super.key,
   });
 
   final FileEntry entry;
@@ -752,8 +782,8 @@ class _EntryDetails extends ConsumerWidget {
 }
 
 /// Shown when the directory is empty or the filter matches nothing.
-class _EmptyDirectory extends StatelessWidget {
-  const _EmptyDirectory({required this.isFiltered});
+class FileEmptyDirectory extends StatelessWidget {
+  const FileEmptyDirectory({required this.isFiltered, super.key});
 
   final bool isFiltered;
 
@@ -786,8 +816,12 @@ class _EmptyDirectory extends StatelessWidget {
 }
 
 /// Shown when the directory cannot be listed, with a retry.
-class _DirectoryError extends HookConsumerWidget {
-  const _DirectoryError({required this.path, required this.error});
+class FileDirectoryError extends HookConsumerWidget {
+  const FileDirectoryError({
+    required this.path,
+    required this.error,
+    super.key,
+  });
 
   final DirectoryPath path;
   final Object error;

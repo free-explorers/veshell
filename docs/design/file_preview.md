@@ -1,9 +1,10 @@
 # Universal file preview from the overview — design notes
 
-Status: **phase 1 implemented; external backends not built.** Branch
-`feat/file-explorer`. The preview slot renders text, raster images, SVG, binary
-hex and a metadata fallback, with the selection/keyboard layer in the overview;
-PDF, video, audio, office, archives and playback are still to come.
+Status: **implemented, playback included.** The preview slot renders text,
+raster images, SVG, binary hex and a metadata fallback; PDF pages, documents
+as Markdown, a video's poster, an audio file's tags and cover, archive
+listings and font samples, and plays video and audio. Nothing but Veshell is
+needed: see [Backends as built](#backends-as-built).
 Companion to
 [`file_explorer_ephemeral_launch.md`](file_explorer_ephemeral_launch.md); the
 explorer contract lives in
@@ -90,6 +91,84 @@ the usual `model/ provider/ widget/` split.
 | Binary / unknown | anything else | read first bytes | metadata + hex dump |
 | Directory | `inode/directory` | explorer listing | the list |
 
+## Backends as built
+
+What was built; the table above is the original plan. No external program is
+run: a preview relies only on Veshell and the GStreamer it already requires.
+
+- **Classification** is by extension only, in
+  `lib/file_preview/provider/file_preview.dart`, so selecting a file never
+  spawns a process to learn its type: an unknown extension is sniffed as text
+  or binary.
+- **`veshell preview <kind> <file> <directory>`** (`src/embedder/preview/`) is
+  a subcommand of the compositor's own binary, answered before anything else
+  starts. It writes `preview.json` and the images it names into the
+  directory. It runs in a process of its own, so a file that crashes or hangs
+  a decoder takes only it down. The shell kills it past its time (15 to 30 s
+  depending on the kind) or when the preview is dropped (`autoDispose`: the
+  selection moved on).
+  - `pdf`: [hayro](https://crates.io/crates/hayro) renders the first 8 pages,
+    1200 px on their long side. It prints a line per page as soon as the
+    page is written (`{"page":"page-01.png","pageCount":13}`), and the
+    preview, a stream, shows the pages read so far from the staging
+    directory: the first page shows while the next are rendered. The last
+    step is the published entry; its pages replace the staged ones without a
+    blank (`gaplessPlayback`).
+  - `document` (doc/docx, xls/xlsx, ppt/pptx, odt, ods, odp, rtf, epub):
+    [anydoc](https://crates.io/crates/anydoc) converts it to Markdown, in a
+    few milliseconds. The shell renders it with its own widgets
+    (`markdown_view.dart`, on the `markdown` parser), so it reads at any
+    width; images show their description. Markdown files are rendered the
+    same way, without the helper. A document without text falls back to its
+    details.
+  - `audio`: [lofty](https://crates.io/crates/lofty) reads the tags, the
+    length and the embedded cover; a format it does not read goes through
+    GStreamer.
+  - `video`: a GStreamer `playbin` reads the streams and tags, and grabs one
+    frame a tenth in as the poster. The streams decide video or audio, so an
+    audio-only `webm` previews as audio.
+  - `archive` (zip, jar, apk, 7z, tar plain or gz/bz2/xz/zst): the entries,
+    up to 1000. A zip's are read from its central directory, without
+    decompressing anything.
+  - `image` (tiff, tga): converted to PNG, at most 1200 px.
+  - `thumbnail-<kind>` (pdf, video, audio, image): one picture at most
+    256 px for a folder's grid, `thumbnail.png` (a song's embedded cover as
+    it is), or `nothing`. The shell runs two at once, caches them apart from
+    the previews, and decodes raster images and SVGs itself.
+- **Images and SVGs** zoom and pan (`zoomable_view.dart`): the wheel or a
+  pinch zooms where the pointer is, up to 16×, never out past the whole
+  picture; a drag pans; a double click zooms in 3× there, or back out. An SVG
+  is drawn as vectors, sharp at any zoom. A new file shows whole.
+- **Fonts** (`ttf otf`) are loaded with `FontLoader` under a family of their
+  own, once per file version, and set in a few sizes with a pangram of the
+  shell's language.
+- **Cache:** what the helper makes is cached under
+  `$XDG_CACHE_HOME/veshell/preview/<fnv64(kind, path, mtime, size)>/`, one
+  directory per file version. It is made in a staging directory and
+  published by a rename, so a cancelled or failed run leaves nothing behind
+  and two previews of the same file can race safely. Past 200 entries the
+  oldest are dropped.
+
+## Playback (built)
+
+`src/embedder/media_player.rs` plays a file in the compositor with a
+GStreamer `playbin`:
+- **Sound** goes to the session's audio server.
+- **Video:** frames are converted to RGBA no larger than 1920 px. The event
+  loop uploads the newest one into an external texture, the way a client's
+  shared-memory buffer is imported. The shell paints that texture with
+  `Texture`.
+- **Driving it:** the shell uses `media_player_open`, `_command` (play, pause,
+  seek, volume), `_state` (polled every 250 ms while shown) and `_close`.
+- **Lifetime:** the file is opened on the first play, not on selection, and
+  closed when the preview goes. Playing again at the end starts over.
+- **Keys:** the Files app keeps the keyboard on its list, so Space reaches it,
+  not the preview: it hands Space to the media preview it shows
+  (`MediaPlaybackScope`), which plays or pauses. Without one, Space is left
+  alone.
+
+The notes below were written before it was built.
+
 ## Video / audio playback — the hard part
 
 Flutter has no built-in video playback on Linux and the official `video_player`
@@ -113,7 +192,9 @@ native dependency and a plugin that must register textures in this custom
 embedder; needs a spike to validate.
 
 Recommendation: ship the **poster frame + metadata** first and treat in-shell
-playback as its own milestone (spike B, fall back to A).
+playback as its own milestone (spike B, fall back to A). *Built as A, with
+the CPU upload of [Playback (built)](#playback-built) rather than a GL
+texture straight from GStreamer.*
 
 ## Making it instant (performance)
 
@@ -192,8 +273,9 @@ modes. Implementation notes:
 ## Open questions
 
 - Syntax highlighting / line numbers for text — worth a dependency?
-- Playback engine: Rust GStreamer versus a Flutter plugin?
-- Is a full LibreOffice conversion acceptable for office previews?
+- Is a full LibreOffice conversion acceptable for office previews? No:
+  documents are converted to Markdown by anydoc in Veshell itself, which
+  shows their content, not their page layout.
 - Prefetch aggressiveness: how much to warm without wasting I/O?
 - Does the preview slot also get used when a file is selected outside the Files
   pane (search results, notifications)?

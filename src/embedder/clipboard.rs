@@ -1,6 +1,6 @@
 //! The clipboard as the compositor sees it: the payloads it offers itself (a
-//! native screenshot, text copied in the shell) and reading the text a client
-//! or Xwayland offers, for the shell's paste.
+//! native screenshot, text or files copied in the shell) and reading the text
+//! or files a client or Xwayland offers, for the shell's paste.
 
 use std::cell::RefCell;
 use std::io::{ErrorKind, PipeReader, Read, Write};
@@ -37,6 +37,17 @@ pub const TEXT_MIME_TYPES: [&str; 5] = [
     "TEXT",
 ];
 
+/// Files copied or cut, as GNOME/GTK file managers exchange them: `copy` or
+/// `cut`, then one URI per line.
+pub const GNOME_COPIED_FILES_MIME: &str = "x-special/gnome-copied-files";
+/// Files as a URI list (RFC 2483), which every toolkit reads.
+pub const URI_LIST_MIME: &str = "text/uri-list";
+/// KDE's mark of a cut: `1` when the URI list was cut, not copied.
+pub const KDE_CUT_SELECTION_MIME: &str = "application/x-kde-cutselection";
+
+/// The types a paste of files reads, in the order it prefers them.
+pub const FILES_MIME_TYPES: [&str; 2] = [GNOME_COPIED_FILES_MIME, URI_LIST_MIME];
+
 /// The largest text a paste reads; a bigger offer is cut there.
 const MAX_PASTE_BYTES: usize = 16 * 1024 * 1024;
 
@@ -50,6 +61,67 @@ pub enum NativeSelection {
     Screenshot(Arc<Vec<u8>>),
     /// Text copied in the shell.
     Text(Arc<String>),
+    /// Files copied or cut in the shell: their `file://` URIs, and their
+    /// paths for the clients that paste text.
+    Files(Arc<CopiedFiles>),
+}
+
+/// Files on the clipboard, copied or cut.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopiedFiles {
+    pub uris: Vec<String>,
+    pub paths: Vec<String>,
+    pub cut: bool,
+}
+
+impl CopiedFiles {
+    /// The `x-special/gnome-copied-files` payload.
+    pub fn gnome_copied_files(&self) -> String {
+        let action = if self.cut { "cut" } else { "copy" };
+        std::iter::once(action)
+            .chain(self.uris.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// The `text/uri-list` payload: CRLF after each URI.
+    pub fn uri_list(&self) -> String {
+        self.uris.iter().map(|uri| format!("{uri}\r\n")).collect()
+    }
+
+    /// Reads a `x-special/gnome-copied-files` payload.
+    pub fn parse_gnome_copied_files(payload: &str) -> Option<Self> {
+        let mut lines = payload.lines();
+        let cut = match lines.next()?.trim() {
+            "cut" => true,
+            "copy" => false,
+            _ => return None,
+        };
+        let uris = uri_lines(lines);
+        (!uris.is_empty()).then_some(Self {
+            uris,
+            paths: Vec::new(),
+            cut,
+        })
+    }
+
+    /// Reads a `text/uri-list` payload, which skips `#` comment lines.
+    pub fn parse_uri_list(payload: &str, cut: bool) -> Option<Self> {
+        let uris = uri_lines(payload.lines().filter(|line| !line.starts_with('#')));
+        (!uris.is_empty()).then_some(Self {
+            uris,
+            paths: Vec::new(),
+            cut,
+        })
+    }
+}
+
+fn uri_lines<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<String> {
+    lines
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The user data of a compositor-set selection: `None` for one Xwayland
@@ -65,6 +137,24 @@ impl NativeSelection {
                 .iter()
                 .map(|&mime| mime.to_owned())
                 .collect(),
+            Self::Files(files) => {
+                let mut types = vec![GNOME_COPIED_FILES_MIME.to_owned(), URI_LIST_MIME.to_owned()];
+                if files.cut {
+                    types.push(KDE_CUT_SELECTION_MIME.to_owned());
+                }
+                types.extend(TEXT_MIME_TYPES.iter().map(|&mime| mime.to_owned()));
+                types
+            }
+        }
+    }
+
+    /// The text this payload pastes as, when it is offered as text: copied
+    /// files paste their paths, one per line.
+    pub fn text(&self) -> Option<String> {
+        match self {
+            Self::Screenshot(_) => None,
+            Self::Text(text) => Some(text.to_string()),
+            Self::Files(files) => Some(files.paths.join("\n")),
         }
     }
 
@@ -79,6 +169,15 @@ impl NativeSelection {
                 Arc::from(png.as_slice())
             }
             Self::Text(text) if TEXT_MIME_TYPES.contains(&mime_type) => Arc::from(text.as_bytes()),
+            Self::Files(files) => match mime_type {
+                GNOME_COPIED_FILES_MIME => Arc::from(files.gnome_copied_files().as_bytes()),
+                URI_LIST_MIME => Arc::from(files.uri_list().as_bytes()),
+                KDE_CUT_SELECTION_MIME if files.cut => Arc::from(b"1".as_slice()),
+                _ if TEXT_MIME_TYPES.contains(&mime_type) => {
+                    Arc::from(self.text().unwrap_or_default().as_bytes())
+                }
+                _ => return false,
+            },
             _ => return false,
         };
         write_in_background(fd, bytes);
@@ -144,7 +243,7 @@ pub fn clipboard_has_text<BackendData: Backend + 'static>(state: &State<BackendD
 /// Reads the clipboard as text and hands it to `reply`: `None` when there is
 /// no text to paste.
 ///
-/// Text the shell copied is answered at once. Text a client or Xwayland owns
+/// Text or files the shell copied are answered at once. Text a client or Xwayland owns
 /// is read from a pipe on the event loop, which also serves that client, so
 /// `reply` runs once the owner has written it, or after [`PASTE_TIMEOUT`].
 pub fn read_clipboard_text<BackendData: Backend + 'static>(
@@ -152,26 +251,94 @@ pub fn read_clipboard_text<BackendData: Backend + 'static>(
     reply: impl FnOnce(Option<String>) + 'static,
 ) {
     if let Some(selection) = current_data_device_selection_userdata(&state.seat) {
-        if let Some(NativeSelection::Text(text)) = selection.as_ref() {
-            let text = text.to_string();
+        // What the shell copied (text, or files as their paths) is its own
+        // to answer: no client or Xwayland holds it.
+        if let Some(text) = selection.as_ref().and_then(NativeSelection::text) {
             drop(selection);
             reply(Some(text));
             return;
         }
     }
+    read_clipboard_as(state, &TEXT_MIME_TYPES, move |read| {
+        reply(read.map(|(_, bytes)| String::from_utf8_lossy(&bytes).into_owned()));
+    });
+}
 
+/// Reads the clipboard as files and hands them to `reply`: `None` when it
+/// holds none.
+///
+/// Files the shell copied are answered at once; a client's are read as
+/// `x-special/gnome-copied-files`, which says whether they were cut, or else
+/// as a URI list, cut when KDE marks it so.
+pub fn read_clipboard_files<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    reply: impl FnOnce(Option<CopiedFiles>) + 'static,
+) {
+    if let Some(selection) = current_data_device_selection_userdata(&state.seat) {
+        if let Some(NativeSelection::Files(files)) = selection.as_ref() {
+            let files = CopiedFiles::clone(files);
+            drop(selection);
+            reply(Some(files));
+            return;
+        }
+    }
+    // KDE's mark is only read as offered: Dolphin's cut is rare enough that a
+    // second read for it is not worth delaying every paste.
+    let kde_cut = state
+        .clipboard_mime_types
+        .iter()
+        .any(|mime| mime == KDE_CUT_SELECTION_MIME);
+    read_clipboard_as(state, &FILES_MIME_TYPES, move |read| {
+        let files = read.and_then(|(mime_type, bytes)| {
+            let payload = String::from_utf8_lossy(&bytes);
+            if mime_type == GNOME_COPIED_FILES_MIME {
+                CopiedFiles::parse_gnome_copied_files(&payload)
+            } else {
+                CopiedFiles::parse_uri_list(&payload, kde_cut)
+            }
+        });
+        reply(files);
+    });
+}
+
+/// Reads the clipboard as the first of `mime_types` it is offered as, and
+/// hands that type and the bytes to `reply`: `None` when it is offered as none
+/// of them, or the owner did not write it in time.
+fn read_clipboard_as<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    mime_types: &[&'static str],
+    reply: impl FnOnce(Option<(&'static str, Vec<u8>)>) + 'static,
+) {
+    // Only the offered types are asked for: Xwayland answers any request,
+    // offered or not, with an empty payload.
+    let offered: Vec<&'static str> = mime_types
+        .iter()
+        .copied()
+        .filter(|&mime| {
+            state
+                .clipboard_mime_types
+                .iter()
+                .any(|offered| offered == mime)
+        })
+        .collect();
     let Ok((reader, writer)) = std::io::pipe() else {
         reply(None);
         return;
     };
     let mut writer = Some(OwnedFd::from(writer));
-    for mime_type in TEXT_MIME_TYPES {
+    for mime_type in offered {
         let fd = writer
             .take()
             .expect("the write end is only handed out once");
         match request_text(state, mime_type, fd) {
             Ok(()) => {
-                watch_paste(state, reader, Box::new(reply));
+                watch_paste(
+                    state,
+                    reader,
+                    Box::new(move |bytes: Option<Vec<u8>>| {
+                        reply(bytes.map(|bytes| (mime_type, bytes)))
+                    }),
+                );
                 return;
             }
             // Not offered as this type: try the next one with the same pipe.
@@ -222,26 +389,26 @@ fn request_text<BackendData: Backend + 'static>(
 /// sources to remove once it is answered.
 struct PendingPaste {
     bytes: Vec<u8>,
-    reply: Option<Box<dyn FnOnce(Option<String>)>>,
+    reply: Option<Box<dyn FnOnce(Option<Vec<u8>>)>>,
     reader_token: Option<RegistrationToken>,
     timer_token: Option<RegistrationToken>,
 }
 
 impl PendingPaste {
     /// Answers the paste once; a later call does nothing.
-    fn finish(&mut self, text: Option<String>) {
+    fn finish(&mut self, bytes: Option<Vec<u8>>) {
         if let Some(reply) = self.reply.take() {
-            reply(text);
+            reply(bytes);
         }
     }
 }
 
 /// Reads the pipe on the event loop until the owner closes it, then replies
-/// with the text; gives up with no text after [`PASTE_TIMEOUT`].
+/// with the bytes; gives up with no text after [`PASTE_TIMEOUT`].
 fn watch_paste<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     reader: PipeReader,
-    reply: Box<dyn FnOnce(Option<String>)>,
+    reply: Box<dyn FnOnce(Option<Vec<u8>>)>,
 ) {
     let pending = Rc::new(RefCell::new(PendingPaste {
         bytes: Vec::new(),
@@ -273,8 +440,8 @@ fn watch_paste<BackendData: Backend + 'static>(
                 return Ok(PostAction::Continue);
             }
             pending.bytes.truncate(MAX_PASTE_BYTES);
-            let text = String::from_utf8_lossy(&pending.bytes).into_owned();
-            pending.finish(Some(text));
+            let bytes = std::mem::take(&mut pending.bytes);
+            pending.finish(Some(bytes));
             if let Some(token) = pending.timer_token.take() {
                 state.loop_handle.remove(token);
             }
@@ -327,6 +494,18 @@ mod tests {
     }
 
     #[test]
+    fn copied_files_paste_as_their_paths() {
+        let files = NativeSelection::Files(Arc::new(CopiedFiles {
+            uris: vec!["file:///a".to_owned(), "file:///b%20c".to_owned()],
+            paths: vec!["/a".to_owned(), "/b c".to_owned()],
+            cut: false,
+        }));
+        assert_eq!(files.text().as_deref(), Some("/a\n/b c"));
+        let screenshot = NativeSelection::Screenshot(Arc::new(vec![]));
+        assert_eq!(screenshot.text(), None);
+    }
+
+    #[test]
     fn a_payload_refuses_a_type_it_is_not_offered_as() {
         let text = NativeSelection::Text(Arc::new("text".to_owned()));
         let (_reader, writer) = std::io::pipe().unwrap();
@@ -343,5 +522,68 @@ mod tests {
         assert_eq!(text.mime_types().len(), TEXT_MIME_TYPES.len());
         let screenshot = NativeSelection::Screenshot(Arc::new(Vec::new()));
         assert_eq!(screenshot.mime_types(), [PNG_MIME, NATIVE_SCREENSHOT_MIME]);
+    }
+
+    fn copied(cut: bool) -> CopiedFiles {
+        CopiedFiles {
+            uris: vec![
+                "file:///home/me/a%20b.txt".to_owned(),
+                "file:///home/me/dir".to_owned(),
+            ],
+            paths: vec!["/home/me/a b.txt".to_owned(), "/home/me/dir".to_owned()],
+            cut,
+        }
+    }
+
+    fn sent(selection: &NativeSelection, mime_type: &str) -> String {
+        let (reader, writer) = std::io::pipe().unwrap();
+        assert!(
+            selection.send(mime_type, OwnedFd::from(writer)),
+            "{mime_type}"
+        );
+        String::from_utf8(read_all(reader)).unwrap()
+    }
+
+    #[test]
+    fn files_are_sent_as_file_managers_read_them() {
+        let selection = NativeSelection::Files(Arc::new(copied(false)));
+        assert_eq!(
+            sent(&selection, GNOME_COPIED_FILES_MIME),
+            "copy\nfile:///home/me/a%20b.txt\nfile:///home/me/dir"
+        );
+        assert_eq!(
+            sent(&selection, URI_LIST_MIME),
+            "file:///home/me/a%20b.txt\r\nfile:///home/me/dir\r\n"
+        );
+        assert_eq!(
+            sent(&selection, "text/plain"),
+            "/home/me/a b.txt\n/home/me/dir"
+        );
+        assert!(!selection
+            .mime_types()
+            .contains(&KDE_CUT_SELECTION_MIME.to_owned()));
+
+        let cut = NativeSelection::Files(Arc::new(copied(true)));
+        assert!(sent(&cut, GNOME_COPIED_FILES_MIME).starts_with("cut\n"));
+        assert_eq!(sent(&cut, KDE_CUT_SELECTION_MIME), "1");
+    }
+
+    #[test]
+    fn copied_files_read_back() {
+        let files = copied(true);
+        let read = CopiedFiles::parse_gnome_copied_files(&files.gnome_copied_files()).unwrap();
+        assert_eq!((read.uris, read.cut), (files.uris.clone(), true));
+
+        let read =
+            CopiedFiles::parse_uri_list("# a comment\r\nfile:///a\r\n\r\nfile:///b\r\n", false)
+                .unwrap();
+        assert_eq!(read.uris, ["file:///a", "file:///b"]);
+        assert!(!read.cut);
+
+        assert_eq!(
+            CopiedFiles::parse_gnome_copied_files("move\nfile:///a"),
+            None
+        );
+        assert_eq!(CopiedFiles::parse_gnome_copied_files("copy\n"), None);
     }
 }

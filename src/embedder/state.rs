@@ -171,6 +171,9 @@ pub struct State<BackendData: Backend + 'static> {
     /// Flutter hover focus changes until ButtonRelease, so the popup remains
     /// the sole writer of the local pointer basis for the gesture.
     pub popup_pointer_grab: Option<PopupPointerGrab>,
+    /// A drag of files out of the shell is carried into a client (see
+    /// `files_drag`).
+    pub files_drag_active: bool,
     /// Where a locked client asked the cursor to appear once its lock is
     /// released, relative to its surface (see `pointer_constraints`).
     pub cursor_position_hint: Option<(WlSurface, Point<f64, Logical>)>,
@@ -195,6 +198,8 @@ pub struct State<BackendData: Backend + 'static> {
     /// window id. Set by the shell for persistent tiles (see
     /// `capture::window_preview`); consumed when the window is removed.
     pub window_previews: HashMap<String, crate::capture::window_preview::WindowPreview>,
+    /// The preview's video and audio players (see `crate::media_player`).
+    pub media_players: crate::media_player::MediaPlayers,
     pub wayland_socket_name: Option<String>,
     pub x11_surfaces: HashMap<u64, X11Surface>,
     pub x11_surface_per_wl_surface: HashMap<WlSurface, X11Surface>,
@@ -791,12 +796,14 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             surfaces_retaining_textures: HashSet::new(),
             retained_texture_ids: HashSet::new(),
             window_previews: HashMap::new(),
+            media_players: Default::default(),
             xwayland_shell_state,
             xwayland_state: None,
             x11_display: None,
             space: Space::default(),
             pointer_focus: None,
             popup_pointer_grab: None,
+            files_drag_active: false,
             cursor_position_hint: None,
             floating_move: None,
             floating_resize: None,

@@ -301,6 +301,61 @@ class NotificationManager extends _$NotificationManager {
     _showPopup(notification);
   }
 
+  /// Tells about something that happened in the tile [windowId] (a file
+  /// copy that ended, say) while the tile is out of view: a notification that
+  /// brings the tile back when opened. A tile in view, on any monitor, says
+  /// it itself.
+  void notifyForTile(
+    PersistentWindowId windowId, {
+    required String appId,
+    required String appName,
+    required String summary,
+    String body = '',
+  }) {
+    // In view on any monitor, focused or not.
+    if (ref.read(windowIdsInViewProvider).contains(windowId)) {
+      return;
+    }
+    final route = routeForWindow(
+      windowId,
+      windowWorkspaceMap: ref.read(windowWorkspaceMapProvider),
+      focusedWorkspaceId: ref.read(focusedWorkspaceIdProvider),
+      displayedWindowIds: ref.read(displayedWindowIdsProvider),
+      displayedEphemeralWindowIds: ref.read(
+        displayedEphemeralWindowIdsProvider,
+      ),
+    );
+    if (route is DisplayedNotificationTarget ||
+        route is EphemeralDisplayedNotificationTarget) {
+      return;
+    }
+    final id = state.lastIndex + 1;
+    final notification = Notification(
+      id: id,
+      appId: appId,
+      dbusNotification: DbusNotification(
+        pid: null,
+        appName: appName,
+        replacesId: 0,
+        appIcon: '',
+        summary: summary,
+        body: body,
+        actions: const [],
+        hints: const NotificationHints(),
+        expireTimeout: -1,
+      ),
+      createdAt: DateTime.now(),
+      targetWindowId: windowId,
+      isSynthetic: true,
+    );
+    state = state.copyWith(
+      notificationMap: state.notificationMap.add(id, notification),
+      lastIndex: id,
+    );
+    notificationLog.info('Synthesized notification $id for tile $windowId');
+    _showPopup(notification);
+  }
+
   /// How long an attention request waits for its window to be placed.
   static const _attentionPlacementTimeout = Duration(seconds: 2);
 

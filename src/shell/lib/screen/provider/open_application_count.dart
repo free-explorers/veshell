@@ -26,7 +26,7 @@ int openApplicationCountForScreen(Ref ref, ScreenId screenId) {
       final isRunning = ref.watch(
         persistentWindowStateProvider(
           windowId,
-        ).select((window) => window.metaWindowId != null),
+        ).select((window) => window.isOpen),
       );
       if (isRunning) {
         count++;

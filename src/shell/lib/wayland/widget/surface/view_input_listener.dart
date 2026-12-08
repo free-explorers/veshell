@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/files_app/widget/files_client_drop.dart';
 import 'package:shell/meta_window/provider/meta_window_id_per_surface_id.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/monitor/provider/monitor_by_name.dart';
@@ -149,93 +150,100 @@ class ViewInputListener extends HookConsumerWidget {
     });
 
     return DeferPointer(
-      child: Stack(
-        key: globalKey,
-        clipBehavior: Clip.none,
-        children: [
-          IgnorePointer(child: child),
-          Positioned.fromRect(
-            rect: _clipToSurface(inputRegion, surfaceSize),
-            child: ArenaListener(
-              onPointerDown: (event) {
-                // The client has the touch: no drag or tap of the shell
-                // around it may take it too.
-                if (event.kind == PointerDeviceKind.touch) {
-                  return GestureDisposition.accepted;
-                }
-                if (TileGrabRegion.claims(context, event)) {
-                  grabPointers.value.add(event.pointer);
-                  return null;
-                }
-                _onPointerDown(ref, event, globalOffsetForSurface());
-                return null;
-              },
-              onPointerMove: (event, disposition) {
-                if (disposition == GestureDisposition.rejected) {
-                  return;
-                }
-                _onPointerMove(ref, event, globalOffsetForSurface());
-                return null;
-              },
-              onPointerUp: (event, disposition) {
-                if (disposition == GestureDisposition.rejected) {
-                  return null;
-                }
-                _onPointerUp(ref, event);
-                return GestureDisposition.accepted;
-              },
-              onPointerCancel: (_, _) {
-                return GestureDisposition.rejected;
-              },
-              // The grab wins the arena, so every later event of its pointer
-              // arrives rejected and is ignored above.
-              onLose: (event) {
-                if (grabPointers.value.remove(event.pointer)) return;
-                unawaited(_onLoseArena(ref, event));
-              },
-              child: Listener(
-                // Sent from here, the innermost listener, so it precedes the
-                // activation the listeners around send: the compositor must
-                // know the press is on a popup (see `activate_window`).
+      // Inside the deferred subtree: the hit test of a drag reaches the
+      // surface from the handler, past anything wrapped around this one.
+      child: FilesClientDropTarget(
+        child: Stack(
+          key: globalKey,
+          clipBehavior: Clip.none,
+          children: [
+            IgnorePointer(child: child),
+            Positioned.fromRect(
+              rect: _clipToSurface(inputRegion, surfaceSize),
+              child: ArenaListener(
                 onPointerDown: (event) {
+                  // The client has the touch: no drag or tap of the shell
+                  // around it may take it too.
                   if (event.kind == PointerDeviceKind.touch) {
-                    _touchDown(ref, event, globalOffsetForSurface());
+                    return GestureDisposition.accepted;
                   }
-                },
-                onPointerHover: (event) {
-                  if (event.kind == PointerDeviceKind.mouse) {
-                    _pointerMoved(ref, globalOffsetForSurface());
+                  if (TileGrabRegion.claims(context, event)) {
+                    grabPointers.value.add(event.pointer);
+                    return null;
                   }
+                  _onPointerDown(ref, event, globalOffsetForSurface());
+                  return null;
                 },
-                onPointerSignal: (event) {
-                  // https://api.flutter.dev/flutter/gestures/PointerSignalResolver-class.html
-                  // Don't propagate scroll events to parent widgets.
-                  // Just register an empty handler because dispatching of
-                  // scroll events is handled by the Wayland server.
-                  GestureBinding.instance.pointerSignalResolver.register(
-                    event,
-                    (event) {},
-                  );
+                onPointerMove: (event, disposition) {
+                  if (disposition == GestureDisposition.rejected) {
+                    return;
+                  }
+                  _onPointerMove(ref, event, globalOffsetForSurface());
+                  return null;
                 },
-                child: MouseRegion(
-                  onEnter: (_) {
-                    isHovered.value = true;
-                    final offset = globalOffsetForSurface();
-                    lastReportedOffset.value = offset;
-                    pointerFocusManager.enterSurface(
-                      PointerFocus(surfaceId: surfaceId, globalOffset: offset),
+                onPointerUp: (event, disposition) {
+                  if (disposition == GestureDisposition.rejected) {
+                    return null;
+                  }
+                  _onPointerUp(ref, event);
+                  return GestureDisposition.accepted;
+                },
+                onPointerCancel: (_, _) {
+                  return GestureDisposition.rejected;
+                },
+                // The grab wins the arena, so every later event of its pointer
+                // arrives rejected and is ignored above.
+                onLose: (event) {
+                  if (grabPointers.value.remove(event.pointer)) return;
+                  unawaited(_onLoseArena(ref, event));
+                },
+                child: Listener(
+                  // Sent from here, the innermost listener, so it precedes the
+                  // activation the listeners around send: the compositor must
+                  // know the press is on a popup (see `activate_window`).
+                  onPointerDown: (event) {
+                    if (event.kind == PointerDeviceKind.touch) {
+                      _touchDown(ref, event, globalOffsetForSurface());
+                    }
+                  },
+                  onPointerHover: (event) {
+                    if (event.kind == PointerDeviceKind.mouse) {
+                      _pointerMoved(ref, globalOffsetForSurface());
+                    }
+                  },
+                  onPointerSignal: (event) {
+                    // https://api.flutter.dev/flutter/gestures/PointerSignalResolver-class.html
+                    // Don't propagate scroll events to parent widgets.
+                    // Just register an empty handler because dispatching of
+                    // scroll events is handled by the Wayland server.
+                    GestureBinding.instance.pointerSignalResolver.register(
+                      event,
+                      (event) {},
                     );
                   },
-                  onExit: (_) {
-                    isHovered.value = false;
-                    lastReportedOffset.value = null;
-                    pointerFocusManager.exitSurface(surfaceId);
-                  },
+                  child: MouseRegion(
+                    onEnter: (_) {
+                      isHovered.value = true;
+                      final offset = globalOffsetForSurface();
+                      lastReportedOffset.value = offset;
+                      pointerFocusManager.enterSurface(
+                        PointerFocus(
+                          surfaceId: surfaceId,
+                          globalOffset: offset,
+                        ),
+                      );
+                    },
+                    onExit: (_) {
+                      isHovered.value = false;
+                      lastReportedOffset.value = null;
+                      pointerFocusManager.exitSurface(surfaceId);
+                    },
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

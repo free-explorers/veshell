@@ -65,10 +65,14 @@ class FileKindIcon extends StatelessWidget {
     required this.kind,
     this.size = 24,
     this.isDimmed = false,
+    this.icon,
     super.key,
   });
 
   final FileKind kind;
+
+  /// A glyph of its own (a place's folder), in the kind's color.
+  final IconData? icon;
   final double size;
 
   /// Hidden entries are drawn faded so the visible ones stand out.
@@ -78,7 +82,7 @@ class FileKindIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = colorForFileKind(kind, Theme.of(context).colorScheme);
     return ShellIcon(
-      iconForFileKind(kind),
+      icon ?? iconForFileKind(kind),
       size: size,
       color: isDimmed ? accent.withValues(alpha: 0.5) : accent,
     );

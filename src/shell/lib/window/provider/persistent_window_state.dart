@@ -4,16 +4,21 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/experimental/persist.dart';
-import 'package:riverpod_annotation/experimental/json_persist.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:riverpod_annotation/experimental/json_persist.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/application/model/launch_handle.dart';
 import 'package:shell/application/model/resume_launch_plan.dart';
 import 'package:shell/application/provider/app_launch.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
+import 'package:shell/files_app/model/file_operations.dart';
+import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/process_info_state.dart';
+import 'package:shell/native_app/model/native_state.serializable.dart';
+import 'package:shell/native_app/model/native_state_summary.dart';
 import 'package:shell/platform/model/event/meta_window_patches/meta_window_patches.serializable.dart';
 import 'package:shell/platform/model/event/process_info/process_info.serializable.dart';
 import 'package:shell/platform/model/request/window_preview/window_preview.serializable.dart';
@@ -134,6 +139,11 @@ class PersistentWindowState extends _$PersistentWindowState
           metaWindowId: null,
           pid: null,
           resumeTimedOut: false,
+          isNativeOpen: false,
+          // A native application is always maximized.
+          displayMode: state.isNative
+              ? DisplayMode.maximized
+              : state.displayMode,
         ),
       );
       return state;
@@ -160,6 +170,12 @@ class PersistentWindowState extends _$PersistentWindowState
   /// multi-window application fills them from one launch.
   @override
   Future<Process?> launchSelf() async {
+    if (state.isNative) {
+      // The shell draws the application itself: nothing to start, and the
+      // tile reopens on its exact saved state.
+      openNative();
+      return null;
+    }
     final home = Platform.environment['HOME'];
     final entry = state.customExec == null
         ? await ref.read(
@@ -358,7 +374,12 @@ class PersistentWindowState extends _$PersistentWindowState
     state = state.copyWith(customExec: exec);
   }
 
+  /// Sets how the tile shows its window. A native application is always
+  /// maximized: the other modes only make sense for a client.
   void setDisplayMode(DisplayMode mode) {
+    if (state.isNative) {
+      return;
+    }
     state = state.copyWith(displayMode: mode);
     updateMetaWindowDisplayMode();
   }
@@ -560,6 +581,36 @@ class PersistentWindowState extends _$PersistentWindowState
     _captureFromPid(metaWindow.pid);
   }
 
+  /// Opens a native tile on its saved state.
+  void openNative() {
+    if (!state.isNative || state.isNativeOpen) {
+      return;
+    }
+    state = state.copyWith(isNativeOpen: true, resumeTimedOut: false);
+  }
+
+  /// Replaces the saved state of a native tile; the tile's title follows it,
+  /// so the tab and the placeholder name what the tile shows.
+  void updateNativeState(NativeState nativeState) {
+    if (!state.isNative || state.nativeState == nativeState) {
+      return;
+    }
+    state = state.copyWith(
+      nativeState: nativeState,
+      properties: state.properties.copyWith(
+        title: nativeStateSummary(
+          nativeState,
+          homeDirectory: Platform.environment['HOME'],
+          trash: (
+            path: p.join(homeTrashOf(Platform.environment), 'files'),
+            label: ref.read(shellLocalizationsProvider).trash,
+          ),
+          placesLabel: ref.read(shellLocalizationsProvider).places,
+        ),
+      ),
+    );
+  }
+
   @override
   void closeWindow({bool forceRemove = false}) {
     // Close the dialogs first: a tile with no displayed window still owns
@@ -570,6 +621,13 @@ class PersistentWindowState extends _$PersistentWindowState
       ref
           .read(dialogWindowStateProvider(dialogWindowId).notifier)
           .closeWindow();
+    }
+    if (state.isNativeOpen && !forceRemove) {
+      // Back to the placeholder, the state kept. The tile captures its last
+      // frame on the request, before the application is torn down.
+      ref.read(windowCloseRequestsProvider(windowId).notifier).request();
+      state = state.copyWith(isNativeOpen: false);
+      return;
     }
     if (state.metaWindowId == null) {
       removeWindow();
@@ -680,6 +738,7 @@ extension PersistentWindowStateAccess on Ref {
 
   ProviderSubscription<PersistentWindow> listenPersistentWindow(
     PersistentWindowId id,
-    void Function(PersistentWindow? previous, PersistentWindow next) listener,
-  ) => listen(persistentWindowStateProvider(id), listener);
+    void Function(PersistentWindow? previous, PersistentWindow next) listener, {
+    void Function(Object error, StackTrace stackTrace)? onError,
+  }) => listen(persistentWindowStateProvider(id), listener, onError: onError);
 }

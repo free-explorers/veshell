@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/experimental/persist.dart';
@@ -7,6 +9,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
+import 'package:shell/native_app/model/native_state.serializable.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
@@ -70,12 +73,23 @@ class WindowManager extends _$WindowManager {
   ) {
     final windowId = PersistentWindowId(_uuidGenerator.v4());
     _log.info('Creating new PersistentWindow $windowId');
+    final appId = entry.desktopEntry.id ?? '';
+    // A native application opens at once on its initial state: there is no
+    // process to start, so no reason to stop on the placeholder.
+    final nativeApp = NativeApp.forAppId(appId);
     final persistentWindow = PersistentWindow(
       windowId: windowId,
       properties: WindowProperties(
-        appId: entry.desktopEntry.id ?? '',
+        appId: appId,
         title: entry.entries[DesktopEntryKey.name.string],
       ),
+      nativeState: nativeApp == null
+          ? null
+          : initialNativeState(
+              nativeApp,
+              homeDirectory: Platform.environment['HOME'],
+            ),
+      isNativeOpen: nativeApp != null,
     );
 
     ref.persistentWindowNotifier(windowId).initialize(persistentWindow);

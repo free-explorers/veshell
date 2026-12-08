@@ -103,6 +103,69 @@ class PlatformManager extends _$PlatformManager {
     }
   }
 
+  /// Makes files the clipboard, copied or [cut], for every file manager:
+  /// their [uris] for the clients that paste files, their [paths] for those
+  /// that paste text.
+  Future<void> setClipboardFiles({
+    required List<String> uris,
+    required List<String> paths,
+    required bool cut,
+  }) async {
+    const channel = MethodChannel('platform', JSONMethodCodec());
+    await channel.invokeMethod<void>('set_clipboard_files', {
+      'uris': uris,
+      'paths': paths,
+      'cut': cut,
+    });
+  }
+
+  /// Carries the shell's drag of files ([uris], and their [paths] for the
+  /// clients that read text) into the client under the pointer, as a drag
+  /// and drop of its own. Whether the compositor took it: only a mouse drag
+  /// is carried.
+  Future<bool> startFilesDrag({
+    required List<String> uris,
+    required List<String> paths,
+  }) async {
+    const channel = MethodChannel('platform', JSONMethodCodec());
+    final started = await channel.invokeMethod<bool>('start_files_drag', {
+      'uris': uris,
+      'paths': paths,
+      'cut': false,
+    });
+    return started ?? false;
+  }
+
+  /// Drops the carried drag into the client under the pointer.
+  Future<void> dropFilesDrag() async {
+    const channel = MethodChannel('platform', JSONMethodCodec());
+    await channel.invokeMethod<void>('drop_files_drag');
+  }
+
+  /// Takes the carried drag back: it left the client.
+  Future<void> cancelFilesDrag() async {
+    const channel = MethodChannel('platform', JSONMethodCodec());
+    await channel.invokeMethod<void>('cancel_files_drag');
+  }
+
+  /// The files on the clipboard, copied or cut in the shell or in any
+  /// file manager: their URIs, or null when it holds none.
+  Future<({List<String> uris, bool cut})?> fetchClipboardFiles() async {
+    const channel = MethodChannel('platform', JSONMethodCodec());
+    final response = await channel.invokeMapMethod<dynamic, dynamic>(
+      'get_clipboard_files',
+      const <String, dynamic>{},
+    );
+    final uris = response?['uris'];
+    if (uris is! List) {
+      return null;
+    }
+    return (
+      uris: uris.whereType<String>().toList(),
+      cut: response?['cut'] == true,
+    );
+  }
+
   /// Fetch the environment the compositor exposes to launched applications.
   ///
   /// Tracked launches go through the systemd user manager, which does not

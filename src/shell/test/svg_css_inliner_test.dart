@@ -107,11 +107,11 @@ void main() {
     });
   });
 
-  group('normalizeSvgFontWeight', () {
+  group('normalizeSvgValues', () {
     test('rounds a presentation attribute to the nearest hundred', () {
       const svg = '<svg><text font-weight="596">x</text></svg>';
       expect(
-        normalizeSvgFontWeight(svg),
+        normalizeSvgValues(svg),
         '<svg><text font-weight="600">x</text></svg>',
       );
     });
@@ -120,7 +120,7 @@ void main() {
       const svg =
           '<svg><text style="font-size:12px;font-weight:596">x</text></svg>';
       expect(
-        normalizeSvgFontWeight(svg),
+        normalizeSvgValues(svg),
         '<svg><text style="font-size:12px;font-weight:600">x</text></svg>',
       );
     });
@@ -128,34 +128,55 @@ void main() {
     test('leaves an already-supported weight untouched', () {
       const svg =
           '<svg><text font-weight="600" style="font-weight:400">x</text></svg>';
-      expect(normalizeSvgFontWeight(svg), svg);
+      expect(normalizeSvgValues(svg), svg);
     });
 
     test('leaves keywords the renderer understands untouched', () {
       const svg =
           '<svg><text font-weight="normal" style="font-weight:bold">x</text></svg>';
-      expect(normalizeSvgFontWeight(svg), svg);
+      expect(normalizeSvgValues(svg), svg);
     });
 
     test('clamps weights outside the supported range', () {
       expect(
-        normalizeSvgFontWeight('<svg><text font-weight="1000"/></svg>'),
+        normalizeSvgValues('<svg><text font-weight="1000"/></svg>'),
         '<svg><text font-weight="900"/></svg>',
       );
       expect(
-        normalizeSvgFontWeight('<svg><text font-weight="50"/></svg>'),
+        normalizeSvgValues('<svg><text font-weight="50"/></svg>'),
         '<svg><text font-weight="100"/></svg>',
       );
     });
 
     test('leaves a value that is not a number untouched', () {
       const svg = '<svg><text font-weight="bolder"/></svg>';
-      expect(normalizeSvgFontWeight(svg), svg);
+      expect(normalizeSvgValues(svg), svg);
     });
 
     test('leaves an SVG without a font-weight untouched', () {
       const svg = '<svg><path fill="red"/></svg>';
-      expect(normalizeSvgFontWeight(svg), svg);
+      expect(normalizeSvgValues(svg), svg);
+    });
+
+    test('reduces a text-decoration shorthand to its line', () {
+      expect(
+        normalizeSvgValues(
+          '<svg><text text-decoration="none solid rgb(17, 19, 24)"/></svg>',
+        ),
+        '<svg><text text-decoration="none"/></svg>',
+      );
+      expect(
+        normalizeSvgValues(
+          '<svg><text style="fill:red;text-decoration:underline wavy red"/>'
+          '</svg>',
+        ),
+        '<svg><text style="fill:red;text-decoration:underline"/></svg>',
+      );
+    });
+
+    test('leaves a text-decoration the parser accepts untouched', () {
+      const svg = '<svg><text text-decoration="line-through"/></svg>';
+      expect(normalizeSvgValues(svg), svg);
     });
   });
 
@@ -213,6 +234,26 @@ void main() {
         final directory = await Directory.systemTemp.createTemp('svg-inliner');
         addTearDown(() => directory.delete(recursive: true));
         final file = File('${directory.path}/weight.svg')
+          ..writeAsStringSync(svg);
+
+        final info = await vg.loadPicture(NormalizingSvgFileLoader(file), null);
+        addTearDown(info.picture.dispose);
+        expect(info.size.width, greaterThan(0));
+      },
+    );
+
+    test(
+      'compiles a document whose text-decoration the parser rejects',
+      () async {
+        // As browsers and design tools save text: the CSS shorthand, which the
+        // parser rejects with `UnsupportedError`.
+        const svg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
+<text x="0" y="8" text-decoration="none solid rgb(17, 19, 24)">x</text>
+</svg>''';
+        final directory = await Directory.systemTemp.createTemp('svg-inliner');
+        addTearDown(() => directory.delete(recursive: true));
+        final file = File('${directory.path}/banner.svg')
           ..writeAsStringSync(svg);
 
         final info = await vg.loadPicture(NormalizingSvgFileLoader(file), null);

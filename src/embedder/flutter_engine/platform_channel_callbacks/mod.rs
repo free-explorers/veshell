@@ -9,6 +9,7 @@ use crate::state::State;
 
 pub(crate) mod activate_window;
 mod adjust_brightness;
+mod clipboard_files;
 mod close_window;
 mod file_chooser_decision;
 mod get_environment_variables;
@@ -20,6 +21,7 @@ mod get_system_cursor_theme;
 mod lock_auth_respond;
 mod lock_screen_shown;
 mod lock_session;
+mod media_player;
 mod meta_popup_patches;
 mod meta_window_patches;
 mod mouse_buttons_event;
@@ -48,6 +50,10 @@ mod window_preview;
 
 use self::activate_window::activate_window;
 use self::adjust_brightness::adjust_brightness;
+use self::clipboard_files::{
+    cancel_files_drag_request, drop_files_drag_request, get_clipboard_files, set_clipboard_files,
+    start_files_drag_request,
+};
 use self::close_window::close_window;
 use self::get_environment_variables::get_environment_variables;
 use self::get_keyboard_layouts::get_keyboard_layouts;
@@ -85,6 +91,16 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "start_resize_window" => start_resize_window(method_call, result, data),
             "close_window" => close_window(method_call, result, data),
             "release_texture" => self::release_texture::release_texture(method_call, result, data),
+            "media_player_open" => self::media_player::media_player_open(method_call, result, data),
+            "media_player_command" => {
+                self::media_player::media_player_command(method_call, result, data)
+            }
+            "media_player_state" => {
+                self::media_player::media_player_state(method_call, result, data)
+            }
+            "media_player_close" => {
+                self::media_player::media_player_close(method_call, result, data)
+            }
             "surface_visibility" => {
                 self::surface_visibility::surface_visibility(method_call, result, data)
             }
@@ -99,6 +115,11 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "get_keyboard_options" => get_keyboard_options(method_call, result, data),
             "get_system_cursor_theme" => get_system_cursor_theme(method_call, result, data),
             "get_process_info" => get_process_info(method_call, result, data),
+            "set_clipboard_files" => set_clipboard_files(method_call, result, data),
+            "get_clipboard_files" => get_clipboard_files(method_call, result, data),
+            "start_files_drag" => start_files_drag_request(method_call, result, data),
+            "drop_files_drag" => drop_files_drag_request(method_call, result, data),
+            "cancel_files_drag" => cancel_files_drag_request(method_call, result, data),
             "meta_window_patches" => meta_window_patches(method_call, result, data),
             "meta_popup_patches" => meta_popup_patches(method_call, result, data),
             "shell_ready" => on_shell_ready(method_call, result, data),

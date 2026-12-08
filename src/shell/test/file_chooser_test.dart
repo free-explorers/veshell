@@ -12,6 +12,8 @@ import 'package:shell/file_explorer/model/file_entry.dart';
 import 'package:shell/file_explorer/model/file_explorer_settings.dart';
 import 'package:shell/file_explorer/provider/directory_listing.dart';
 import 'package:shell/file_explorer/provider/file_explorer_settings.dart';
+import 'package:shell/file_explorer/widget/file_explorer_view.dart';
+import 'package:shell/files_app/widget/files_drag.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -301,6 +303,71 @@ void main() {
       // left out.
       variant: TargetPlatformVariant.only(TargetPlatform.linux),
     );
+
+    testWidgets('a file dropped from a Files tile is selected', (tester) async {
+      final calls = _recordPlatformCalls(tester);
+      final request = _openRequest();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            fileExplorerSettingsProvider.overrideWithValue(
+              const FileExplorerSettings(),
+            ),
+            fileChooserRequestProvider.overrideWith(
+              () => _FakeFileChooserRequest(request),
+            ),
+            directoryListingProvider.overrideWith(
+              (ref, path) async =>
+                  path == const DirectoryPath('/home/user') ? listing : [],
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: shellLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  const Draggable<FilesDragData>(
+                    data: FilesDragData(
+                      paths: ['/home/user/beta.txt'],
+                      directory: '/home/user',
+                    ),
+                    feedback: SizedBox.square(dimension: 10),
+                    child: SizedBox(
+                      key: Key('dragged'),
+                      width: 40,
+                      height: 40,
+                      child: ColoredBox(color: Colors.red),
+                    ),
+                  ),
+                  Expanded(child: FileChooserDialog(request: request)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const Key('dragged'))),
+      );
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump();
+
+      await gesture.moveTo(tester.getCenter(find.byType(FileExplorerView)));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Open'));
+      await tester.pumpAndSettle();
+
+      expect(calls.single.method, 'file_chooser_decision');
+      expect((calls.single.arguments as Map)['uris'], [
+        'file:///home/user/beta.txt',
+      ]);
+    });
 
     testWidgets('the open dialog searches and opens with the keyboard', (
       tester,

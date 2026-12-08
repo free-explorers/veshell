@@ -115,6 +115,7 @@ class SlidingContainer extends HookConsumerWidget {
     this.viewportMetaData,
     this.buildsNeighbors = false,
     this.keepsPagesAlive = false,
+    this.keepsPageAlive,
     super.key,
   });
   final Axis direction;
@@ -154,6 +155,12 @@ class SlidingContainer extends HookConsumerWidget {
   /// of the slide (heavy pages, such as workspaces, would make that frame
   /// late every time).
   final bool keepsPagesAlive;
+
+  /// Keeps the pages it is true for alive off screen, as [keepsPagesAlive]
+  /// does for all: a page whose content only lives in its widgets (a native
+  /// application's tile) would otherwise start over each time it comes back.
+  final bool Function(int page)? keepsPageAlive;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // A page leaving the hit test reports the arrow while it is still painted
@@ -785,7 +792,9 @@ class SlidingContainer extends HookConsumerWidget {
                                 // RepaintBoundary per page, so sliding
                                 // translates layers instead of re-recording
                                 // both pages every frame.
-                                (context, page) => keepsPagesAlive
+                                (context, page) =>
+                                    keepsPagesAlive ||
+                                        (keepsPageAlive?.call(page) ?? false)
                                     ? _KeptAlivePage(
                                         key: switch (children[page].key) {
                                           final Key key => _KeptAliveKey(key),

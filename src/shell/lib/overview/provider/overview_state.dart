@@ -6,14 +6,17 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/file_explorer/model/file_entry.dart';
 import 'package:shell/file_explorer/provider/filtered_entry_list.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
+import 'package:shell/native_app/model/native_state.serializable.dart';
 import 'package:shell/overview/model/helm_card.dart';
 import 'package:shell/overview/model/overview.dart';
 import 'package:shell/overview/model/overview_content.dart';
 import 'package:shell/overview/model/search_mode.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
+import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
+import 'package:shell/workspace/provider/workspace_state.dart';
 
 part 'overview_state.g.dart';
 
@@ -233,7 +236,15 @@ class OverviewState extends _$OverviewState {
   }
 
   /// Start an new Ephemeral Application
+  ///
+  /// A native application has no process to run ephemerally: it opens as a
+  /// tile of the screen's selected workspace instead, and the overview gets
+  /// out of the way.
   void startEphemeralApplication(LocalizedDesktopEntry entry) {
+    if (NativeApp.forAppId(entry.desktopEntry.id ?? '') != null) {
+      _openNativeTile(entry);
+      return;
+    }
     final windowId = ref
         .read(windowManagerProvider.notifier)
         .createEphemeralWindowForDesktopEntry(entry, state.screenId);
@@ -246,6 +257,27 @@ class OverviewState extends _$OverviewState {
     );
 
     unawaited(ref.ephemeralWindowNotifier(windowId).launchSelf());
+  }
+
+  void _openNativeTile(LocalizedDesktopEntry entry) {
+    final screen = ref.readScreen(state.screenId);
+    if (screen.workspaceList.isEmpty) {
+      return;
+    }
+    final workspaceId =
+        screen.workspaceList[screen.selectedIndex.clamp(
+          0,
+          screen.workspaceList.length - 1,
+        )];
+    final windowId = ref
+        .read(windowManagerProvider.notifier)
+        .createPersistentWindowForDesktopEntry(entry);
+    unawaited(
+      ref
+          .workspaceNotifier(workspaceId)
+          .addWindow(windowId, selectWindow: true),
+    );
+    hide();
   }
 
   /// Opens [metaWindowId], a window no tile claims, in this overview as an
