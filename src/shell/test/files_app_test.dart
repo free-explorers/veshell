@@ -862,12 +862,19 @@ void main() {
       // The preview takes half the tile by default.
       expect(tester.getCenter(handle).dx, closeTo(400, 1));
 
-      await tester.drag(handle, const Offset(-120, 0));
+      // The divider follows the pointer, step by step, from where it was
+      // pressed; the tile is written to once, as the drag ends.
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      for (var step = 1; step <= 6; step++) {
+        await gesture.moveBy(const Offset(-20, 0));
+        await tester.pump();
+        expect(tester.getCenter(handle).dx, closeTo(400 - 20.0 * step, 1));
+      }
+      expect(state().previewFraction, isNull);
+      await gesture.up();
       await tester.pumpAndSettle();
-      // Kept with the tile, as a share of its width.
-      expect(state().previewFraction, isNotNull);
-      expect(state().previewFraction! * 800, greaterThan(480));
-      expect(tester.getCenter(handle).dx, lessThan(320));
+      expect(state().previewFraction! * 800, closeTo(520, 1));
+      expect(tester.getCenter(handle).dx, closeTo(280, 1));
 
       await tester.tap(handle);
       await tester.pump(const Duration(milliseconds: 50));
