@@ -17,6 +17,15 @@ List<String> _helper(String script, {required File runs}) => [
   'veshell-preview',
 ];
 
+/// A small SVG the compiler takes.
+const _svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
+    '<path d="M0 0h10v10H0z"/></svg>';
+
+/// An SVG the compiler rejects: its XML does not close.
+const _brokenSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="';
+
 void main() {
   late Directory tempDirectory;
   late Directory cacheDirectory;
@@ -90,9 +99,18 @@ void main() {
   });
 
   test('returns an svg preview for svg', () async {
-    await File('${tempDirectory.path}/icon.svg').writeAsString('<svg></svg>');
+    await File('${tempDirectory.path}/icon.svg').writeAsString(_svg);
     expect(await previewOf('icon.svg'), isA<SvgFilePreview>());
   });
+
+  test(
+    'an SVG the compiler rejects is an error, not a broken picture',
+    () async {
+      await File('${tempDirectory.path}/broken.svg').writeAsString(_brokenSvg);
+      final preview = await previewOf('broken.svg');
+      expect(preview, isA<ErrorFilePreview>());
+    },
+  );
 
   test('sniffs an extensionless text file', () async {
     await File('${tempDirectory.path}/README').writeAsString('readme');
@@ -326,6 +344,28 @@ void main() {
       container.invalidate(fileThumbnailProvider);
       await thumbnailOf('paper.pdf');
       expect(runs().readAsLinesSync(), hasLength(1));
+    });
+
+    test('an SVG is drawn, unless the compiler rejects it', () async {
+      await File('${tempDirectory.path}/icon.svg').writeAsString(_svg);
+      await File('${tempDirectory.path}/broken.svg').writeAsString(_brokenSvg);
+      expect(await thumbnailOf('icon.svg'), isA<SvgFileThumbnail>());
+      expect(await thumbnailOf('broken.svg'), isNull);
+    });
+
+    test('one dropped while it is made fails nothing', () async {
+      await File('${tempDirectory.path}/paper.pdf').writeAsString('%PDF');
+      // Watched, then dropped at once, as a grid's tiles are when the folder
+      // is entered: its stat and its helper finish after it is gone.
+      container
+          .listen(
+            fileThumbnailProvider(
+              DirectoryPath('${tempDirectory.path}/paper.pdf'),
+            ),
+            (_, _) {},
+          )
+          .close();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     });
 
     test('a song without a cover, or a text, has none', () async {

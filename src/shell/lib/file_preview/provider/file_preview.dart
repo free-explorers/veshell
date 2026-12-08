@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/application/util/normalizing_svg_file_loader.dart';
 import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/file_preview/model/file_preview.dart';
 import 'package:shell/file_preview/model/preview_tools.dart';
@@ -158,6 +160,12 @@ Future<FilePreview> _filePreview(
   DirectoryPath path, {
   required void Function(FilePreview preview) onStep,
 }) async {
+  // Everything read from `ref` before the first wait: the preview may be
+  // dropped meanwhile, and a dropped `ref` cannot be read.
+  final l10n = ref.read(shellLocalizationsProvider);
+  final cache = ref.read(previewCacheProvider);
+  final job = PreviewJob(ref.read(previewHelperCommandProvider));
+  ref.onDispose(job.cancel);
   final file = File(path.path);
   final FileStat stat;
   try {
@@ -168,9 +176,7 @@ Future<FilePreview> _filePreview(
     return FilePreview.error(message: error.message);
   }
   if (stat.type == FileSystemEntityType.notFound) {
-    return FilePreview.error(
-      message: ref.read(shellLocalizationsProvider).fileNotFound(path.path),
-    );
+    return FilePreview.error(message: l10n.fileNotFound(path.path));
   }
 
   final name = p.basename(path.path);
@@ -183,7 +189,9 @@ Future<FilePreview> _filePreview(
 
   final extension = _extensionOf(name);
   if (_svgExtensions.contains(extension)) {
-    return FilePreview.svg(path: path.path);
+    return await svgCompiles(path.path)
+        ? FilePreview.svg(path: path.path)
+        : FilePreview.error(message: l10n.cannotDecodeFile(name));
   }
   if (_rasterImageExtensions.contains(extension)) {
     return FilePreview.image(path: path.path);
@@ -205,12 +213,10 @@ Future<FilePreview> _filePreview(
   }
 
   if (_helperKindOf(name, extension) case (final kind, final timeout)?) {
-    final job = PreviewJob(ref.read(previewHelperCommandProvider));
-    ref.onDispose(job.cancel);
     try {
       return await _helperPreview(
         job,
-        ref.read(previewCacheProvider),
+        cache,
         kind: kind,
         timeout: timeout,
         onStep: onStep,
@@ -280,12 +286,15 @@ Future<FileThumbnail?> fileThumbnail(Ref ref, DirectoryPath path) async {
     return ImageFileThumbnail(path.path, isPage: false);
   }
   if (_svgExtensions.contains(extension)) {
-    return SvgFileThumbnail(path.path);
+    return await svgCompiles(path.path) ? SvgFileThumbnail(path.path) : null;
   }
   final kind = _helperKindOf(name, extension)?.$1;
   if (kind == null || !_thumbnailKinds.contains(kind)) {
     return null;
   }
+  // Read before the first wait: a thumbnail scrolled away is dropped, and a
+  // dropped `ref` cannot be read.
+  final cache = ref.read(previewCacheProvider);
   final job = PreviewJob(ref.read(previewHelperCommandProvider));
   ref.onDispose(job.cancel);
   try {
@@ -295,7 +304,7 @@ Future<FileThumbnail?> fileThumbnail(Ref ref, DirectoryPath path) async {
     if (stat.type != FileSystemEntityType.file) {
       return null;
     }
-    final directory = await ref.read(previewCacheProvider).entry(
+    final directory = await cache.entry(
       'thumbnail-$kind-$_helperFormat',
       path.path,
       stat,
@@ -325,6 +334,24 @@ Future<FileThumbnail?> fileThumbnail(Ref ref, DirectoryPath path) async {
   } on Exception {
     // Unreadable, or scrolled away: its icon.
     return null;
+  }
+}
+
+/// Whether the SVG at [path] compiles. An SVG the compiler rejects is shown
+/// as an error or an icon, never handed to `SvgPicture`: the widget path of
+/// `vector_graphics` leaves its failure unhandled (a debugger stops on it).
+Future<bool> svgCompiles(String path) async {
+  try {
+    final info = await vg.loadPicture(
+      NormalizingSvgFileLoader(File(path)),
+      null,
+    );
+    info.picture.dispose();
+    return true;
+    // Any failure of the compiler: it throws errors as well as exceptions.
+    // ignore: avoid_catches_without_on_clauses
+  } catch (_) {
+    return false;
   }
 }
 

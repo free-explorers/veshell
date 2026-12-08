@@ -42,27 +42,56 @@ String inlineSvgCss(String svg) {
   );
 }
 
-/// Snaps a `font-weight` the renderer cannot parse to the nearest one it can.
+/// Rewrites the values the renderer cannot parse into ones it can, so one
+/// unsupported value does not leave the whole image blank:
 ///
-/// `vector_graphics_compiler` only accepts `normal`, `bold` and the round
-/// hundreds (`100`...`900`), while CSS Fonts 4 allows any number from `1` to
-/// `1000`. A stylesheet weight such as `596` therefore throws `StateError`
-/// while the document is compiled, and the whole image fails to render
-/// (`Bad state: Invalid "font-weight": 596`). Non-variable fonts resolve such
-/// a weight to the closest available one anyway, so rounding to the nearest
-/// hundred makes the same choice and keeps the document compilable.
+/// - a `font-weight` is snapped to the nearest hundred.
+///   `vector_graphics_compiler` only accepts `normal`, `bold` and the round
+///   hundreds (`100`...`900`), while CSS Fonts 4 allows any number from `1`
+///   to `1000`: a stylesheet weight such as `596` throws `StateError` while
+///   the document is compiled (`Bad state: Invalid "font-weight": 596`).
+///   Non-variable fonts resolve such a weight to the closest available one
+///   anyway, so rounding makes the same choice.
+/// - a `text-decoration` is reduced to its line: the compiler accepts only
+///   `none`, `underline`, `overline` and `line-through`, while browsers and
+///   design tools write the CSS shorthand (`none solid rgb(17, 19, 24)`),
+///   which throws `UnsupportedError`. Its style and colour are dropped.
 ///
 /// Both presentation attributes and inline `style` declarations are covered;
-/// values the renderer already understands - and anything that is not a
-/// number - are left untouched.
-String normalizeSvgFontWeight(String svg) {
-  if (!svg.contains('font-weight')) {
+/// values the renderer already understands are left untouched.
+String normalizeSvgValues(String svg) {
+  if (!svg.contains('font-weight') && !svg.contains('text-decoration')) {
     return svg;
   }
   return svg.replaceAllMapped(
     _markup,
-    (match) => _rewriteFontWeightTag(match.group(0)!),
+    (match) => _rewriteValuesTag(match.group(0)!),
   );
+}
+
+/// The value the renderer accepts in place of [value] for [property], or
+/// `null` when it already accepts it (or the property is not one rewritten).
+String? _normalizedValue(String property, String value) => switch (property) {
+  'font-weight' => _nearestFontWeight(value),
+  'text-decoration' => _textDecorationLine(value),
+  _ => null,
+};
+
+const _textDecorationLines = {'none', 'underline', 'overline', 'line-through'};
+
+/// The line of a `text-decoration` shorthand the renderer cannot parse: the
+/// first line keyword it names, else `none`.
+String? _textDecorationLine(String value) {
+  final trimmed = value.trim();
+  if (_textDecorationLines.contains(trimmed)) {
+    return null;
+  }
+  for (final token in trimmed.split(_whitespace)) {
+    if (token != 'none' && _textDecorationLines.contains(token)) {
+      return token;
+    }
+  }
+  return 'none';
 }
 
 final _xmlComment = RegExp('<!--.*?-->', dotAll: true);
@@ -271,7 +300,7 @@ String _rewriteTag(String tag, List<_CssRule> rules) {
   return buffer.toString();
 }
 
-String _rewriteFontWeightTag(String tag) {
+String _rewriteValuesTag(String tag) {
   if (tag.startsWith('</') || tag.startsWith('<!') || tag.startsWith('<?')) {
     return tag;
   }
@@ -285,7 +314,7 @@ String _rewriteFontWeightTag(String tag) {
   var changed = false;
   final buffer = StringBuffer('<$name');
   for (final attribute in attributes) {
-    final normalized = _normalizedFontWeightAttribute(attribute);
+    final normalized = _normalizedValueAttribute(attribute);
     if (normalized == null) {
       buffer.write(' ${attribute.name}=${attribute.rawValue}');
     } else {
@@ -304,35 +333,33 @@ String _rewriteFontWeightTag(String tag) {
   return buffer.toString();
 }
 
-/// The rewritten, quoted value of [attribute] when it carries a `font-weight`
-/// the renderer cannot parse, or `null` to keep it exactly as it was.
-String? _normalizedFontWeightAttribute(_Attribute attribute) {
-  if (attribute.name == 'font-weight') {
-    final normalized = _nearestFontWeight(_unquote(attribute.rawValue));
-    return normalized == null ? null : '"$normalized"';
-  }
+/// The rewritten, quoted value of [attribute] when it carries a value the
+/// renderer cannot parse, or `null` to keep it exactly as it was.
+String? _normalizedValueAttribute(_Attribute attribute) {
   if (attribute.name == 'style') {
-    final normalized = _normalizeFontWeightStyle(_unquote(attribute.rawValue));
+    final normalized = _normalizeStyleValues(_unquote(attribute.rawValue));
     return normalized == null
         ? null
         : '"${normalized.replaceAll('"', '&quot;')}"';
   }
-  return null;
+  final normalized = _normalizedValue(
+    attribute.name,
+    _unquote(attribute.rawValue),
+  );
+  return normalized == null ? null : '"$normalized"';
 }
 
-/// Rewrites the `font-weight` declarations of an inline style, or returns
-/// `null` when none of them need changing.
-String? _normalizeFontWeightStyle(String style) {
+/// Rewrites the declarations of an inline style the renderer cannot parse,
+/// or returns `null` when none of them need changing.
+String? _normalizeStyleValues(String style) {
   var changed = false;
   final declarations = <String>[];
   for (final declaration in _parseDeclarations(style)) {
     var value = declaration.value;
-    if (declaration.property == 'font-weight') {
-      final normalized = _nearestFontWeight(value);
-      if (normalized != null) {
-        value = normalized;
-        changed = true;
-      }
+    final normalized = _normalizedValue(declaration.property, value);
+    if (normalized != null) {
+      value = normalized;
+      changed = true;
     }
     declarations.add('${declaration.property}:$value');
   }
