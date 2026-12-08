@@ -35,33 +35,32 @@ const _rasterImageExtensions = {
 
 const _svgExtensions = {'svg'};
 
-/// Images Flutter cannot decode, converted to PNG by `ffmpeg`.
-const _convertedImageExtensions = {
-  'tif',
-  'tiff',
-  'avif',
-  'heic',
-  'heif',
-  'jxl',
-  'tga',
-};
+/// Images Flutter cannot decode, converted to PNG by the helper.
+const _convertedImageExtensions = {'tif', 'tiff', 'tga'};
 
 const _pdfExtensions = {'pdf'};
 
-/// Office documents, converted to PDF by LibreOffice.
-const _officeExtensions = {
+/// Documents the helper reads as Markdown: office, OpenDocument, RTF, EPUB.
+const _documentExtensions = {
+  'doc',
+  'docx',
+  'docm',
   'odt',
   'ods',
   'odp',
-  'odg',
-  'doc',
-  'docx',
   'rtf',
+  'epub',
   'xls',
   'xlsx',
+  'xlsm',
+  'xlsb',
   'ppt',
   'pptx',
+  'pptm',
 };
+
+/// Markdown files, rendered as they are.
+const _markdownExtensions = {'md', 'markdown'};
 
 const _videoExtensions = {
   'mp4',
@@ -101,15 +100,12 @@ const _archiveExtensions = {
   'jar',
   'apk',
   '7z',
-  'rar',
   'tar',
   'tgz',
   'tbz',
   'tbz2',
   'txz',
   'tzst',
-  'iso',
-  'cpio',
 };
 
 /// Compressed tarballs, named by a double extension.
@@ -117,16 +113,12 @@ const _tarballSuffixes = {'.tar.gz', '.tar.bz2', '.tar.xz', '.tar.zst'};
 
 const _fontExtensions = {'ttf', 'otf'};
 
-/// Pages of a document rendered for its preview.
-const documentPreviewPageLimit = 8;
+/// The version of what `veshell preview` writes: a change to it makes the
+/// cached previews stale.
+const _helperFormat = 1;
 
-/// Entries of an archive listed in its preview.
-const archivePreviewEntryLimit = 1000;
-
-/// The long side, in pixels, of the images the tools render.
-const _renderedImageSize = 1200;
-
-/// Where previews keep what the tools make: `$XDG_CACHE_HOME/veshell/preview`.
+/// Where previews keep what the helper makes:
+/// `$XDG_CACHE_HOME/veshell/preview`.
 @Riverpod(keepAlive: true)
 PreviewCache previewCache(Ref ref) {
   final environment = Platform.environment;
@@ -137,9 +129,13 @@ PreviewCache previewCache(Ref ref) {
   return PreviewCache(p.join(cacheHome, 'veshell', 'preview'));
 }
 
-/// Makes the [PreviewJob] of one preview: tests resolve tools differently.
+/// The command that previews a file, followed by its kind, the file and the
+/// output directory: `veshell preview`, the compositor's own binary.
 @Riverpod(keepAlive: true)
-PreviewJob Function() previewJobFactory(Ref ref) => PreviewJob.new;
+List<String> previewHelperCommand(Ref ref) => [
+  Platform.resolvedExecutable,
+  'preview',
+];
 
 /// Builds the preview for [path]. The result is cached by the provider while
 /// the selection stays on this path.
@@ -179,22 +175,34 @@ Future<FilePreview> filePreview(Ref ref, DirectoryPath path) async {
     return FilePreview.font(path: path.path, name: name);
   }
 
-  final recipe = _recipeOf(name, extension);
-  if (recipe != null) {
-    final job = ref.read(previewJobFactoryProvider)();
-    ref.onDispose(job.cancel);
-    final cache = ref.read(previewCacheProvider);
+  if (_markdownExtensions.contains(extension)) {
     try {
-      return await recipe(job, cache, path.path, name, stat);
-    } on MissingPreviewTool catch (missing) {
-      return FilePreview.metadata(
+      final bytes = await _readPrefix(file, textPreviewByteLimit);
+      return FilePreview.markdown(
+        content: utf8.decode(bytes, allowMalformed: true),
+        isTruncated: stat.size > bytes.length,
+      );
+    } on FileSystemException catch (error) {
+      return FilePreview.error(message: error.message);
+    }
+  }
+
+  if (_helperKindOf(name, extension) case (final kind, final timeout)?) {
+    final job = PreviewJob(ref.read(previewHelperCommandProvider));
+    ref.onDispose(job.cancel);
+    try {
+      return await _helperPreview(
+        job,
+        ref.read(previewCacheProvider),
+        kind: kind,
+        timeout: timeout,
+        path: path.path,
         name: name,
-        size: stat.size,
-        modified: stat.modified,
-        missingTool: missing.package,
+        stat: stat,
       );
     } on Exception {
-      // The tool could not read it: a damaged or unsupported file.
+      // The helper could not read it: a damaged or unsupported file, or a
+      // codec GStreamer lacks.
       return FilePreview.metadata(
         name: name,
         size: stat.size,
@@ -215,334 +223,106 @@ Future<FilePreview> filePreview(Ref ref, DirectoryPath path) async {
   }
 }
 
-typedef _Recipe =
-    Future<FilePreview> Function(
-      PreviewJob job,
-      PreviewCache cache,
-      String path,
-      String name,
-      FileStat stat,
-    );
-
-/// How a file of this [name] and [extension] is previewed by a tool, if one
-/// is.
-_Recipe? _recipeOf(String name, String extension) {
+/// The kind `veshell preview` makes of a file of this [name] and
+/// [extension], and the longest it may take, if it previews it.
+(String, Duration)? _helperKindOf(String name, String extension) {
   final lowerName = name.toLowerCase();
   if (_pdfExtensions.contains(extension)) {
-    return _pdfPreview;
+    return ('pdf', const Duration(seconds: 30));
   }
-  if (_officeExtensions.contains(extension)) {
-    return _officePreview;
+  if (_documentExtensions.contains(extension)) {
+    return ('document', const Duration(seconds: 30));
   }
-  if (_videoExtensions.contains(extension) ||
-      _audioExtensions.contains(extension)) {
-    return _mediaPreview;
+  if (_videoExtensions.contains(extension)) {
+    return ('video', const Duration(seconds: 20));
+  }
+  if (_audioExtensions.contains(extension)) {
+    return ('audio', const Duration(seconds: 20));
   }
   if (_convertedImageExtensions.contains(extension)) {
-    return _convertedImagePreview;
+    return ('image', const Duration(seconds: 20));
   }
   if (_archiveExtensions.contains(extension) ||
       _tarballSuffixes.any(lowerName.endsWith)) {
-    return _archivePreview;
+    return ('archive', const Duration(seconds: 15));
   }
   return null;
 }
 
-const _poppler = 'poppler';
-const _ffmpeg = 'ffmpeg';
-const _libarchive = 'libarchive';
-const _libreoffice = 'LibreOffice';
+/// The file the helper describes its preview in.
+const _previewFile = 'preview.json';
 
-/// The file a recipe writes what it learnt into, beside its images.
-const _infoFile = 'info.json';
-
-Future<FilePreview> _pdfPreview(
+Future<FilePreview> _helperPreview(
   PreviewJob job,
-  PreviewCache cache,
-  String path,
-  String name,
-  FileStat stat,
-) async {
-  final directory = await cache.entry('pdf', path, stat, (directory) async {
-    await _renderPdf(job, path, directory);
-  });
-  return await _documentIn(directory);
-}
-
-Future<FilePreview> _officePreview(
-  PreviewJob job,
-  PreviewCache cache,
-  String path,
-  String name,
-  FileStat stat,
-) async {
-  // Its own profile: a LibreOffice the user has open is left alone.
-  final profile = Uri.directory(p.join(cache.root, '.soffice')).toString();
-  final directory = await cache.entry('office', path, stat, (directory) async {
-    final converted = Directory(p.join(directory.path, 'converted'));
-    await converted.create();
-    await job.run(
-      'soffice',
-      [
-        '-env:UserInstallation=$profile',
-        '--headless',
-        '--convert-to',
-        'pdf',
-        '--outdir',
-        converted.path,
-        path,
-      ],
-      package: _libreoffice,
-      timeout: const Duration(seconds: 60),
-    );
-    final pdf = converted
-        .listSync()
-        .whereType<File>()
-        .where((file) => file.path.endsWith('.pdf'))
-        .firstOrNull;
-    if (pdf == null) {
-      throw const PreviewToolFailed('soffice', 0);
+  PreviewCache cache, {
+  required String kind,
+  required Duration timeout,
+  required String path,
+  required String name,
+  required FileStat stat,
+}) async {
+  final directory = await cache.entry('$kind-$_helperFormat', path, stat, (
+    directory,
+  ) async {
+    await job.run([kind, path, directory.path], timeout: timeout);
+    if (!File(p.join(directory.path, _previewFile)).existsSync()) {
+      throw PreviewToolFailed(kind, 0);
     }
-    await _renderPdf(job, pdf.path, directory);
-    await converted.delete(recursive: true);
   });
-  return await _documentIn(directory);
-}
-
-/// Renders the first pages of the PDF at [path] into [directory], with its
-/// page count.
-Future<void> _renderPdf(
-  PreviewJob job,
-  String path,
-  Directory directory,
-) async {
-  final info = await job.run(
-    'pdfinfo',
-    [path],
-    package: _poppler,
-    timeout: const Duration(seconds: 10),
-  );
-  final pageCount =
-      int.tryParse(
-        RegExp(
-              r'^Pages:\s+(\d+)',
-              multiLine: true,
-            ).firstMatch(info)?.group(1) ??
-            '',
-      ) ??
-      0;
-  await job.run(
-    'pdftoppm',
-    [
-      '-png',
-      '-scale-to',
-      '$_renderedImageSize',
-      '-f',
-      '1',
-      '-l',
-      '$documentPreviewPageLimit',
-      path,
-      p.join(directory.path, 'page'),
-    ],
-    package: _poppler,
-    timeout: const Duration(seconds: 30),
-  );
-  await File(
-    p.join(directory.path, _infoFile),
-  ).writeAsString(jsonEncode({'pageCount': pageCount}));
-}
-
-Future<FilePreview> _documentIn(Directory directory) async {
-  final info =
-      jsonDecode(await File(p.join(directory.path, _infoFile)).readAsString())
+  final preview =
+      jsonDecode(
+            await File(p.join(directory.path, _previewFile)).readAsString(),
+          )
           as Map<String, dynamic>;
-  // `page-1.png`, or `page-01.png` past 9 pages: one width per document.
-  final pages = [
-    for (final entity in directory.listSync())
-      if (entity is File && p.basename(entity.path).startsWith('page-'))
-        entity.path,
-  ]..sort();
-  return FilePreview.document(
-    pages: pages,
-    pageCount: info['pageCount'] as int? ?? pages.length,
-  );
-}
-
-Future<FilePreview> _mediaPreview(
-  PreviewJob job,
-  PreviewCache cache,
-  String path,
-  String name,
-  FileStat stat,
-) async {
-  final directory = await cache.entry('media', path, stat, (directory) async {
-    final probe = await job.run(
-      'ffprobe',
-      [
-        '-v',
-        'error',
-        '-print_format',
-        'json',
-        '-show_format',
-        '-show_streams',
-        path,
+  String inside(Object? file) => p.join(directory.path, file! as String);
+  String? optional(Object? value) => value as String?;
+  return switch (preview['kind']) {
+    'pages' => FilePreview.document(
+      pages: [
+        for (final page in preview['pages'] as List<dynamic>) inside(page),
       ],
-      package: _ffmpeg,
-      timeout: const Duration(seconds: 10),
-    );
-    final info = jsonDecode(probe) as Map<String, dynamic>;
-    final streams = (info['streams'] as List<dynamic>? ?? const [])
-        .cast<Map<String, dynamic>>();
-    final video = streams
-        .where((stream) => stream['codec_type'] == 'video' && !_isCover(stream))
-        .firstOrNull;
-    final cover = streams.where(_isCover).firstOrNull;
-    final duration = double.tryParse(
-      '${(info['format'] as Map<String, dynamic>?)?['duration']}',
-    );
-    final poster = p.join(directory.path, 'poster.png');
-    try {
-      if (video != null) {
-        // A tenth in: past a black first frame or a fade-in.
-        final at = duration == null ? 0.0 : duration / 10;
-        await _ffmpegFrame(job, poster, [
-          '-ss',
-          at.toStringAsFixed(3),
-          '-i',
-          path,
-          '-map',
-          '0:${video['index']}',
-        ]);
-      } else if (cover != null) {
-        await _ffmpegFrame(job, poster, [
-          '-i',
-          path,
-          '-map',
-          '0:${cover['index']}',
-        ]);
-      }
-    } on PreviewToolFailed {
-      // Details without a picture: still worth showing.
-    }
-    await File(p.join(directory.path, _infoFile)).writeAsString(probe);
-  });
-
-  final info =
-      jsonDecode(await File(p.join(directory.path, _infoFile)).readAsString())
-          as Map<String, dynamic>;
-  final format = info['format'] as Map<String, dynamic>? ?? const {};
-  final streams = (info['streams'] as List<dynamic>? ?? const [])
-      .cast<Map<String, dynamic>>();
-  final video = streams
-      .where((stream) => stream['codec_type'] == 'video' && !_isCover(stream))
-      .firstOrNull;
-  final tags = <String, String>{
-    for (final source in [
-      format['tags'],
-      for (final stream in streams) stream['tags'],
-    ])
-      if (source is Map<String, dynamic>)
-        for (final MapEntry(:key, :value) in source.entries)
-          key.toLowerCase(): '$value',
+      pageCount: preview['pageCount'] as int,
+    ),
+    'markdown' => FilePreview.markdown(
+      content: await File(inside(preview['file'])).readAsString(),
+      isTruncated: preview['isTruncated'] as bool? ?? false,
+    ),
+    'media' => FilePreview.media(
+      path: path,
+      name: name,
+      isVideo: preview['isVideo'] as bool? ?? false,
+      poster: switch (preview['poster']) {
+        final String poster => inside(poster),
+        _ => null,
+      },
+      duration: switch (preview['durationMs']) {
+        final int milliseconds => Duration(milliseconds: milliseconds),
+        _ => null,
+      },
+      width: preview['width'] as int?,
+      height: preview['height'] as int?,
+      title: optional(preview['title']),
+      artist: optional(preview['artist']),
+      album: optional(preview['album']),
+      codecs: [
+        for (final codec in preview['codecs'] as List<dynamic>? ?? const [])
+          codec as String,
+      ],
+    ),
+    'archive' => FilePreview.archive(
+      entries: [
+        for (final entry in preview['entries'] as List<dynamic>)
+          entry as String,
+      ],
+      isTruncated: preview['isTruncated'] as bool? ?? false,
+    ),
+    'image' => FilePreview.image(path: inside(preview['file'])),
+    _ => FilePreview.metadata(
+      name: name,
+      size: stat.size,
+      modified: stat.modified,
+    ),
   };
-  final seconds = double.tryParse('${format['duration']}');
-  final poster = File(p.join(directory.path, 'poster.png'));
-  return FilePreview.media(
-    name: name,
-    isVideo: video != null,
-    poster: poster.existsSync() ? poster.path : null,
-    duration: seconds == null
-        ? null
-        : Duration(microseconds: (seconds * 1e6).round()),
-    width: video?['width'] as int?,
-    height: video?['height'] as int?,
-    title: _nonEmpty(tags['title']),
-    artist: _nonEmpty(tags['artist'] ?? tags['album_artist']),
-    album: _nonEmpty(tags['album']),
-    codecs: {
-      for (final stream in streams)
-        if (!_isCover(stream) &&
-            (stream['codec_type'] == 'video' ||
-                stream['codec_type'] == 'audio'))
-          if (stream['codec_name'] case final String codec) codec,
-    }.toList(),
-  );
-}
-
-/// Whether [stream] is an audio file's embedded cover picture.
-bool _isCover(Map<String, dynamic> stream) =>
-    stream['codec_type'] == 'video' &&
-    (stream['disposition'] as Map<String, dynamic>?)?['attached_pic'] == 1;
-
-String? _nonEmpty(String? value) =>
-    value == null || value.trim().isEmpty ? null : value.trim();
-
-/// Fits a frame within the rendered image size, never enlarging it.
-const _scaleFilter =
-    "scale='min($_renderedImageSize,iw)':'min($_renderedImageSize,ih)'"
-    ':force_original_aspect_ratio=decrease';
-
-/// Writes one frame, picked by [input], to [output] as a PNG no larger than
-/// the rendered image size.
-Future<void> _ffmpegFrame(PreviewJob job, String output, List<String> input) =>
-    job.run(
-      'ffmpeg',
-      [
-        '-v',
-        'error',
-        '-nostdin',
-        '-y',
-        ...input,
-        '-frames:v',
-        '1',
-        '-vf',
-        _scaleFilter,
-        output,
-      ],
-      package: _ffmpeg,
-      timeout: const Duration(seconds: 20),
-    );
-
-Future<FilePreview> _convertedImagePreview(
-  PreviewJob job,
-  PreviewCache cache,
-  String path,
-  String name,
-  FileStat stat,
-) async {
-  final directory = await cache.entry('image', path, stat, (directory) async {
-    await _ffmpegFrame(job, p.join(directory.path, '$name.png'), ['-i', path]);
-  });
-  return FilePreview.image(path: p.join(directory.path, '$name.png'));
-}
-
-Future<FilePreview> _archivePreview(
-  PreviewJob job,
-  PreviewCache cache,
-  String path,
-  String name,
-  FileStat stat,
-) async {
-  final entries = <String>[];
-  var isTruncated = false;
-  await job.lines(
-    'bsdtar',
-    ['-tf', path],
-    package: _libarchive,
-    timeout: const Duration(seconds: 10),
-    onLine: (line) {
-      if (line.isEmpty) {
-        return true;
-      }
-      if (entries.length == archivePreviewEntryLimit) {
-        isTruncated = true;
-        return false;
-      }
-      entries.add(line);
-      return true;
-    },
-  );
-  return FilePreview.archive(entries: entries, isTruncated: isTruncated);
 }
 
 /// Reads a prefix of [file] and returns a text or binary preview. Files with an

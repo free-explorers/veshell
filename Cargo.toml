@@ -103,6 +103,20 @@ drm-ffi = "0.9.1"
 gstreamer = "0.24.5"
 gstreamer-app = "0.24.5"
 fontdue = "0.9"
+# File previews (`veshell preview`, see src/embedder/preview): documents to
+# Markdown, PDF pages, audio tags, archive listings and the images Flutter
+# cannot decode, all in Rust, without external programs.
+anydoc = "0.2.5"
+hayro = "0.10.0"
+lofty = "0.26.0"
+zip = { version = "9.9.0", default-features = false }
+flate2 = "1.1.11"
+tar = "0.4.46"
+bzip2 = "0.6.1"
+ruzstd = "0.9.1"
+lzma-rust2 = { version = "0.26.0", default-features = false, features = ["std", "xz"] }
+sevenz-rust2 = { version = "0.27.0", default-features = false }
+image = { version = "0.25.10", default-features = false, features = ["tiff", "tga"] }
 
 
 [build-dependencies]

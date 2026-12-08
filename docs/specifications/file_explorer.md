@@ -501,8 +501,7 @@ There is no locations column, no grid and no properties pane.
    type glyphs, two-line rows and the Home breadcrumb. *(landed)*
 
 > **Status:** M1–M4 landed, and the selection/keyboard layer now covers the
-> application, file and settings modes. Still to build: in-shell video and
-> audio playback in the preview.
+> application, file and settings modes.
 
 Each milestone must pass `cargo check` (Rust + full Dart build),
 `../.flutter_sdk/bin/flutter test` for new tests, and `cargo fmt`.

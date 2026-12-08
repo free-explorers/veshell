@@ -14,6 +14,8 @@ import 'package:shell/application/util/normalizing_svg_file_loader.dart';
 import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/file_preview/model/file_preview.dart';
 import 'package:shell/file_preview/provider/file_preview.dart';
+import 'package:shell/file_preview/widget/markdown_view.dart';
+import 'package:shell/file_preview/widget/media_preview.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/util/format_bytes.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -48,25 +50,17 @@ class FilePreviewView extends ConsumerWidget {
           ),
           DocumentFilePreview(:final pages, :final pageCount) =>
             _DocumentPreview(pages: pages, pageCount: pageCount),
-          final MediaFilePreview media => _MediaPreview(media: media),
+          MarkdownFilePreview(:final content, :final isTruncated) =>
+            _MarkdownPreview(content: content, isTruncated: isTruncated),
+          final MediaFilePreview media => MediaPreview(media: media),
           ArchiveFilePreview(:final entries, :final isTruncated) =>
             _ArchivePreview(entries: entries, isTruncated: isTruncated),
           FontFilePreview(:final path, :final name) => _FontPreview(
             path: path,
             name: name,
           ),
-          MetadataFilePreview(
-            :final name,
-            :final size,
-            :final modified,
-            :final missingTool,
-          ) =>
-            _MetadataPreview(
-              name: name,
-              size: size,
-              modified: modified,
-              missingTool: missingTool,
-            ),
+          MetadataFilePreview(:final name, :final size, :final modified) =>
+            _MetadataPreview(name: name, size: size, modified: modified),
           DirectoryFilePreview(:final name, :final entryCount) =>
             _DirectoryPreview(name: name, entryCount: entryCount),
           ErrorFilePreview(:final message) => _MessagePreview(
@@ -215,87 +209,22 @@ class _DocumentPreview extends StatelessWidget {
   }
 }
 
-class _MediaPreview extends StatelessWidget {
-  const _MediaPreview({required this.media});
+class _MarkdownPreview extends StatelessWidget {
+  const _MarkdownPreview({required this.content, required this.isTruncated});
 
-  final MediaFilePreview media;
+  final String content;
+  final bool isTruncated;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final icon = media.isVideo ? MdiIcons.movieOpenOutline : MdiIcons.music;
-    final details = [
-      if (media.duration case final duration?) _formatDuration(duration),
-      if ((media.width, media.height) case (final int width, final int height))
-        '$width × $height',
-      ...media.codecs,
-    ].join(' · ');
-    final subtitle = [?media.artist, ?media.album].join(' · ');
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: switch (media.poster) {
-                final poster? => ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.file(
-                    File(poster),
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => ShellIcon(
-                      icon,
-                      size: 96,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ),
-                null => ShellIcon(
-                  icon,
-                  size: 96,
-                  color: theme.colorScheme.primary,
-                ),
-              },
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            media.title ?? media.name,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium,
-          ),
-          if (subtitle.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
-            ),
-          ],
-          if (details.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              details,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isTruncated) _InfoBar(label: context.l10n.previewTruncatedDocument),
+        Expanded(child: MarkdownView(content: content)),
+      ],
     );
   }
-}
-
-/// `m:ss`, or `h:mm:ss` from an hour.
-String _formatDuration(Duration duration) {
-  final hours = duration.inHours;
-  final minutes = duration.inMinutes.remainder(60);
-  final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
-  return hours > 0
-      ? '$hours:${minutes.toString().padLeft(2, '0')}:$seconds'
-      : '$minutes:$seconds';
 }
 
 class _ArchivePreview extends StatelessWidget {
@@ -428,13 +357,11 @@ class _MetadataPreview extends StatelessWidget {
     required this.name,
     required this.size,
     required this.modified,
-    required this.missingTool,
   });
 
   final String name;
   final int size;
   final DateTime modified;
-  final String? missingTool;
 
   @override
   Widget build(BuildContext context) {
@@ -448,10 +375,7 @@ class _MetadataPreview extends StatelessWidget {
             context.l10n.localeName,
           ).add_jm().format(modified.toLocal()),
         ),
-        if (missingTool case final tool?)
-          context.l10n.previewNeedsTool(tool)
-        else
-          context.l10n.noInlinePreview,
+        context.l10n.noInlinePreview,
       ],
     );
   }

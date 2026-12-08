@@ -137,16 +137,15 @@ the prepared shell and engine instead; see [building and packaging](building.md)
 - UPower and a PulseAudio-compatible audio server, such as PipeWire-Pulse.
   These are awaited during shell initialization, even on machines without a battery.
 - Optional: power-profiles-daemon (or tuned-ppd), for the power profiles.
-- Optional, for file previews: poppler's `pdfinfo`/`pdftoppm` (PDF pages),
-  `ffmpeg`/`ffprobe` (video posters, audio tags and covers, TIFF/HEIC/AVIF),
-  libarchive's `bsdtar` (archive listings) and LibreOffice's `soffice` (office
-  documents). Without one, the preview shows the file's details and names the
-  tool to install. They run under coreutils' `timeout`.
 - Polkit and its authentication helper, with the helper location configured for
   the distribution. The socket transport is preferred; fallback helper paths
   must match the installed shell.
-- GStreamer base/good plugins for capture: `appsrc`, `videoconvert`, `vp8enc`,
-  and `webmmux`. Runtime packages include `gst-plugins-base`/`gst-plugins-good`
+- GStreamer base/good plugins for capture (`appsrc`, `videoconvert`,
+  `vp8enc`, `webmmux`) and for the file preview's video and audio (`playbin`,
+  `videoscale`, the demuxers and the open codecs: VP8/VP9, Theora, Vorbis,
+  Opus, FLAC). H.264, HEVC and AAC need gst-libav (or another decoder
+  GStreamer finds); without one, those files show their details without a
+  frame and cannot be played. Runtime packages include `gst-plugins-base`/`gst-plugins-good`
   on Arch, `gstreamer1-plugins-base`/`gstreamer1-plugins-good` on Fedora, and
   `gstreamer1.0-plugins-base`/`gstreamer1.0-plugins-good` on Debian.
 - XWayland for X11 applications and an xdg-desktop-portal frontend/fallback

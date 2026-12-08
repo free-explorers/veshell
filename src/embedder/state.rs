@@ -198,6 +198,8 @@ pub struct State<BackendData: Backend + 'static> {
     /// window id. Set by the shell for persistent tiles (see
     /// `capture::window_preview`); consumed when the window is removed.
     pub window_previews: HashMap<String, crate::capture::window_preview::WindowPreview>,
+    /// The preview's video and audio players (see `crate::media_player`).
+    pub media_players: crate::media_player::MediaPlayers,
     pub wayland_socket_name: Option<String>,
     pub x11_surfaces: HashMap<u64, X11Surface>,
     pub x11_surface_per_wl_surface: HashMap<WlSurface, X11Surface>,
@@ -794,6 +796,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             surfaces_retaining_textures: HashSet::new(),
             retained_texture_ids: HashSet::new(),
             window_previews: HashMap::new(),
+            media_players: Default::default(),
             xwayland_shell_state,
             xwayland_state: None,
             x11_display: None,

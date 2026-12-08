@@ -4,154 +4,71 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// A tool a preview needs is not installed.
-class MissingPreviewTool implements Exception {
-  const MissingPreviewTool(this.package);
-
-  /// The package to install, as the preview names it.
-  final String package;
-
-  @override
-  String toString() => 'MissingPreviewTool($package)';
-}
-
-/// A tool ran but gave no usable result (failed, timed out, or cancelled).
+/// The helper gave no usable result (failed, timed out, or cancelled).
 class PreviewToolFailed implements Exception {
-  const PreviewToolFailed(this.tool, this.exitCode);
+  const PreviewToolFailed(this.kind, this.exitCode);
 
-  final String tool;
-  final int exitCode;
+  final String kind;
+  final int? exitCode;
 
   @override
-  String toString() => 'PreviewToolFailed($tool, $exitCode)';
+  String toString() => 'PreviewToolFailed($kind, $exitCode)';
 }
 
-/// `timeout`'s exit code when the command was not found.
-const _commandNotFound = 127;
-
-/// Runs the external tools of one preview: each under `timeout`, which kills
-/// the tool's whole process group when its time is up or when [cancel] asks,
-/// so a converter that forks (`soffice`) does not outlive the preview.
+/// Runs `veshell preview` for one preview ([command], then the arguments of
+/// a run), killing it when its time is up or when [cancel] asks: the
+/// selection moved on.
 class PreviewJob {
-  PreviewJob({String Function(String tool)? resolve})
-    : _resolve = resolve ?? _identity;
+  PreviewJob(this.command);
 
-  static String _identity(String tool) => tool;
-
-  final String Function(String tool) _resolve;
+  final List<String> command;
   final _running = <Process>{};
   var _cancelled = false;
 
   bool get isCancelled => _cancelled;
 
-  /// Stops the tools still running; the runs fail with [PreviewToolFailed].
+  /// Stops the run in progress; it fails with [PreviewToolFailed].
   void cancel() {
     _cancelled = true;
     for (final process in _running) {
-      process.kill();
+      process.kill(ProcessSignal.sigkill);
     }
   }
 
-  /// Runs [tool] with [arguments] and answers its standard output. Throws
-  /// [MissingPreviewTool] (naming [package]) when it is not installed, and
-  /// [PreviewToolFailed] when it fails or takes longer than [timeout].
-  Future<String> run(
-    String tool,
-    List<String> arguments, {
-    required String package,
-    required Duration timeout,
-    String? workingDirectory,
-  }) async {
-    final output = StringBuffer();
-    await _start(
-      tool,
-      arguments,
-      package: package,
-      timeout: timeout,
-      workingDirectory: workingDirectory,
-      onLine: (line) {
-        output.writeln(line);
-        return true;
-      },
-    );
-    return output.toString();
-  }
-
-  /// Runs [tool] like [run], handing each line of its output to [onLine]
-  /// until it answers false, which stops the tool: a listing read no
-  /// further than needed.
-  Future<void> lines(
-    String tool,
-    List<String> arguments, {
-    required String package,
-    required Duration timeout,
-    required bool Function(String line) onLine,
-  }) => _start(
-    tool,
-    arguments,
-    package: package,
-    timeout: timeout,
-    onLine: onLine,
-  );
-
-  Future<void> _start(
-    String tool,
-    List<String> arguments, {
-    required String package,
-    required Duration timeout,
-    required bool Function(String line) onLine,
-    String? workingDirectory,
-  }) async {
+  /// Runs the helper with [arguments], failing with [PreviewToolFailed] when
+  /// it does or takes longer than [timeout].
+  Future<void> run(List<String> arguments, {required Duration timeout}) async {
+    final kind = arguments.firstOrNull ?? '';
     if (_cancelled) {
-      throw PreviewToolFailed(tool, -1);
+      throw PreviewToolFailed(kind, null);
     }
     final Process process;
     try {
-      process = await Process.start('timeout', [
-        '--kill-after=2',
-        '${timeout.inMilliseconds / 1000}',
-        _resolve(tool),
+      process = await Process.start(command.first, [
+        ...command.skip(1),
         ...arguments,
-      ], workingDirectory: workingDirectory);
+      ]);
     } on ProcessException {
-      // No `timeout` either: nothing can run.
-      throw MissingPreviewTool(package);
+      throw PreviewToolFailed(kind, null);
     }
     _running.add(process);
-    var stopped = false;
-    final read = Completer<void>();
-    final reading = process.stdout
-        .transform(const Utf8Decoder(allowMalformed: true))
-        .transform(const LineSplitter())
-        .listen(
-          (line) {
-            if (!stopped && !onLine(line)) {
-              stopped = true;
-              process.kill();
-            }
-          },
-          onDone: read.complete,
-          onError: (Object _) {},
-        );
-    final errors = process.stderr.drain<void>().catchError((Object _) {});
-    final exitCode = await process.exitCode;
-    await read.future;
-    await reading.cancel();
-    await errors;
+    unawaited(process.stdout.drain<void>().catchError((Object _) {}));
+    unawaited(process.stderr.drain<void>().catchError((Object _) {}));
+    final exitCode = await process.exitCode.timeout(
+      timeout,
+      onTimeout: () {
+        process.kill(ProcessSignal.sigkill);
+        return -1;
+      },
+    );
     _running.remove(process);
-    if (stopped) {
-      return;
-    }
-    if (exitCode == _commandNotFound) {
-      throw MissingPreviewTool(package);
-    }
     if (exitCode != 0 || _cancelled) {
-      throw PreviewToolFailed(tool, exitCode);
+      throw PreviewToolFailed(kind, exitCode);
     }
   }
 }
 
-/// A cache of what the tools make, one directory per file version and
+/// A cache of what the helper makes, one directory per file version and
 /// recipe, under [root]: a file changed or moved makes a new entry, and the
 /// oldest are dropped past [maxEntries].
 class PreviewCache {

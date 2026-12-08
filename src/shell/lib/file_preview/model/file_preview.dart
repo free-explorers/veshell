@@ -23,16 +23,24 @@ sealed class FilePreview with _$FilePreview {
     required int size,
   }) = BinaryFilePreview;
 
-  /// A paged document (a PDF, or an office file converted to one): its
-  /// first [pages] rendered as images, out of [pageCount].
+  /// A PDF: its first [pages] rendered as images, out of [pageCount].
   const factory FilePreview.document({
     required List<String> pages,
     required int pageCount,
   }) = DocumentFilePreview;
 
-  /// A video or audio file: a [poster] frame (a video's, or an audio file's
-  /// embedded cover) and what its streams and tags say.
+  /// A document's content as Markdown (an office or OpenDocument file, an
+  /// EPUB, or a Markdown file itself), possibly truncated.
+  const factory FilePreview.markdown({
+    required String content,
+    required bool isTruncated,
+  }) = MarkdownFilePreview;
+
+  /// A video or audio file at [path], which the preview plays: a [poster]
+  /// frame (a video's, or an audio file's embedded cover) and what its
+  /// streams and tags say.
   const factory FilePreview.media({
+    required String path,
     required String name,
     required bool isVideo,
     String? poster,
@@ -56,13 +64,11 @@ sealed class FilePreview with _$FilePreview {
   const factory FilePreview.font({required String path, required String name}) =
       FontFilePreview;
 
-  /// Nothing renderable: show size and modification time, and the tool that
-  /// would preview it when it is not installed.
+  /// Nothing renderable: show size and modification time.
   const factory FilePreview.metadata({
     required String name,
     required int size,
     required DateTime modified,
-    String? missingTool,
   }) = MetadataFilePreview;
 
   /// A directory: a small summary.
