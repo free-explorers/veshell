@@ -227,6 +227,13 @@ on its own. Two sources feed the same event:
   A request carrying a token the notification server minted for an invoked
   action is not a demand either: it focuses that window, because the user asked
   for it (see *Actions and closing*).
+  The token does not have to name the window it was requested from: an
+  application activated over D-Bus (a file manager asked to reveal a file)
+  holds no focus, so its token names none. Such a request records no "opened
+  from" relation, but still asks for attention when its window is mapped.
+
+A window opening during a launch made from the shell never asks for attention:
+applications activate their own window as they open.
 
 `NotificationManager` synthesizes a `Notification` (summary `"<App> requests
 attention"`, no body) and routes it with the ordinary rules, so a window in
@@ -252,6 +259,27 @@ entry is forgotten once it is seen (clicked, dismissed, or its window becomes
 displayed), once `window_attention_released` arrives, or once its window
 closes. Its unread dot is therefore only ever shown while the exact window is
 still open.
+
+## Windows opened out of view
+
+A window that opens without saying where from (no client parent, no
+`activatedBy`) is placed by the [matching algorithm](matching_algorithm.md):
+onto a tile of its application, as a dialog of it, or in a tile of its own. Any
+of these can be out of view, typically a document opened from a file manager
+into an application that already has tiles elsewhere. The shell does not guess
+an origin, which would attach windows to unrelated tiles; it leaves the window
+where it was placed and tells the user where that is.
+
+Once the placement is final (700 ms after the map, past the tile's 500 ms
+settle), a window that is not displayed gets a notification: summary `"<App>
+opened a window"`, body its title. It is synthesized, routed and forgotten like
+an attention request, and shares its per-window entry, so a window that also
+activates itself produces one notification. Clicking it brings the window into
+view, with its dialog tab selected when it is a dialog.
+
+Not announced: windows of a launch made from the shell, fixed-size and modal
+windows (splashes, dialogs), and windows with a declared origin, which open
+over it.
 
 ## Read state
 

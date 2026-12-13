@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "Aplikasi",
   "requestsAttention": "{app} meminta perhatian",
+  "openedWindow": "{app} membuka jendela",
   "hibernationUnavailable": "Hibernasi tidak tersedia pada sistem ini (logind: {capability}).",
   "xdgToplevel": "Jendela tingkat atas XDG",
   "x11Surface": "Permukaan X11",

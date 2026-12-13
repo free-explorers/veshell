@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "অ্যাপ",
   "requestsAttention": "{app} আপনার মনোযোগ চাইছে",
+  "openedWindow": "{app} একটি উইন্ডো খুলেছে",
   "hibernationUnavailable": "এই সিস্টেমে হাইবারনেশন উপলব্ধ নয় (logind: {capability})।",
   "xdgToplevel": "XDG শীর্ষ-স্তরের উইন্ডো",
   "x11Surface": "X11 সারফেস",

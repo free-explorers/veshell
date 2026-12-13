@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "ایپ",
   "requestsAttention": "{app} آپ کی توجہ چاہتی ہے",
+  "openedWindow": "{app} نے ایک ونڈو کھولی",
   "hibernationUnavailable": "اس سسٹم پر ہائبرنیشن دستیاب نہیں (logind: {capability})۔",
   "xdgToplevel": "XDG اعلیٰ سطح کی ونڈو",
   "x11Surface": "X11 سطح",

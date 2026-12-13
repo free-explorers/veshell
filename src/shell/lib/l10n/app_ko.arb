@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "앱",
   "requestsAttention": "{app}에서 주의를 요청합니다",
+  "openedWindow": "{app}에서 창을 열었습니다",
   "hibernationUnavailable": "이 시스템에서는 최대 절전 모드를 사용할 수 없습니다(logind: {capability}).",
   "xdgToplevel": "XDG 최상위 창",
   "x11Surface": "X11 표면",

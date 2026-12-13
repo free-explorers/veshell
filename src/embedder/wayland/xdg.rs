@@ -838,6 +838,20 @@ pub mod xdg {
                     activated_surface_id,
                     "xdg_activation: no requesting window to associate"
                 );
+                // No relation to record, but a window already on screen still
+                // asks for attention: an application activated over D-Bus (a
+                // file manager revealing a file) holds no focus, so the token
+                // it requests for itself names no surface. A window not mapped
+                // yet is being opened, which the shell announces itself.
+                let mapped_meta_window_id = activated_meta_window_id.filter(|id| {
+                    self.meta_window_state
+                        .meta_windows
+                        .get(id)
+                        .is_some_and(|meta_window| meta_window.mapped)
+                });
+                if let Some(id) = mapped_meta_window_id {
+                    self.notify_window_attention_requested(&id);
+                }
                 return;
             };
 

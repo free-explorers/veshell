@@ -32,6 +32,7 @@ import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/window_manager/matching_engine.dart';
 import 'package:shell/window/provider/window_navigation.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 
@@ -53,6 +54,10 @@ class NotificationManager extends _$NotificationManager {
   /// lets an X11 `undemands_attention` drop the matching live notification.
   final _attentionNotificationByWindow = <MetaWindowId, int>{};
 
+  /// Windows that just opened and whose place is not final yet. Their own
+  /// opening notice covers an attention request made meanwhile.
+  final _openingWindows = <MetaWindowId>{};
+
   @override
   NotificationManagerState build() {
     persist(
@@ -65,6 +70,11 @@ class NotificationManager extends _$NotificationManager {
         .watch(platformManagerProvider)
         .listen(_onPlatformEvent);
     ref.onDispose(subscription.cancel);
+    final openingSubscription = ref
+        .read(metaWindowManagerProvider.notifier)
+        .openedWithoutOrigin
+        .listen((id) => unawaited(_onWindowOpenedWithoutOrigin(id)));
+    ref.onDispose(openingSubscription.cancel);
     // Now that the subscription exists, let the compositor flush the calls it
     // held back while the shell was starting.
     unawaited(
@@ -232,20 +242,87 @@ class NotificationManager extends _$NotificationManager {
       return;
     }
 
-    // A request already pending for the same window (its popup may have
-    // expired) must not stack another notification: its dot already covers it.
-    final existingId = _attentionNotificationByWindow[metaWindowId];
-    if (existingId != null && state.notificationMap.containsKey(existingId)) {
+    if (_hasAttentionNotification(metaWindowId) ||
+        _openingWindows.contains(metaWindowId)) {
       return;
     }
-    _attentionNotificationByWindow.remove(metaWindowId);
+    // An application the user launches from the shell activates its own
+    // window as it opens: that is not a demand for attention.
+    if (metaWindow.activatedBy == null &&
+        ref
+            .read(matchingEngineProvider.notifier)
+            .isLaunchBurstInProgressFor(metaWindowId)) {
+      return;
+    }
 
     final targetWindowId = await _awaitShellWindow(metaWindowId);
+    if (!ref.mounted) {
+      return;
+    }
+    final localizations = ref.read(shellLocalizationsProvider);
+    await _notifyOutOfViewWindow(
+      metaWindowId,
+      targetWindowId,
+      summary: localizations.requestsAttention,
+    );
+  }
+
+  /// How long a window that just opened may still change tile: the matcher
+  /// redistributes a tile's windows once they have been quiet for 500 ms.
+  static const _openingPlacementDelay = Duration(milliseconds: 700);
+
+  /// Announces a window that opened without saying where from, when it landed
+  /// out of view: the user who asked for it (a document opened from a file
+  /// manager) would otherwise not know where it went.
+  Future<void> _onWindowOpenedWithoutOrigin(MetaWindowId metaWindowId) async {
+    if (!_openingWindows.add(metaWindowId)) {
+      return;
+    }
+    try {
+      await Future<void>.delayed(_openingPlacementDelay);
+    } finally {
+      _openingWindows.remove(metaWindowId);
+    }
+    if (!ref.mounted) {
+      return;
+    }
+    final metaWindow = _readMetaWindow(metaWindowId);
+    // A window the user asked for is being brought into view.
+    if (metaWindow == null || metaWindow.navigationRequested) {
+      return;
+    }
+    final localizations = ref.read(shellLocalizationsProvider);
+    await _notifyOutOfViewWindow(
+      metaWindowId,
+      resolveShellWindowForMetaWindow(ref, metaWindowId),
+      summary: localizations.openedWindow,
+      body: metaWindow.title ?? '',
+    );
+  }
+
+  /// Whether a notice already stands for [metaWindowId]. Its popup may have
+  /// expired: its dot still covers it, so another one must not stack.
+  bool _hasAttentionNotification(MetaWindowId metaWindowId) {
+    final id = _attentionNotificationByWindow[metaWindowId];
+    if (id != null && state.notificationMap.containsKey(id)) {
+      return true;
+    }
+    _attentionNotificationByWindow.remove(metaWindowId);
+    return false;
+  }
+
+  /// Synthesizes a notification that leads to [metaWindowId], shown by
+  /// [targetWindowId], unless that window is in view.
+  Future<void> _notifyOutOfViewWindow(
+    MetaWindowId metaWindowId,
+    WindowId? targetWindowId, {
+    required String Function(String appName) summary,
+    String body = '',
+  }) async {
+    final metaWindow = _readMetaWindow(metaWindowId);
     // The window may have gone away, or another request for it may have been
     // synthesized, while it was being placed.
-    if (!ref.mounted ||
-        _readMetaWindow(metaWindowId) == null ||
-        _attentionNotificationByWindow.containsKey(metaWindowId)) {
+    if (metaWindow == null || _hasAttentionNotification(metaWindowId)) {
       return;
     }
     final route = routeForWindow(
@@ -263,8 +340,10 @@ class NotificationManager extends _$NotificationManager {
     }
 
     final appName = await _attentionAppName(metaWindow);
-    // The window may have gone away while the name resolved.
-    if (!ref.mounted || _readMetaWindow(metaWindowId) == null) {
+    // Same again, while the name resolved.
+    if (!ref.mounted ||
+        _readMetaWindow(metaWindowId) == null ||
+        _hasAttentionNotification(metaWindowId)) {
       return;
     }
 
@@ -277,9 +356,9 @@ class NotificationManager extends _$NotificationManager {
         appName: appName,
         replacesId: 0,
         appIcon: '',
-        summary: ref
-            .read(shellLocalizationsProvider)
-            .requestsAttention(appName),
+        summary: summary(appName),
+        // A title that only names the application says nothing more.
+        body: body == appName ? '' : body,
         actions: const [],
         hints: const NotificationHints(),
         expireTimeout: -1,
@@ -511,10 +590,17 @@ class NotificationManager extends _$NotificationManager {
     if (notification == null) {
       return;
     }
+    // A synthesized notice is about one exact window, which may have moved to
+    // another tile since, or be one of the tile's dialogs.
+    final metaWindowId = notification.targetMetaWindowId;
+    final exactWindowId = notification.isSynthetic && metaWindowId != null
+        ? ref.read(metaWindowWindowMapProvider).get(metaWindowId)
+        : null;
     // The target is resolved at reception; re-resolve in case it could not be
     // mapped yet when the notification arrived, then fall back to the app id.
     final appId = notification.appId;
     final target =
+        exactWindowId ??
         notification.targetWindowId ??
         resolveNotificationTargetWindow(ref, notification.dbusNotification) ??
         (appId == null ? null : persistentWindowForAppId(ref, appId));

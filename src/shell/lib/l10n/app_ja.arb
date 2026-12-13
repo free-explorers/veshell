@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "アプリ",
   "requestsAttention": "{app} が注意を求めています",
+  "openedWindow": "{app} がウィンドウを開きました",
   "hibernationUnavailable": "このシステムでは休止状態を利用できません（logind: {capability}）。",
   "xdgToplevel": "XDG トップレベル",
   "x11Surface": "X11 サーフェス",
