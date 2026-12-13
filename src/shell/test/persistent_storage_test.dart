@@ -52,6 +52,8 @@ void main() {
       'properties': {'appId': 'firefox', 'title': 'Mozilla'},
       'resumeContext': null,
       'resumeTimedOut': false,
+      'nativeState': null,
+      'isNativeOpen': false,
     });
 
     // The legacy content is rewritten with the envelope, and the file is
@@ -66,6 +68,8 @@ void main() {
       'properties': {'appId': 'firefox', 'title': 'Mozilla'},
       'resumeContext': null,
       'resumeTimedOut': false,
+      'nativeState': null,
+      'isNativeOpen': false,
     });
     expect(modeOf(file.path), 0x180); // 0600
   });

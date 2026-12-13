@@ -301,6 +301,7 @@
   "binarySize": "বাইনারি · {size}",
   "modifiedAt": "{date}-এ পরিবর্তিত",
   "noInlinePreview": "এই ধরনের জন্য ইনলাইন প্রিভিউ নেই",
+  "pageCount": "{count, plural, =1{১ পৃষ্ঠা} other{{count} পৃষ্ঠা}}",
   "itemCount": "{count, plural, =0{কোনো আইটেম নেই} one{{count}টি আইটেম} other{{count}টি আইটেম}}",
   "manyItems": "1000-এর বেশি আইটেম",
   "openDirectoryHint": "খুলতে দুবার ক্লিক করুন বা Super+D চাপুন",
@@ -341,10 +342,7 @@
   "displayMode": "ডিসপ্লে মোড",
   "noLogsYet": "এখনও কোনো লগ নেই",
   "launchAndRecord": "চালু করুন ও প্ল্যাটফর্মের সব ঘটনা রেকর্ড করুন",
-  "clickToStartApplication": "অ্যাপ চালু করতে ক্লিক করুন",
-  "resumeWith": "{summary} আবার শুরু করুন",
-  "startWith": "{summary} শুরু করুন",
-  "resume": "আবার শুরু করুন",
+  "clickToStart": "চালু করতে ক্লিক করুন",
   "retry": "আবার চেষ্টা করুন",
   "forgetSavedContext": "সংরক্ষিত প্রসঙ্গ ভুলে যান",
   "resumeFailed": "অ্যাপটি কোনো উইন্ডো খোলেনি",
@@ -604,5 +602,12 @@
   "bluetoothMicrophoneSwitchesMode": "এটি ব্যবহার করলে হেডসেট হেডসেট মোডে চলে যায়",
   "audioMono": "মোনো",
   "audioStereo": "স্টেরিও",
-  "audioChannels": "{count}টি চ্যানেল"
+  "audioChannels": "{count}টি চ্যানেল",
+  "replace": "প্রতিস্থাপন",
+  "keepBoth": "দুটোই রাখুন",
+  "skip": "এড়িয়ে যান",
+  "places": "স্থান",
+  "trash": "ট্র্যাশ",
+  "restore": "পুনরুদ্ধার",
+  "terminal": "টার্মিনাল"
 }

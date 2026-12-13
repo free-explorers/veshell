@@ -301,6 +301,7 @@
   "binarySize": "バイナリ · {size}",
   "modifiedAt": "更新日時: {date}",
   "noInlinePreview": "この種類のインラインプレビューはありません",
+  "pageCount": "{count, plural, other{{count} ページ}}",
   "itemCount": "{count, plural, =0{項目なし} other{{count} 項目}}",
   "manyItems": "1000 項目以上",
   "openDirectoryHint": "ダブルクリックまたは Super+D で開く",
@@ -341,10 +342,7 @@
   "displayMode": "表示モード",
   "noLogsYet": "まだログはありません",
   "launchAndRecord": "起動してすべてのプラットフォームイベントを記録",
-  "clickToStartApplication": "クリックしてアプリを起動",
-  "resumeWith": "{summary} を再開",
-  "startWith": "{summary} を開始",
-  "resume": "再開",
+  "clickToStart": "クリックして起動",
   "retry": "再試行",
   "forgetSavedContext": "保存されたコンテキストを忘れる",
   "resumeFailed": "アプリはウィンドウを開きませんでした",
@@ -604,5 +602,12 @@
   "bluetoothMicrophoneSwitchesMode": "使用するとヘッドセットモードに切り替わります",
   "audioMono": "モノラル",
   "audioStereo": "ステレオ",
-  "audioChannels": "{count} チャンネル"
+  "audioChannels": "{count} チャンネル",
+  "replace": "置き換える",
+  "keepBoth": "両方残す",
+  "skip": "スキップ",
+  "places": "場所",
+  "trash": "ゴミ箱",
+  "restore": "復元",
+  "terminal": "端末"
 }

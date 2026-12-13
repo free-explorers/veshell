@@ -301,6 +301,7 @@
   "binarySize": "Nhị phân · {size}",
   "modifiedAt": "Đã sửa đổi vào {date}",
   "noInlinePreview": "Không có xem trước nội tuyến cho loại này",
+  "pageCount": "{count, plural, other{{count} trang}}",
   "itemCount": "{count, plural, =0{Không có mục} other{{count} mục}}",
   "manyItems": "Hơn 1000 mục",
   "openDirectoryHint": "Nhấp đúp hoặc Super+D để mở",
@@ -341,10 +342,7 @@
   "displayMode": "Chế độ hiển thị",
   "noLogsYet": "Chưa có nhật ký",
   "launchAndRecord": "Khởi chạy và ghi lại mọi sự kiện nền tảng",
-  "clickToStartApplication": "Nhấp để khởi chạy ứng dụng",
-  "resumeWith": "Tiếp tục {summary}",
-  "startWith": "Bắt đầu {summary}",
-  "resume": "Tiếp tục",
+  "clickToStart": "Nhấp để khởi chạy",
   "retry": "Thử lại",
   "forgetSavedContext": "Quên ngữ cảnh đã lưu",
   "resumeFailed": "Ứng dụng không mở cửa sổ nào",
@@ -604,5 +602,12 @@
   "bluetoothMicrophoneSwitchesMode": "Dùng nó sẽ chuyển tai nghe sang chế độ có mic",
   "audioMono": "Mono",
   "audioStereo": "Stereo",
-  "audioChannels": "{count} kênh"
+  "audioChannels": "{count} kênh",
+  "replace": "Thay thế",
+  "keepBoth": "Giữ cả hai",
+  "skip": "Bỏ qua",
+  "places": "Vị trí",
+  "trash": "Thùng rác",
+  "restore": "Khôi phục",
+  "terminal": "Terminal"
 }

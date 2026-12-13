@@ -24,7 +24,9 @@ final _clientOwnedKeys = <LogicalKeyboardKey>{
   LogicalKeyboardKey.pageDown,
 };
 
-/// Routes keyboard input between a focused Wayland client and the shell.
+/// Routes keyboard input between a focused Wayland client (or a native
+/// application the compositor types into, such as the Terminal) and the
+/// shell.
 ///
 /// The embedder only hands a key to the client when Flutter does not handle it.
 /// A configured shell hotkey therefore wins over the client, while every other
@@ -38,9 +40,14 @@ class SurfaceFocus extends HookConsumerWidget {
     required this.child,
     this.focusNode,
     this.onClientKey,
+    this.onLocalKey,
     super.key,
   });
   final FocusNode? focusNode;
+
+  /// The application's own shortcuts, asked first for each press: handled,
+  /// the key goes nowhere else.
+  final bool Function(KeyEvent event)? onLocalKey;
 
   /// Called for every key press left to the client (not a shell chord), i.e.
   /// when the user types into the window.
@@ -64,6 +71,9 @@ class SurfaceFocus extends HookConsumerWidget {
         // released on its own.
         if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
           return KeyEventResult.ignored;
+        }
+        if (onLocalKey?.call(event) ?? false) {
+          return KeyEventResult.handled;
         }
 
         final keyboard = HardwareKeyboard.instance;

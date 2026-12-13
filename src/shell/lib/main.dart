@@ -17,6 +17,7 @@ import 'package:shell/monitor/provider/connected_monitor_list.dart';
 import 'package:shell/monitor/provider/monitor_manager.dart';
 import 'package:shell/monitor/provider/platform_focused_view.dart';
 import 'package:shell/monitor/widget/monitor.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/notification/provider/notification_manager.dart';
 import 'package:shell/notification/provider/notification_read_tracker.dart';
 import 'package:shell/notification/provider/system_notification_manager.dart';
@@ -121,7 +122,12 @@ class _VeshellState extends ConsumerState<Veshell> with WidgetsBindingObserver {
       fireImmediately: true,
     );
 
-    // `veshell-probe`'s service extensions; registers nothing outside debug
+    // What the native applications need while the shell runs.
+    for (final app in nativeApplications) {
+      app.start(ref);
+    }
+
+    // `veshell-probe`'s service extensions; registers nothing in release
     // builds.
     registerProbeExtensions(ProviderScope.containerOf(context, listen: false));
 

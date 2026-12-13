@@ -1,4 +1,5 @@
-# Launching an application from the tiled launcher opens its tile.
+# Launching an application from the tiled launcher opens its tile, which
+# starts it at once: the tile shows it starting, with what it prints.
 name: Launching from the launcher opens the application's tile
 fixture: two-apps
 size: 1280x800
@@ -28,6 +29,10 @@ expect:
     find: type=PersistentWindowTileable
     visible: true
     unchanged: [left, top]
+  # The application starts at once: its card shows what it prints.
+  - find: type=LogsViewer
+    count: 1
+    visible: true
   - golden: launcher
   - golden: filtered
   - golden: tile

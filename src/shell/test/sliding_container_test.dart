@@ -437,6 +437,89 @@ void main() {
       expect(tester.state(page), isNot(same(before)));
       await tester.pump(const Duration(seconds: 1));
     });
+
+    testWidgets('is reused when it alone is kept alive', (tester) async {
+      final events = StreamController<PlatformEvent>.broadcast();
+      addTearDown(events.close);
+      tester.view
+        ..devicePixelRatio = 1.0
+        ..physicalSize = const Size(600, 100);
+      addTearDown(tester.view.reset);
+      Widget pagesAt(int index) => ProviderScope(
+        overrides: [platformManagerProvider.overrideWithValue(events.stream)],
+        child: MaterialApp(
+          home: SlidingContainer(
+            index: index,
+            // As a native application's tile, among clients' ones.
+            keepsPageAlive: (page) => page == 0,
+            children: const [
+              _StatefulPage(key: ValueKey('a'), id: 'a'),
+              _StatefulPage(key: ValueKey('b'), id: 'b'),
+              _StatefulPage(key: ValueKey('c'), id: 'c'),
+            ],
+          ),
+        ),
+      );
+      Finder pageOf(String id) => find.byWidgetPredicate(
+        (widget) => widget is _StatefulPage && widget.id == id,
+        skipOffstage: false,
+      );
+      await tester.pumpWidget(pagesAt(1));
+      final beforeB = tester.state(pageOf('b'));
+      await tester.pumpWidget(pagesAt(0));
+      await tester.pumpAndSettle();
+      final beforeA = tester.state(pageOf('a'));
+
+      await tester.pumpWidget(pagesAt(2));
+      await tester.pumpAndSettle();
+      expect(tester.state(pageOf('a')), same(beforeA));
+      expect(pageOf('b'), findsNothing);
+
+      await tester.pumpWidget(pagesAt(0));
+      await tester.pumpAndSettle();
+      expect(tester.state(pageOf('a')), same(beforeA));
+      await tester.pumpWidget(pagesAt(1));
+      await tester.pumpAndSettle();
+      expect(tester.state(pageOf('b')), isNot(same(beforeB)));
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('keeps its state as it starts or stops being kept alive', (
+      tester,
+    ) async {
+      final events = StreamController<PlatformEvent>.broadcast();
+      addTearDown(events.close);
+      tester.view
+        ..devicePixelRatio = 1.0
+        ..physicalSize = const Size(600, 100);
+      addTearDown(tester.view.reset);
+      // As a native application's tile, opened then closed where it is: its
+      // opening and closing animations live in its state.
+      Widget pages({required bool kept}) => ProviderScope(
+        overrides: [platformManagerProvider.overrideWithValue(events.stream)],
+        child: MaterialApp(
+          home: SlidingContainer(
+            index: 0,
+            keepsPageAlive: (page) => kept && page == 0,
+            children: const [
+              _StatefulPage(key: ValueKey('a'), id: 'a'),
+              _StatefulPage(key: ValueKey('b'), id: 'b'),
+            ],
+          ),
+        ),
+      );
+      final page = find.byWidgetPredicate(
+        (widget) => widget is _StatefulPage && widget.id == 'a',
+      );
+      await tester.pumpWidget(pages(kept: false));
+      final before = tester.state(page);
+
+      await tester.pumpWidget(pages(kept: true));
+      expect(tester.state(page), same(before));
+      await tester.pumpWidget(pages(kept: false));
+      expect(tester.state(page), same(before));
+      await tester.pump(const Duration(seconds: 1));
+    });
   });
 
   testWidgets('changing the page count resizes the tiles from their old size', (

@@ -25,10 +25,35 @@ Future<File?> iconFileFromQuery(Ref ref, IconQuery query) async {
     return null;
   }
   final themes = await ref.watch(iconThemesProvider.future);
-  final icon = await themes.findIcon(query);
+  final icon =
+      await themes.findIcon(query) ??
+      // A theme without the full-colour icon may have its symbolic one, as
+      // GTK falls back to (Adwaita keeps only those of the standard names,
+      // such as `web-browser`); it is tinted where it is drawn.
+      await _findSymbolic(themes, query);
   // An absolute icon path from a desktop file is returned without checking the
   // filesystem. Treat a vanished file as a missing icon so the letter fallback
   // can take over instead of painting a broken image.
   if (icon != null && !icon.existsSync()) return null;
   return icon;
+}
+
+/// [query]'s symbolic variant (`<name>-symbolic`), for an icon name that is
+/// not one already, nor a path.
+Future<File?> _findSymbolic(
+  FreedesktopIconTheme themes,
+  IconQuery query,
+) async {
+  final name = query.name;
+  if (name.isEmpty || name.contains('/') || name.endsWith('-symbolic')) {
+    return null;
+  }
+  return themes.findIcon(
+    IconQuery(
+      name: '$name-symbolic',
+      size: query.size,
+      scale: query.scale,
+      extensions: query.extensions,
+    ),
+  );
 }

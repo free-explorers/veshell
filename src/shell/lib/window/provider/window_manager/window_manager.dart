@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/experimental/persist.dart';
@@ -5,8 +7,11 @@ import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/experimental/json_persist.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
+import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
+import 'package:shell/native_app/model/native_state.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
@@ -70,16 +75,46 @@ class WindowManager extends _$WindowManager {
   ) {
     final windowId = PersistentWindowId(_uuidGenerator.v4());
     _log.info('Creating new PersistentWindow $windowId');
+    final appId = entry.desktopEntry.id ?? '';
+    // A native application opens at once on its initial state: there is no
+    // process to start, so no reason to stop on the placeholder.
+    final nativeState = nativeApplicationForAppId(
+      appId,
+    )?.initialState(home: Platform.environment['HOME'] ?? '/');
     final persistentWindow = PersistentWindow(
       windowId: windowId,
       properties: WindowProperties(
-        appId: entry.desktopEntry.id ?? '',
-        title: entry.entries[DesktopEntryKey.name.string],
+        appId: appId,
+        // A native application names its tile from its state.
+        title: nativeState == null
+            ? entry.entries[DesktopEntryKey.name.string]
+            : nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
       ),
+      nativeState: nativeState,
+      isNativeOpen: nativeState != null,
     );
 
     ref.persistentWindowNotifier(windowId).initialize(persistentWindow);
 
+    state = state.copyWith(windows: state.windows.add(windowId));
+    return windowId;
+  }
+
+  /// Creates the tile of a native application, open on [nativeState]: a
+  /// Terminal opened from Files in a folder, a page a page opened.
+  PersistentWindowId createNativeWindow(NativeState nativeState) {
+    final windowId = PersistentWindowId(_uuidGenerator.v4());
+    _log.info('Creating new native PersistentWindow $windowId');
+    final persistentWindow = PersistentWindow(
+      windowId: windowId,
+      properties: WindowProperties(
+        appId: nativeApplicationOf(nativeState).appId,
+        title: nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
+      ),
+      nativeState: nativeState,
+      isNativeOpen: true,
+    );
+    ref.persistentWindowNotifier(windowId).initialize(persistentWindow);
     state = state.copyWith(windows: state.windows.add(windowId));
     return windowId;
   }

@@ -29,16 +29,29 @@ const windowOpenTransitionDuration = Duration(milliseconds: 550);
 /// produced its window yet. When a window appears without one, the key
 /// changes: the switcher is remounted and shows the window at once, dropping
 /// any placeholder that had started to fade in over the previous window.
-Key useWindowSwitcherKey({required bool hasWindow, required bool launching}) {
+///
+/// [opensAtOnce] shows a launch's window at once too, when it held before
+/// the window came: the tile showed the launch starting full tile (as an
+/// ephemeral window does), or the launch morph, which draws the window as it
+/// comes, still played.
+Key useWindowSwitcherKey({
+  required bool hasWindow,
+  required bool launching,
+  bool opensAtOnce = false,
+}) {
   final generation = useRef(0);
   final hadWindow = useRef(hasWindow);
   final launchPending = useRef(false);
+  final pendingOpensAtOnce = useRef(false);
 
-  if (hasWindow && !hadWindow.value && !launchPending.value) {
+  if (hasWindow &&
+      !hadWindow.value &&
+      (!launchPending.value || pendingOpensAtOnce.value || opensAtOnce)) {
     generation.value++;
   }
   hadWindow.value = hasWindow;
   launchPending.value = !hasWindow && launching;
+  pendingOpensAtOnce.value = !hasWindow && opensAtOnce;
 
   return ValueKey(generation.value);
 }
@@ -399,12 +412,20 @@ class WindowOpenTransition extends StatelessWidget {
   const WindowOpenTransition({
     required this.animation,
     required this.child,
+    this.crossFades = false,
     super.key,
   });
 
   /// Runs from 0 (the opening is the card) to 1 (the opening is the tile).
   final Animation<double> animation;
   final Widget child;
+
+  /// Shows the window whole at once instead, beneath what the tile showed (a
+  /// launch shown full tile, a native application's content), which fades
+  /// out over it: there is no card to open from. Outgoing, it fades out the
+  /// same way. The widgets around the window stay the same, so switching
+  /// between the two never remounts it.
+  final bool crossFades;
 
   @override
   Widget build(BuildContext context) {
@@ -419,7 +440,20 @@ class WindowOpenTransition extends StatelessWidget {
         // The outgoing window of a close is not shrunk here: it is gone, and
         // [WindowCloseTransition] plays the closing over the tile instead.
         final closing = animation.status == AnimationStatus.reverse;
-        return _cardOpening(closing ? 1.0 : animation.value, child!);
+        // Shown whole at once, it leaves as it came: fading out over what
+        // replaces it (a native application's content over its window).
+        return Opacity(
+          opacity: closing && crossFades
+              ? PlaceholderSwapTransition.fadeOutCurve.transform(
+                  animation.value,
+                )
+              : 1,
+          child: _cardOpening(
+            closing ? 1.0 : animation.value,
+            child!,
+            crossFades: crossFades,
+          ),
+        );
       },
     );
   }
@@ -430,15 +464,19 @@ const Curve _fadeCurve = Interval(0, 0.3, curve: Curves.easeOut);
 const Curve _revealCurve = Interval(0.2, 1, curve: Curves.easeInOutCubic);
 
 /// [child] seen through the opening at [t] of [WindowOpenTransition]: through
-/// the card at 0, the whole tile at 1.
-Widget _cardOpening(double t, Widget child) => Opacity(
-  opacity: _fadeCurve.transform(t),
-  child: ClipRRect(
-    clipper: _CardOpeningClipper(_revealCurve.transform(t)),
-    clipBehavior: t >= 1 ? Clip.none : Clip.antiAlias,
-    child: child,
-  ),
-);
+/// the card at 0, the whole tile at 1; or, when it [crossFades], the whole
+/// tile throughout.
+Widget _cardOpening(double t, Widget child, {bool crossFades = false}) =>
+    Opacity(
+      opacity: crossFades ? 1 : _fadeCurve.transform(t),
+      child: ClipRRect(
+        clipper: _CardOpeningClipper(
+          crossFades ? 1 : _revealCurve.transform(t),
+        ),
+        clipBehavior: crossFades || t >= 1 ? Clip.none : Clip.antiAlias,
+        child: child,
+      ),
+    );
 
 /// Wraps a closed window back into its placeholder's centered card: the
 /// opening of [WindowOpenTransition] played backwards, over the placeholder
@@ -574,6 +612,7 @@ class PlaceholderSwapTransition extends StatelessWidget {
     required this.animation,
     required this.child,
     this.underClosing = false,
+    this.fadesOut = false,
     super.key,
   });
 
@@ -582,6 +621,16 @@ class PlaceholderSwapTransition extends StatelessWidget {
 
   /// A closing window is wrapping back into this placeholder's card.
   final bool underClosing;
+
+  /// The outgoing placeholder fades out over a window shown whole beneath
+  /// it (a launch shown full tile; see [WindowOpenTransition.crossFades]).
+  final bool fadesOut;
+
+  /// Quickly, over the first ~175 ms of the shared duration, accelerating
+  /// as an exit does: an ease in over time. [animation] runs back from 1 to
+  /// 0, so the curve is flipped ([Curves.easeOut] is [Curves.easeIn]
+  /// flipped).
+  static const Curve fadeOutCurve = Interval(0.68, 1, curve: Curves.easeOut);
 
   static const Curve _fadeInCurve = Interval(0, 0.4, curve: Curves.easeOut);
 
@@ -593,7 +642,9 @@ class PlaceholderSwapTransition extends StatelessWidget {
       builder: (context, child) {
         final outgoing = animation.status == AnimationStatus.reverse;
         return Opacity(
-          opacity: outgoing || underClosing
+          opacity: outgoing && fadesOut
+              ? fadeOutCurve.transform(animation.value)
+              : outgoing || underClosing
               ? 1
               : _fadeInCurve.transform(animation.value),
           child: child,

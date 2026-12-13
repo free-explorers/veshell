@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shell/platform/model/event/process_info/process_info.serializable.dart';
 import 'package:shell/window/model/resume_context.serializable.dart';
 import 'package:shell/window/provider/resume_context_capture.dart';
-import 'package:shell/window/widget/resume_context_summary.dart';
 
 void main() {
   group('captureResumeContextFromProcessInfo', () {
@@ -269,100 +268,6 @@ void main() {
       expect(sameResumeContext(first, different), isFalse);
       expect(sameResumeContext(null, null), isTrue);
       expect(sameResumeContext(first, null), isFalse);
-    });
-  });
-
-  group('resumeContextSummary', () {
-    test('describes a terminal directory and foreground program', () {
-      final summary = resumeContextSummary(
-        const ResumeContext(
-          workingDirectory: '/home/user/src',
-          terminal: TerminalResumeContext(
-            workingDirectory: '/home/user/src',
-            foreground: ForegroundProgram(program: '/usr/bin/nvim'),
-          ),
-        ),
-        homeDirectory: '/home/user',
-      );
-
-      expect(summary, '~/src — nvim');
-    });
-
-    test('describes a document', () {
-      final summary = resumeContextSummary(
-        const ResumeContext(
-          workingDirectory: '/home/user',
-          argv: ['app', '/home/user/report.pdf'],
-        ),
-        homeDirectory: '/home/user',
-      );
-
-      expect(summary, 'report.pdf');
-    });
-
-    test('only names what the launch will open', () {
-      const context = ResumeContext(
-        argv: ['firefox', 'https://discord.com', '/home/user/a.pdf'],
-      );
-      String? summary(ResumeContext context, String exec) =>
-          resumeContextSummary(context, title: 'Tab', execTemplate: exec);
-
-      expect(summary(context, 'firefox %u'), 'a.pdf');
-      expect(summary(context, 'firefox'), 'Tab');
-      expect(
-        summary(context.copyWith(ownsCommand: false), 'firefox %u'),
-        'Tab',
-      );
-    });
-
-    test("never names the program's own installation files", () {
-      final summary = resumeContextSummary(
-        const ResumeContext(
-          workingDirectory: '/home/user',
-          argv: [
-            '/usr/lib/zotero/zotero-bin',
-            '-app',
-            '/usr/lib/zotero/application.ini',
-          ],
-          executable: '/usr/lib/zotero/zotero-bin',
-        ),
-        title: 'My Library - Zotero',
-        homeDirectory: '/home/user',
-      );
-
-      expect(summary, 'My Library - Zotero');
-    });
-
-    test('falls back to the title instead of the application cwd', () {
-      expect(
-        resumeContextSummary(
-          const ResumeContext(workingDirectory: '/home/user/src'),
-          title: 'Code - OSS',
-          homeDirectory: '/home/user',
-        ),
-        'Code - OSS',
-      );
-      expect(
-        resumeContextSummary(
-          const ResumeContext(workingDirectory: '/home/user'),
-          homeDirectory: '/home/user',
-        ),
-        isNull,
-      );
-      expect(resumeContextSummary(null, title: 'Mozilla'), 'Mozilla');
-    });
-
-    test('keeps a terminal directory even when the title is available', () {
-      final summary = resumeContextSummary(
-        const ResumeContext(
-          workingDirectory: '/home/user',
-          terminal: TerminalResumeContext(workingDirectory: '/home/user'),
-        ),
-        title: 'user@host:~',
-        homeDirectory: '/home/user',
-      );
-
-      expect(summary, '~');
     });
   });
 }

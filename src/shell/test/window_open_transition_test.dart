@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -81,8 +83,95 @@ void main() {
     await tester.pump();
     await tester.pump(windowOpenTransitionDuration ~/ 2);
     expect(openingRect(), Offset.zero & tileSize);
-    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+    for (final opacity in tester.widgetList<Opacity>(find.byType(Opacity))) {
+      expect(opacity.opacity, 1);
+    }
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('a window shows whole at once beneath a launch shown full '
+      'tile, without remounting', (tester) async {
+    final controller = AnimationController(
+      vsync: const TestVSync(),
+      duration: windowOpenTransitionDuration,
+    );
+    addTearDown(controller.dispose);
+    Future<void> build({required bool crossFades}) => tester.pumpWidget(
+      Center(
+        child: SizedBox(
+          width: 1000,
+          height: 500,
+          child: WindowOpenTransition(
+            animation: controller,
+            crossFades: crossFades,
+            child: const _Stateful(),
+          ),
+        ),
+      ),
+    );
+    await build(crossFades: true);
+    final tileSize = tester.getSize(find.byType(WindowOpenTransition));
+    Rect openingRect() => tester
+        .widget<ClipRRect>(find.byType(ClipRRect))
+        .clipper!
+        .getClip(tileSize)
+        .outerRect;
+    // The opening's own, and the one it fades out with.
+    double opacity() => tester
+        .widgetList<Opacity>(find.byType(Opacity))
+        .fold(1, (product, opacity) => product * opacity.opacity);
+
+    for (final t in [0.0, 0.3, 1.0]) {
+      controller.value = t;
+      await tester.pump();
+      expect(openingRect(), Offset.zero & tileSize);
+      expect(opacity(), 1);
+    }
+
+    // Outgoing, it fades out over what replaces it (a native application's
+    // content over its window), quickly, as the placeholder does.
+    controller.reverse(from: 1);
+    await tester.pump();
+    await tester.pump(windowOpenTransitionDuration * 0.1);
+    expect(opacity(), lessThan(1));
+    expect(opacity(), greaterThan(0));
+    await tester.pump(windowOpenTransitionDuration * 0.3);
+    expect(opacity(), 0);
+    controller.value = 1;
+    await tester.pump();
+
+    // Switching back to the card opening keeps the window's state.
+    final state = tester.state(find.byType(_Stateful));
+    await build(crossFades: false);
+    expect(tester.state(find.byType(_Stateful)), same(state));
+  });
+
+  testWidgets('the launch shown full tile fades out over its window', (
+    tester,
+  ) async {
+    final controller = AnimationController(
+      vsync: const TestVSync(),
+      duration: windowOpenTransitionDuration,
+      value: 1,
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      PlaceholderSwapTransition(
+        animation: controller,
+        fadesOut: true,
+        child: const SizedBox.expand(),
+      ),
+    );
+    double opacity() => tester.widget<Opacity>(find.byType(Opacity)).opacity;
+
+    // Outgoing: the switcher runs its animation back from 1 to 0.
+    unawaited(controller.reverse());
+    await tester.pump();
+    expect(opacity(), 1);
+    await tester.pump(windowOpenTransitionDuration * 0.3);
+    expect(opacity(), inExclusiveRange(0, 1));
+    await tester.pump(windowOpenTransitionDuration * 0.3);
+    expect(opacity(), 0);
   });
 
   testWidgets('only a launch plays the opening, not a window swap', (
@@ -122,6 +211,34 @@ void main() {
     // Further updates of the shown window keep the switcher.
     await build(hasWindow: true);
     expect(key, swapped);
+  });
+
+  testWidgets('a launch that opens its window some other way shows it at '
+      'once, even when that state goes with the window', (tester) async {
+    Key? key;
+    Future<void> build({
+      required bool hasWindow,
+      bool launching = false,
+      bool opensAtOnce = false,
+    }) => tester.pumpWidget(
+      HookBuilder(
+        builder: (context) {
+          key = useWindowSwitcherKey(
+            hasWindow: hasWindow,
+            launching: launching,
+            opensAtOnce: opensAtOnce,
+          );
+          return const SizedBox();
+        },
+      ),
+    );
+
+    await build(hasWindow: false);
+    final initial = key;
+    await build(hasWindow: false, launching: true, opensAtOnce: true);
+    // The launch morph, drawing the window, may end as it attaches.
+    await build(hasWindow: true);
+    expect(key, isNot(initial));
   });
 
   testWidgets('a closed window wraps back into the placeholder card', (

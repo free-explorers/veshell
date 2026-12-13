@@ -16,6 +16,7 @@ final systemTrayLog = logging.Logger('SystemTray');
 final polkitLog = logging.Logger('Polkit');
 final captureLog = logging.Logger('Capture');
 final fileExplorerLog = logging.Logger('FileExplorer');
+final terminalLog = logging.Logger('Terminal');
 final monitoringLog = logging.Logger('Monitoring');
 final flutterLog = logging.Logger('Flutter');
 final iconLog = logging.Logger('Icon');

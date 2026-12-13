@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -10,6 +11,7 @@ import 'package:shell/application/provider/png_pixel_size.dart';
 import 'package:shell/application/util/icon_size.dart';
 import 'package:shell/application/widget/grid_fit_svg_icon.dart';
 import 'package:shell/application/widget/letter_app_icon.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// Below this fraction of the icon box, a raster icon is not stretched to the
@@ -27,6 +29,23 @@ class AppIconByPath extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = title?.trim();
+    // A native application's own icon, in the folders' color.
+    if (nativeAppIconAsset(path) case final asset?) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final side = constraints.biggest.shortestSide;
+          return SvgPicture.asset(
+            asset,
+            width: side.isFinite ? side : null,
+            height: side.isFinite ? side : null,
+            theme: SvgTheme(
+              currentColor: Theme.of(context).colorScheme.primary,
+            ),
+            semanticsLabel: label,
+          );
+        },
+      );
+    }
     if (path == null || path!.isEmpty) {
       return label == null || label.isEmpty
           ? const SizedBox()

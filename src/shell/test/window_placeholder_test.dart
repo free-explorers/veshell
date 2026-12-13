@@ -93,56 +93,32 @@ PersistentWindow _window({String? title, ResumeContext? resumeContext}) =>
     );
 
 void main() {
-  testWidgets('Start names the application, never the saved title', (
-    tester,
-  ) async {
-    const savedTitle =
-        'Restore ~ — an arbitrarily long browser page title that must not '
-        'become the placeholder action';
+  for (final resumeContext in [
+    null,
+    ResumeContext(
+      workingDirectory: Platform.environment['HOME'],
+      capturedAt: DateTime(2026),
+    ),
+  ]) {
+    testWidgets('every card says Click to start, never the saved title '
+        '(${resumeContext == null ? 'new' : 'with a resume context'})', (
+      tester,
+    ) async {
+      const savedTitle = 'Restore ~ — an arbitrarily long browser page title';
 
-    await _pumpPlaceholder(tester, _window(title: savedTitle));
+      await _pumpPlaceholder(
+        tester,
+        _window(title: savedTitle, resumeContext: resumeContext),
+      );
 
-    expect(find.text('Start Brave'), findsOneWidget);
-    expect(find.textContaining(savedTitle), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a long resume summary stays on one ellipsized line', (
-    tester,
-  ) async {
-    const savedTitle =
-        'A very long resume summary that would otherwise wrap onto several '
-        'lines and push the placeholder content out of its layout';
-    final window = _window(
-      title: savedTitle,
-      resumeContext: ResumeContext(capturedAt: DateTime(2026)),
-    );
-
-    await _pumpPlaceholder(tester, window);
-
-    final label = tester.widget<Text>(find.text('Resume $savedTitle'));
-    expect(label.maxLines, 1);
-    expect(label.softWrap, isFalse);
-    expect(label.overflow, TextOverflow.ellipsis);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Resume ignores a generic application working directory', (
-    tester,
-  ) async {
-    final window = _window(
-      resumeContext: ResumeContext(
-        workingDirectory: Platform.environment['HOME'],
-        capturedAt: DateTime(2026),
-      ),
-    );
-
-    await _pumpPlaceholder(tester, window);
-
-    expect(find.text('Resume'), findsOneWidget);
-    expect(find.textContaining('~'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      final label = tester.widget<Text>(find.text('Click to start'));
+      expect(label.maxLines, 1);
+      expect(label.overflow, TextOverflow.ellipsis);
+      expect(find.textContaining(savedTitle), findsNothing);
+      expect(find.textContaining('Resume'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('rebuilding the icon wash never clones a disposed image', (
     tester,
@@ -206,8 +182,13 @@ void main() {
     await _pumpPlaceholder(tester, window, hasDesktopEntry: false);
 
     expect(find.text('Saved document title'), findsOneWidget);
-    final execField = tester.widget<TextField>(find.byType(TextField));
-    expect(execField.controller!.text, '/usr/bin/app --flag document.txt');
+    expect(
+      find.descendant(
+        of: find.byType(ExecCommandEditor),
+        matching: find.text('/usr/bin/app --flag document.txt'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -223,8 +204,13 @@ void main() {
 
       await _pumpPlaceholder(tester, window, hasDesktopEntry: false);
 
-      final execField = tester.widget<TextField>(find.byType(TextField));
-      expect(execField.controller!.text, '/usr/bin/app');
+      expect(
+        find.descendant(
+          of: find.byType(ExecCommandEditor),
+          matching: find.text('/usr/bin/app'),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );

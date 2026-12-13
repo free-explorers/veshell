@@ -301,6 +301,7 @@
   "binarySize": "Binário · {size}",
   "modifiedAt": "Modificado em {date}",
   "noInlinePreview": "Sem pré-visualização integrada para este tipo",
+  "pageCount": "{count, plural, =1{1 página} other{{count} páginas}}",
   "itemCount": "{count, plural, =0{Nenhum item} one{1 item} other{{count} itens}}",
   "manyItems": "Mais de 1000 itens",
   "openDirectoryHint": "Clique duas vezes ou pressione Super+D para abrir",
@@ -341,10 +342,7 @@
   "displayMode": "Modo de exibição",
   "noLogsYet": "Ainda não há registos",
   "launchAndRecord": "Iniciar e registar todos os eventos da plataforma",
-  "clickToStartApplication": "Clique para iniciar a aplicação",
-  "resumeWith": "Retomar {summary}",
-  "startWith": "Iniciar {summary}",
-  "resume": "Retomar",
+  "clickToStart": "Clique para iniciar",
   "retry": "Tentar novamente",
   "forgetSavedContext": "Esquecer o contexto guardado",
   "resumeFailed": "A aplicação não abriu nenhuma janela",
@@ -604,5 +602,12 @@
   "bluetoothMicrophoneSwitchesMode": "Usá-lo muda os auscultadores para o modo com microfone",
   "audioMono": "Mono",
   "audioStereo": "Estéreo",
-  "audioChannels": "{count} canais"
+  "audioChannels": "{count} canais",
+  "replace": "Substituir",
+  "keepBoth": "Manter ambos",
+  "skip": "Ignorar",
+  "places": "Locais",
+  "trash": "Lixo",
+  "restore": "Restaurar",
+  "terminal": "Terminal"
 }

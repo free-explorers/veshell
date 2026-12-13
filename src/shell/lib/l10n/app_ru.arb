@@ -301,6 +301,7 @@
   "binarySize": "Двоичный файл · {size}",
   "modifiedAt": "Изменён: {date}",
   "noInlinePreview": "Для этого типа нет встроенного предпросмотра",
+  "pageCount": "{count, plural, one{{count} страница} few{{count} страницы} many{{count} страниц} other{{count} страницы}}",
   "itemCount": "{count, plural, =0{Нет элементов} one{{count} элемент} few{{count} элемента} many{{count} элементов} other{{count} элемента}}",
   "manyItems": "Более 1000 элементов",
   "openDirectoryHint": "Двойной щелчок или Super+D для открытия",
@@ -341,10 +342,7 @@
   "displayMode": "Режим отображения",
   "noLogsYet": "Журналов пока нет",
   "launchAndRecord": "Запустить и записывать все события платформы",
-  "clickToStartApplication": "Нажмите, чтобы запустить приложение",
-  "resumeWith": "Продолжить {summary}",
-  "startWith": "Запустить {summary}",
-  "resume": "Продолжить",
+  "clickToStart": "Нажмите, чтобы запустить",
   "retry": "Повторить",
   "forgetSavedContext": "Забыть сохранённый контекст",
   "resumeFailed": "Приложение не открыло окно",
@@ -604,5 +602,12 @@
   "bluetoothMicrophoneSwitchesMode": "При использовании наушники переключаются в режим гарнитуры",
   "audioMono": "Моно",
   "audioStereo": "Стерео",
-  "audioChannels": "Каналов: {count}"
+  "audioChannels": "Каналов: {count}",
+  "replace": "Заменить",
+  "keepBoth": "Оставить оба",
+  "skip": "Пропустить",
+  "places": "Места",
+  "trash": "Корзина",
+  "restore": "Восстановить",
+  "terminal": "Терминал"
 }

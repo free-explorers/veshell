@@ -301,6 +301,7 @@
   "binarySize": "바이너리 · {size}",
   "modifiedAt": "수정일: {date}",
   "noInlinePreview": "이 유형에는 인라인 미리 보기가 없습니다",
+  "pageCount": "{count, plural, other{{count}페이지}}",
   "itemCount": "{count, plural, =0{항목 없음} other{항목 {count}개}}",
   "manyItems": "항목 1000개 이상",
   "openDirectoryHint": "두 번 클릭하거나 Super+D를 눌러 열기",
@@ -341,10 +342,7 @@
   "displayMode": "표시 모드",
   "noLogsYet": "아직 로그가 없습니다",
   "launchAndRecord": "실행하고 모든 플랫폼 이벤트 기록",
-  "clickToStartApplication": "클릭하여 앱 시작",
-  "resumeWith": "{summary} 이어서",
-  "startWith": "{summary} 시작",
-  "resume": "이어서",
+  "clickToStart": "클릭하여 시작",
   "retry": "다시 시도",
   "forgetSavedContext": "저장된 컨텍스트 잊기",
   "resumeFailed": "앱이 창을 열지 않았습니다",
@@ -604,5 +602,12 @@
   "bluetoothMicrophoneSwitchesMode": "사용하면 헤드셋이 헤드셋 모드로 전환됩니다",
   "audioMono": "모노",
   "audioStereo": "스테레오",
-  "audioChannels": "{count}채널"
+  "audioChannels": "{count}채널",
+  "replace": "바꾸기",
+  "keepBoth": "둘 다 유지",
+  "skip": "건너뛰기",
+  "places": "위치",
+  "trash": "휴지통",
+  "restore": "복원",
+  "terminal": "터미널"
 }

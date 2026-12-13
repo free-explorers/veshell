@@ -58,8 +58,10 @@ Three layers, each usable without the ones above it.
 
 ### 1. Shell extensions: `ext.veshell.*` (Dart)
 
-Service extensions registered by the shell **in debug builds only**
-(`kDebugMode`), giving the shell's meaning rather than raw widgets:
+Service extensions registered by the shell **in debug and profile builds**
+(never with `kReleaseMode`), giving the shell's meaning rather than raw
+widgets. Profile builds are for `frames`, whose timings only mean something
+there; `capture` needs a debug build.
 
 | Extension | Returns |
 | --- | --- |
@@ -70,6 +72,7 @@ Service extensions registered by the shell **in debug builds only**
 | `ext.veshell.state` | JSON snapshots of the shell's main stores: screens, workspaces, persistent windows, and their meta windows (the compositor-side state: render and tile origins, geometry, display mode). |
 | `ext.veshell.settled` | Whether the shell is idle: no frame pending, no animation running. Screenshots compared with references wait for it. |
 | `ext.veshell.info` | The embedder's control socket (`VESHELL_PROBE_SOCKET`). |
+| `ext.veshell.frames` | Starts recording the engine's frame timings, or stops and reports them: frame count and rate, the median, 90th and 99th percentiles, maximum and mean of the build (UI thread: build, layout, paint) and raster (raster thread: the GPU's commands) times, and the frames whose build or raster took longer than a refresh. |
 | `ext.veshell.clock` | Freezes the animation clock, steps it by an exact duration, resumes it. Frames keep running while frozen; only the time animations see stands still. A frozen clock resumes on its own after 30 s without a call, so a probe that died cannot leave the shell frozen. |
 
 `painted` follows each ancestor's own `paintsChild`, plus what that misses: a
@@ -124,7 +127,9 @@ The probe works against one of two instances:
   (winit backend), by default inside a headless Weston (GL renderer, kiosk
   shell) of a fixed size (`--size`, 1280x800): off the developer's screen, and
   the same size everywhere, which reference frames need (`--windowed` nests it
-  in the developer's session instead). It gets:
+  in the developer's session instead). `--profile` runs the profile build
+  (`cargo build --profile profile`) instead of the debug one, to measure
+  frames. It gets:
   - a temporary `VESHELL_CONFIG_DIR` (settings, persistence);
   - temporary XDG directories (videos, data, cache) and a temporary `HOME`,
     so nothing reaches the user's;
@@ -182,8 +187,9 @@ tool of the same name returns the same, with images inline.
 | `logs [--seconds S]` | What the instance prints and logs over the next S seconds. |
 | `verify [--no-rust] [--no-dart]` | `cargo check`, `cargo fmt --check`, `cargo test`, `dart format --set-exit-if-changed`, `flutter test` (compared with the known failures), then the probe package's own format, analyze and tests. |
 | `serve` | Serve the commands as JSON-RPC tools on stdio. |
-| `start [--fixture NAME] [--size WxH] [--windowed]` / `stop` | An isolated instance (headless by default), used by the following commands; stopped and deleted with its display. |
+| `start [--fixture NAME] [--size WxH] [--windowed] [--profile]` / `stop` | An isolated instance (headless by default), used by the following commands; stopped and deleted with its display. |
 | `clock freeze\|step MS\|resume\|status` | The animation clock. |
+| `frames start\|stop` | Record the frame timings, then report them (`ext.veshell.frames`): on a profile instance (`start --profile`), a measure of what a load costs the shell's threads. |
 | `scenario FILE [--update-goldens \| --no-goldens]` | Run a scenario (below) on a fresh headless instance of its own, stopped after; refused while another isolated instance runs, and never on a `--url` instance. |
 
 `animate` is the centrepiece. With the clock frozen and stepped (the default
@@ -259,10 +265,11 @@ same probe, then `verify`. `AGENTS.md` keeps the short version.
 
 ## Invariants
 
-- No probe code in a release build: the shell extensions are registered under
-  `kDebugMode`, the read-only system bus mode (`VESHELL_PROBE_ISOLATED`) only
-  applies under `kDebugMode`, and the control socket only exists in debug
-  builds of the embedder.
+- No probe code in a release build: the shell extensions are not registered
+  under `kReleaseMode`, the read-only system bus mode
+  (`VESHELL_PROBE_ISOLATED`) only applies under `kDebugMode`, and the control
+  socket only exists in debug builds of the embedder (a profile instance
+  takes input through Flutter).
 - One isolated instance at a time: `start` and `stop` hold
   `build/probe/instance.lock`, so separate probe processes take turns on the
   instance record.

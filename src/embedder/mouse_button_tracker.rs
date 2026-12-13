@@ -33,6 +33,17 @@ lazy_static! {
                 input_linux::Key::ButtonExtra,
                 FlutterPointerMouseButtons_kFlutterPointerButtonMouseForward,
             ),
+            // Some mice send these for their back and forward buttons instead
+            // of the side and extra ones; they reach clients as the usual
+            // pair (below).
+            (
+                input_linux::Key::ButtonBack,
+                FlutterPointerMouseButtons_kFlutterPointerButtonMouseBack,
+            ),
+            (
+                input_linux::Key::ButtonForward,
+                FlutterPointerMouseButtons_kFlutterPointerButtonMouseForward,
+            ),
         ]);
     pub static ref FLUTTER_TO_LINUX_MOUSE_BUTTONS: HashMap<u32, input_linux::Key> =
         HashMap::from([
@@ -97,5 +108,40 @@ impl MouseButtonTracker {
             }
         }
         flutter_mouse_buttons as i64
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn back_and_forward_buttons_are_flutters_back_and_forward() {
+        for (code, flutter) in [
+            (
+                0x113,
+                FlutterPointerMouseButtons_kFlutterPointerButtonMouseBack,
+            ),
+            (
+                0x116,
+                FlutterPointerMouseButtons_kFlutterPointerButtonMouseBack,
+            ),
+            (
+                0x114,
+                FlutterPointerMouseButtons_kFlutterPointerButtonMouseForward,
+            ),
+            (
+                0x115,
+                FlutterPointerMouseButtons_kFlutterPointerButtonMouseForward,
+            ),
+        ] {
+            let mut tracker = MouseButtonTracker::new();
+            tracker.press(code).unwrap();
+            assert_eq!(
+                tracker.get_flutter_button_bitmask(),
+                flutter as i64,
+                "{code:#x}"
+            );
+        }
     }
 }

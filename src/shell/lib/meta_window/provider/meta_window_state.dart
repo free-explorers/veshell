@@ -60,6 +60,7 @@ class MetaWindowState extends _$MetaWindowState {
     state = MetaWindow(
       id: id,
       pid: message.pid,
+      nativeTile: message.nativeTile,
       // A MetaWindow can have as appId a desktop file or binary name
       // use the desktop file id if available
       appId: desktopEntryForSurface?.desktopEntry.id ?? message.appId,

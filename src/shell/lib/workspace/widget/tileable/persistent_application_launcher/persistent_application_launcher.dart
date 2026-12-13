@@ -3,9 +3,11 @@ import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/workspace/model/launch_morph_request.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
 import 'package:shell/workspace/widget/tileable/persistent_application_launcher/app_drawer/app_drawer.dart';
@@ -51,6 +53,7 @@ class PersistentApplicationLauncher extends Tileable {
           : null;
 
       final windowId = onSelect(entry);
+      final nativeApp = nativeApplicationForAppId(entry.desktopEntry.id);
       if (launcherRect != null && origin != null) {
         ref
             .read(launchMorphsProvider.notifier)
@@ -60,6 +63,11 @@ class PersistentApplicationLauncher extends Tileable {
                 entry: entry,
                 origin: origin,
                 launcherRect: launcherRect,
+                // A tile that starts its application at once shows it
+                // starting, whole; a native application's shows it open.
+                fillsTile:
+                    nativeApp != null ||
+                    ref.read(startingTilesProvider).containsKey(windowId),
               ),
             );
       }

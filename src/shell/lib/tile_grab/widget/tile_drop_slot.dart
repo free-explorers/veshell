@@ -17,6 +17,14 @@ const _slideDuration = Duration(milliseconds: 240);
 /// slides away, arriving as the card lands.
 const _launchSlideCurve = Interval(0.35, 1, curve: Curves.easeInOutCubic);
 
+/// How the launcher moves aside when the launched item's card grows into the
+/// whole tile: only once the card has filled it, out of sight under it.
+const _launchSlideUnderCurve = Interval(
+  launchFillsTileAt,
+  1,
+  curve: Curves.easeInOutCubic,
+);
+
 /// How much a removed tile darkens as the tile taking its slot covers it.
 const tileRemovalDim = 2.0;
 
@@ -110,13 +118,17 @@ class TileDropSlot extends HookConsumerWidget {
     ).toDouble();
     final isHeld = windowId != null && windowId == heldWindowId;
     // The launcher is moving aside for a tile launched from it.
-    final makesWayForLaunch =
-        windowId == null &&
-        ref.watch(
-          launchMorphsProvider.select(
-            (morphs) => windowList.any(morphs.containsKey),
-          ),
-        );
+    // `null` when it is not; whether the launch's card fills the tile.
+    final makesWayForLaunch = windowId == null
+        ? ref.watch(
+            launchMorphsProvider.select((morphs) {
+              final requests = [for (final id in windowList) ?morphs[id]];
+              return requests.isEmpty
+                  ? null
+                  : requests.any((request) => request.fillsTile);
+            }),
+          )
+        : null;
     // The view only jumps with the change of window list it came with, not on
     // a later rebuild of this slot alone.
     final shownWindowList = useRef(windowList);
@@ -135,11 +147,11 @@ class TileDropSlot extends HookConsumerWidget {
       if (viewShift != 0) position.value -= viewShift;
       if (isHeld) {
         position.value = displayIndex;
-      } else if (makesWayForLaunch) {
+      } else if (makesWayForLaunch case final fillsTile?) {
         position.animateTo(
           displayIndex,
           duration: launchMorphDuration,
-          curve: _launchSlideCurve,
+          curve: fillsTile ? _launchSlideUnderCurve : _launchSlideCurve,
         );
       } else {
         position.animateTo(displayIndex, curve: Curves.easeOutCubic);
