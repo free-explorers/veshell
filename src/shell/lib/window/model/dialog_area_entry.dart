@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// One entry shown in a tile's dialog area: a native dialog attached to the
@@ -78,12 +79,23 @@ bool isExtractableDialog(MetaWindow metaWindow) =>
     !metaWindow.isModal &&
     !metaWindow.isFixedSized;
 
+/// Whether [metaWindow] is a window a native application's own window
+/// opened (a page a Web page opened, `target=_blank`, `window.open`): a
+/// window of the application that is no tile's content. It declares its
+/// opener's window as its parent, but it is a page, not a dialog box: it is
+/// tabbed in the dialog area, which closes it, and never extracted (its
+/// window is no tile's content).
+bool isNativePopup(MetaWindow metaWindow) =>
+    nativeApplicationForAppId(metaWindow.appId) != null &&
+    metaWindow.nativeTile == null;
+
 /// Whether a dialog keeps the tile's previous, floating presentation instead of
 /// becoming a tab in the dialog area.
 ///
-/// The exact complement of [isExtractableDialog]: a client-declared dialog is
-/// drawn at its natural size over a dimmed tile, because stretching it to fill
-/// the panel — what the area's `maximized` geometry does — distorts a
-/// fixed-size client and stretches a modal one beyond what it was designed for.
+/// The complement of [isExtractableDialog], but for a native application's
+/// popup ([isNativePopup]): a client-declared dialog is drawn at its natural size
+/// over a dimmed tile, because stretching it to fill the panel — what the
+/// area's `maximized` geometry does — distorts a fixed-size client and
+/// stretches a modal one beyond what it was designed for.
 bool isFloatingDialog(MetaWindow metaWindow) =>
-    !isExtractableDialog(metaWindow);
+    !isExtractableDialog(metaWindow) && !isNativePopup(metaWindow);

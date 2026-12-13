@@ -301,6 +301,7 @@
   "binarySize": "ملف ثنائي · {size}",
   "modifiedAt": "عُدّل في {date}",
   "noInlinePreview": "لا توجد معاينة مضمنة لهذا النوع",
+  "pageCount": "{count, plural, =0{لا صفحات} =1{صفحة واحدة} =2{صفحتان} few{{count} صفحات} many{{count} صفحة} other{{count} صفحة}}",
   "itemCount": "{count, plural, zero{لا توجد عناصر} one{عنصر واحد} two{عنصران} few{{count} عناصر} many{{count} عنصرًا} other{{count} عنصر}}",
   "manyItems": "أكثر من 1000 عنصر",
   "openDirectoryHint": "انقر مرتين أو اضغط Super+D للفتح",
@@ -341,10 +342,7 @@
   "displayMode": "وضع العرض",
   "noLogsYet": "لا توجد سجلات بعد",
   "launchAndRecord": "تشغيل وتسجيل جميع أحداث المنصة",
-  "clickToStartApplication": "انقر لتشغيل التطبيق",
-  "resumeWith": "استئناف {summary}",
-  "startWith": "بدء {summary}",
-  "resume": "استئناف",
+  "clickToStart": "انقر للتشغيل",
   "retry": "إعادة المحاولة",
   "forgetSavedContext": "نسيان السياق المحفوظ",
   "resumeFailed": "لم يفتح التطبيق أي نافذة",
@@ -604,5 +602,12 @@
   "bluetoothMicrophoneSwitchesMode": "استخدامه يحوّل سماعة الرأس إلى وضع سماعة الرأس",
   "audioMono": "أحادي",
   "audioStereo": "ستيريو",
-  "audioChannels": "{count} قنوات"
+  "audioChannels": "{count} قنوات",
+  "replace": "استبدال",
+  "keepBoth": "الاحتفاظ بالاثنين",
+  "skip": "تخطٍّ",
+  "places": "الأماكن",
+  "trash": "المهملات",
+  "restore": "استعادة",
+  "terminal": "الطرفية"
 }

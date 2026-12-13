@@ -50,6 +50,28 @@ The tile's placeholder is mounted from the start (it holds the keyboard) but
 only painted once the morph, which ends exactly as it looks, is over. With
 animations disabled, the tile opens without it.
 
+The application starts at once, as a [native one](native_application.md)
+opens: there is no Start to press. The launcher marks the tile as starting
+(`StartingTiles`) as it creates it, and its placeholder begins the launch on
+its first frame. A starting tile shows its launch as an ephemeral window does:
+what the application prints, in a card filling the tile (a progress indicator
+until the process is there), then its window shown whole beneath the logs,
+which fade out over it, with no card opening (a window that comes while the morph
+plays shows at once as it ends: the morph has drawn it). Nothing flies onto it either: the item's card grows into the whole
+tile (so does a native application's, open at once: Files, Terminal), the item's icon and label fading out early where they were (accelerating, as
+exits do), and the
+tile fades in inside it as it is (`TileFace`): the logs, or the window if it
+has come already. The card fills the tile in the first 55% of the morph,
+easing in and out (the emphasized curve the flying card moves on) to settle on
+the tile's edges; the launcher holds still until it has and slides aside in the rest, out of sight under the filled card, done
+as the tile takes over. The morph draws the tile rather than letting it show
+through: the launcher sliding aside paints over the tile meanwhile. The tile
+stays starting until its window has shown or the user dismisses a failed launch
+(closing the logs, Forget); a launch that fails keeps its logs, with Retry and
+Forget, and one that times out falls back to the card. A later Start or Resume
+from the tile's card keeps the card, as before. The overview's search already
+starts what it opens, in an ephemeral window.
+
 ## Keyboard
 
 The launcher's search box autofocuses while the launcher is shown, and keeps the

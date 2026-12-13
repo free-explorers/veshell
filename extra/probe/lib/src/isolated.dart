@@ -9,8 +9,16 @@ import 'package:veshell_probe/src/connection.dart';
 const defaultFixture = 'two-apps';
 
 /// The system data an isolated instance still sees: everything but the
-/// installed applications, which the fixture replaces.
-const sharedSystemData = ['icons', 'fonts', 'themes', 'mime', 'pixmaps'];
+/// installed applications, which the fixture replaces. GLib aborts a process
+/// that reads a setting without the schemas (`glib-2.0`): WebKit's do.
+const sharedSystemData = [
+  'icons',
+  'fonts',
+  'themes',
+  'mime',
+  'pixmaps',
+  'glib-2.0',
+];
 
 /// The size of a headless instance's display when none is given.
 const defaultHeadlessSize = (width: 1280, height: 800);
@@ -109,12 +117,14 @@ IsolatedInstance? runningIsolatedInstance(String? repositoryRoot) {
   }
 }
 
-/// The debug build to run: `cargo build` puts it under the configured
+/// The build to run: the debug one (`cargo build`), or the profile one
+/// (`cargo build --profile profile`) when [profile], under the configured
 /// target directory.
-String? findVeshellBinary(String repositoryRoot) {
+String? findVeshellBinary(String repositoryRoot, {bool profile = false}) {
+  final build = profile ? 'profile' : 'debug';
   for (final candidate in [
-    p.join(repositoryRoot, 'build', 'target', 'debug', 'veshell'),
-    p.join(repositoryRoot, 'target', 'debug', 'veshell'),
+    p.join(repositoryRoot, 'build', 'target', build, 'veshell'),
+    p.join(repositoryRoot, 'target', build, 'veshell'),
   ]) {
     if (File(candidate).existsSync()) {
       return candidate;
@@ -214,6 +224,7 @@ Future<IsolatedInstance> startIsolatedInstance({
   required String repositoryRoot,
   String fixture = defaultFixture,
   bool headless = true,
+  bool profile = false,
   ({int width, int height}) size = defaultHeadlessSize,
   Duration timeout = const Duration(seconds: 90),
 }) => _withInstanceLock(
@@ -222,6 +233,7 @@ Future<IsolatedInstance> startIsolatedInstance({
     repositoryRoot: repositoryRoot,
     fixture: fixture,
     headless: headless,
+    profile: profile,
     size: size,
     timeout: timeout,
   ),
@@ -251,6 +263,7 @@ Future<IsolatedInstance> _startIsolatedInstance({
   required String repositoryRoot,
   required String fixture,
   required bool headless,
+  required bool profile,
   required ({int width, int height}) size,
   required Duration timeout,
 }) async {
@@ -265,9 +278,14 @@ Future<IsolatedInstance> _startIsolatedInstance({
   if (instanceFile(repositoryRoot).existsSync()) {
     await _stopIsolatedInstance(repositoryRoot);
   }
-  final binary = findVeshellBinary(repositoryRoot);
+  final binary = findVeshellBinary(repositoryRoot, profile: profile);
   if (binary == null) {
-    throw ProbeError('No debug build of Veshell: run `cargo build` first.');
+    throw ProbeError(
+      profile
+          ? 'No profile build of Veshell: run `cargo build --profile profile` '
+                'first.'
+          : 'No debug build of Veshell: run `cargo build` first.',
+    );
   }
   final fixtureShare = p.join(
     repositoryRoot,

@@ -301,6 +301,7 @@
   "binarySize": "Двійковий файл · {size}",
   "modifiedAt": "Змінено: {date}",
   "noInlinePreview": "Для цього типу немає вбудованого попереднього перегляду",
+  "pageCount": "{count, plural, one{{count} сторінка} few{{count} сторінки} many{{count} сторінок} other{{count} сторінки}}",
   "itemCount": "{count, plural, =0{Немає елементів} one{{count} елемент} few{{count} елементи} many{{count} елементів} other{{count} елемента}}",
   "manyItems": "Понад 1000 елементів",
   "openDirectoryHint": "Подвійне клацання або Super+D, щоб відкрити",
@@ -341,10 +342,7 @@
   "displayMode": "Режим відображення",
   "noLogsYet": "Журналів поки немає",
   "launchAndRecord": "Запустити й записувати всі події платформи",
-  "clickToStartApplication": "Клацніть, щоб запустити застосунок",
-  "resumeWith": "Продовжити {summary}",
-  "startWith": "Запустити {summary}",
-  "resume": "Продовжити",
+  "clickToStart": "Клацніть, щоб запустити",
   "forgetSavedContext": "Забути збережений контекст",
   "resumeFailed": "Застосунок не відкрив вікно",
   "closeLogs": "Закрити журнали",
@@ -603,5 +601,12 @@
   "bluetoothMicrophoneSwitchesMode": "Під час використання навушники перемикаються в режим гарнітури",
   "audioMono": "Моно",
   "audioStereo": "Стерео",
-  "audioChannels": "Каналів: {count}"
+  "audioChannels": "Каналів: {count}",
+  "replace": "Замінити",
+  "keepBoth": "Залишити обидва",
+  "skip": "Пропустити",
+  "places": "Місця",
+  "trash": "Смітник",
+  "restore": "Відновити",
+  "terminal": "Термінал"
 }

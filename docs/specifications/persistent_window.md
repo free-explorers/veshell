@@ -4,6 +4,10 @@
 
 a TileableWindow is a [Tileable](tileable.md) that represent an application window that persist in the layout even when it's closed.
 
+A tile can also show an application the shell draws itself, with its exact
+state instead of a resume context: see
+[NativeApplication](native_application.md).
+
 ## Launch lifecycle
 
 A launch runs the application through `AppLaunch` in a tracked
@@ -22,7 +26,9 @@ complete window state survives into the next session. See
 
 A tile's own launch opens its first window through the placeholder's centered
 card: the window, already at its final place and size, shows through the card,
-then the opening expands to the tile's edges as its corners straighten.
+then the opening expands to the tile's edges as its corners straighten. A tile
+the tiled launcher started is the exception: it shows its launch full tile,
+which fades out over its window (see below).
 
 Closing plays it backwards: the placeholder is shown whole at once, and the
 window wraps back into its card over it (the opening narrows to the card, its
@@ -64,6 +70,38 @@ application icon, until the tile displays a window again; the closing
 animation ramps the live frame to that same frost. The files are removed with
 the tile, once the compositor stopped writing for it, and the compositor
 removes at startup the previews of tiles whose state is gone.
+
+## Placeholder card
+
+Every closed tile's card holds the same parts, whatever the application
+(`PlaceholderCardContent`):
+
+- **top right, contextual actions** on the tile: an application's display
+  mode and its menu (record a launch, forget the saved context); a Browser
+  page's *Private* switch; none for Files and Terminal;
+- **in the middle, its icon and title**, the icon beside the title when the
+  card is wide, above it when it is tall (an application's artwork replaces
+  its icon), and **below the title, its input**: what the tile opens on, to
+  change (`PlaceholderInput`). An application's command (the custom exec,
+  ↺ back to the entry's), the folder Files shows or Terminal starts in, a
+  Browser page's address (× forgets the page). A click makes the input a
+  field, outlined in the primary color while it has the keyboard (as is the
+  Browser's search box): Enter (or ✓) takes what was typed, Escape gives the text back; a
+  folder that is not there is refused, the field staying open in the error
+  color;
+- **at the bottom, the call to action**: what a click on the card or Enter
+  does, the same for every tile, new or with a saved context: *Click to
+  start*; or Retry and Forget after a resume that failed. What the tile
+  starts on is the input's to say.
+
+The actions row keeps its height without actions, so the middle sits at the
+same place for every application.
+
+The selected tile's tab offers its display mode too, beside its close button
+(`DisplayModeMenuButton`): the mode's icon, and a click opens the menu of the
+modes (the current one checked) to pick another. A tile the tiled launcher
+opened starts at once, without showing its card, so the tab is where the mode
+is changed. A native tile, always maximized, has none.
 
 ## Resume context
 
@@ -164,22 +202,26 @@ custom exec.
 Closing a window does not clear the context. Only Forget or removing the tile
 does.
 
-The placeholder says **Start** with the application name while a tile has no
-saved context yet, and **Resume** with the saved summary afterwards.
+A click on the placeholder (*Click to start*) starts the tile: a Start while
+it has no saved context yet, a Resume afterwards. A tile opened from the tiled
+launcher starts at once instead (see
+[PersistentApplicationLauncher](persistent_application_launcher.md)).
+
+While a Start or Resume waits for its window, the card shows what the
+application prints, and keeps it after a failed launch, with Retry and Forget.
+A tile the tiled launcher started shows it in a card filling the tile instead,
+as an ephemeral window does. When its window comes, the window shows whole at
+once beneath it (`WindowOpenTransition.crossFades`), without the card opening,
+and the logs fade out over it quickly, accelerating as exits do
+(`PlaceholderSwapTransition.fadesOut`), unchanged
+until they are gone: the tile stops starting only once the fade ends. A failure
+keeps the logs until dismissed, and a wait that times out falls back to the
+card and its Retry.
 
 When no desktop entry matches the tile's app id, the placeholder shows the
 tile's last saved title and the saved command (captured argv, then executable)
 instead of "Unknown". The saved command is the same fallback relaunch uses, so
 the tile does not hide the command it will actually run.
-
-The resume summary only names facts that describe resumable work: a terminal's
-directory and foreground program, an opened document, or the last window title.
-A file of the program's own installation is never named as the document.
-With a desktop entry or a custom exec, a document is only named when the launch
-will open it.
-A non-terminal application's working directory is not shown: most applications
-ignore it on launch, and applications such as IDEs restore their own workspace
-or project instead.
 
 ## Terminal resume
 

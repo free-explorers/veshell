@@ -2,6 +2,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
@@ -10,19 +11,20 @@ import 'package:shell/screen/util/keyboard_hold.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/screen/widget/focus_follows_mouse.dart';
 import 'package:shell/screen/widget/zen_collapse.dart';
-import 'package:shell/theme/provider/theme.dart';
 import 'package:shell/settings/provider/state/focus_indicator_setting.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/saturation_filter.dart';
 import 'package:shell/shared/widget/sliding_container.dart';
 import 'package:shell/shortcut_manager/model/layout_intents.dart';
 import 'package:shell/shortcut_manager/model/navigation_intents.dart';
+import 'package:shell/theme/provider/theme.dart';
 import 'package:shell/tile_grab/model/tile_drop.dart';
 import 'package:shell/tile_grab/model/tile_grab_marker.dart';
 import 'package:shell/tile_grab/provider/tile_grab_controller.dart';
 import 'package:shell/tile_grab/widget/tile_drop_slot.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
@@ -126,6 +128,11 @@ class WorkspaceWidget extends HookConsumerWidget {
         final newWindowId = windowManager.createPersistentWindowForDesktopEntry(
           entry,
         );
+        // An installed application starts at once, as a native one opens:
+        // the tile shows it starting, then its window.
+        if (nativeApplicationForAppId(entry.desktopEntry.id) == null) {
+          ref.read(startingTilesProvider.notifier).request(newWindowId);
+        }
 
         ref
             .read(workspaceStateProvider(workspaceId).notifier)
@@ -147,6 +154,16 @@ class WorkspaceWidget extends HookConsumerWidget {
       );
     }
     tileableList.add(appLauncher);
+
+    // Which tiles show an open native application, by index.
+    final nativeOpen = [
+      for (final windowId in workspaceState.tileableWindowList)
+        ref.watch(
+          persistentWindowStateProvider(
+            windowId,
+          ).select((window) => window.isNativeOpen),
+        ),
+    ];
 
     // Emphasize the focused tile only when it shares the screen with others.
     final focusIndicator = ref.watch(focusIndicatorSettingProvider);
@@ -396,6 +413,12 @@ class WorkspaceWidget extends HookConsumerWidget {
                           // off screen, and the launcher slides off it when a
                           // launched tile takes its place.
                           buildsNeighbors: isGrabbing || isLaunching,
+                          // A native application is its widgets: unbuilt off
+                          // screen, it would come back listing and decoding
+                          // everything again. A client's window lives in its
+                          // own process, and needs no such thing.
+                          keepsPageAlive: (page) =>
+                              page < nativeOpen.length && nativeOpen[page],
                           children: [
                             // Always wrapped, even when not filtering, so
                             // changing the setting or the selection never

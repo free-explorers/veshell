@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/dev_tools/probe/probe_clock.dart';
+import 'package:shell/dev_tools/probe/probe_frames.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
@@ -24,11 +25,12 @@ export 'package:shell/shared/util/paint_placement.dart'
 
 /// The `ext.veshell.*` service extensions `veshell-probe` drives the shell
 /// with (see `docs/specifications/veshell_probe.md`): views, `find`, `act`,
-/// `capture` and `state`.
+/// `capture`, `state` and `frames`.
 ///
-/// Debug builds only: in any other build this registers nothing.
+/// Debug and profile builds (profile builds for `frames`, whose timings only
+/// mean something there): a release build registers nothing.
 void registerProbeExtensions(ProviderContainer container) {
-  if (!kDebugMode) {
+  if (kReleaseMode) {
     return;
   }
   final probe = VeshellProbe(container);
@@ -42,6 +44,16 @@ void registerProbeExtensions(ProviderContainer container) {
   _register('act', probe.act);
   _register('capture', probe.capture);
   _register('state', (params) async => probe.state(params['store'] ?? 'all'));
+  _register('frames', (params) async {
+    final frames = ProbeFrames.instance;
+    return switch (params['action']) {
+      'start' => frames.start(),
+      'stop' || null => frames.stop(),
+      final other => throw ProbeException(
+        'Unknown frames action "$other": start or stop',
+      ),
+    };
+  });
   _register('clock', (params) async {
     final clock = ProbeClock.instance;
     return switch (params['action']) {

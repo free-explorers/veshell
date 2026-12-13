@@ -1,8 +1,7 @@
+import 'dart:async';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -11,18 +10,19 @@ import 'package:shell/application/provider/icon_background_image.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/logs_viewer.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/platform/provider/platform_event_recorder.dart';
 import 'package:shell/shared/widget/frosted_surface.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/window/provider/window_art.dart';
 import 'package:shell/window/provider/window_preview_image.dart';
-import 'package:shell/window/widget/resume_context_summary.dart';
+import 'package:shell/window/widget/display_mode_menu.dart';
+import 'package:shell/window/widget/placeholder_card_content.dart';
 import 'package:shell/window/widget/window_icon.dart';
-import 'package:vector_graphics/vector_graphics_compat.dart'
-    show RenderingStrategy;
 
 /// Fraction of the tile's width and height between each side of the tile and
 /// the placeholder's centered card.
@@ -87,11 +87,6 @@ class WindowPlaceholder extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The morph flies the icon and the title itself.
-    Widget hideMorphed(Widget child) => part == PlaceholderPart.cardContent
-        ? Opacity(opacity: 0, child: child)
-        : child;
-
     final appId = window.properties.appId;
     final entry = ref.watch(localizedDesktopEntryForIdProvider(appId)).value;
     final art = ref
@@ -117,10 +112,6 @@ class WindowPlaceholder extends HookConsumerWidget {
     final launchedProcess = useRef<Process?>(null);
     final launchFailed = useState(false);
 
-    // The saved title can be an arbitrary page or document title, so it must
-    // not become the Start action's object: it is long, and browsers can set
-    // it to transient text such as "Restore ~". Start names the application;
-    // only a saved resume context uses the title as a summary.
     final applicationName = entry?.entries[DesktopEntryKey.name.string];
     // Without a desktop entry there is no application name to show. The tile
     // still remembers the last window title and the command it was launched
@@ -128,30 +119,30 @@ class WindowPlaceholder extends HookConsumerWidget {
     final placeholderTitle =
         applicationName ?? window.properties.title ?? context.l10n.unknown;
     final savedExec = window.resumeContext?.displayCommand;
-    final startLabel = applicationName == null
-        ? context.l10n.clickToStartApplication
-        : context.l10n.startWith(applicationName);
-    final resumeSummary = window.resumeContext == null
+    // A native tile reopens exactly where it was: its application fills the
+    // card's slots from its state.
+    final nativeState = window.nativeState;
+    final nativeSlots = nativeState == null
         ? null
-        : resumeContextSummary(
-            window.resumeContext,
-            title: window.properties.title,
-            homeDirectory: Platform.environment['HOME'],
-            execTemplate:
-                window.customExec ??
-                entry?.desktopEntry.entries[DesktopEntryKey.exec.string]?.value,
+        : nativeApplicationOf(nativeState).placeholder(
+            context,
+            ref,
+            window.windowId,
+            nativeState,
+            tileIcon: WindowIcon(window: window),
           );
-    final primaryLabel = switch ((window.resumeContext, resumeSummary)) {
-      (null, _) => startLabel,
-      (_, null) => context.l10n.resume,
-      (_, final summary?) => context.l10n.resumeWith(summary),
-    };
     final canLaunch =
         entry != null || window.customExec != null || savedExec != null;
 
+    // Read now: a launch outlives this widget when its tile goes meanwhile.
+    final startingTiles = ref.read(startingTilesProvider.notifier);
+
     Future<void> launch() async {
       final process = await onLaunch?.call();
-      if (process == null) return;
+      if (process == null) {
+        startingTiles.done(window.windowId);
+        return;
+      }
       launchedProcess.value = process;
       launchFailed.value = false;
       final exitCode = await process.exitCode;
@@ -171,6 +162,7 @@ class WindowPlaceholder extends HookConsumerWidget {
     }
 
     void forgetResumeContext() {
+      startingTiles.done(window.windowId);
       ref
           .read(persistentWindowStateProvider(window.windowId).notifier)
           .forgetResumeContext();
@@ -182,206 +174,196 @@ class WindowPlaceholder extends HookConsumerWidget {
         window.pid != null &&
         (window.isWaitingForSurface || launchFailed.value);
 
+    // A tile the tiled launcher started (`StartingTiles`): it requests the
+    // launch as it creates the tile, and the tile shows it starting full tile
+    // from its first frame, before the launch has a process, until its window
+    // comes, the user dismisses a failure, or the wait times out (the card
+    // then offers Retry). A Start or Resume from the card keeps the card.
+    final launchingOnOpen = ref.watch(
+      startingTilesProvider.select(
+        (starting) => starting.containsKey(window.windowId),
+      ),
+    );
+    useEffect(() {
+      // Only the tile's own placeholder launches, not the morph's layers.
+      if (!launchingOnOpen || onLaunch == null) {
+        return null;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && startingTiles.claim(window.windowId)) {
+          unawaited(launch());
+        }
+      });
+      return null;
+    }, [launchingOnOpen]);
+    // Still starting while the window cross-fades in over this placeholder
+    // (`StartingTiles` lets go once it has): the switcher keeps this
+    // placeholder as it was built, with the launch's process.
+    final starting =
+        nativeState == null && launchingOnOpen && !window.resumeTimedOut;
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final displayDirection = constraints.maxWidth > constraints.maxHeight
-            ? Axis.horizontal
-            : Axis.vertical;
+        final notifier = ref.read(
+          persistentWindowStateProvider(window.windowId).notifier,
+        );
 
-        final iconHeight =
-            constraints.biggest.shortestSide *
-            6 /
-            sqrt(constraints.biggest.shortestSide / 1.2);
-        final iconWidth =
-            constraints.biggest.shortestSide *
-            6 /
-            sqrt(constraints.biggest.shortestSide / 1.2);
-
-        // The application's artwork replaces its icon when it has one: a
-        // cover beside the title keeps the icon's width, a banner above it
-        // keeps the icon's height.
-        final artwork = displayDirection == Axis.horizontal
-            ? art?.portrait
-            : art?.landscape;
-        final artworkAspectRatio = displayDirection == Axis.horizontal
-            ? portraitArtAspectRatio
-            : landscapeArtAspectRatio;
-        final artworkSize = artwork == null
-            ? Size(iconWidth, iconHeight)
-            : displayDirection == Axis.horizontal
-            ? Size(iconWidth, iconWidth / artworkAspectRatio)
-            : Size(iconHeight * artworkAspectRatio, iconHeight);
-
-        final magicSpacing =
-            constraints.biggest.longestSide *
-            6 /
-            sqrt(constraints.biggest.longestSide / 1.2) /
-            8;
-        Widget buildLaunchContent() => Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  DisplayModeRow(
-                    selectedMode: window.displayMode,
-                    onSelectionChanged: (mode) => ref
-                        .read(
-                          persistentWindowStateProvider(
-                            window.windowId,
-                          ).notifier,
-                        )
-                        .setDisplayMode(mode),
-                  ),
-                  const SizedBox(width: 16),
-                  // An RTL directionality makes MenuAnchor right-align the menu
-                  // with the trigger, so its trailing icon lines up under the
-                  // three-dot icon. The menu item is forced back to LTR so the
-                  // label stays left-aligned and the icon stays at the end.
-                  Directionality(
-                    textDirection: TextDirection.rtl,
-                    child: MenuAnchor(
-                      controller: moreMenuController,
-                      consumeOutsideTap: true,
-                      style: const MenuStyle(
-                        alignment: AlignmentDirectional.bottomStart,
-                      ),
-                      alignmentOffset: const Offset(0, 4),
-                      menuChildren: [
-                        Directionality(
-                          textDirection: Directionality.of(context),
-                          child: MenuItemButton(
-                            trailingIcon: const ShellIcon(MdiIcons.bug),
-                            onPressed: () {
-                              ref
-                                  .read(platformEventRecorderProvider.notifier)
-                                  .recordLaunch(window.windowId);
-                              moreMenuController.close();
-                            },
-                            child: Text(moreMenuLabel),
-                          ),
-                        ),
-                        if (window.resumeContext != null ||
-                            window.properties.title != null)
-                          Directionality(
-                            textDirection: Directionality.of(context),
-                            child: MenuItemButton(
-                              trailingIcon: const ShellIcon(MdiIcons.eraser),
-                              onPressed: () {
-                                forgetResumeContext();
-                                moreMenuController.close();
-                              },
-                              child: Text(context.l10n.forgetSavedContext),
-                            ),
-                          ),
-                      ],
-                      builder: (context, controller, child) => IconButton(
-                        tooltip: context.l10n.more,
-                        onPressed: () => controller.isOpen
-                            ? controller.close()
-                            : controller.open(),
-                        icon: const ShellIcon(MdiIcons.dotsVertical),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              flex: displayDirection == Axis.horizontal ? 4 : 5,
-              child: Padding(
-                padding: displayDirection == Axis.horizontal
-                    ? EdgeInsets.symmetric(horizontal: magicSpacing)
-                    : EdgeInsets.symmetric(vertical: magicSpacing),
-                child: Flex(
-                  direction: displayDirection,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: magicSpacing,
-                  children: [
-                    _PlaceholderArtwork(
-                      key: iconKey,
-                      artwork: artwork,
-                      aspectRatio: artworkAspectRatio,
-                      size: artworkSize,
-                      icon: hideMorphed(
-                        WindowIcon(window: window, title: placeholderTitle),
-                      ),
-                      hide: part == PlaceholderPart.cardContent,
-                    ),
-                    Flexible(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: displayDirection == Axis.horizontal
-                            ? CrossAxisAlignment.start
-                            : CrossAxisAlignment.center,
-                        children: [
-                          hideMorphed(
-                            Text(
-                              placeholderTitle,
-                              key: titleKey,
-                              style: Theme.of(context).textTheme.displayMedium,
-                              textAlign: TextAlign.center,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          ExecCommandEditor(
-                            maxWidth: displayDirection == Axis.horizontal
-                                ? constraints.maxWidth / 3 - artworkSize.width
-                                : constraints.maxWidth / 4,
-                            originalExec:
-                                entry?.entries[DesktopEntryKey.exec.string] ??
-                                entry?.entries[DesktopEntryKey
-                                    .tryExec
-                                    .string] ??
-                                savedExec ??
-                                context.l10n.unknown,
-                            customExec: window.customExec,
-                            onChanged: (customExec) => ref
-                                .read(
-                                  persistentWindowStateProvider(
-                                    window.windowId,
-                                  ).notifier,
-                                )
-                                .setCustomExec(customExec),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+        // An RTL directionality makes MenuAnchor right-align the menu with
+        // the trigger, so its trailing icon lines up under the three-dot
+        // icon. The menu item is forced back to LTR so the label stays
+        // left-aligned and the icon stays at the end.
+        Widget buildMoreMenu() => Directionality(
+          textDirection: TextDirection.rtl,
+          child: MenuAnchor(
+            controller: moreMenuController,
+            consumeOutsideTap: true,
+            style: const MenuStyle(alignment: AlignmentDirectional.bottomStart),
+            alignmentOffset: const Offset(0, 4),
+            menuChildren: [
+              Directionality(
+                textDirection: Directionality.of(context),
+                child: MenuItemButton(
+                  trailingIcon: const ShellIcon(MdiIcons.bug),
+                  onPressed: () {
+                    ref
+                        .read(platformEventRecorderProvider.notifier)
+                        .recordLaunch(window.windowId);
+                    moreMenuController.close();
+                  },
+                  child: Text(moreMenuLabel),
                 ),
               ),
+              if (window.resumeContext != null ||
+                  window.properties.title != null)
+                Directionality(
+                  textDirection: Directionality.of(context),
+                  child: MenuItemButton(
+                    trailingIcon: const ShellIcon(MdiIcons.eraser),
+                    onPressed: () {
+                      forgetResumeContext();
+                      moreMenuController.close();
+                    },
+                    child: Text(context.l10n.forgetSavedContext),
+                  ),
+                ),
+            ],
+            builder: (context, controller, child) => IconButton(
+              tooltip: context.l10n.more,
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              icon: const ShellIcon(MdiIcons.dotsVertical),
             ),
-            Expanded(
-              child: window.resumeTimedOut
-                  ? _ResumeActions(
-                      message: context.l10n.resumeFailed,
-                      retryLabel: context.l10n.retry,
-                      forgetLabel: context.l10n.forgetSavedContext,
-                      onRetry: retry,
-                      onForget: forgetResumeContext,
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Text(
-                        primaryLabel,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineSmall!
-                            .copyWith(
-                              color: isFocused
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).disabledColor,
-                            ),
-                      ),
-                    ),
-            ),
+          ),
+        );
+
+        // The tile's own actions: its display modes and its menu; a native
+        // application's own.
+        List<Widget> buildActions() =>
+            nativeSlots?.actions ??
+            [
+              DisplayModeRow(
+                selectedMode: window.displayMode,
+                onSelectionChanged: notifier.setDisplayMode,
+              ),
+              buildMoreMenu(),
+            ];
+
+        // What the tile opens on: the command it runs; what a native
+        // application opens on.
+        Widget buildInput(double maxWidth) =>
+            nativeSlots?.input(maxWidth) ??
+            ExecCommandEditor(
+              maxWidth: maxWidth,
+              originalExec:
+                  entry?.entries[DesktopEntryKey.exec.string] ??
+                  entry?.entries[DesktopEntryKey.tryExec.string] ??
+                  savedExec ??
+                  context.l10n.unknown,
+              customExec: window.customExec,
+              onChanged: notifier.setCustomExec,
+            );
+
+        // When a resume fails or hangs: retry it, or forget it.
+        Widget resumeActions() => _ResumeActions(
+          message: context.l10n.resumeFailed,
+          retryLabel: context.l10n.retry,
+          forgetLabel: context.l10n.forgetSavedContext,
+          onRetry: retry,
+          onForget: forgetResumeContext,
+        );
+
+        // Every placeholder's card holds the same: the tile's actions, its
+        // icon and title with what it opens on, and what a click does.
+        Widget buildLaunchContent() => PlaceholderCardContent(
+          iconKey: iconKey,
+          titleKey: titleKey,
+          hidesMorphed: part == PlaceholderPart.cardContent,
+          portraitArtwork: art?.portrait,
+          landscapeArtwork: art?.landscape,
+          icon:
+              nativeSlots?.icon ??
+              WindowIcon(window: window, title: placeholderTitle),
+          title: nativeSlots?.title ?? placeholderTitle,
+          actions: buildActions(),
+          input: buildInput,
+          callToAction: window.resumeTimedOut
+              ? resumeActions()
+              : PlaceholderCallToAction(
+                  label: context.l10n.clickToStart,
+                  isFocused: isFocused,
+                ),
+        );
+
+        // What a launch prints, until its window replaces it (or after it
+        // failed): full tile for a tile the launcher started, as an ephemeral
+        // window shows it, else in the card. A progress indicator before the
+        // process is there.
+        Widget buildStartingContent() => Stack(
+          children: [
+            if (window.pid case final pid?)
+              Positioned.fill(child: LogsViewer(pid: pid))
+            else
+              const Center(
+                child: SizedBox.square(
+                  dimension: 32,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+              ),
+            if (launchFailed.value)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: IconButton(
+                  tooltip: context.l10n.closeLogs,
+                  onPressed: () {
+                    launchFailed.value = false;
+                    startingTiles.done(window.windowId);
+                  },
+                  icon: const ShellIcon(MdiIcons.close),
+                ),
+              ),
+            if (launchFailed.value)
+              Positioned(left: 8, right: 8, bottom: 8, child: resumeActions()),
           ],
         );
+
+        if (starting) {
+          // Only the launcher's flying morph draws the placeholder in parts,
+          // and a full tile's morph draws it whole.
+          return part == PlaceholderPart.background
+              ? const SizedBox.shrink()
+              : ColoredBox(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Focus(
+                      focusNode: focusNode,
+                      autofocus: true,
+                      child: buildStartingContent(),
+                    ),
+                  ),
+                );
+        }
 
         final showBackground = part != PlaceholderPart.cardContent;
         final showCard = part != PlaceholderPart.background;
@@ -398,7 +380,7 @@ class WindowPlaceholder extends HookConsumerWidget {
                 ),
               ),
               Positioned.fill(
-                child: _PlaceholderBackground(
+                child: PlaceholderBackground(
                   iconPath: iconPath,
                   backdrop: art?.backdrop,
                   windowId: window.windowId,
@@ -409,7 +391,9 @@ class WindowPlaceholder extends HookConsumerWidget {
                   mouseCursor: WidgetStateMouseCursor.clickable,
                   focusNode: backgroundFocusNode,
                   canRequestFocus: false,
-                  onTap: canLaunch && !showLaunchLogs ? launch : null,
+                  onTap: canLaunch && !showLaunchLogs && !launchingOnOpen
+                      ? launch
+                      : null,
                   child: ColoredBox(
                     color: Theme.of(context).colorScheme.surface.withAlpha(150),
                   ),
@@ -437,7 +421,9 @@ class WindowPlaceholder extends HookConsumerWidget {
                     child: InkWell(
                       mouseCursor: WidgetStateMouseCursor.clickable,
                       canRequestFocus: false,
-                      onTap: canLaunch && !showLaunchLogs ? launch : null,
+                      onTap: canLaunch && !showLaunchLogs && !launchingOnOpen
+                          ? launch
+                          : null,
                       splashColor: Theme.of(
                         context,
                       ).colorScheme.primary.withAlpha(32),
@@ -448,38 +434,7 @@ class WindowPlaceholder extends HookConsumerWidget {
                         focusNode: focusNode,
                         autofocus: true,
                         child: showLaunchLogs
-                            ? Stack(
-                                children: [
-                                  Positioned.fill(
-                                    child: LogsViewer(pid: window.pid!),
-                                  ),
-                                  if (launchFailed.value)
-                                    Positioned(
-                                      top: 8,
-                                      right: 8,
-                                      child: IconButton(
-                                        tooltip: context.l10n.closeLogs,
-                                        onPressed: () =>
-                                            launchFailed.value = false,
-                                        icon: const ShellIcon(MdiIcons.close),
-                                      ),
-                                    ),
-                                  if (launchFailed.value)
-                                    Positioned(
-                                      left: 8,
-                                      right: 8,
-                                      bottom: 8,
-                                      child: _ResumeActions(
-                                        message: context.l10n.resumeFailed,
-                                        retryLabel: context.l10n.retry,
-                                        forgetLabel:
-                                            context.l10n.forgetSavedContext,
-                                        onRetry: retry,
-                                        onForget: forgetResumeContext,
-                                      ),
-                                    ),
-                                ],
-                              )
+                            ? buildStartingContent()
                             : buildLaunchContent(),
                       ),
                     ),
@@ -493,7 +448,9 @@ class WindowPlaceholder extends HookConsumerWidget {
   }
 }
 
-class ExecCommandEditor extends HookWidget {
+/// The command a tile runs, as its card's input: the desktop entry's
+/// [originalExec] until the user edits it ([customExec]), which ↺ undoes.
+class ExecCommandEditor extends StatelessWidget {
   const ExecCommandEditor({
     required this.maxWidth,
     required this.originalExec,
@@ -509,102 +466,22 @@ class ExecCommandEditor extends HookWidget {
   final void Function(String?)? onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final isEditable = useState(false);
-    final textController = useTextEditingController(
-      text: customExec ?? originalExec,
-    );
-
-    useEffect(() {
-      textController.text = customExec ?? originalExec;
-      return null;
-    }, [customExec, originalExec]);
-
-    final focusNode = useFocusNode(skipTraversal: true);
-    final submittedCb = useCallback(() {
-      isEditable.value = false;
-      focusNode.unfocus();
-      onChanged?.call(
-        textController.text == originalExec ? null : textController.text,
-      );
-    });
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Material(
-          clipBehavior: Clip.antiAlias,
-          color: Colors.white.withAlpha(12),
-          borderRadius: const BorderRadius.all(Radius.circular(48)),
-          child: InkWell(
-            mouseCursor: WidgetStateMouseCursor.clickable,
-            onTap: () {
-              if (isEditable.value) return;
-              isEditable.value = true;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                focusNode.requestFocus();
-                textController.selection = TextSelection.fromPosition(
-                  TextPosition(offset: textController.text.length),
-                );
-              });
-            },
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
-                  child: IntrinsicWidth(
-                    child: TextField(
-                      onSubmitted: (value) => submittedCb(),
-                      // A click elsewhere (on Resume, typically) keeps the
-                      // edit: otherwise the field would still show the edited
-                      // command while the tile resumes with the old one.
-                      onTapOutside: (_) {
-                        if (isEditable.value) submittedCb();
-                      },
-                      enabled: isEditable.value,
-                      decoration: InputDecoration(
-                        prefixIcon: const ShellIcon(MdiIcons.chevronRight),
-                        border: const OutlineInputBorder(
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: EdgeInsets.zero,
-                        prefixIconConstraints: const BoxConstraints(
-                          minWidth: 32,
-                        ),
-                        suffixIcon: isEditable.value
-                            ? null
-                            : const ShellIcon(MdiIcons.pencil, size: 20),
-                      ),
-                      controller: textController,
-                      focusNode: focusNode,
-                    ),
-                  ),
-                ),
-                if (isEditable.value) ...[
-                  const SizedBox(width: 4),
-                  IconButton(
-                    onPressed: submittedCb,
-                    icon: const ShellIcon(MdiIcons.check),
-                  ),
-                  const SizedBox(width: 4),
-                ],
-              ],
-            ),
-          ),
+  Widget build(BuildContext context) => PlaceholderInput(
+    text: customExec ?? originalExec,
+    icon: MdiIcons.chevronRight,
+    maxWidth: maxWidth,
+    onSubmitted: (text) {
+      onChanged?.call(text == originalExec ? null : text);
+      return true;
+    },
+    trailing: [
+      if (customExec != null)
+        IconButton(
+          onPressed: () => onChanged?.call(null),
+          icon: const ShellIcon(MdiIcons.restore),
         ),
-        if (customExec != null)
-          Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: IconButton(
-              onPressed: () {
-                onChanged?.call(null);
-              },
-              icon: const ShellIcon(MdiIcons.restore),
-            ),
-          ),
-      ],
-    );
-  }
+    ],
+  );
 }
 
 class DisplayModeRow extends StatelessWidget {
@@ -625,17 +502,7 @@ class DisplayModeRow extends StatelessWidget {
       children: DisplayMode.values
           .map((mode) {
             final selected = mode == selectedMode;
-            final icon = switch (mode) {
-              DisplayMode.maximized => const ShellIcon(MdiIcons.windowMaximize),
-              DisplayMode.fullscreen => const ShellIcon(MdiIcons.fullscreen),
-              DisplayMode.game => const ShellIcon(MdiIcons.controller),
-              DisplayMode.floating => SvgPicture.asset(
-                'assets/float-symbolic.svg',
-                width: 24,
-                height: 24,
-                renderingStrategy: RenderingStrategy.raster,
-              ),
-            };
+            final icon = displayModeIcon(mode);
             return [
               Material(
                 clipBehavior: Clip.antiAlias,
@@ -653,12 +520,10 @@ class DisplayModeRow extends StatelessWidget {
                       if (selected)
                         Padding(
                           padding: const EdgeInsets.only(right: 16),
-                          child: Text(switch (mode) {
-                            DisplayMode.maximized => context.l10n.maximized,
-                            DisplayMode.game => context.l10n.game,
-                            DisplayMode.fullscreen => context.l10n.fullscreen,
-                            DisplayMode.floating => context.l10n.floating,
-                          }, style: Theme.of(context).textTheme.bodyMedium),
+                          child: Text(
+                            displayModeLabel(context, mode),
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
                         ),
                     ],
                   ),
@@ -728,59 +593,6 @@ class _ResumeActions extends StatelessWidget {
   }
 }
 
-/// The application's artwork in place of its icon, when it has one, at
-/// [size], clamped to the room the card leaves; its [icon] otherwise.
-class _PlaceholderArtwork extends StatelessWidget {
-  const _PlaceholderArtwork({
-    required this.artwork,
-    required this.aspectRatio,
-    required this.size,
-    required this.icon,
-    required this.hide,
-    super.key,
-  });
-
-  final File? artwork;
-  final double aspectRatio;
-  final Size size;
-
-  /// Shown without artwork, or when it fails to load.
-  final Widget icon;
-
-  /// Whether the opening morph paints the icon itself (see `hideMorphed`).
-  final bool hide;
-
-  @override
-  Widget build(BuildContext context) {
-    final image = artwork;
-    if (image == null) {
-      return SizedBox.fromSize(size: size, child: icon);
-    }
-    // The box is clamped to the card's room; the artwork keeps its ratio
-    // inside it.
-    return SizedBox.fromSize(
-      size: size,
-      child: Center(
-        child: AspectRatio(
-          aspectRatio: aspectRatio,
-          child: Opacity(
-            opacity: hide ? 0 : 1,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(size.shortestSide * 0.06),
-              child: Image.file(
-                image,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => icon,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The ambient wash behind a placeholder: the last window frame when the
 /// compositor persisted one (already blurred for privacy), otherwise the
 /// application's own blurred backdrop (see [WindowArt]), otherwise the blurred
@@ -790,11 +602,12 @@ class _PlaceholderArtwork extends StatelessWidget {
 /// sigma-300 `ImageFiltered` expands its paint bounds by roughly 900 logical
 /// pixels on every side, so each desktop re-rasterisation, which the overview
 /// forces, allocated a huge offscreen surface and blurred it every frame.
-class _PlaceholderBackground extends ConsumerWidget {
-  const _PlaceholderBackground({
+class PlaceholderBackground extends ConsumerWidget {
+  const PlaceholderBackground({
     required this.iconPath,
     required this.windowId,
     this.backdrop,
+    super.key,
   });
 
   final String? iconPath;
@@ -873,6 +686,14 @@ class _PlaceholderBackground extends ConsumerWidget {
       );
     }
     final path = iconPath;
+    // An icon the shell draws (a native application's own) has no picture
+    // to blur: a wash of the theme's colors stands for it.
+    if (nativeAppIconAsset(path) != null) {
+      final colors = Theme.of(context).colorScheme;
+      return ColoredBox(
+        color: Color.lerp(colors.surface, colors.primaryContainer, 0.6)!,
+      );
+    }
     final icon = path == null
         ? null
         : ref

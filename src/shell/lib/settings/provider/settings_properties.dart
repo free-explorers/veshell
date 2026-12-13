@@ -11,6 +11,7 @@ import 'package:shell/monitor/model/monitor.serializable.dart';
 import 'package:shell/monitor/provider/connected_monitor_list.dart';
 import 'package:shell/monitor/util/scale_recommendation.dart';
 import 'package:shell/monitor/widget/monitor_arrangement/monitor_arrangement_editor.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/screen/provider/workspace_display_mode.dart';
 import 'package:shell/settings/model/antialiasing_choices.dart';
 import 'package:shell/settings/model/keyboard_choices.dart';
@@ -690,6 +691,8 @@ class SettingsProperties extends _$SettingsProperties {
           ),
         },
       ),
+      // Each native application's own settings.
+      for (final app in nativeApplications) app.stateKey: ?app.settings(l10n),
       'files': SettingGroup(
         name: l10n.files,
         description: null,

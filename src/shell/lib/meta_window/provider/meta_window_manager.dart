@@ -8,6 +8,7 @@ import 'package:shell/meta_window/provider/meta_popup_state.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/meta_window/provider/process_info_state.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/platform/model/event/meta_window_patches/meta_window_patches.serializable.dart';
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
@@ -219,6 +220,26 @@ class MetaWindowManager extends _$MetaWindowManager {
     _mappedAt[id] = DateTime.now();
 
     final engine = ref.read(matchingEngineProvider.notifier);
+
+    // A native application's own window (a Web page) is its tile's content,
+    // tagged by the compositor as it was created: no matching. A tile gone
+    // or closed meanwhile has no use for it: its application closes it.
+    if (metaWindow.nativeTile case final tile?) {
+      final owner = PersistentWindowId(tile);
+      bool isOpen;
+      try {
+        isOpen = ref.readPersistentWindow(owner).isNativeOpen;
+      } on Exception {
+        isOpen = false;
+      }
+      if (isOpen) {
+        _recordRouting(metaWindow, branch: 'nativeTile', owner: owner);
+        engine.attachMetaWindowTo(owner, id);
+      } else {
+        nativeApplicationForAppId(metaWindow.appId)?.closeOrphanWindow(owner);
+      }
+      return;
+    }
 
     // A client-declared parent is authoritative: the window is a dialog of the
     // tile that owns that parent. Walk up dialog chains so a native window is

@@ -23,6 +23,11 @@ abstract class MetaWindow with _$MetaWindow {
     required bool gameModeActivated,
     required double scaleRatio,
 
+    /// The tile (a [PersistentWindowId]'s uuid) this window is the content
+    /// of, for a native application's window (a Browser page): it goes there
+    /// without matching.
+    String? nativeTile,
+
     /// The window's position on the output, for clients that place themselves
     /// (X11). Separate from [geometry], which stays surface-local.
     @OffsetIntConverter() Offset? position,

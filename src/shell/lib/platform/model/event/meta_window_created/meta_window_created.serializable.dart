@@ -22,6 +22,10 @@ sealed class MetaWindowCreatedMessage
     required bool needDecoration,
     required bool gameModeActivated,
     required double scaleRatio,
+
+    /// The Browser tile this window is the page of (see
+    /// `docs/specifications/browser.md`).
+    String? nativeTile,
     String? appId,
     String? parent,
     String? activatedBy,

@@ -32,17 +32,13 @@ fn overridable_environment(
         .map(|(key, value)| (key.as_str(), value.as_str()))
 }
 
-pub fn get_environment_variables<BackendData: Backend + 'static>(
-    _method_call: MethodCall<serde_json::Value>,
-    mut result: Box<dyn MethodResult<serde_json::Value>>,
-    data: &mut State<BackendData>,
-) {
-    // Clone/own the dynamic values so the map below can borrow them alongside
-    // the user settings without fighting the borrow checker over `data`.
-    let wayland_socket_name = data.wayland_socket_name.clone();
-
-    let x11_display = data.x11_display.map(|display| format!(":{display}"));
-
+/// The environment of the applications the shell launches, beyond the
+/// compositor's own: the session's display sockets and `PATH`, the cursor, the
+/// built-in defaults and the user's variables. The native Terminal starts its
+/// shell in it too.
+pub fn launch_environment<BackendData: Backend + 'static>(
+    data: &State<BackendData>,
+) -> HashMap<String, Option<String>> {
     let user_variables = data.settings_manager.get_settings().environment.variables;
 
     // The cursor from the theme settings, so launched toolkits draw the same
@@ -67,22 +63,41 @@ pub fn get_environment_variables<BackendData: Backend + 'static>(
     // Environment shared with application launched by the shell.
     // Tracked launches go through the systemd user manager, which has its own
     // session environment, so these values must be forwarded explicitly.
-    let mut environment_variables = HashMap::from([
-        ("WAYLAND_DISPLAY", wayland_socket_name.as_deref()),
-        ("DISPLAY", x11_display.as_deref()),
-        ("PATH", path.as_deref()),
-        ("XCURSOR_THEME", Some(cursor_theme.as_str())),
-        ("XCURSOR_SIZE", Some(cursor_size.as_str())),
+    let mut environment_variables: HashMap<String, Option<String>> = HashMap::from([
+        (
+            "WAYLAND_DISPLAY".to_owned(),
+            data.wayland_socket_name.clone(),
+        ),
+        (
+            "DISPLAY".to_owned(),
+            data.x11_display.map(|display| format!(":{display}")),
+        ),
+        ("PATH".to_owned(), path),
+        ("XCURSOR_THEME".to_owned(), Some(cursor_theme)),
+        ("XCURSOR_SIZE".to_owned(), Some(cursor_size)),
     ]);
     for (key, value) in BUILTIN_ENVIRONMENT_DEFAULTS {
-        environment_variables.insert(key, Some(value));
+        environment_variables.insert(key.to_owned(), Some(value.to_owned()));
     }
 
     // User settings override the defaults above, except the session-derived
     // variables that describe this compositor's socket and display.
     for (key, value) in overridable_environment(&user_variables) {
-        environment_variables.insert(key, Some(value));
+        environment_variables.insert(key.to_owned(), Some(value.to_owned()));
     }
+    environment_variables
+}
+
+pub fn get_environment_variables<BackendData: Backend + 'static>(
+    _method_call: MethodCall<serde_json::Value>,
+    mut result: Box<dyn MethodResult<serde_json::Value>>,
+    data: &mut State<BackendData>,
+) {
+    let owned = launch_environment(data);
+    let environment_variables: HashMap<&str, Option<&str>> = owned
+        .iter()
+        .map(|(key, value)| (key.as_str(), value.as_deref()))
+        .collect();
 
     data.flutter_engine
         .as_mut()

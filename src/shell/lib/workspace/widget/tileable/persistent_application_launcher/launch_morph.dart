@@ -13,6 +13,7 @@ import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/widget/window_placeholder.dart';
 import 'package:shell/workspace/model/launch_morph_request.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
+import 'package:shell/workspace/widget/tile_face.dart';
 
 export 'package:shell/workspace/model/launch_morph_request.dart'
     show LaunchMorphRequest, LaunchOrigin;
@@ -20,11 +21,17 @@ export 'package:shell/workspace/model/launch_morph_request.dart'
 /// How long a launcher item takes to become the launched tile's placeholder.
 const launchMorphDuration = Duration(milliseconds: 450);
 
+/// The share of [launchMorphDuration] in which a card that grows into the
+/// whole tile ([LaunchMorphRequest.fillsTile]) fills it: the launcher slides
+/// aside in the rest, under the filled card, and is done as the tile takes
+/// over (it paints over the tile once the morph is gone).
+const launchFillsTileAt = 0.55;
+
 /// The corner radius of a launcher item, where the card starts.
 const _itemRadius = 24.0;
 
 /// Where the placeholder's parts sit, in the morph's coordinates.
-typedef _Landing = ({ui.Rect card, ui.Rect icon, ui.Rect title});
+typedef _Landing = ({ui.Rect card, ui.Rect? icon, ui.Rect? title});
 
 /// Opens a tile launched from the tiled launcher: the launched item morphs
 /// into the tile's placeholder.
@@ -44,6 +51,12 @@ typedef _Landing = ({ui.Rect card, ui.Rect icon, ui.Rect title});
 ///   launcher as it slides aside;
 /// - the item detaches from the launcher, where a new one fades in at its
 ///   place (`AppEntry.reappearing`).
+///
+/// An application that starts at once (`StartingTiles`) has no placeholder
+/// card to land on: its item does not fly. The item's card grows into the
+/// whole tile, its icon and label fading out early in place, and the tile
+/// fades in inside it as it is ([TileFace]): what the application prints,
+/// full tile, or its window if it has come already.
 ///
 /// The backdrop and the card's content are drawn by [WindowPlaceholder]
 /// layers laid out at the tile's size from the start, which is also where the
@@ -84,6 +97,22 @@ class LaunchMorph extends HookConsumerWidget {
   static const Curve _iconSwap = Interval(0.15, 0.75, curve: Curves.easeInOut);
   static const Curve _titleSwap = Interval(0.1, 0.65, curve: Curves.easeInOut);
 
+  /// A growing card's item fades out as the card starts to grow, leaving
+  /// (an exit accelerates).
+  static const Curve _itemOut = Interval(0, 0.3, curve: Curves.easeIn);
+
+  /// A card growing into the whole tile fills it early, as the flying card
+  /// moves, settling on the tile's edges: the launcher slides aside under it
+  /// only once it has.
+  static const Curve _fill = Interval(0, launchFillsTileAt, curve: _move);
+
+  /// The tile fades in as the card fills.
+  static const Curve _tileIn = Interval(
+    0.2,
+    launchFillsTileAt,
+    curve: Curves.easeOut,
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = useAnimationController(duration: launchMorphDuration);
@@ -92,6 +121,7 @@ class LaunchMorph extends HookConsumerWidget {
     final iconKey = useMemoized(GlobalKey.new);
     final titleKey = useMemoized(GlobalKey.new);
     final landing = useState<_Landing?>(null);
+    final grows = request.fillsTile;
 
     final entry = request.entry;
     final appId = window.properties.appId;
@@ -125,6 +155,14 @@ class LaunchMorph extends HookConsumerWidget {
     );
 
     _Landing? measure() {
+      // A starting tile is shown whole: the card grows into the tile.
+      if (grows) {
+        return (
+          card: Offset.zero & request.launcherRect.size,
+          icon: null,
+          title: null,
+        );
+      }
       final root = rootKey.currentContext?.findRenderObject() as RenderBox?;
       Rect? rectOf(GlobalKey key) {
         final box = key.currentContext?.findRenderObject() as RenderBox?;
@@ -222,7 +260,16 @@ class LaunchMorph extends HookConsumerWidget {
       titleKey: part == PlaceholderPart.cardContent ? titleKey : null,
     );
     final backdrop = placeholderPart(PlaceholderPart.background);
-    final content = placeholderPart(PlaceholderPart.cardContent);
+    // A starting tile is drawn as it is: its logs, or its window once it has
+    // come.
+    final content = grows
+        ? TileFace(
+            window: window,
+            layoutSize: request.launcherRect.size,
+            windowSize: request.launcherRect.size,
+            focused: true,
+          )
+        : placeholderPart(PlaceholderPart.cardContent);
 
     return IgnorePointer(
       // Rendered for its looks only: it must not take the keyboard (the
@@ -233,7 +280,7 @@ class LaunchMorph extends HookConsumerWidget {
           animation: controller,
           builder: (context, _) {
             final progress = controller.value;
-            final t = _move.transform(progress);
+            final t = (grows ? _fill : _move).transform(progress);
             final target = landing.value;
 
             final cardRect = target == null
@@ -241,7 +288,9 @@ class LaunchMorph extends HookConsumerWidget {
                 : Rect.lerp(origin.item, target.card, t)!;
             final card = RRect.fromRectAndRadius(
               cardRect,
-              Radius.circular(lerpDouble(_itemRadius, cardRadius, t)!),
+              Radius.circular(
+                lerpDouble(_itemRadius, grows ? 0 : cardRadius, t)!,
+              ),
             );
             // Lifted: the shadow rises as the card leaves and settles as it
             // lands (the placeholder's card has none).
@@ -249,19 +298,26 @@ class LaunchMorph extends HookConsumerWidget {
             // The parts inside the card: the focused card is fully opaque.
             const partOpacity = 1.0;
 
-            final iconRect = target == null
+            // A growing card keeps its item's icon and label where they were,
+            // fading; a flying one moves them onto the placeholder's.
+            final targetIcon = grows ? null : target?.icon;
+            final targetTitle = grows ? null : target?.title;
+            final itemOpacity = grows && target != null
+                ? 1 - _itemOut.transform(progress)
+                : 1.0;
+            final iconRect = targetIcon == null
                 ? origin.icon
-                : Rect.lerp(origin.icon, target.icon, t)!;
-            final iconSwap = target == null
+                : Rect.lerp(origin.icon, targetIcon, t)!;
+            final iconSwap = targetIcon == null
                 ? 0.0
                 : _iconSwap.transform(progress);
-            final titleSwap = target == null
+            final titleSwap = targetTitle == null
                 ? 0.0
                 : _titleSwap.transform(progress);
             // The label and the title share one path, each keeping its own
             // proportions: the label grows into the title as they cross.
             Rect textRect(double aspect) {
-              if (target == null) {
+              if (targetTitle == null) {
                 return Rect.fromCenter(
                   center: origin.label.center,
                   width: origin.label.height * aspect,
@@ -270,13 +326,13 @@ class LaunchMorph extends HookConsumerWidget {
               }
               final height = lerpDouble(
                 origin.label.height,
-                target.title.height,
+                targetTitle.height,
                 t,
               )!;
               return Rect.fromCenter(
                 center: Offset.lerp(
                   origin.label.center,
-                  target.title.center,
+                  targetTitle.center,
                   t,
                 )!,
                 width: height * aspect,
@@ -288,7 +344,10 @@ class LaunchMorph extends HookConsumerWidget {
               fit: StackFit.expand,
               children: [
                 Opacity(
-                  opacity: target == null ? 0 : _backdropIn.transform(progress),
+                  // A starting tile has none: the card grows into all of it.
+                  opacity: target == null || grows
+                      ? 0
+                      : _backdropIn.transform(progress),
                   child: backdrop,
                 ),
                 Positioned.fromRect(
@@ -299,7 +358,9 @@ class LaunchMorph extends HookConsumerWidget {
                       color: Color.lerp(
                         launcherCardColor,
                         placeholderCardColor,
-                        target == null ? 0 : _cardClears.transform(progress),
+                        target == null || grows
+                            ? 0
+                            : _cardClears.transform(progress),
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.all(card.tlRadius),
@@ -323,7 +384,7 @@ class LaunchMorph extends HookConsumerWidget {
                   child: Opacity(
                     opacity: target == null
                         ? 0
-                        : _contentIn.transform(progress),
+                        : (grows ? _tileIn : _contentIn).transform(progress),
                     child: content,
                   ),
                 ),
@@ -331,7 +392,7 @@ class LaunchMorph extends HookConsumerWidget {
                   key: flyingIconKey,
                   rect: iconRect,
                   child: Opacity(
-                    opacity: partOpacity,
+                    opacity: partOpacity * itemOpacity,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -344,18 +405,18 @@ class LaunchMorph extends HookConsumerWidget {
                           opacity: 1 - iconSwap,
                           child: FittedBox(
                             child: SizedBox.fromSize(
-                              size: target?.icon.size ?? origin.icon.size,
+                              size: targetIcon?.size ?? origin.icon.size,
                               child: AppIconByPath(path: iconPath, title: name),
                             ),
                           ),
                         ),
                         // …gives way to the placeholder's, at its own.
-                        if (target != null)
+                        if (targetIcon != null)
                           Opacity(
                             opacity: iconSwap,
                             child: FittedBox(
                               child: SizedBox.fromSize(
-                                size: target.icon.size,
+                                size: targetIcon.size,
                                 child: AppIconById(id: appId),
                               ),
                             ),
@@ -367,7 +428,7 @@ class LaunchMorph extends HookConsumerWidget {
                 Positioned.fromRect(
                   rect: textRect(origin.label.width / origin.label.height),
                   child: Opacity(
-                    opacity: partOpacity * (1 - titleSwap),
+                    opacity: partOpacity * itemOpacity * (1 - titleSwap),
                     child: FittedBox(
                       child: SizedBox.fromSize(
                         size: origin.label.size,
@@ -382,15 +443,15 @@ class LaunchMorph extends HookConsumerWidget {
                     ),
                   ),
                 ),
-                if (target != null)
+                if (targetTitle != null)
                   Positioned.fromRect(
                     key: flyingTitleKey,
-                    rect: textRect(target.title.width / target.title.height),
+                    rect: textRect(targetTitle.width / targetTitle.height),
                     child: Opacity(
                       opacity: partOpacity * titleSwap,
                       child: FittedBox(
                         child: SizedBox.fromSize(
-                          size: target.title.size,
+                          size: targetTitle.size,
                           child: Text(
                             name,
                             style: titleStyle,

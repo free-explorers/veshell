@@ -301,6 +301,7 @@
   "binarySize": "Biner · {size}",
   "modifiedAt": "Diubah pada {date}",
   "noInlinePreview": "Tidak ada pratinjau langsung untuk jenis ini",
+  "pageCount": "{count, plural, other{{count} halaman}}",
   "itemCount": "{count, plural, =0{Tidak ada item} other{{count} item}}",
   "manyItems": "Lebih dari 1000 item",
   "openDirectoryHint": "Klik dua kali atau Super+D untuk membuka",
@@ -341,10 +342,7 @@
   "displayMode": "Mode tampilan",
   "noLogsYet": "Belum ada log",
   "launchAndRecord": "Jalankan dan rekam semua peristiwa platform",
-  "clickToStartApplication": "Klik untuk menjalankan aplikasi",
-  "resumeWith": "Lanjutkan {summary}",
-  "startWith": "Mulai {summary}",
-  "resume": "Lanjutkan",
+  "clickToStart": "Klik untuk memulai",
   "retry": "Coba lagi",
   "forgetSavedContext": "Lupakan konteks tersimpan",
   "resumeFailed": "Aplikasi tidak membuka jendela",
@@ -604,5 +602,12 @@
   "bluetoothMicrophoneSwitchesMode": "Menggunakannya mengalihkan headset ke mode headset",
   "audioMono": "Mono",
   "audioStereo": "Stereo",
-  "audioChannels": "{count} saluran"
+  "audioChannels": "{count} saluran",
+  "replace": "Ganti",
+  "keepBoth": "Simpan keduanya",
+  "skip": "Lewati",
+  "places": "Tempat",
+  "trash": "Tempat sampah",
+  "restore": "Pulihkan",
+  "terminal": "Terminal"
 }

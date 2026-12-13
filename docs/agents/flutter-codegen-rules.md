@@ -19,7 +19,9 @@ breaks the build, not just style.
   `json_serializable` fails with "Could not resolve annotation for …".
 - Classes consumed by the platform channel implement
   `PlatformMessage` (from `platform_manager.dart`), exactly like every other
-  generated model in the tree.
+  generated model in the tree. A native application's events come on a
+  channel of its own (`veshell/terminal`, `veshell/browser`), and their
+  classes implement its own event type instead.
 - The freezed part file must exist and be analyzable before `flutter build`
   runs: a missing part file surfaces as "Type `_$X` not found" together with
   "no `part of` declaration", and build_runner will not emit it again while

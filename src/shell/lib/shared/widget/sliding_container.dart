@@ -115,6 +115,7 @@ class SlidingContainer extends HookConsumerWidget {
     this.viewportMetaData,
     this.buildsNeighbors = false,
     this.keepsPagesAlive = false,
+    this.keepsPageAlive,
     super.key,
   });
   final Axis direction;
@@ -154,6 +155,12 @@ class SlidingContainer extends HookConsumerWidget {
   /// of the slide (heavy pages, such as workspaces, would make that frame
   /// late every time).
   final bool keepsPagesAlive;
+
+  /// Keeps the pages it is true for alive off screen, as [keepsPagesAlive]
+  /// does for all: a page whose content only lives in its widgets (a native
+  /// application's tile) would otherwise start over each time it comes back.
+  final bool Function(int page)? keepsPageAlive;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // A page leaving the hit test reports the arrow while it is still painted
@@ -785,20 +792,33 @@ class SlidingContainer extends HookConsumerWidget {
                                 // RepaintBoundary per page, so sliding
                                 // translates layers instead of re-recording
                                 // both pages every frame.
-                                (context, page) => keepsPagesAlive
-                                    ? _KeptAlivePage(
-                                        key: switch (children[page].key) {
-                                          final Key key => _KeptAliveKey(key),
-                                          null => null,
-                                        },
-                                        // A page kept off screen is not
-                                        // shown: its animations stop rather
-                                        // than keep asking for frames.
-                                        ticking:
-                                            (page - index).abs() <= visible,
-                                        child: children[page],
-                                      )
-                                    : children[page],
+                                (context, page) {
+                                  if (!keepsPagesAlive &&
+                                      keepsPageAlive == null) {
+                                    return children[page];
+                                  }
+                                  final keepAlive =
+                                      keepsPagesAlive || keepsPageAlive!(page);
+                                  // Wrapped whether kept alive or not: a
+                                  // page that starts or stops being kept
+                                  // keeps its state (and its animations),
+                                  // instead of being built anew under a
+                                  // wrapper that came or went.
+                                  return _KeptAlivePage(
+                                    key: switch (children[page].key) {
+                                      final Key key => _KeptAliveKey(key),
+                                      null => null,
+                                    },
+                                    keepAlive: keepAlive,
+                                    // A page kept off screen is not shown:
+                                    // its animations stop rather than keep
+                                    // asking for frames.
+                                    ticking:
+                                        !keepAlive ||
+                                        (page - index).abs() <= visible,
+                                    child: children[page],
+                                  );
+                                },
                                 childCount: children.length,
                                 // A keyed page keeps its state when it moves
                                 // to another index, instead of the page now at
@@ -957,7 +977,15 @@ class _SelectionIndicatorPainter extends CustomPainter {
 
 /// A page kept alive off screen ([SlidingContainer.keepsPagesAlive]).
 class _KeptAlivePage extends StatefulWidget {
-  const _KeptAlivePage({super.key, required this.ticking, required this.child});
+  const _KeptAlivePage({
+    super.key,
+    required this.keepAlive,
+    required this.ticking,
+    required this.child,
+  });
+
+  /// Whether the page stays built off screen.
+  final bool keepAlive;
 
   /// Whether the page's animations run (see [TickerMode]).
   final bool ticking;
@@ -970,7 +998,15 @@ class _KeptAlivePage extends StatefulWidget {
 class _KeptAlivePageState extends State<_KeptAlivePage>
     with AutomaticKeepAliveClientMixin {
   @override
-  bool get wantKeepAlive => true;
+  bool get wantKeepAlive => widget.keepAlive;
+
+  @override
+  void didUpdateWidget(_KeptAlivePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.keepAlive != widget.keepAlive) {
+      updateKeepAlive();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

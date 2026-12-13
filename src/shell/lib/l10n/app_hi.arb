@@ -301,6 +301,7 @@
   "binarySize": "बाइनरी · {size}",
   "modifiedAt": "{date} को संशोधित",
   "noInlinePreview": "इस प्रकार का इनलाइन पूर्वावलोकन उपलब्ध नहीं है",
+  "pageCount": "{count, plural, =1{1 पृष्ठ} other{{count} पृष्ठ}}",
   "itemCount": "{count, plural, =0{कोई आइटम नहीं} one{1 आइटम} other{{count} आइटम}}",
   "manyItems": "1000 से अधिक आइटम",
   "openDirectoryHint": "खोलने के लिए दो बार क्लिक करें या Super+D दबाएँ",
@@ -341,10 +342,7 @@
   "displayMode": "डिस्प्ले मोड",
   "noLogsYet": "अभी कोई लॉग नहीं है",
   "launchAndRecord": "लॉन्च करें और सभी प्लेटफ़ॉर्म घटनाएँ रिकॉर्ड करें",
-  "clickToStartApplication": "ऐप शुरू करने के लिए क्लिक करें",
-  "resumeWith": "{summary} फिर से शुरू करें",
-  "startWith": "{summary} शुरू करें",
-  "resume": "फिर से शुरू करें",
+  "clickToStart": "शुरू करने के लिए क्लिक करें",
   "retry": "पुनः प्रयास करें",
   "forgetSavedContext": "सहेजा गया संदर्भ भूलें",
   "resumeFailed": "ऐप ने कोई विंडो नहीं खोली",
@@ -604,5 +602,12 @@
   "bluetoothMicrophoneSwitchesMode": "इसका उपयोग करने से हेडसेट, हेडसेट मोड में चला जाता है",
   "audioMono": "मोनो",
   "audioStereo": "स्टीरियो",
-  "audioChannels": "{count} चैनल"
+  "audioChannels": "{count} चैनल",
+  "replace": "बदलें",
+  "keepBoth": "दोनों रखें",
+  "skip": "छोड़ें",
+  "places": "स्थान",
+  "trash": "कचरा पेटी",
+  "restore": "पुनर्स्थापित करें",
+  "terminal": "टर्मिनल"
 }

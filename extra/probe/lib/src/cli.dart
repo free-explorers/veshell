@@ -16,9 +16,10 @@ Input (tap, key, type, animate's action) only goes into the isolated instance
 (`start`) unless --allow-input lets it into another (your own session).
 
 Commands:
-  start [--fixture NAME] [--size WxH] [--windowed]
+  start [--fixture NAME] [--size WxH] [--windowed] [--profile]
                                   Start an isolated instance, headless (WxH, default
                                   1280x800) or as a window; used by default after.
+                                  --profile: the profile build, for frame timings.
   stop                            Stop the isolated instance, delete its directory.
   scenario FILE [--update-goldens | --no-goldens]
                                   Run a scenario on a fresh headless instance; check it.
@@ -44,6 +45,8 @@ Commands:
                                   Options: --frames N --track TARGET… --region TARGET
                                   Exact frames with a freezable clock; else --slowdown X.
   clock freeze|step MS|resume|status  Control the animation clock.
+  frames start|stop               Record frame timings, then report them: rate, build
+                                  and raster percentiles, frames slower than a refresh.
   state [STORE]                   Snapshot the state: all, screens, workspaces, windows,
                                   metaWindows.
   slowdown FACTOR                 Play animations FACTOR times slower (1 restores).
@@ -179,7 +182,8 @@ Map<String, Object?> _target(String? spec) {
           (ArgParser()
                 ..addOption('fixture')
                 ..addOption('size')
-                ..addFlag('windowed'))
+                ..addFlag('windowed')
+                ..addFlag('profile'))
               .parse(arguments);
       final size = (results['size'] as String?)?.split('x');
       return (
@@ -187,6 +191,7 @@ Map<String, Object?> _target(String? spec) {
         {
           'fixture': results['fixture'],
           'windowed': results['windowed'] == true,
+          'profile': results['profile'] == true,
           if (size != null && size.length == 2) ...{
             'width': int.parse(size[0]),
             'height': int.parse(size[1]),
@@ -343,6 +348,11 @@ Map<String, Object?> _target(String? spec) {
           'action': action,
         },
       );
+    case 'frames':
+      if (arguments.isEmpty) {
+        throw const FormatException('Give start or stop');
+      }
+      return ('frames', {'action': arguments.first});
     case 'state':
       return ('state', {'store': arguments.firstOrNull ?? 'all'});
     case 'slowdown':

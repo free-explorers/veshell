@@ -93,7 +93,7 @@ abstract final class _SvgIconCache {
           allowMalformed: true,
         );
         symbolic = isSymbolicSvg(path, source);
-        final xml = normalizeSvgFontWeight(inlineSvgCss(source));
+        final xml = normalizeSvgValues(inlineSvgCss(source));
         instructions = await Isolate.run(
           () => vg.parseWithoutOptimizers(xml, key: path),
         );

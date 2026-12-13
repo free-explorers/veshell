@@ -75,8 +75,13 @@ final List<Map<String, Object?>> probeTools = [
     'start',
     'Start an isolated nested Veshell (its own config, data and user directories, the '
         "fixture's applications) and use it for the following calls. Needs a debug build "
-        '(cargo build).',
+        '(cargo build), or a profile build with profile.',
     {
+      'profile': {
+        'type': 'boolean',
+        'description':
+            'Run the profile build (cargo build --profile profile), for frame timings (default false).',
+      },
       'fixture': {
         'type': 'string',
         'description':
@@ -98,6 +103,20 @@ final List<Map<String, Object?>> probeTools = [
     },
   ),
   _tool('stop', 'Stop the isolated instance and delete its directory.', {}),
+  _tool(
+    'frames',
+    "Record the frame timings (start), then report them (stop): frame count and rate, "
+        'the percentiles of the build (UI thread) and raster (GPU commands) times, the '
+        'frames slower than a refresh. Meaningful on a profile build.',
+    {
+      'action': {
+        'type': 'string',
+        'enum': ['start', 'stop'],
+      },
+      ..._url,
+    },
+    required: ['action'],
+  ),
   _tool(
     'scenario',
     'Run a scenario file (extra/probe/scenarios/*.yaml): its steps on a fresh isolated '
@@ -366,6 +385,7 @@ Future<ToolResult> callTool(
           repositoryRoot: root,
           fixture: arguments['fixture'] as String? ?? defaultFixture,
           headless: arguments['windowed'] != true,
+          profile: arguments['profile'] == true,
           size: (
             width:
                 (arguments['width'] as num?)?.toInt() ??
@@ -402,6 +422,12 @@ Future<ToolResult> callTool(
             arguments['action']! as String,
             ms: (arguments['ms'] as num?)?.toDouble(),
           ),
+        );
+      case 'frames':
+        return ToolResult(
+          await (await session.probe(
+            url: url,
+          )).frames(arguments['action']! as String),
         );
       case 'views':
         return ToolResult(await (await session.probe(url: url)).views());

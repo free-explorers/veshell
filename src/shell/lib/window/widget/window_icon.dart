@@ -1,6 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/provider/window_art.dart';
 
@@ -18,6 +19,15 @@ class WindowIcon extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A native application may show what its tile shows (a page's icon).
+    if (window.nativeState case final state?) {
+      if (nativeApplicationOf(
+            state,
+          ).icon(state, title: title ?? window.properties.title)
+          case final icon?) {
+        return icon;
+      }
+    }
     final appId = window.properties.appId;
     final art = ref
         .watch(

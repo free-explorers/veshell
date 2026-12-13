@@ -5,6 +5,8 @@ import 'package:shell/meta_window/provider/meta_window_manager.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/meta_window/provider/pid_to_meta_window_id.dart';
+import 'package:shell/monitor/provider/connected_monitor_list.dart';
+import 'package:shell/monitor/provider/monitor_configuration_state.dart';
 import 'package:shell/notification/model/dbus_notification.serializable.dart';
 import 'package:shell/notification/model/notification.serializable.dart';
 import 'package:shell/notification/model/notification_target.dart';
@@ -52,6 +54,35 @@ ISet<PersistentWindowId> displayedWindowIds(Ref ref) {
     selectedIndex: workspace.selectedIndex,
     visibleLength: workspace.visibleLength,
   );
+}
+
+/// The persistent window tiles displayed on any monitor, not only the
+/// focused screen: each shown screen's workspace, in its visible range.
+@Riverpod(keepAlive: true)
+ISet<PersistentWindowId> windowIdsInView(Ref ref) {
+  final inView = <PersistentWindowId>{};
+  for (final monitor in ref.watch(connectedMonitorListProvider)) {
+    final configuration = ref.watch(
+      monitorConfigurationStateProvider(monitor.name),
+    );
+    for (final screenConfiguration in configuration.screenList) {
+      final screen = ref.watchScreen(screenConfiguration.screenId);
+      if (screen.workspaceList.isEmpty) {
+        continue;
+      }
+      final workspace = ref.watchWorkspace(
+        screen.workspaceList[screen.selectedIndex],
+      );
+      inView.addAll(
+        visibleWindowIds(
+          windows: workspace.tileableWindowList,
+          selectedIndex: workspace.selectedIndex,
+          visibleLength: workspace.visibleLength,
+        ),
+      );
+    }
+  }
+  return inView.lock;
 }
 
 /// The persistent windows inside a workspace's sliding container that fall in

@@ -529,6 +529,12 @@ class Probe {
       (await connection.call('clock', {'action': action, 'ms': ms}))!
           as Map<String, Object?>;
 
+  /// Starts recording the frame timings, or stops and reports them: frame
+  /// count and rate, the build and raster times' percentiles.
+  Future<Map<String, Object?>> frames(String action) async =>
+      (await connection.call('frames', {'action': action}))!
+          as Map<String, Object?>;
+
   /// Plays [action] and captures [frames] frames evenly over the next
   /// [duration] of animation time, with the geometry of the [track]ed
   /// widgets on each.
