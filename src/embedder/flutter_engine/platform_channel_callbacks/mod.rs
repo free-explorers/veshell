@@ -21,6 +21,7 @@ mod get_system_cursor_theme;
 mod lock_auth_respond;
 mod lock_screen_shown;
 mod lock_session;
+mod media_player;
 mod meta_popup_patches;
 mod meta_window_patches;
 mod mouse_buttons_event;
@@ -90,6 +91,16 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "start_resize_window" => start_resize_window(method_call, result, data),
             "close_window" => close_window(method_call, result, data),
             "release_texture" => self::release_texture::release_texture(method_call, result, data),
+            "media_player_open" => self::media_player::media_player_open(method_call, result, data),
+            "media_player_command" => {
+                self::media_player::media_player_command(method_call, result, data)
+            }
+            "media_player_state" => {
+                self::media_player::media_player_state(method_call, result, data)
+            }
+            "media_player_close" => {
+                self::media_player::media_player_close(method_call, result, data)
+            }
             "surface_visibility" => {
                 self::surface_visibility::surface_visibility(method_call, result, data)
             }

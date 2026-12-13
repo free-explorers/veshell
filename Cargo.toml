@@ -103,7 +103,93 @@ drm-ffi = "0.9.1"
 gstreamer = "0.24.5"
 gstreamer-app = "0.24.5"
 fontdue = "0.9"
+# File previews (`veshell preview`, see src/embedder/preview): documents to
+# Markdown, PDF pages, audio tags, archive listings and the images Flutter
+# cannot decode, all in Rust, without external programs.
+anydoc = "0.2.5"
+hayro = "0.10.0"
+lofty = "0.26.0"
+zip = { version = "9.9.0", default-features = false }
+flate2 = "1.1.11"
+tar = "0.4.46"
+bzip2 = "0.6.1"
+ruzstd = "0.9.1"
+lzma-rust2 = { version = "0.26.0", default-features = false, features = ["std", "xz"] }
+sevenz-rust2 = { version = "0.27.0", default-features = false }
+image = { version = "0.25.10", default-features = false, features = ["tiff", "tga"] }
 
+
+# The previews' decoders and renderers (src/embedder/preview), optimized in
+# debug builds too: unoptimized, a PDF page takes about 400 ms to render
+# instead of 15. Veshell's own code stays unoptimized for debugging.
+[profile.dev.package.hayro]
+opt-level = 3
+[profile.dev.package."hayro-interpret"]
+opt-level = 3
+[profile.dev.package."hayro-syntax"]
+opt-level = 3
+[profile.dev.package."hayro-font"]
+opt-level = 3
+[profile.dev.package."hayro-cmap"]
+opt-level = 3
+[profile.dev.package."hayro-ccitt"]
+opt-level = 3
+[profile.dev.package."hayro-jbig2"]
+opt-level = 3
+[profile.dev.package."hayro-jpeg2000"]
+opt-level = 3
+[profile.dev.package."hayro-postscript"]
+opt-level = 3
+[profile.dev.package."vello_cpu"]
+opt-level = 3
+[profile.dev.package."vello_common"]
+opt-level = 3
+[profile.dev.package."fearless_simd"]
+opt-level = 3
+[profile.dev.package.kurbo]
+opt-level = 3
+[profile.dev.package.skrifa]
+opt-level = 3
+[profile.dev.package."read-fonts"]
+opt-level = 3
+[profile.dev.package."font-types"]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
+[profile.dev.package."miniz_oxide"]
+opt-level = 3
+[profile.dev.package."zlib-rs"]
+opt-level = 3
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.tiff]
+opt-level = 3
+[profile.dev.package."zune-jpeg"]
+opt-level = 3
+[profile.dev.package.moxcms]
+opt-level = 3
+[profile.dev.package."pic-scale"]
+opt-level = 3
+[profile.dev.package.anydoc]
+opt-level = 3
+[profile.dev.package."quick-xml"]
+opt-level = 3
+[profile.dev.package.lofty]
+opt-level = 3
+[profile.dev.package."lzma-rust2"]
+opt-level = 3
+[profile.dev.package.ruzstd]
+opt-level = 3
+[profile.dev.package."libbz2-rs-sys"]
+opt-level = 3
+[profile.dev.package."sevenz-rust2"]
+opt-level = 3
+[profile.dev.package.zip]
+opt-level = 3
 
 [build-dependencies]
 bindgen = "0.69.1"

@@ -2,12 +2,13 @@ import 'dart:io';
 
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:json_annotation/json_annotation.dart';
+import 'package:shell/files_app/files_application.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/native_app/native_application.dart';
 
 /// The shell's native applications: the only place that names them.
-const List<NativeApplication> nativeApplications = [];
+const List<NativeApplication> nativeApplications = [FilesApplication()];
 
 /// The native application with [appId], or null for any other id.
 NativeApplication? nativeApplicationForAppId(String? appId) {
