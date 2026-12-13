@@ -34,9 +34,12 @@ class OverviewContentBody extends StatelessWidget {
           focusNode: windowFocusNode,
         ),
       ),
-      PreviewOverviewContent(:final entry) => FilePreviewView(
-        key: ValueKey(entry),
-        path: entry.path,
+      // A surface of the overview's own: the preview itself has no frame.
+      PreviewOverviewContent(:final entry) => Material(
+        borderRadius: BorderRadius.circular(surfaceRadius),
+        clipBehavior: Clip.antiAlias,
+        color: Theme.of(context).colorScheme.surface,
+        child: FilePreviewView(key: ValueKey(entry), path: entry.path),
       ),
     };
   }

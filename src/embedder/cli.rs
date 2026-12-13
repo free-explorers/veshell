@@ -4,8 +4,10 @@
 //! answered before logging, the DRM backend, Flutter or the session bus are
 //! touched, so the caller runs [`Cli::parse`] first.
 
+use std::path::PathBuf;
+
 /// What the process should do after parsing its arguments.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
     /// Start the compositor.
     Run,
@@ -13,10 +15,16 @@ pub enum Action {
     Help,
     /// Print the embedded build identity and exit successfully.
     Version,
+    /// Make the preview of a file, for the shell (see `crate::preview`).
+    Preview {
+        kind: String,
+        path: PathBuf,
+        directory: PathBuf,
+    },
 }
 
 /// The parsed command line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cli {
     /// Whether `--session` was requested.
     pub session: bool,
@@ -35,6 +43,10 @@ Options:
   -h, --help      Print this help
 ";
 
+    /// The subcommand the shell runs to preview a file. Not in [Self::USAGE]:
+    /// it is the shell's, not the user's.
+    const PREVIEW: &'static str = "preview";
+
     /// Parses arguments after the program name.
     ///
     /// Unknown options are errors: a typo such as `--versoin` must not silently
@@ -45,6 +57,22 @@ Options:
     {
         let mut session = false;
         let mut action = Action::Run;
+
+        let mut arguments = arguments.into_iter().peekable();
+        if arguments.peek().is_some_and(|first| first == Self::PREVIEW) {
+            arguments.next();
+            let rest: Vec<String> = arguments.collect();
+            let [kind, path, directory] = <[String; 3]>::try_from(rest)
+                .map_err(|_| "preview expects a kind, a file and a directory".to_string())?;
+            return Ok(Self {
+                session,
+                action: Action::Preview {
+                    kind,
+                    path: path.into(),
+                    directory: directory.into(),
+                },
+            });
+        }
 
         for argument in arguments {
             match argument.as_str() {
@@ -120,6 +148,23 @@ mod tests {
             })
         );
         assert_eq!(parse(&["-h"]).unwrap().action, Action::Help);
+    }
+
+    #[test]
+    fn preview_takes_a_kind_a_file_and_a_directory() {
+        assert_eq!(
+            parse(&["preview", "pdf", "/a/b.pdf", "/tmp/out"])
+                .unwrap()
+                .action,
+            Action::Preview {
+                kind: "pdf".to_owned(),
+                path: "/a/b.pdf".into(),
+                directory: "/tmp/out".into(),
+            }
+        );
+        assert!(parse(&["preview", "pdf"]).is_err());
+        // Only as the first argument.
+        assert!(parse(&["--session", "preview", "pdf", "/a", "/b"]).is_err());
     }
 
     #[test]
