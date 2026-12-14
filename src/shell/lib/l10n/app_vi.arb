@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "Ứng dụng",
   "requestsAttention": "{app} yêu cầu chú ý",
+  "openedWindow": "{app} đã mở một cửa sổ",
   "hibernationUnavailable": "Hệ thống này không hỗ trợ ngủ đông (logind: {capability}).",
   "xdgToplevel": "Cửa sổ cấp cao nhất XDG",
   "x11Surface": "Bề mặt X11",

@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "Uygulama",
   "requestsAttention": "{app} dikkat istiyor",
+  "openedWindow": "{app} bir pencere açtı",
   "hibernationUnavailable": "Bu sistemde hazırda bekletme kullanılamıyor (logind: {capability}).",
   "xdgToplevel": "XDG üst düzey pencere",
   "x11Surface": "X11 yüzeyi",

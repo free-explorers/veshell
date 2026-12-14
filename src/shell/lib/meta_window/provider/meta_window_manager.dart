@@ -44,6 +44,15 @@ class MetaWindowManager extends _$MetaWindowManager {
   // flag must survive until the window is known.
   final Set<MetaWindowId> _navigationRequestedWhilePending = {};
 
+  // Fed by [onMetaWindowMapped], see [openedWithoutOrigin].
+  final _openedWithoutOrigin = StreamController<MetaWindowId>.broadcast();
+
+  /// The windows that opened without saying where from (no client parent, no
+  /// activation relation) and outside a launch made from the shell. They may
+  /// land on a tile out of view, so the notification manager announces them
+  /// there. Splashes and dialogs (fixed-size, modal) are left out.
+  Stream<MetaWindowId> get openedWithoutOrigin => _openedWithoutOrigin.stream;
+
   // Popups created through onNewMetaPopup, tracked so a patch or removal
   // racing past the creation event cannot mount the uninitialized provider.
   final Set<String> _popupIds = {};
@@ -314,11 +323,26 @@ class MetaWindowManager extends _$MetaWindowManager {
       }
       _recordRouting(metaWindow, branch: 'relation', owner: rootOwner);
       _createDialog(id, rootOwner);
+      _reportOpenedWithoutOrigin(metaWindow);
       return;
     }
 
     _recordRouting(metaWindow, branch: 'ordinary');
+    // Read before matching: attaching the window changes the gathering tiles.
+    final isLaunching = engine.isLaunchBurstInProgressFor(id);
     engine.addMetaWindow(id);
+    if (!isLaunching) {
+      _reportOpenedWithoutOrigin(metaWindow);
+    }
+  }
+
+  void _reportOpenedWithoutOrigin(MetaWindow metaWindow) {
+    if (metaWindow.activatedBy != null ||
+        metaWindow.isFixedSized ||
+        metaWindow.isModal) {
+      return;
+    }
+    _openedWithoutOrigin.add(metaWindow.id);
   }
 
   /// Records the routing branch chosen for [metaWindow] for the debug recorder.

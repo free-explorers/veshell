@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "應用程式",
   "requestsAttention": "{app} 請求注意",
+  "openedWindow": "{app} 開啟了一個視窗",
   "hibernationUnavailable": "此系統不支援休眠（logind：{capability}）。",
   "xdgToplevel": "XDG 頂層視窗",
   "x11Surface": "X11 表面",

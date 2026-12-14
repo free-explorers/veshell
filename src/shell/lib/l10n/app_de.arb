@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "Anwendung",
   "requestsAttention": "{app} benötigt Aufmerksamkeit",
+  "openedWindow": "{app} hat ein Fenster geöffnet",
   "hibernationUnavailable": "Der Ruhezustand ist auf diesem System nicht verfügbar (logind: {capability}).",
   "xdgToplevel": "XDG-Fenster der obersten Ebene",
   "x11Surface": "X11-Oberfläche",

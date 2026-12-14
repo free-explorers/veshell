@@ -11,6 +11,7 @@ import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/dialog_window.dart';
 import 'package:shell/window/model/ephemeral_window.dart';
 import 'package:shell/window/model/persistent_window.serializable.dart';
@@ -18,6 +19,7 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
 import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/selected_dialog_for_window.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
@@ -39,14 +41,22 @@ void bringWindowIntoView(Ref ref, WindowId windowId) {
   }
 }
 
-/// A dialog is shown above its parent, so reveal the parent tile instead.
+/// A dialog is shown above its parent, so reveal the parent tile, with the
+/// dialog's tab selected.
 void _revealDialog(Ref ref, DialogWindowId windowId) {
   final dialog = _readOrNull<DialogWindow>(
     () => ref.read(dialogWindowStateProvider(windowId)),
   );
-  if (dialog != null) {
-    bringWindowIntoView(ref, dialog.parentWindowId);
+  if (dialog == null) {
+    return;
   }
+  // The selection is only kept while something listens to it, and the tile may
+  // not be built yet: hold it until the tile takes over.
+  final selection = selectedDialogForWindowProvider(dialog.parentWindowId);
+  final hold = ref.listen(selection, (_, _) {});
+  ref.read(selection.notifier).select(DialogWindowEntry(windowId));
+  Timer(const Duration(seconds: 1), hold.close);
+  bringWindowIntoView(ref, dialog.parentWindowId);
 }
 
 void _revealPersistent(Ref ref, PersistentWindowId windowId) {

@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "تطبيق",
   "requestsAttention": "{app} يطلب انتباهك",
+  "openedWindow": "فتح {app} نافذة",
   "hibernationUnavailable": "الإسبات غير متاح على هذا النظام (logind: {capability}).",
   "xdgToplevel": "نافذة XDG من المستوى الأعلى",
   "x11Surface": "سطح X11",

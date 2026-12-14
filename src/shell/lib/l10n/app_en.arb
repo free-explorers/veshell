@@ -49,6 +49,8 @@
   "application": "Application",
   "requestsAttention": "{app} requests attention",
   "@requestsAttention": {"description": "Synthetic window attention notification", "placeholders": {"app": {"type": "String"}}},
+  "openedWindow": "{app} opened a window",
+  "@openedWindow": {"description": "Synthetic notification of a window that opened out of view", "placeholders": {"app": {"type": "String"}}},
   "hibernationUnavailable": "Hibernation is unavailable on this system (logind: {capability}).",
   "@hibernationUnavailable": {"description": "Session hibernation error", "placeholders": {"capability": {"type": "String"}}},
   "xdgToplevel": "XDG Toplevel",

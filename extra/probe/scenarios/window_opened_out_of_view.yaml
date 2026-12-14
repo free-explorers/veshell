@@ -1,0 +1,22 @@
+# A window opened by another application lands on a tile out of view: a
+# notification says so and leads to it. The second client declares no origin,
+# as an application without startup notification does.
+name: A window opened out of view is announced
+fixture: two-apps
+size: 1280x800
+steps:
+  - wait_for: {find: text=Beta, visible: true}
+  - client: weston-flower
+  - wait_for: {find: type=ViewInputListener, visible: true}
+  - settle: true
+  # The "+" tab: the launcher covers the client's tile.
+  - tap: {x: 219, y: 24}
+  - wait_for: {find: text=Beta, visible: true}
+  - client: weston-flower
+  - wait_for: {find: text=Flower opened a window, visible: true}
+  - tap: text=Flower opened a window
+  - settle: true
+expect:
+  - {find: type=NotificationWidget, count: 0}
+  - {find: type=WindowDialogArea, visible: true}
+  - {find: type=ViewInputListener, visible: true}

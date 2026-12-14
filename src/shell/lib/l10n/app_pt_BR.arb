@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "Aplicativo",
   "requestsAttention": "{app} solicita atenção",
+  "openedWindow": "{app} abriu uma janela",
   "hibernationUnavailable": "A hibernação não está disponível neste sistema (logind: {capability}).",
   "xdgToplevel": "Janela XDG de nível superior",
   "x11Surface": "Superfície X11",

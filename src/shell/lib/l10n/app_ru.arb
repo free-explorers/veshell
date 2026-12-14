@@ -43,6 +43,7 @@
   "dimensions": "{width} x {height}",
   "application": "Приложение",
   "requestsAttention": "{app} требует внимания",
+  "openedWindow": "{app}: открыто окно",
   "hibernationUnavailable": "Гибернация недоступна в этой системе (logind: {capability}).",
   "xdgToplevel": "Окно верхнего уровня XDG",
   "x11Surface": "Поверхность X11",

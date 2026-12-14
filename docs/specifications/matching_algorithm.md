@@ -345,6 +345,10 @@ this proves to lose useful same-application hints, the fallback should be
 reinstated scoped to the focused surface of the **same** application rather
 than unconditionally.
 
+A window without a relation can therefore land out of view; the shell then
+announces it instead of guessing its origin (see
+[Windows opened out of view](notification.md#windows-opened-out-of-view)).
+
 A window that is **fullscreen-like** is never turned into a dialog by a
 relation. It is fullscreen (`Fullscreen` state / `_NET_WM_STATE_FULLSCREEN`) or
 its geometry matches a connected monitor's logical size. A game launched from
