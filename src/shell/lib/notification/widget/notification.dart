@@ -170,12 +170,10 @@ class _NotificationWidgetState extends State<NotificationWidget> {
               ).existsSync())
                 SizedBox.square(
                   dimension: 16,
-                  child: Image.file(
-                    File(
-                      Uri.parse(
-                        notification.dbusNotification.appIcon,
-                      ).toFilePath(),
-                    ),
+                  child: AppIconByPath(
+                    path: Uri.parse(
+                      notification.dbusNotification.appIcon,
+                    ).toFilePath(),
                   ),
                 )
               else

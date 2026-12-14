@@ -530,7 +530,11 @@ impl Helper {
             can_go_back: view.can_go_back(),
             can_go_forward: view.can_go_forward(),
             has_crashed: *page.has_crashed.borrow(),
-            favicon: page.favicon.borrow().clone(),
+            // WebKit reads no SVG favicon: a site with nothing else has its
+            // large icon.
+            favicon: Some(page.favicon.borrow().clone())
+                .filter(|favicon| !favicon.is_empty())
+                .unwrap_or_else(|| meta.icon.clone()),
             site_name: meta.site_name,
             description: meta.description,
             excerpt: meta.excerpt,
