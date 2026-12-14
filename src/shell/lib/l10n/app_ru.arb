@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "Открывает ссылки из других приложений",
   "defaultFileManager": "Файловый менеджер",
   "defaultFileManagerDescription": "Открывает папки и показывает файлы, на которые указывают другие приложения",
+  "browserAskDownloadLocation": "Всегда спрашивать, куда сохранять",
+  "browserAskDownloadLocationDescription": "Каждая загрузка спрашивает папку, а не сохраняется сразу в «Загрузки»",
   "browserCookies": "Файлы cookie",
   "browserCookiesDescription": "Для каких сайтов страница может хранить файлы cookie",
   "browserCookiesAll": "Все сайты",

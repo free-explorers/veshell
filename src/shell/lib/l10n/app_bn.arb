@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "অন্যান্য অ্যাপ্লিকেশনের লিঙ্ক খোলে",
   "defaultFileManager": "ফাইল ম্যানেজার",
   "defaultFileManagerDescription": "ফোল্ডার খোলে এবং অন্যান্য অ্যাপ্লিকেশনের নির্দেশিত ফাইল দেখায়",
+  "browserAskDownloadLocation": "কোথায় সংরক্ষণ করা হবে তা সর্বদা জিজ্ঞাসা করুন",
+  "browserAskDownloadLocationDescription": "প্রতিটি ডাউনলোড সরাসরি ডাউনলোড ফোল্ডারে না গিয়ে ফোল্ডার জিজ্ঞাসা করে",
   "browserCookies": "কুকি",
   "browserCookiesDescription": "কোন সাইটগুলোর জন্য একটি পেজ কুকি রাখতে পারে",
   "browserCookiesAll": "সব সাইট",

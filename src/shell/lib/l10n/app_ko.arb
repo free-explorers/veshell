@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "다른 애플리케이션의 링크를 엽니다",
   "defaultFileManager": "파일 관리자",
   "defaultFileManagerDescription": "폴더를 열고 다른 애플리케이션이 가리키는 파일을 표시합니다",
+  "browserAskDownloadLocation": "항상 저장 위치 묻기",
+  "browserAskDownloadLocationDescription": "다운로드 폴더에 바로 저장하지 않고 매번 폴더를 묻습니다",
   "browserCookies": "쿠키",
   "browserCookiesDescription": "페이지가 쿠키를 보관할 수 있는 사이트",
   "browserCookiesAll": "모든 사이트",

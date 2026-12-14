@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "Diğer uygulamaların bağlantılarını açar",
   "defaultFileManager": "Dosya yöneticisi",
   "defaultFileManagerDescription": "Klasörleri açar ve diğer uygulamaların gösterdiği dosyaları görüntüler",
+  "browserAskDownloadLocation": "Nereye kaydedileceğini her zaman sor",
+  "browserAskDownloadLocationDescription": "Her indirme, doğrudan İndirilenler yerine klasörü sorar",
   "browserCookies": "Çerezler",
   "browserCookiesDescription": "Bir sayfanın hangi siteler için çerez tutabileceği",
   "browserCookiesAll": "Tüm siteler",

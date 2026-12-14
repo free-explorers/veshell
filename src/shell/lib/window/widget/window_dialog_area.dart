@@ -642,8 +642,8 @@ class _DialogTab extends ConsumerWidget {
         padding: EdgeInsets.all(4),
         child: ShellIcon(MdiIcons.folderOpen),
       ),
-      label: chooser != null && chooser.title.isNotEmpty
-          ? chooser.title
+      label: chooser != null
+          ? fileChooserTitle(context.l10n, chooser)
           : context.l10n.openFile,
       isSelected: isSelected,
       onTap: onTap,

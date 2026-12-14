@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "Відкриває посилання з інших застосунків",
   "defaultFileManager": "Файловий менеджер",
   "defaultFileManagerDescription": "Відкриває теки й показує файли, на які вказують інші застосунки",
+  "browserAskDownloadLocation": "Завжди питати, куди зберігати",
+  "browserAskDownloadLocationDescription": "Кожне завантаження питає папку, а не зберігається одразу в «Завантаження»",
   "browserCookies": "Файли cookie",
   "browserCookiesDescription": "Для яких сайтів сторінка може зберігати файли cookie",
   "browserCookiesAll": "Усі сайти",

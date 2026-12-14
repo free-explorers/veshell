@@ -676,6 +676,8 @@
   "defaultWebBrowserDescription": "दूसरे ऐप्लिकेशन के लिंक खोलता है",
   "defaultFileManager": "फ़ाइल मैनेजर",
   "defaultFileManagerDescription": "फ़ोल्डर खोलता है और दूसरे ऐप्लिकेशन की बताई फ़ाइलें दिखाता है",
+  "browserAskDownloadLocation": "हमेशा पूछें कि कहाँ सहेजना है",
+  "browserAskDownloadLocationDescription": "हर डाउनलोड सीधे डाउनलोड फ़ोल्डर में जाने के बजाय फ़ोल्डर पूछता है",
   "browserCookies": "कुकीज़",
   "browserCookiesDescription": "किन साइटों के लिए कोई पेज कुकीज़ रख सकता है",
   "browserCookiesAll": "सभी साइटें",

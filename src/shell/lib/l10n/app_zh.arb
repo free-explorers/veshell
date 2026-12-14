@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "打开其他应用中的链接",
   "defaultFileManager": "文件管理器",
   "defaultFileManagerDescription": "打开文件夹，并显示其他应用指向的文件",
+  "browserAskDownloadLocation": "始终询问保存位置",
+  "browserAskDownloadLocationDescription": "每次下载都会询问文件夹，而不是直接保存到“下载”",
   "browserCookies": "Cookie",
   "browserCookiesDescription": "网页可为哪些网站保存 Cookie",
   "browserCookiesAll": "所有网站",

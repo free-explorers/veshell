@@ -85,6 +85,9 @@ pub struct Settings {
     pub cookies: CookiePolicy,
     /// `browser.blockAds`: the content blocker.
     pub block_ads: bool,
+    /// `browser.askDownloadLocation`: every download asks where to save it,
+    /// not only what the user saves.
+    pub ask_download_location: bool,
     /// The shell's theme is dark: the pages are told so
     /// (`prefers-color-scheme`), and those with a dark look of their own
     /// show it.
@@ -102,6 +105,7 @@ impl Default for Settings {
         Self {
             cookies: CookiePolicy::default(),
             block_ads: true,
+            ask_download_location: false,
             dark: false,
             background: String::new(),
             permissions: BTreeMap::new(),
@@ -249,6 +253,9 @@ pub enum Ask {
         multiple: bool,
         filter: Option<FileFilter>,
     },
+    /// Where to save a file, under this name in this folder at first: the
+    /// answer's only file.
+    Save { name: String, folder: String },
     /// An option of a list (`<select>`), drawn at this place of the page.
     Select {
         x: i32,
@@ -321,7 +328,7 @@ pub struct Answer {
     pub password: String,
     /// The option chosen in a list.
     pub index: Option<u32>,
-    /// The paths of the files to send.
+    /// The paths of the files to send, or the one to save to.
     pub files: Vec<String>,
 }
 
@@ -414,6 +421,7 @@ mod tests {
             settings: Settings {
                 cookies: CookiePolicy::NoThirdParty,
                 block_ads: true,
+                ask_download_location: false,
                 dark: true,
                 background: "#101418".into(),
                 permissions: [(
@@ -426,7 +434,7 @@ mod tests {
         let line = serde_json::to_string(&request).unwrap();
         assert_eq!(
             line,
-            r##"{"type":"configure","settings":{"cookies":"noThirdParty","blockAds":true,"dark":true,"background":"#101418","permissions":{"https://a.org":{"notifications":true}}}}"##
+            r##"{"type":"configure","settings":{"cookies":"noThirdParty","blockAds":true,"askDownloadLocation":false,"dark":true,"background":"#101418","permissions":{"https://a.org":{"notifications":true}}}}"##
         );
         assert_eq!(serde_json::from_str::<Request>(&line).unwrap(), request);
     }

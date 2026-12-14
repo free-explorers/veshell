@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "يفتح روابط التطبيقات الأخرى",
   "defaultFileManager": "مدير الملفات",
   "defaultFileManagerDescription": "يفتح المجلدات ويعرض الملفات التي تشير إليها التطبيقات الأخرى",
+  "browserAskDownloadLocation": "السؤال دائمًا عن مكان الحفظ",
+  "browserAskDownloadLocationDescription": "يسأل كل تنزيل عن المجلد بدلًا من الحفظ في مجلد التنزيلات",
   "browserCookies": "ملفات تعريف الارتباط",
   "browserCookiesDescription": "المواقع التي يمكن للصفحة الاحتفاظ بملفات تعريف الارتباط لها",
   "browserCookiesAll": "كل المواقع",

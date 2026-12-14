@@ -422,6 +422,11 @@ fn media_player_name() -> &'static str {
 }
 
 impl Helper {
+    /// Whether every download asks where to save it.
+    pub fn asks_download_location(&self) -> bool {
+        self.settings.borrow().ask_download_location
+    }
+
     /// [tile]'s page goes: its history is saved, what it asked is withdrawn,
     /// its notifications close.
     fn leave(self: &Rc<Self>, tile: &str) {

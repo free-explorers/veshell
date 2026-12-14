@@ -41,6 +41,12 @@ sealed class BrowserAsk with _$BrowserAsk {
     FileChooserFilterMessage? filter,
   }) = BrowserFilesAsk;
 
+  /// Where to save a file, as [name] in [folder] at first.
+  const factory BrowserAsk.save({
+    required String name,
+    required String folder,
+  }) = BrowserSaveAsk;
+
   /// An option of a list (`<select>`), drawn at this place of the page.
   const factory BrowserAsk.select({
     required double x,
@@ -122,7 +128,7 @@ abstract class BrowserAnswer with _$BrowserAnswer {
     /// The option chosen in a list.
     int? index,
 
-    /// The paths of the files to send.
+    /// The paths of the files to send, or the one to save to.
     @Default(<String>[]) List<String> files,
   }) = _BrowserAnswer;
 

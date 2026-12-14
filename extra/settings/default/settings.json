@@ -104,6 +104,7 @@
         "searchEngine": "duckduckgo",
         "cookies": "noThirdParty",
         "blockAds": true,
+        "askDownloadLocation": false,
         "bookmarks": []
     },
     "files": {

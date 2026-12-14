@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "他のアプリケーションのリンクを開きます",
   "defaultFileManager": "ファイルマネージャー",
   "defaultFileManagerDescription": "フォルダーを開き、他のアプリケーションが示すファイルを表示します",
+  "browserAskDownloadLocation": "保存先を毎回確認する",
+  "browserAskDownloadLocationDescription": "ダウンロードフォルダーに直接保存せず、毎回フォルダーを確認します",
   "browserCookies": "Cookie",
   "browserCookiesDescription": "ページが Cookie を保存できるサイト",
   "browserCookiesAll": "すべてのサイト",

@@ -14,6 +14,7 @@ const browserSearchEnginePath = 'browser.searchEngine';
 const browserBookmarksPath = 'browser.bookmarks';
 const browserCookiesPath = 'browser.cookies';
 const browserBlockAdsPath = 'browser.blockAds';
+const browserAskDownloadLocationPath = 'browser.askDownloadLocation';
 
 /// Which cookies the Browser's pages accept (`browser.cookies`).
 enum BrowserCookiePolicy {
@@ -42,6 +43,11 @@ BrowserCookiePolicy browserCookiePolicy(Ref ref) => BrowserCookiePolicy.byName(
 bool browserBlockAds(Ref ref) =>
     ref.watch(jsonValueByPathProvider(browserBlockAdsPath)) != false;
 
+/// Whether every download asks where to save it.
+@riverpod
+bool browserAskDownloadLocation(Ref ref) =>
+    ref.watch(jsonValueByPathProvider(browserAskDownloadLocationPath)) == true;
+
 /// The Browser's settings that its pages follow, as the compositor takes
 /// them (`browser_configure`): with the shell's look, which is always dark
 /// (`themeMode` in `monitor.dart`): the pages are told so, and a page's
@@ -53,6 +59,7 @@ Map<String, Object> browserPageSettings(Ref ref) {
   return {
     'cookies': ref.watch(browserCookiePolicyProvider).name,
     'blockAds': ref.watch(browserBlockAdsProvider),
+    'askDownloadLocation': ref.watch(browserAskDownloadLocationProvider),
     'dark': true,
     'background': browserCssColor(surface),
     'permissions': ref.watch(browserPermissionsProvider).sites,

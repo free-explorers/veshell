@@ -21,6 +21,9 @@ const REPORT_INTERVAL: Duration = Duration::from_millis(250);
 /// Names the tile of a web view.
 const TILE: &str = "veshell-tile";
 
+/// Marks a download that the user saves: it asks where.
+const SAVED: &str = "veshell-saved";
+
 /// The downloads under way, by id.
 #[derive(Default)]
 pub struct Downloads(RefCell<HashMap<String, Download>>);
@@ -142,28 +145,55 @@ pub fn save(helper: &Rc<Helper>, session: &webkit6::NetworkSession) {
                 let Some(helper) = weak.upgrade().filter(|_| !asks::is_copy(download)) else {
                     return false;
                 };
-                let directory = downloads_directory();
-                let path = free_path(&directory, name, |path| helper.downloads.takes(path));
-                let Some(destination) = path.to_str() else {
-                    return false;
+                let start = {
+                    let (id, tile, session) = (id.clone(), tile.clone(), session.clone());
+                    let download = download.clone();
+                    move |helper: &Helper, path: PathBuf| {
+                        download.set_destination(&path.to_string_lossy());
+                        helper.downloads.0.borrow_mut().insert(
+                            id.clone(),
+                            Download {
+                                download: download.clone(),
+                                path: path.clone(),
+                                _session: session,
+                            },
+                        );
+                        report(
+                            helper,
+                            &tile,
+                            &id,
+                            &path,
+                            &download,
+                            DownloadStatus::Running,
+                        );
+                    }
                 };
-                download.set_destination(destination);
-                helper.downloads.0.borrow_mut().insert(
-                    id.clone(),
-                    Download {
-                        download: download.clone(),
-                        path: path.clone(),
-                        _session: session.clone(),
-                    },
-                );
-                report(
-                    &helper,
-                    &tile,
-                    &id,
-                    &path,
-                    download,
-                    DownloadStatus::Running,
-                );
+                let directory = downloads_directory();
+                match &tile {
+                    Some(tile) if is_saved(download) || helper.asks_download_location() => {
+                        let origin = download
+                            .web_view()
+                            .map(|view| asks::origin(&view))
+                            .unwrap_or_default();
+                        // It waits for its destination meanwhile.
+                        let download = download.clone();
+                        asks::place(
+                            &helper,
+                            tile,
+                            origin,
+                            &file_name(name),
+                            &directory,
+                            move |helper, place| match place {
+                                Some(place) => start(helper, free_place(helper, &place)),
+                                None => download.cancel(),
+                            },
+                        );
+                    }
+                    _ => start(
+                        &helper,
+                        free_place(&helper, &directory.join(file_name(name))),
+                    ),
+                }
                 true
             }
         });
@@ -229,9 +259,21 @@ pub fn save(helper: &Rc<Helper>, session: &webkit6::NetworkSession) {
     });
 }
 
-/// Saves the page [view] shows in the user's downloads, as [tile]'s: a web
-/// page in one file with all it shows, anything else (an image, a PDF) as it
-/// is.
+/// Saves what is at [uri], which [view] shows or links to, where the user
+/// says.
+pub fn save_uri(view: &webkit6::WebView, uri: &str) {
+    if let Some(download) = view.download_uri(uri) {
+        // Asked for its destination later, from the main loop.
+        unsafe { download.set_data(SAVED, ()) };
+    }
+}
+
+fn is_saved(download: &webkit6::Download) -> bool {
+    unsafe { download.data::<()>(SAVED) }.is_some()
+}
+
+/// Saves the page [view] shows where the user says, as [tile]'s: a web page
+/// in one file with all it shows, anything else (an image, a PDF) as it is.
 pub fn save_page(helper: &Rc<Helper>, tile: &str, view: &webkit6::WebView) {
     let Some(uri) = view.uri().filter(|uri| !uri.starts_with("about:")) else {
         return;
@@ -241,18 +283,32 @@ pub fn save_page(helper: &Rc<Helper>, tile: &str, view: &webkit6::WebView) {
         .and_then(|resource| resource.response())
         .and_then(|response| response.mime_type());
     if mime_type.is_some_and(|kind| kind != "text/html" && kind != "application/xhtml+xml") {
-        // The download goes on by itself.
-        let _ = view.download_uri(&uri);
+        save_uri(view, &uri);
         return;
     }
-    let directory = downloads_directory();
     let title = view.title().unwrap_or_default();
     let host = glib::Uri::parse(&uri, glib::UriFlags::NONE)
         .ok()
         .and_then(|uri| uri.host())
         .unwrap_or_default();
     let name = page_file_name(&title, &host);
-    let path = free_path(&directory, &name, |path| helper.downloads.takes(path));
+    let (owner, shown) = (tile.to_owned(), view.clone());
+    asks::place(
+        helper,
+        tile,
+        asks::origin(view),
+        &name,
+        &downloads_directory(),
+        move |helper, place| {
+            if let Some(place) = place {
+                write_page(helper, owner, &shown, free_place(helper, &place));
+            }
+        },
+    );
+}
+
+/// Writes the web page [view] shows to [path], as [tile]'s.
+fn write_page(helper: &Rc<Helper>, tile: String, view: &webkit6::WebView, path: PathBuf) {
     let state = DownloadState {
         id: uuid::Uuid::new_v4().to_string(),
         path: path.to_string_lossy().into_owned(),
@@ -260,7 +316,7 @@ pub fn save_page(helper: &Rc<Helper>, tile: &str, view: &webkit6::WebView) {
         total: 0,
         status: DownloadStatus::Failed,
     };
-    let (helper, tile) = (helper.clone(), tile.to_owned());
+    let helper = helper.clone();
     // Its name is taken from now on, for another save asked meanwhile.
     if let Err(error) = std::fs::File::create_new(&path) {
         tracing::warn!("{} is not saved: {error}", path.display());
@@ -357,6 +413,21 @@ fn report(
             status,
         },
     });
+}
+
+/// The name a server gives a file, without the folders it may name.
+fn file_name(name: &str) -> String {
+    Path::new(name)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "download".to_owned())
+}
+
+/// [place], numbered when it is taken: nothing is ever written over.
+fn free_place(helper: &Helper, place: &Path) -> PathBuf {
+    let name = place.file_name().unwrap_or_default().to_string_lossy();
+    let directory = place.parent().unwrap_or(Path::new("/"));
+    free_path(directory, &name, |path| helper.downloads.takes(path))
 }
 
 /// [name] in [directory], numbered when it is there or [taken]:

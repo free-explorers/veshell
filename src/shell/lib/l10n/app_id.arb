@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "Membuka tautan dari aplikasi lain",
   "defaultFileManager": "Pengelola berkas",
   "defaultFileManagerDescription": "Membuka folder dan menampilkan berkas yang ditunjuk aplikasi lain",
+  "browserAskDownloadLocation": "Selalu tanyakan tempat menyimpan",
+  "browserAskDownloadLocationDescription": "Setiap unduhan menanyakan folder, bukan langsung masuk ke Unduhan",
   "browserCookies": "Cookie",
   "browserCookiesDescription": "Situs mana saja yang cookie-nya boleh disimpan halaman",
   "browserCookiesAll": "Semua situs",

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/browser_app/model/browser_ask.serializable.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
@@ -9,7 +11,9 @@ import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_permissions.dart';
+import 'package:shell/file_chooser/model/file_chooser_request/file_chooser_request.serializable.dart';
 import 'package:shell/file_chooser/provider/file_chooser_request.dart';
+import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 
@@ -19,11 +23,17 @@ part 'browser_asks.g.dart';
 /// own (`BrowserAsksLayer`).
 ///
 /// Two kinds never wait here: a permission already settled for the site, and
-/// the files to send, which the file chooser asks for.
+/// the files to send or where to save one, which the file chooser asks for.
 @Riverpod(keepAlive: true)
 class BrowserAsks extends _$BrowserAsks {
   /// The file chooser's requests open for a page, by ask.
   final _choosers = <int, int>{};
+
+  /// The files to save that wait for the file chooser, one at a time.
+  final _saves = <BrowserAskedMessage>[];
+
+  /// The folder the user last saved a file in.
+  String? _saveFolder;
 
   @override
   IList<BrowserAskedMessage> build() {
@@ -33,6 +43,7 @@ class BrowserAsks extends _$BrowserAsks {
           _onAsked(asked);
         case BrowserAskWithdrawnMessage(:final id):
           _drop((asked) => asked.id == id);
+          _saves.removeWhere((asked) => asked.id == id);
           if (_choosers.remove(id) case final token?) {
             ref.read(fileChooserRequestProvider.notifier).withdraw(token);
           }
@@ -44,7 +55,14 @@ class BrowserAsks extends _$BrowserAsks {
           break;
       }
     });
-    ref.onDispose(subscription.cancel);
+    ref
+      ..onDispose(subscription.cancel)
+      ..listen(fileChooserRequestProvider, (_, request) {
+        if (request == null && _saves.isNotEmpty) {
+          // Once the one that ends is answered.
+          scheduleMicrotask(_askNextSave);
+        }
+      });
     return const IListConst([]);
   }
 
@@ -65,6 +83,10 @@ class BrowserAsks extends _$BrowserAsks {
       case final BrowserFilesAsk files:
         _chooseFiles(asked, files);
         return;
+      case BrowserSaveAsk():
+        _saves.add(asked);
+        _askNextSave();
+        return;
       default:
         break;
     }
@@ -81,16 +103,51 @@ class BrowserAsks extends _$BrowserAsks {
     _ => false,
   };
 
+  /// Asks where to save the next file, unless the file chooser is taken: a
+  /// download waits rather than being dropped.
+  void _askNextSave() {
+    if (_saves.isEmpty || ref.read(fileChooserRequestProvider) != null) {
+      return;
+    }
+    final asked = _saves.removeAt(0);
+    final save = asked.ask as BrowserSaveAsk;
+    final last = _saveFolder;
+    _choosers[asked.id] = ref
+        .read(fileChooserRequestProvider.notifier)
+        .ask(
+          metaWindowId: _windowOf(asked),
+          appName: browserDisplayUrl(asked.origin),
+          mode: FileChooserMode.save,
+          name: save.name,
+          folder: last != null && Directory(last).existsSync()
+              ? last
+              : save.folder,
+          onDecision: (uris) {
+            _choosers.remove(asked.id);
+            final path = uris.isEmpty
+                ? null
+                : Uri.parse(uris.first).toFilePath();
+            if (path != null && !isPrivate(asked.tileId)) {
+              _saveFolder = p.dirname(path);
+            }
+            _send(
+              asked.id,
+              BrowserAnswer(accepted: path != null, files: [?path]),
+            );
+          },
+        );
+  }
+
+  MetaWindowId? _windowOf(BrowserAskedMessage asked) => ref
+      .read(applicationTileStateProvider(ApplicationTileId(asked.tileId)))
+      .metaWindowId;
+
   void _chooseFiles(BrowserAskedMessage asked, BrowserFilesAsk files) {
     final filter = files.filter;
     _choosers[asked.id] = ref
         .read(fileChooserRequestProvider.notifier)
         .ask(
-          metaWindowId: ref
-              .read(
-                applicationTileStateProvider(ApplicationTileId(asked.tileId)),
-              )
-              .metaWindowId,
+          metaWindowId: _windowOf(asked),
           appName: browserDisplayUrl(asked.origin),
           multiple: files.multiple,
           filters: [?filter],

@@ -349,7 +349,8 @@ favicon, and brings its tile to the front.
 A page asking for files to send opens the shell's own file chooser
 ([Portal file chooser](file_explorer.md#portal-file-chooser)), in the dialog
 area of its tile, with the types the page takes. One chooser is open at a
-time: another page asking meanwhile gets no file.
+time: another page asking meanwhile gets no file. A file to
+[save](#downloads) waits for its turn instead.
 
 ## Downloads
 
@@ -358,10 +359,15 @@ taken (`report (2).pdf`): a link that says so, *Save* in the context menu, and
 whatever a page goes to that WebKit cannot show or that the server sends as an
 attachment. A dialog opened for a download alone closes.
 
-*Save page* saves the page shown the same way, from the page's context menu,
-the tab's menu or `Ctrl+S` (the page's own first, should it use it): a web page
-as one `.mhtml` file holding all it shows, named by its title; an image or a
-PDF as it is.
+What the user saves, *Save* in the context menu and *Save page*, asks where
+first, in the shell's file chooser over the page: with the file's name, in the
+folder last saved in, the downloads at first. Dropping it saves nothing. With
+`browser.askDownloadLocation` (Settings › Browser, off by default) every
+download does. A name taken there is numbered too: nothing is written over.
+
+*Save page* is in the page's context menu, the tab's menu and under `Ctrl+S`
+(the page's own first, should it use it). A web page goes as one `.mhtml` file
+holding all it shows, named by its title; an image or a PDF as it is.
 
 The selected tab then has a button before its close button, as does the
 selected tab of a page shown

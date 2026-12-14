@@ -26,6 +26,20 @@ import 'package:shell/window/model/window_id.serializable.dart';
 /// independent from the overview's Files pane.
 const _fileChooserScreenId = '__file_chooser__';
 
+/// What the chooser answering [request] is called: the application's own
+/// words, else what it does.
+String fileChooserTitle(
+  AppLocalizations l10n,
+  FileChooserRequestMessage request,
+) => request.title.isNotEmpty
+    ? request.title
+    : switch (request.mode) {
+        FileChooserMode.open when request.directory => l10n.selectFolder,
+        FileChooserMode.open => l10n.openFile,
+        FileChooserMode.save => l10n.saveFile,
+        FileChooserMode.saveFiles => l10n.saveFiles,
+      };
+
 /// The trusted FileChooser dialog.
 ///
 /// It reuses the shell's file explorer to browse the filesystem and answers
@@ -336,15 +350,7 @@ class FileChooserDialog extends HookConsumerWidget {
             ? context.l10n.open
             : context.l10n.save,
     };
-    final title = request.title.isNotEmpty
-        ? request.title
-        : switch (request.mode) {
-            FileChooserMode.open when request.directory =>
-              context.l10n.selectFolder,
-            FileChooserMode.open => context.l10n.openFile,
-            FileChooserMode.save => context.l10n.saveFile,
-            FileChooserMode.saveFiles => context.l10n.saveFiles,
-          };
+    final title = fileChooserTitle(context.l10n, request);
 
     final searchField = CallbackShortcuts(
       // Bound on the field itself so they win over the shell-wide bindings

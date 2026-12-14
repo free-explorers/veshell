@@ -863,6 +863,10 @@
   "@defaultFileManagerDescription": {
     "description": "Description of the setting choosing the application that opens folders."
   },
+  "browserAskDownloadLocation": "Always ask where to save files",
+  "@browserAskDownloadLocation": {"description": "Setting: whether every download of the Browser asks where to save it"},
+  "browserAskDownloadLocationDescription": "Every download asks for a folder instead of going straight to Downloads",
+  "@browserAskDownloadLocationDescription": {"description": "Description of the Browser's download location setting"},
   "browserCookies": "Cookies",
   "@browserCookies": {"description": "Setting: which cookies the Browser's pages accept"},
   "browserCookiesDescription": "Which sites a page may keep cookies for",

@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "Apre i link delle altre applicazioni",
   "defaultFileManager": "Gestore di file",
   "defaultFileManagerDescription": "Apre le cartelle e mostra i file indicati dalle altre applicazioni",
+  "browserAskDownloadLocation": "Chiedi sempre dove salvare",
+  "browserAskDownloadLocationDescription": "Ogni download chiede la cartella invece di andare direttamente in Download",
   "browserCookies": "Cookie",
   "browserCookiesDescription": "Per quali siti una pagina può conservare i cookie",
   "browserCookiesAll": "Tutti i siti",

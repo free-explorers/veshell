@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "Otwiera linki z innych aplikacji",
   "defaultFileManager": "Menedżer plików",
   "defaultFileManagerDescription": "Otwiera foldery i pokazuje pliki wskazane przez inne aplikacje",
+  "browserAskDownloadLocation": "Zawsze pytaj, gdzie zapisać",
+  "browserAskDownloadLocationDescription": "Każde pobieranie pyta o folder, zamiast trafiać od razu do Pobranych",
   "browserCookies": "Pliki cookie",
   "browserCookiesDescription": "Dla których witryn strona może przechowywać pliki cookie",
   "browserCookiesAll": "Wszystkie witryny",

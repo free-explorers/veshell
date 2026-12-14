@@ -84,6 +84,10 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
         name: l10n.browserBlockAds,
         description: l10n.browserBlockAdsDescription,
       ),
+      'askDownloadLocation': SettingProperty<bool>(
+        name: l10n.browserAskDownloadLocation,
+        description: l10n.browserAskDownloadLocationDescription,
+      ),
       'cookies': SettingProperty<String>(
         name: l10n.browserCookies,
         description: l10n.browserCookiesDescription,
