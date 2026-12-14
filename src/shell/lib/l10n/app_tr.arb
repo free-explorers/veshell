@@ -346,7 +346,6 @@
   "noLogsYet": "Henüz günlük yok",
   "launchAndRecord": "Başlat ve tüm platform olaylarını kaydet",
   "clickToStart": "Başlatmak için tıklayın",
-  "retry": "Yeniden dene",
   "forgetSavedContext": "Kaydedilmiş bağlamı unut",
   "resumeFailed": "Uygulama bir pencere açmadı",
   "closeLogs": "Günlükleri kapat",
@@ -648,5 +647,14 @@
   "deletingItems": "{count} öğe siliniyor",
   "deletedItems": "{count} öğe silindi",
   "terminal": "Terminal",
-  "openTerminalHere": "Burada terminal aç"
+  "openTerminalHere": "Burada terminal aç",
+  "terminalAppKeywords": "terminal;konsol;kabuk;komut satırı;shell;",
+  "terminalSessionRestored": "Oturum geri yüklendi — {date}",
+  "terminalProcessRunning": "{process} hâlâ çalışıyor",
+  "terminalCloseEndsIt": "Terminali kapatmak onu sonlandırır.",
+  "terminalCloseAnyway": "Yine de kapat",
+  "terminalFind": "Bul",
+  "terminalNoMatch": "Eşleşme yok",
+  "openLink": "Bağlantıyı aç",
+  "copyLink": "Bağlantıyı kopyala"
 }

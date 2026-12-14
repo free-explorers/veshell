@@ -346,7 +346,6 @@
   "noLogsYet": "ابھی کوئی لاگ نہیں",
   "launchAndRecord": "شروع کریں اور پلیٹ فارم کے تمام واقعات ریکارڈ کریں",
   "clickToStart": "شروع کرنے کے لیے کلک کریں",
-  "retry": "دوبارہ کوشش کریں",
   "forgetSavedContext": "محفوظ سیاق و سباق بھولیں",
   "resumeFailed": "ایپ نے کوئی ونڈو نہیں کھولی",
   "closeLogs": "لاگز بند کریں",
@@ -648,5 +647,14 @@
   "deletingItems": "{count} آئٹمز حذف ہو رہے ہیں",
   "deletedItems": "{count} آئٹمز حذف ہو گئے",
   "terminal": "ٹرمینل",
-  "openTerminalHere": "یہاں ٹرمینل کھولیں"
+  "openTerminalHere": "یہاں ٹرمینل کھولیں",
+  "terminalAppKeywords": "ٹرمینل;کنسول;شیل;کمانڈ لائن;پرامپٹ;",
+  "terminalSessionRestored": "سیشن بحال ہو گیا — {date}",
+  "terminalProcessRunning": "{process} ابھی چل رہا ہے",
+  "terminalCloseEndsIt": "ٹرمینل بند کرنے سے یہ ختم ہو جائے گا۔",
+  "terminalCloseAnyway": "پھر بھی بند کریں",
+  "terminalFind": "تلاش کریں",
+  "terminalNoMatch": "کوئی مماثلت نہیں",
+  "openLink": "لنک کھولیں",
+  "copyLink": "لنک کاپی کریں"
 }

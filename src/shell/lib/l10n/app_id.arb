@@ -346,7 +346,6 @@
   "noLogsYet": "Belum ada log",
   "launchAndRecord": "Jalankan dan rekam semua peristiwa platform",
   "clickToStart": "Klik untuk memulai",
-  "retry": "Coba lagi",
   "forgetSavedContext": "Lupakan konteks tersimpan",
   "resumeFailed": "Aplikasi tidak membuka jendela",
   "closeLogs": "Tutup log",
@@ -648,5 +647,14 @@
   "deletingItems": "Menghapus {count} item",
   "deletedItems": "{count} item dihapus",
   "terminal": "Terminal",
-  "openTerminalHere": "Buka terminal di sini"
+  "openTerminalHere": "Buka terminal di sini",
+  "terminalAppKeywords": "terminal;konsol;shell;baris perintah;prompt;",
+  "terminalSessionRestored": "Sesi dipulihkan — {date}",
+  "terminalProcessRunning": "{process} masih berjalan",
+  "terminalCloseEndsIt": "Menutup terminal akan menghentikannya.",
+  "terminalCloseAnyway": "Tetap tutup",
+  "terminalFind": "Cari",
+  "terminalNoMatch": "Tidak ada yang cocok",
+  "openLink": "Buka tautan",
+  "copyLink": "Salin tautan"
 }

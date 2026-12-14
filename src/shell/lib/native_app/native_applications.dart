@@ -6,9 +6,13 @@ import 'package:shell/files_app/files_application.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/native_app/native_application.dart';
+import 'package:shell/terminal_app/terminal_application.dart';
 
 /// The shell's native applications: the only place that names them.
-const List<NativeApplication> nativeApplications = [FilesApplication()];
+const List<NativeApplication> nativeApplications = [
+  FilesApplication(),
+  TerminalApplication(),
+];
 
 /// The native application with [appId], or null for any other id.
 NativeApplication? nativeApplicationForAppId(String? appId) {

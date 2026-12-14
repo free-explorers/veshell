@@ -346,7 +346,6 @@
   "noLogsYet": "아직 로그가 없습니다",
   "launchAndRecord": "실행하고 모든 플랫폼 이벤트 기록",
   "clickToStart": "클릭하여 시작",
-  "retry": "다시 시도",
   "forgetSavedContext": "저장된 컨텍스트 잊기",
   "resumeFailed": "앱이 창을 열지 않았습니다",
   "closeLogs": "로그 닫기",
@@ -648,5 +647,14 @@
   "deletingItems": "항목 {count}개 삭제 중",
   "deletedItems": "항목 {count}개 삭제됨",
   "terminal": "터미널",
-  "openTerminalHere": "여기서 터미널 열기"
+  "openTerminalHere": "여기서 터미널 열기",
+  "terminalAppKeywords": "터미널;콘솔;셸;명령줄;프롬프트;",
+  "terminalSessionRestored": "세션 복원됨 — {date}",
+  "terminalProcessRunning": "{process}이(가) 아직 실행 중입니다",
+  "terminalCloseEndsIt": "터미널을 닫으면 종료됩니다.",
+  "terminalCloseAnyway": "그래도 닫기",
+  "terminalFind": "찾기",
+  "terminalNoMatch": "일치 항목 없음",
+  "openLink": "링크 열기",
+  "copyLink": "링크 복사"
 }

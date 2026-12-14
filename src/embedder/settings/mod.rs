@@ -1253,6 +1253,8 @@ impl<BackendData: Backend + 'static> SettingsManager<BackendData> {
             Path::new(&cache_folder_path),
             &config_folder.join("persistence"),
         );
+        // Likewise the saved terminals of removed tiles.
+        crate::terminal::sweep_orphans(&config_folder.join("persistence"));
 
         if !config_folder.exists() {
             std::fs::create_dir_all(config_folder).expect("Unable to create user settings folder");

@@ -346,7 +346,6 @@
   "noLogsYet": "まだログはありません",
   "launchAndRecord": "起動してすべてのプラットフォームイベントを記録",
   "clickToStart": "クリックして起動",
-  "retry": "再試行",
   "forgetSavedContext": "保存されたコンテキストを忘れる",
   "resumeFailed": "アプリはウィンドウを開きませんでした",
   "closeLogs": "ログを閉じる",
@@ -648,5 +647,14 @@
   "deletingItems": "{count} 項目を削除中",
   "deletedItems": "{count} 項目を削除しました",
   "terminal": "端末",
-  "openTerminalHere": "ここで端末を開く"
+  "openTerminalHere": "ここで端末を開く",
+  "terminalAppKeywords": "端末;ターミナル;コンソール;シェル;コマンドライン;",
+  "terminalSessionRestored": "セッションを復元しました — {date}",
+  "terminalProcessRunning": "{process} はまだ実行中です",
+  "terminalCloseEndsIt": "端末を閉じると終了します。",
+  "terminalCloseAnyway": "閉じる",
+  "terminalFind": "検索",
+  "terminalNoMatch": "一致なし",
+  "openLink": "リンクを開く",
+  "copyLink": "リンクをコピー"
 }
