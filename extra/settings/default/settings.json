@@ -25,7 +25,8 @@
                 "decreaseBrightness": ["brightnessDown"],
                 "toggleKeyboardLayout": ["super+space"],
                 "lockSession": ["super+l"],
-                "toggleKeyPresses": ["super+k"]
+                "toggleKeyPresses": ["super+k"],
+                "toggleOverview": []
             },
             "media": {
                 "playPause": ["mediaPlayPause"],
@@ -112,7 +113,7 @@
         "color": "0xFF006888",
         "cursorTheme": "",
         "cursorSize": 24,
-        "focusIndicator": "grayscale",
+        "focusIndicator": "border",
         "workspaceIcon": "hybrid",
         "animationSpeed": 1,
         "optimizedOverview": true,

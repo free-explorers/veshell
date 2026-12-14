@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,22 +7,24 @@ import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/widget/meta_surface.dart';
 import 'package:shell/meta_window/widget/meta_surface_gaming_overlay.dart';
+import 'package:shell/meta_window/widget/tile_popup_host.dart';
 import 'package:shell/monitor/widget/current_screen_id.dart';
 import 'package:shell/platform/model/event/meta_window_patches/meta_window_patches.serializable.dart';
+import 'package:shell/screen/model/screen.serializable.dart';
+import 'package:shell/screen/provider/pointer_screen.dart';
+import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/wayland/model/wl_surface.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
-
-/// How long the pointer and the keyboard must stay idle before a fullscreen
-/// client in a maximized tile covers its whole monitor.
-const immersiveFullscreenIdleDelay = Duration(seconds: 3);
+import 'package:shell/wayland/widget/surface/surface_origin_scope.dart';
+import 'package:shell/window/provider/immersive_windows.dart';
 
 /// The zoom between the tile and the monitor, both ways.
 const immersiveFullscreenTransitionDuration = Duration(milliseconds: 300);
 
-/// Zooms a fullscreen client out of its tile onto the whole monitor once the
-/// input has been idle for [idleDelay], and back into the tile on the next
-/// pointer or key event.
+/// Zooms a fullscreen client out of its tile onto the whole monitor while
+/// [enabled] (its tile has the keyboard), and back into the tile once it no
+/// longer is.
 ///
 /// Unlike gaming mode the surface stays drawn by Flutter and the input keeps
 /// flowing through the shell: the zoom is a non-opaque route over the
@@ -33,24 +33,27 @@ const immersiveFullscreenTransitionDuration = Duration(milliseconds: 300);
 /// mounted underneath — a `Hero` would unmount its focus node during the
 /// return flight — and the route never takes the keyboard
 /// (`requestFocus: false`), so the tile's focus node keeps driving the client
-/// throughout, and the event that ends the zoom still reaches it.
+/// throughout, and losing it is what ends the zoom.
 ///
 /// Returns whether the window is (or is zooming) out of its tile: its host
 /// must then stop sizing the window to the tile, since the route sizes it to
 /// the monitor.
 bool useImmersiveFullscreen(
-  BuildContext context, {
+  BuildContext context,
+  WidgetRef ref, {
   required bool enabled,
   required MetaWindowId metaWindowId,
-  Duration idleDelay = immersiveFullscreenIdleDelay,
 }) {
-  final immersive = useState(false);
+  final immersive = ref.watch(
+    immersiveWindowsProvider.select((ids) => ids.contains(metaWindowId)),
+  );
   final route = useRef<Route<void>?>(null);
   // Nullable: a host outside any monitor (a test, a detached preview) has no
   // monitor to cover.
   final monitorName = context
       .dependOnInheritedWidgetOfExactType<CurrentMonitorName>()
       ?.name;
+  final screenId = CurrentScreenId.maybeOf(context);
   final disableAnimations = MediaQuery.disableAnimationsOf(context);
   final active = enabled && monitorName != null;
 
@@ -58,10 +61,11 @@ bool useImmersiveFullscreen(
     if (!active) {
       return null;
     }
-    Timer? timer;
+    final immersiveWindows = ref.read(immersiveWindowsProvider.notifier);
+    var left = false;
 
     void enter() {
-      if (route.value != null || !context.mounted) {
+      if (left || !context.mounted) {
         return;
       }
       final navigator = Navigator.of(context, rootNavigator: true);
@@ -76,10 +80,13 @@ bool useImmersiveFullscreen(
             overlay is! RenderBox) {
           return null;
         }
-        return MatrixUtils.transformRect(
+        final rect = MatrixUtils.transformRect(
           tile.getTransformTo(overlay),
           Offset.zero & tile.size,
         );
+        // Not finite when an ancestor does not paint the tile (its workspace
+        // slid off screen).
+        return rect.isFinite ? rect : null;
       }
 
       final duration = disableAnimations
@@ -93,13 +100,14 @@ bool useImmersiveFullscreen(
         pageBuilder: (context, animation, _) => _ImmersiveFullscreenPage(
           metaWindowId: metaWindowId,
           monitorName: monitorName,
+          screenId: screenId,
           animation: animation,
           tileRect: tileRect,
         ),
       );
       geometryLog.info('immersive fullscreen enter id=$metaWindowId');
       route.value = newRoute;
-      immersive.value = true;
+      immersiveWindows.add(metaWindowId);
       unawaited(
         navigator.push(newRoute).whenComplete(() {
           if (route.value != newRoute) {
@@ -107,69 +115,33 @@ bool useImmersiveFullscreen(
           }
           // Popped by someone else (the navigator was cleared).
           route.value = null;
-          if (context.mounted) {
-            immersive.value = false;
-          }
+          immersiveWindows.remove(metaWindowId);
         }),
       );
     }
 
-    void leave() {
-      final current = route.value;
-      if (current == null) {
-        return;
-      }
-      geometryLog.info('immersive fullscreen leave id=$metaWindowId');
-      route.value = null;
-      immersive.value = false;
-      _dismiss(current);
-    }
-
-    void onActivity() {
-      timer?.cancel();
-      leave();
-      timer = Timer(idleDelay, enter);
-    }
-
-    void onPointer(PointerEvent event) {
-      // A device appearing or going is not the user acting.
-      if (event is PointerAddedEvent || event is PointerRemovedEvent) {
-        return;
-      }
-      onActivity();
-    }
-
-    bool onKey(KeyEvent event) {
-      onActivity();
-      // Only observed: the key still goes wherever it was going.
-      return false;
-    }
-
-    GestureBinding.instance.pointerRouter.addGlobalRoute(onPointer);
-    HardwareKeyboard.instance.addHandler(onKey);
-    timer = Timer(idleDelay, enter);
+    // The tile must be laid out to zoom out of it, and the navigator cannot
+    // change while the tree builds.
+    WidgetsBinding.instance.addPostFrameCallback((_) => enter());
 
     return () {
-      timer?.cancel();
-      GestureBinding.instance.pointerRouter.removeGlobalRoute(onPointer);
-      HardwareKeyboard.instance.removeHandler(onKey);
+      left = true;
       final current = route.value;
       if (current == null) {
         return;
       }
       route.value = null;
       // The cleanup runs while the tree is building or unmounting: neither
-      // the navigator nor this hook's state may change before the frame ends.
+      // the navigator nor the state may change before the frame ends.
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        geometryLog.info('immersive fullscreen leave id=$metaWindowId');
         _dismiss(current);
-        if (context.mounted) {
-          immersive.value = false;
-        }
+        immersiveWindows.remove(metaWindowId);
       });
     };
-  }, [active, monitorName, metaWindowId, idleDelay]);
+  }, [active, monitorName, screenId, metaWindowId]);
 
-  return active && immersive.value;
+  return active && immersive;
 }
 
 /// Zooms [route] back into its tile, or drops it when another route covers it.
@@ -186,21 +158,25 @@ void _dismiss(Route<void> route) {
 }
 
 /// The surface out of its tile, growing from the tile onto the monitor.
-class _ImmersiveFullscreenPage extends HookWidget {
+class _ImmersiveFullscreenPage extends HookConsumerWidget {
   const _ImmersiveFullscreenPage({
     required this.metaWindowId,
     required this.monitorName,
+    required this.screenId,
     required this.animation,
     required this.tileRect,
   });
 
   final MetaWindowId metaWindowId;
   final String monitorName;
+
+  /// The screen of the tile, or `null` outside of any.
+  final ScreenId? screenId;
   final Animation<double> animation;
   final Rect? Function() tileRect;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final curved = useMemoized(
       () => CurvedAnimation(
         parent: animation,
@@ -210,20 +186,33 @@ class _ImmersiveFullscreenPage extends HookWidget {
       [animation],
     );
     useEffect(() => curved.dispose, [curved]);
-    // The tile's bounds, measured once per direction: as the zoom starts, and
-    // again as it turns back (the tile can have moved in between).
+    // The tile's bounds, followed on every frame of the zoom: selecting the
+    // tile can slide it into place while the window leaves it, and away while
+    // the window comes back.
     final from = useRef<Rect?>(null);
     useEffect(() {
       from.value = tileRect();
-      void onStatus(AnimationStatus status) {
-        if (status == AnimationStatus.reverse) {
-          from.value = tileRect() ?? from.value;
-        }
-      }
+      void measure() => from.value = tileRect() ?? from.value;
 
-      animation.addStatusListener(onStatus);
-      return () => animation.removeStatusListener(onStatus);
+      animation.addListener(measure);
+      return () => animation.removeListener(measure);
     }, [animation]);
+    // Over the whole monitor at last: from here the window's place is the
+    // monitor's, until it starts back. A route is first laid out offstage, its
+    // animation already complete, for `Hero`s to measure: that does not count.
+    final offstage = ModalRoute.of(context)?.offstage ?? false;
+    final arrived = useListenableSelector(
+      animation,
+      () => animation.isCompleted,
+    );
+    final settled = arrived && !offstage;
+
+    void pointerIsHere() {
+      final screenId = this.screenId;
+      if (screenId != null) {
+        ref.read(pointerScreenProvider.notifier).set(screenId);
+      }
+    }
 
     // The route is outside the monitor's `CurrentMonitorName`: re-provide it,
     // `MetaSurfaceWidget` reports the output.
@@ -231,38 +220,52 @@ class _ImmersiveFullscreenPage extends HookWidget {
       name: monitorName,
       // Never a focus target: the tile's focus node keeps the keyboard.
       child: ExcludeFocus(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final monitor = Offset.zero & constraints.biggest;
-            // Built once: the animation only moves it.
-            final surface = _MonitorSizedSurface(
-              metaWindowId: metaWindowId,
-              target: constraints.biggest,
-              routeAnimation: animation,
-            );
-            return AnimatedBuilder(
-              animation: curved,
-              builder: (context, child) {
-                final t = curved.value;
-                final rect = Rect.lerp(from.value ?? monitor, monitor, t)!;
-                return Stack(
-                  children: [
-                    // The panels fade out behind the surface while it grows
-                    // over them, and the bars a client leaves outside its
-                    // buffer stay black.
-                    Positioned.fill(
-                      child: Opacity(
-                        opacity: t.clamp(0.0, 1.0),
-                        child: const ColoredBox(color: Colors.black),
-                      ),
-                    ),
-                    Positioned.fromRect(rect: rect, child: child!),
-                  ],
+        // The screen below gets no pointer event through the route.
+        child: MouseRegion(
+          onEnter: (_) => pointerIsHere(),
+          child: Listener(
+            onPointerDown: (_) => pointerIsHere(),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final monitor = Offset.zero & constraints.biggest;
+                // Built once: the animation only moves it.
+                final surface = SurfaceOriginScope(
+                  reports: settled,
+                  child: _MonitorSizedSurface(
+                    metaWindowId: metaWindowId,
+                    target: constraints.biggest,
+                    routeAnimation: animation,
+                  ),
+                );
+                return AnimatedBuilder(
+                  animation: curved,
+                  builder: (context, child) {
+                    final t = curved.value;
+                    final rect = Rect.lerp(from.value ?? monitor, monitor, t)!;
+                    return Stack(
+                      children: [
+                        // The panels fade out behind the surface while it grows
+                        // over them, and the bars a client leaves outside its
+                        // buffer stay black.
+                        Positioned.fill(
+                          child: Opacity(
+                            opacity: t.clamp(0.0, 1.0),
+                            child: const ColoredBox(color: Colors.black),
+                          ),
+                        ),
+                        Positioned.fromRect(rect: rect, child: child!),
+                        if (settled)
+                          Positioned.fill(
+                            child: TilePopupHost(metaWindowIds: [metaWindowId]),
+                          ),
+                      ],
+                    );
+                  },
+                  child: surface,
                 );
               },
-              child: surface,
-            );
-          },
+            ),
+          ),
         ),
       ),
     );

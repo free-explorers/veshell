@@ -7,8 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
+import 'package:shell/meta_window/provider/meta_window_id_per_surface_id.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/widget/meta_surface.dart';
+import 'package:shell/meta_window/widget/tile_popup_host.dart';
 import 'package:shell/monitor/widget/current_screen_id.dart';
 import 'package:shell/platform/model/event/meta_window_patches/meta_window_patches.serializable.dart';
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
@@ -59,7 +61,15 @@ class _FakeMetaWindowState extends MetaWindowState {
         _surfaceState?.commitBuffer(patch.value!.size);
       }
     }
+    if (patch is UpdateRenderOrigin) {
+      state = state.copyWith(renderOrigin: patch.value);
+    }
   }
+}
+
+class _FakeWindowOfSurface extends MetaWindowIdPerSurfaceId {
+  @override
+  MetaWindowId? build(int surfaceId) => _windowId;
 }
 
 class _FakePlatformManager extends PlatformManager {
@@ -113,6 +123,9 @@ Future<FocusNode> _pumpTile(WidgetTester tester, {bool focused = true}) async {
         metaWindowStateProvider(
           _windowId,
         ).overrideWith(_FakeMetaWindowState.new),
+        metaWindowIdPerSurfaceIdProvider(
+          _surfaceId,
+        ).overrideWith(_FakeWindowOfSurface.new),
         wlSurfaceStateProvider(_surfaceId).overrideWith(_FakeSurfaceState.new),
       ],
       child: MaterialApp(
@@ -139,12 +152,6 @@ Future<FocusNode> _pumpTile(WidgetTester tester, {bool focused = true}) async {
   return focusNode;
 }
 
-/// Lets the input idle long enough to zoom, then lets the zoom settle.
-Future<void> _idle(WidgetTester tester) async {
-  await tester.pump(immersiveFullscreenIdleDelay);
-  await tester.pumpAndSettle();
-}
-
 /// The views of the window: its tile, plus the route while it is out of it.
 int _surfaceCount() => find.byType(MetaSurfaceWidget).evaluate().length;
 
@@ -156,16 +163,11 @@ void main() {
     _surfaceState = null;
   });
 
-  testWidgets('an idle fullscreen client covers its whole monitor', (
+  testWidgets('a focused fullscreen client covers its whole monitor', (
     tester,
   ) async {
     await _pumpTile(tester);
-    expect(_surfaceCount(), 1);
 
-    await tester.pump(immersiveFullscreenIdleDelay ~/ 2);
-    expect(_surfaceCount(), 1, reason: 'not idle long enough yet');
-
-    await _idle(tester);
     expect(_surfaceCount(), 2, reason: 'the route shows the surface');
     expect(_lastRequestedSize(), _monitorSize);
     expect(tester.getSize(find.byType(MetaSurfaceWidget).last), _monitorSize);
@@ -174,13 +176,16 @@ void main() {
   testWidgets('the zoom grows from the tile and shrinks back into it', (
     tester,
   ) async {
-    await _pumpTile(tester);
+    final focusNode = await _pumpTile(tester, focused: false);
     final tileRect = tester.getRect(find.byType(MetaSurfaceWidget));
     // A real client takes a few frames to follow the monitor-sized configure.
     _clientFollows = false;
 
-    await tester.pump(immersiveFullscreenIdleDelay);
-    await tester.pump();
+    focusNode.requestFocus();
+    // The focus, the tile hearing of it, the route, laid out offstage first.
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+    }
     expect(_surfaceCount(), 2);
     expect(
       tester.getRect(find.byType(MetaSurfaceWidget).last),
@@ -199,7 +204,9 @@ void main() {
       Offset.zero & _monitorSize,
     );
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    focusNode.unfocus();
+    await tester.pump();
+    await tester.pump();
     await tester.pump();
     await tester.pump(
       immersiveFullscreenTransitionDuration - const Duration(milliseconds: 1),
@@ -217,12 +224,11 @@ void main() {
   testWidgets('the return zoom resizes the window to the tile only once', (
     tester,
   ) async {
-    await _pumpTile(tester);
-    await _idle(tester);
+    final focusNode = await _pumpTile(tester);
     expect(_lastRequestedSize(), _monitorSize);
 
     _patches.clear();
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    focusNode.unfocus();
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
@@ -236,38 +242,61 @@ void main() {
     expect(requested, everyElement(_tileSize));
   });
 
-  testWidgets('pointer motion brings it back into the tile', (tester) async {
-    await _pumpTile(tester);
-    await _idle(tester);
-    expect(_lastRequestedSize(), _monitorSize);
+  testWidgets('input leaves it over the monitor, with the keyboard', (
+    tester,
+  ) async {
+    final focusNode = await _pumpTile(tester);
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: const Offset(10, 10));
     await mouse.moveTo(const Offset(20, 20));
-    await tester.pumpAndSettle();
-
-    expect(_surfaceCount(), 1);
-    expect(_lastRequestedSize(), _tileSize);
-
-    // Idling again zooms out again.
-    await _idle(tester);
-    expect(_surfaceCount(), 2);
-  });
-
-  testWidgets('a key brings it back without taking the keyboard', (
-    tester,
-  ) async {
-    final focusNode = await _pumpTile(tester);
-    await _idle(tester);
-    expect(focusNode.hasFocus, isTrue, reason: 'the route never takes focus');
-
+    await mouse.down(const Offset(20, 20));
+    await mouse.up();
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.pumpAndSettle();
 
-    expect(_surfaceCount(), 1);
-    expect(_lastRequestedSize(), _tileSize);
-    expect(focusNode.hasFocus, isTrue);
+    expect(_surfaceCount(), 2);
+    expect(_lastRequestedSize(), _monitorSize);
+    expect(focusNode.hasFocus, isTrue, reason: 'the route never takes focus');
+  });
+
+  // Two views of one surface: were both to report their place, each would undo
+  // the other's, and the popups would be placed from either.
+  testWidgets('only the view in charge reports where the surface is', (
+    tester,
+  ) async {
+    Offset? lastOrigin() =>
+        _patches.whereType<UpdateRenderOrigin>().lastOrNull?.value;
+    const tileOrigin = Offset(300, 100);
+
+    final focusNode = await _pumpTile(tester, focused: false);
+    expect(lastOrigin(), tileOrigin);
+
+    _patches.clear();
+    focusNode.requestFocus();
+    await tester.pumpAndSettle();
+    expect(
+      _patches.whereType<UpdateRenderOrigin>().map((patch) => patch.value),
+      everyElement(Offset.zero),
+    );
+    expect(lastOrigin(), Offset.zero);
+
+    _patches.clear();
+    focusNode.unfocus();
+    await tester.pumpAndSettle();
+    expect(lastOrigin(), tileOrigin);
+  });
+
+  testWidgets('its popups come out of the tile with it', (tester) async {
+    final focusNode = await _pumpTile(tester);
+    final popups = find.byType(TilePopupHost);
+    expect(tester.widget<TilePopupHost>(popups).metaWindowIds, [_windowId]);
+    expect(tester.getRect(popups), Offset.zero & _monitorSize);
+
+    focusNode.unfocus();
+    await tester.pumpAndSettle();
+    expect(popups, findsNothing);
   });
 
   testWidgets('a window that is not fullscreen stays in its tile', (
@@ -275,7 +304,6 @@ void main() {
   ) async {
     _isFullscreen = false;
     await _pumpTile(tester);
-    await _idle(tester);
 
     expect(_surfaceCount(), 1);
     expect(_lastRequestedSize(), isNot(_monitorSize));
@@ -283,14 +311,12 @@ void main() {
 
   testWidgets('an unfocused tile stays in its tile', (tester) async {
     await _pumpTile(tester, focused: false);
-    await _idle(tester);
 
     expect(_surfaceCount(), 1);
   });
 
   testWidgets('losing focus brings it back into the tile', (tester) async {
     final focusNode = await _pumpTile(tester);
-    await _idle(tester);
     expect(_surfaceCount(), 2);
 
     focusNode.unfocus();
@@ -339,7 +365,6 @@ void main() {
     );
     focusNode.requestFocus();
     await tester.pumpAndSettle();
-    await _idle(tester);
 
     expect(_surfaceCount(), 1);
   });

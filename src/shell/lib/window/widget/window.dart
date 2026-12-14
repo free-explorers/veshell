@@ -12,6 +12,7 @@ import 'package:shell/shared/util/logger.dart';
 import 'package:shell/wayland/model/wl_surface.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
+import 'package:shell/wayland/widget/surface/surface_origin_scope.dart';
 import 'package:shell/window/widget/immersive_fullscreen.dart';
 
 class WindowWidget extends HookConsumerWidget {
@@ -145,13 +146,14 @@ class WindowWidget extends HookConsumerWidget {
       };
     }, [focusNode, activateWindow]);
 
-    // A fullscreen client in a maximized tile zooms onto the whole monitor
-    // while the user leaves it alone. Only while the tile drives the window
+    // A fullscreen client in a maximized tile covers the whole monitor as long
+    // as it has the keyboard. Only while the tile drives the window
     // itself: a selected dialog, or a host that does not own the window, keeps
     // it in the tile.
     final hasFocus = useListenableSelector(focusNode, () => focusNode.hasFocus);
     final immersive = useImmersiveFullscreen(
       context,
+      ref,
       enabled:
           immersiveFullscreen &&
           displayMode == DisplayMode.maximized &&
@@ -288,10 +290,13 @@ class WindowWidget extends HookConsumerWidget {
                     ],
                   );
 
-                  return MetaSurfaceWidget(
-                    focusNode: focusNode,
-                    metaWindowId: metaWindowId,
-                    decorated: false,
+                  return SurfaceOriginScope(
+                    reports: !immersive,
+                    child: MetaSurfaceWidget(
+                      focusNode: focusNode,
+                      metaWindowId: metaWindowId,
+                      decorated: false,
+                    ),
                   );
                 },
               );

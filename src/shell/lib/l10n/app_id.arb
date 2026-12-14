@@ -85,6 +85,8 @@
   "lockSessionDescription": "Kunci sesi; buka dengan kata sandi atau sidik jari Anda",
   "toggleKeyPresses": "Tampilkan atau sembunyikan tombol yang ditekan",
   "toggleKeyPressesDescription": "Tampilkan atau sembunyikan tombol yang ditekan di layar",
+  "toggleOverview": "Tampilkan atau sembunyikan ikhtisar",
+  "toggleOverviewDescription": "Pintasan lain untuk ikhtisar, selain menekan Super saja",
   "lockScreenPassword": "Kata sandi",
   "lockScreenWrongPassword": "Kata sandi salah, coba lagi",
   "lockScreenChecking": "Memeriksa…",

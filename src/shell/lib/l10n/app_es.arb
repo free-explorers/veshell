@@ -85,6 +85,8 @@
   "lockSessionDescription": "Bloquea la sesión; desbloquéala con tu contraseña o tu huella digital",
   "toggleKeyPresses": "Mostrar u ocultar las teclas pulsadas",
   "toggleKeyPressesDescription": "Muestra u oculta en pantalla las teclas pulsadas",
+  "toggleOverview": "Mostrar u ocultar la vista general",
+  "toggleOverviewDescription": "Otro atajo para la vista general, además de pulsar solo Super",
   "lockScreenPassword": "Contraseña",
   "lockScreenWrongPassword": "Contraseña incorrecta, inténtalo de nuevo",
   "lockScreenChecking": "Comprobando…",

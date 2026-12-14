@@ -85,6 +85,8 @@
   "lockSessionDescription": "Verrouiller la session ; la déverrouiller avec votre mot de passe ou votre empreinte digitale",
   "toggleKeyPresses": "Afficher ou masquer les touches pressées",
   "toggleKeyPressesDescription": "Afficher ou masquer à l’écran les touches pressées",
+  "toggleOverview": "Afficher ou masquer la vue d’ensemble",
+  "toggleOverviewDescription": "Un autre raccourci pour la vue d’ensemble, en plus de la touche Super seule",
   "lockScreenPassword": "Mot de passe",
   "lockScreenWrongPassword": "Mot de passe incorrect, réessayez",
   "lockScreenChecking": "Vérification…",

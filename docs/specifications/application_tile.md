@@ -318,12 +318,13 @@ window closes; closing the terminal does not forget it.
 
 ## Immersive fullscreen
 
-A client that goes fullscreen inside a `maximized` tile is first shown
-fullscreen within the tile. Once the tile is selected, holds the keyboard (no
-dialog selected over it) and the pointer and keyboard have been idle for 3
-seconds, the window zooms out of the tile and covers its whole monitor, panels
-included. The next pointer or key event, on any monitor, zooms it back into the
-tile, and the event still reaches the client; idling again zooms it out again.
+A client that goes fullscreen inside a `maximized` tile covers its whole
+monitor, panels included, for as long as its tile is selected and holds the
+keyboard (no dialog selected over it): the window zooms out of the tile at once,
+and zooms back into it, still fullscreen, as soon as the keyboard goes elsewhere
+(the overview opens, another tile, workspace or monitor takes it). Giving the
+tile the keyboard again zooms it back out. Moving the pointer and typing change
+nothing: they go to the client.
 
 Unlike [gaming mode](gaming_mode.md) this stays inside Flutter: the surface is
 drawn by the shell, input keeps flowing through it, and nothing is grabbed.
@@ -331,7 +332,14 @@ drawn by the shell, input keeps flowing through it, and nothing is grabbed.
 - The zoom is a non-opaque route on the monitor's navigator. It never takes
   focus, so the tile's focus node keeps the keyboard and activation throughout.
   The tile stays mounted underneath: the route draws a second view of the
-  surface, grown from the tile's bounds (measured again for the return).
+  surface, grown from the tile's bounds, which are followed throughout the zoom
+  (the tile can slide into place, or away, meanwhile).
+- The window's popups are shown over the monitor with it. Only one of the two
+  views tells the compositor where the surface is: the route's once the zoom is
+  over, the tile's as soon as the window starts back.
+- The pointer over the window counts as over the tile's screen, so the Super
+  hotkeys and the swipes act there. `Super` + drag does not grab a tile whose
+  window covers the monitor.
 - While out of its tile, the window is configured to the monitor's logical size
   and the tile stops sizing it; on the way back the tile re-asserts its own
   bounds. Until the client follows a configure, its committed buffer is scaled

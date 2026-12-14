@@ -85,6 +85,8 @@
   "lockSessionDescription": "Blocca la sessione; sbloccala con la password o l'impronta digitale",
   "toggleKeyPresses": "Mostra o nascondi i tasti premuti",
   "toggleKeyPressesDescription": "Mostra o nascondi sullo schermo i tasti premuti",
+  "toggleOverview": "Mostra o nascondi la panoramica",
+  "toggleOverviewDescription": "Un'altra scorciatoia per la panoramica, oltre al solo tasto Super",
   "lockScreenPassword": "Password",
   "lockScreenWrongPassword": "Password errata, riprova",
   "lockScreenChecking": "Verifica in corso…",

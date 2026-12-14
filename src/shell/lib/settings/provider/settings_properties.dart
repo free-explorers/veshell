@@ -442,6 +442,11 @@ class SettingsProperties extends _$SettingsProperties {
                 description: l10n.toggleKeyPressesDescription,
                 converter: const LogicalKeySetListConverter(),
               ),
+              'system.toggleOverview': SettingProperty<List<LogicalKeySet>>(
+                name: l10n.toggleOverview,
+                description: l10n.toggleOverviewDescription,
+                converter: const LogicalKeySetListConverter(),
+              ),
               'media.playPause': SettingProperty<List<LogicalKeySet>>(
                 name: l10n.playPauseMedia,
                 description: l10n.playPauseMediaDescription,

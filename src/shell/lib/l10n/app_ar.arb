@@ -85,6 +85,8 @@
   "lockSessionDescription": "قفل الجلسة، وفتحها بكلمة المرور أو ببصمة الإصبع",
   "toggleKeyPresses": "إظهار ضغطات المفاتيح أو إخفاؤها",
   "toggleKeyPressesDescription": "إظهار المفاتيح المضغوطة على الشاشة أو إخفاؤها",
+  "toggleOverview": "إظهار النظرة العامة أو إخفاؤها",
+  "toggleOverviewDescription": "اختصار إضافي للنظرة العامة، إلى جانب الضغط على Super وحده",
   "lockScreenPassword": "كلمة المرور",
   "lockScreenWrongPassword": "كلمة مرور خاطئة، حاول مرة أخرى",
   "lockScreenChecking": "جارٍ التحقق…",

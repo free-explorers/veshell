@@ -85,6 +85,8 @@
   "lockSessionDescription": "سیشن مقفل کریں؛ اپنے پاس ورڈ یا فنگر پرنٹ سے کھولیں",
   "toggleKeyPresses": "کلیدیں دبانا دکھائیں یا چھپائیں",
   "toggleKeyPressesDescription": "اسکرین پر دبائی گئی کلیدیں دکھائیں یا چھپائیں",
+  "toggleOverview": "جائزہ دکھائیں یا چھپائیں",
+  "toggleOverviewDescription": "صرف Super دبانے کے علاوہ جائزے کے لیے ایک اور شارٹ کٹ",
   "lockScreenPassword": "پاس ورڈ",
   "lockScreenWrongPassword": "غلط پاس ورڈ، دوبارہ کوشش کریں",
   "lockScreenChecking": "جانچ ہو رہی ہے…",

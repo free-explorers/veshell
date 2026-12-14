@@ -109,6 +109,8 @@
   "lockSessionDescription": "Lock the session; unlock it with your password or fingerprint",
   "toggleKeyPresses": "Show or hide key presses",
   "toggleKeyPressesDescription": "Show or hide the keys pressed on screen",
+  "toggleOverview": "Show or hide the overview",
+  "toggleOverviewDescription": "Another hotkey for the overview, besides pressing Super alone",
   "lockScreenPassword": "Password",
   "@lockScreenPassword": {"description": "Hint of the lock screen field when PAM gives no prompt"},
   "lockScreenWrongPassword": "Wrong password, try again",

@@ -152,6 +152,10 @@ the focused context upwards, so the same binding means different things in
 different contexts; that model, its contexts and its defaults are specified in
 [Navigation and actions](navigation.md).
 
+`system.toggleOverview` adds chords that show or hide the overview, unbound by
+default; a lone Super keeps doing so. Such a chord acts once per press, however
+long it is held, and, as Super does, on the screen under the pointer.
+
 ## Super key
 
 The shell's own gestures hang on Super: a lone tap toggles the overview,

@@ -85,6 +85,8 @@
   "lockSessionDescription": "Zablokuj sesję; odblokuj ją hasłem lub odciskiem palca",
   "toggleKeyPresses": "Pokaż lub ukryj naciśnięcia klawiszy",
   "toggleKeyPressesDescription": "Pokaż lub ukryj na ekranie naciskane klawisze",
+  "toggleOverview": "Pokaż lub ukryj przegląd",
+  "toggleOverviewDescription": "Dodatkowy skrót do przeglądu, oprócz samego klawisza Super",
   "lockScreenPassword": "Hasło",
   "lockScreenWrongPassword": "Nieprawidłowe hasło, spróbuj ponownie",
   "lockScreenChecking": "Sprawdzanie…",

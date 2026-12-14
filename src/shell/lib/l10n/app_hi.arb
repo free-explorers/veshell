@@ -85,6 +85,8 @@
   "lockSessionDescription": "सत्र लॉक करें; अपने पासवर्ड या फ़िंगरप्रिंट से अनलॉक करें",
   "toggleKeyPresses": "कुंजी दबाना दिखाएँ या छिपाएँ",
   "toggleKeyPressesDescription": "स्क्रीन पर दबाई गई कुंजियाँ दिखाएँ या छिपाएँ",
+  "toggleOverview": "ओवरव्यू दिखाएँ या छिपाएँ",
+  "toggleOverviewDescription": "केवल Super दबाने के अलावा ओवरव्यू के लिए एक और शॉर्टकट",
   "lockScreenPassword": "पासवर्ड",
   "lockScreenWrongPassword": "गलत पासवर्ड, फिर से कोशिश करें",
   "lockScreenChecking": "जाँच हो रही है…",
