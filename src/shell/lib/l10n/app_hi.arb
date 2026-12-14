@@ -682,5 +682,7 @@
   "browserBookmarkTitle": "शीर्षक (वैकल्पिक)",
   "browserForgetSite": "शीर्ष साइटों से हटाएँ",
   "browserBookmarkPage": "बुकमार्क करें",
-  "browserRemoveBookmark": "बुकमार्क हटाएँ"
+  "browserRemoveBookmark": "बुकमार्क हटाएँ",
+  "browserTurnOffAdBlocker": "इस टैब में विज्ञापन अवरोधक बंद करें",
+  "browserTurnOnAdBlocker": "इस टैब में विज्ञापन अवरोधक चालू करें"
 }

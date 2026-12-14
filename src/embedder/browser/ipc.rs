@@ -21,6 +21,9 @@ pub enum Request {
         /// go with the last private page; nothing of it is saved.
         #[serde(default)]
         private: bool,
+        /// Whether the page blocks ads, while `browser.blockAds` is on.
+        #[serde(default = "blocks_ads")]
+        block_ads: bool,
         /// The shell's words for the page's own menus, in its language.
         #[serde(default)]
         labels: Labels,
@@ -33,6 +36,12 @@ pub enum Request {
         tile: String,
         action: Navigation,
     },
+    /// Whether the page blocks ads, while `browser.blockAds` is on: it loads
+    /// again to follow.
+    BlockAds {
+        tile: String,
+        block_ads: bool,
+    },
     /// Closes the page: its window, its web view and its web process.
     Close {
         tile: String,
@@ -42,6 +51,10 @@ pub enum Request {
     Configure {
         settings: Settings,
     },
+}
+
+fn blocks_ads() -> bool {
+    true
 }
 
 /// The shell's Browser settings that the pages follow.
@@ -168,7 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn a_page_is_not_private_unless_asked() {
+    fn a_page_is_not_private_and_blocks_ads_unless_asked() {
         let request: Request =
             serde_json::from_str(r#"{"type":"open","tile":"t","url":"https://a.org"}"#).unwrap();
         assert_eq!(
@@ -177,6 +190,7 @@ mod tests {
                 tile: "t".into(),
                 url: "https://a.org".into(),
                 private: false,
+                block_ads: true,
                 labels: Labels::default(),
             }
         );

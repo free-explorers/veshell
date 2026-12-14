@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "শিরোনাম (ঐচ্ছিক)",
   "browserForgetSite": "শীর্ষ সাইট থেকে সরান",
   "browserBookmarkPage": "বুকমার্ক করুন",
-  "browserRemoveBookmark": "বুকমার্ক সরান"
+  "browserRemoveBookmark": "বুকমার্ক সরান",
+  "browserTurnOffAdBlocker": "এই ট্যাবে বিজ্ঞাপন ব্লকার বন্ধ করুন",
+  "browserTurnOnAdBlocker": "এই ট্যাবে বিজ্ঞাপন ব্লকার চালু করুন"
 }

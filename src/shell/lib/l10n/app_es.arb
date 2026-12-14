@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "Título (opcional)",
   "browserForgetSite": "Quitar de los sitios frecuentes",
   "browserBookmarkPage": "Añadir a marcadores",
-  "browserRemoveBookmark": "Quitar de marcadores"
+  "browserRemoveBookmark": "Quitar de marcadores",
+  "browserTurnOffAdBlocker": "Desactivar el bloqueador de anuncios en esta pestaña",
+  "browserTurnOnAdBlocker": "Activar el bloqueador de anuncios en esta pestaña"
 }

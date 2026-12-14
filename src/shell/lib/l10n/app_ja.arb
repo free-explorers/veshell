@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "タイトル（任意）",
   "browserForgetSite": "よく見るサイトから削除",
   "browserBookmarkPage": "ブックマークに追加",
-  "browserRemoveBookmark": "ブックマークを削除"
+  "browserRemoveBookmark": "ブックマークを削除",
+  "browserTurnOffAdBlocker": "このタブで広告ブロックをオフにする",
+  "browserTurnOnAdBlocker": "このタブで広告ブロックをオンにする"
 }

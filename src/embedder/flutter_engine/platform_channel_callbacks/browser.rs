@@ -24,6 +24,8 @@ struct PagePayload {
     #[serde(default)]
     private: bool,
     #[serde(default)]
+    block_ads: Option<bool>,
+    #[serde(default)]
     labels: Labels,
     /// The tile's size, in logical pixels: the page's window opens at it.
     #[serde(default)]
@@ -54,7 +56,7 @@ fn answer(mut result: Box<dyn MethodResult<serde_json::Value>>, outcome: Result<
     }
 }
 
-/// `{tileId, url, private?, labels?}`: opens the tile's page; its window
+/// `{tileId, url, private?, blockAds?, labels?}`: opens the tile's page; its window
 /// comes tagged with the tile.
 pub fn browser_open<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
@@ -65,6 +67,7 @@ pub fn browser_open<BackendData: Backend + 'static>(
         tile_id,
         url: Some(url),
         private,
+        block_ads,
         labels,
         width,
         height,
@@ -81,7 +84,15 @@ pub fn browser_open<BackendData: Backend + 'static>(
     };
     answer(
         result,
-        browser::open(data, &tile_id, &url, private, size, labels),
+        browser::open(
+            data,
+            &tile_id,
+            &url,
+            private,
+            block_ads.unwrap_or(true),
+            size,
+            labels,
+        ),
     );
 }
 
@@ -134,6 +145,23 @@ pub fn browser_navigate<BackendData: Backend + 'static>(
         return invalid(result, "browser_navigate");
     };
     answer(result, browser::navigate(data, &tile_id, action));
+}
+
+/// `{tileId, blockAds}`: whether the tile's page blocks ads.
+pub fn browser_block_ads<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    result: Box<dyn MethodResult<serde_json::Value>>,
+    data: &mut State<BackendData>,
+) {
+    let Some(PagePayload {
+        tile_id,
+        block_ads: Some(block_ads),
+        ..
+    }) = payload(&method_call)
+    else {
+        return invalid(result, "browser_block_ads");
+    };
+    answer(result, browser::block_ads(data, &tile_id, block_ads));
 }
 
 /// `{tileId}`: closes the tile's page, its window and its web process.

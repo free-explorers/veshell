@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "제목(선택)",
   "browserForgetSite": "자주 가는 사이트에서 삭제",
   "browserBookmarkPage": "북마크에 추가",
-  "browserRemoveBookmark": "북마크 삭제"
+  "browserRemoveBookmark": "북마크 삭제",
+  "browserTurnOffAdBlocker": "이 탭에서 광고 차단 끄기",
+  "browserTurnOnAdBlocker": "이 탭에서 광고 차단 켜기"
 }

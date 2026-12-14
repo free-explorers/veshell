@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "标题（可选）",
   "browserForgetSite": "从常去网站中移除",
   "browserBookmarkPage": "添加书签",
-  "browserRemoveBookmark": "删除书签"
+  "browserRemoveBookmark": "删除书签",
+  "browserTurnOffAdBlocker": "在此标签页中关闭广告拦截",
+  "browserTurnOnAdBlocker": "在此标签页中开启广告拦截"
 }

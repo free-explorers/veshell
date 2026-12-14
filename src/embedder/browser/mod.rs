@@ -113,7 +113,8 @@ impl Browser {
     }
 }
 
-/// Opens [tile]'s page on [url], [private] or not, its menus in the shell's
+/// Opens [tile]'s page on [url], [private] or not, blocking ads or not
+/// ([block_ads], while the setting is on), its menus in the shell's
 /// words ([labels]): its window comes as a new toplevel of the helper, tagged
 /// with [tile], at the tile's [size] when given.
 pub fn open<BackendData: Backend + 'static>(
@@ -121,6 +122,7 @@ pub fn open<BackendData: Backend + 'static>(
     tile: &str,
     url: &str,
     private: bool,
+    block_ads: bool,
     size: Option<Size<i32, Logical>>,
     labels: Labels,
 ) -> Result<(), String> {
@@ -151,6 +153,7 @@ pub fn open<BackendData: Backend + 'static>(
             tile: tile.to_owned(),
             url: url.to_owned(),
             private,
+            block_ads,
             labels,
         },
     )
@@ -180,6 +183,25 @@ pub fn navigate<BackendData: Backend + 'static>(
         &Request::Navigate {
             tile: tile.to_owned(),
             action,
+        },
+    )
+}
+
+/// Whether [tile]'s page blocks ads, while the setting is on; nothing while
+/// it is not open, as it is told when it opens.
+pub fn block_ads<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    tile: &str,
+    block_ads: bool,
+) -> Result<(), String> {
+    if !state.browser.pages.contains_key(tile) {
+        return Ok(());
+    }
+    send(
+        state,
+        &Request::BlockAds {
+            tile: tile.to_owned(),
+            block_ads,
         },
     )
 }

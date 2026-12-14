@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "الاسم (اختياري)",
   "browserForgetSite": "إزالة من المواقع الأكثر زيارة",
   "browserBookmarkPage": "إضافة إلى الإشارات المرجعية",
-  "browserRemoveBookmark": "إزالة الإشارة المرجعية"
+  "browserRemoveBookmark": "إزالة الإشارة المرجعية",
+  "browserTurnOffAdBlocker": "إيقاف مانع الإعلانات في علامة التبويب هذه",
+  "browserTurnOnAdBlocker": "تشغيل مانع الإعلانات في علامة التبويب هذه"
 }

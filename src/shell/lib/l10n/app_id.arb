@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "Judul (opsional)",
   "browserForgetSite": "Hapus dari situs teratas",
   "browserBookmarkPage": "Tambahkan ke bookmark",
-  "browserRemoveBookmark": "Hapus bookmark"
+  "browserRemoveBookmark": "Hapus bookmark",
+  "browserTurnOffAdBlocker": "Nonaktifkan pemblokir iklan di tab ini",
+  "browserTurnOnAdBlocker": "Aktifkan pemblokir iklan di tab ini"
 }

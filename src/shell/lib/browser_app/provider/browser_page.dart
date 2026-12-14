@@ -34,12 +34,14 @@ abstract final class BrowserPages {
     ApplicationTileId tile,
     String url, {
     bool private = false,
+    bool blockAds = true,
     Size? size,
     String openLinkInNewTab = '',
   }) => _channel.invokeMethod<void>('browser_open', {
     'tileId': tile.uuid,
     'url': url,
     'private': private,
+    'blockAds': blockAds,
     if (size != null && size.isFinite && !size.isEmpty) ...{
       'width': size.width,
       'height': size.height,
@@ -63,6 +65,16 @@ abstract final class BrowserPages {
         'tileId': tile.uuid,
         'action': action,
       });
+
+  /// Whether [tile]'s page blocks ads, while the setting is on: an open one
+  /// loads again to follow, a closed one is told as it opens.
+  static Future<void> blockAds(
+    ApplicationTileId tile, {
+    required bool blockAds,
+  }) => _channel.invokeMethod<void>('browser_block_ads', {
+    'tileId': tile.uuid,
+    'blockAds': blockAds,
+  });
 
   /// Closes [tile]'s page: its window, web view and web process go.
   static Future<void> close(ApplicationTileId tile) =>

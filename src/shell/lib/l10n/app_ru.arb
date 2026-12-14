@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "Название (необязательно)",
   "browserForgetSite": "Убрать из часто посещаемых",
   "browserBookmarkPage": "Добавить в закладки",
-  "browserRemoveBookmark": "Удалить из закладок"
+  "browserRemoveBookmark": "Удалить из закладок",
+  "browserTurnOffAdBlocker": "Отключить блокировку рекламы в этой вкладке",
+  "browserTurnOnAdBlocker": "Включить блокировку рекламы в этой вкладке"
 }

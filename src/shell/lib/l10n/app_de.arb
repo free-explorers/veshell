@@ -682,5 +682,7 @@
   "browserBookmarkTitle": "Titel (optional)",
   "browserForgetSite": "Aus den häufig besuchten Seiten entfernen",
   "browserBookmarkPage": "Lesezeichen hinzufügen",
-  "browserRemoveBookmark": "Lesezeichen entfernen"
+  "browserRemoveBookmark": "Lesezeichen entfernen",
+  "browserTurnOffAdBlocker": "Werbeblocker in diesem Tab ausschalten",
+  "browserTurnOnAdBlocker": "Werbeblocker in diesem Tab einschalten"
 }

@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "عنوان (اختیاری)",
   "browserForgetSite": "زیادہ دیکھی گئی سائٹس سے ہٹائیں",
   "browserBookmarkPage": "بک مارک کریں",
-  "browserRemoveBookmark": "بک مارک ہٹائیں"
+  "browserRemoveBookmark": "بک مارک ہٹائیں",
+  "browserTurnOffAdBlocker": "اس ٹیب میں اشتہار بلاکر بند کریں",
+  "browserTurnOnAdBlocker": "اس ٹیب میں اشتہار بلاکر چالو کریں"
 }

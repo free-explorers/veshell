@@ -17,7 +17,7 @@ use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use webkit6::prelude::*;
 
-use super::content_blocker::ContentBlocker;
+use super::content_blocker::{ContentBlocker, PageBlocker};
 use super::ipc::{self, CookiePolicy, Event, Labels, Navigation, PageState, Request, Settings};
 use super::page_icon::{IconLink, PageIcons};
 
@@ -26,6 +26,7 @@ struct Page {
     window: gtk4::Window,
     view: webkit6::WebView,
     private: bool,
+    blocker: Rc<PageBlocker>,
     has_crashed: Rc<RefCell<bool>>,
     /// The page has started to draw (its first load committed): its window
     /// is white where the page draws nothing, as the web expects.
@@ -87,7 +88,7 @@ struct Helper {
     pages: RefCell<HashMap<String, Page>>,
     /// The pages' session ([`session`]).
     session: webkit6::NetworkSession,
-    /// Every page's content: the content blocker's rules.
+    /// The pages' content: the content blocker's rules.
     blocker: Rc<ContentBlocker>,
     /// The pages' large icons, fetched once per address.
     icons: Rc<PageIcons>,
@@ -198,10 +199,11 @@ fn handle(helper: &Rc<Helper>, request: Request) {
             tile,
             url,
             private,
+            block_ads,
             labels,
         } => {
             *helper.labels.borrow_mut() = labels;
-            open(helper, tile, &url, private);
+            open(helper, tile, &url, private, block_ads);
         }
         Request::Load { tile, url } => {
             if let Some(page) = helper.pages.borrow().get(&tile) {
@@ -212,6 +214,12 @@ fn handle(helper: &Rc<Helper>, request: Request) {
         Request::Navigate { tile, action } => {
             if let Some(page) = helper.pages.borrow().get(&tile) {
                 navigate(page, action);
+            }
+        }
+        Request::BlockAds { tile, block_ads } => {
+            if let Some(page) = helper.pages.borrow().get(&tile) {
+                helper.blocker.set_page_blocks(&page.blocker, block_ads);
+                navigate(page, Navigation::Reload);
             }
         }
         Request::Close { tile } => {
@@ -369,19 +377,20 @@ impl Helper {
 /// Opens [tile]'s page on [url] in a window of its own. The window is created
 /// now, before any other request is read: the compositor pairs the helper's
 /// toplevels with its pages in the order it asked for them.
-fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool) {
+fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: bool) {
     if helper.pages.borrow().contains_key(&tile) {
         return;
     }
+    let blocker = helper.blocker.page(block_ads);
     let view = if private {
         webkit6::WebView::builder()
             .network_session(&helper.private_session())
-            .user_content_manager(&helper.blocker.manager)
+            .user_content_manager(&blocker.manager)
             .build()
     } else {
         webkit6::WebView::builder()
             .network_session(&helper.session)
-            .user_content_manager(&helper.blocker.manager)
+            .user_content_manager(&blocker.manager)
             .build()
     };
     if let Some(settings) = WebViewExt::settings(&view) {
@@ -519,6 +528,7 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool) {
             window,
             view,
             private,
+            blocker,
             has_crashed,
             drawn,
             favicon,

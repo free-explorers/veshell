@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "Tytuł (opcjonalnie)",
   "browserForgetSite": "Usuń z najczęściej odwiedzanych",
   "browserBookmarkPage": "Dodaj zakładkę",
-  "browserRemoveBookmark": "Usuń zakładkę"
+  "browserRemoveBookmark": "Usuń zakładkę",
+  "browserTurnOffAdBlocker": "Wyłącz blokowanie reklam w tej karcie",
+  "browserTurnOnAdBlocker": "Włącz blokowanie reklam w tej karcie"
 }

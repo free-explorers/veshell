@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "Başlık (isteğe bağlı)",
   "browserForgetSite": "Sık ziyaret edilenlerden kaldır",
   "browserBookmarkPage": "Yer imlerine ekle",
-  "browserRemoveBookmark": "Yer imini kaldır"
+  "browserRemoveBookmark": "Yer imini kaldır",
+  "browserTurnOffAdBlocker": "Bu sekmede reklam engelleyiciyi kapat",
+  "browserTurnOnAdBlocker": "Bu sekmede reklam engelleyiciyi aç"
 }

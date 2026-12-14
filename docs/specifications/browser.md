@@ -198,6 +198,12 @@ pages follow them too.
 trackers with uBlock Origin Lite's network rules (`content_blocker.rs`), for
 every page, private ones included.
 
+- **One tile's exception**: the tab's menu offers *Turn off ad blocker in this
+  tab*, then *Turn on ad blocker in this tab* (`BrowserBlockAdsMenuItem`,
+  absent from a new page and while the setting is off). The page reloads to
+  follow. The choice is the tile's (`BrowserNativeState.blockAds`): it holds
+  from site to site and across restarts, and a page opened from it in a new
+  tile blocks again. Closing a private page forgets it.
 - **Lists**: uBlock Origin Lite's default ones (uBlock filters, EasyList,
   EasyPrivacy, uBlock's badware list), as it publishes them already parsed:
   Chrome's declarativeNetRequest rules, one JSON file per list
@@ -256,17 +262,18 @@ The selected tab of an open page shows previous, next and reload
 enabled as the page's history allows. The other tabs, and a closed page's,
 show the title.
 
-The tab's menu (right click or long press) starts with *Bookmark this page*
-(`BrowserBookmarkMenuItem`): the page's address, title and icon go to the
-end of the bookmarks; on a page already kept it is *Remove bookmark*. A new
-page has neither.
-
-## Keys
 Selecting a tab does not resize it: a page's tab is as wide as its buttons
 need, selected or not, open or closed. A longer title is cut (it shows whole on
 hover). Only a tab squeezed narrower than its buttons grows to show them while
 selected, then shrinks back.
 
+The tab's menu (right click or long press) starts with *Bookmark this page*
+(`BrowserBookmarkMenuItem`): the page's address, title and icon go to the
+end of the bookmarks; on a page already kept it is *Remove bookmark*. A new
+page has neither. The ad blocker's entry follows it
+([Content blocking](#content-blocking)).
+
+## Keys
 
 | Key | Action |
 | --- | --- |
@@ -317,7 +324,7 @@ the tile's page, or when the page calls `window.close`.
   (`page_changed`, `address_requested`, `new_tile_requested`) comes on the
   `veshell/browser` channel, which only the Web application listens to.
 - `ipc.rs`: one JSON object per line. Requests: open, load, navigate
-  (back, forward, reload, stop), close, configure (the shell's settings). Events: the page's state, the address
+  (back, forward, reload, stop), block ads or not, close, configure (the shell's settings). Events: the page's state, the address
   entry asked for, a page closed by its window, a page asked for in a new
   tile. Pages are named by their
   tile's uuid.

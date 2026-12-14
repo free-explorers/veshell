@@ -77,6 +77,7 @@ class BrowserApp extends HookConsumerWidget {
             windowId,
             state.url,
             private: state.private,
+            blockAds: state.blockAds,
             size: size.value,
             openLinkInNewTab: openLinkInNewTab,
           ),

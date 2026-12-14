@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "Tiêu đề (không bắt buộc)",
   "browserForgetSite": "Xóa khỏi trang hay truy cập",
   "browserBookmarkPage": "Thêm dấu trang",
-  "browserRemoveBookmark": "Xóa dấu trang"
+  "browserRemoveBookmark": "Xóa dấu trang",
+  "browserTurnOffAdBlocker": "Tắt trình chặn quảng cáo trong thẻ này",
+  "browserTurnOnAdBlocker": "Bật trình chặn quảng cáo trong thẻ này"
 }

@@ -11,6 +11,7 @@ import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/browser_app.dart';
+import 'package:shell/browser_app/widget/browser_block_ads_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_bookmark_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_placeholder.dart';
 import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
@@ -235,8 +236,8 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     label: isSelected && isOpen && state.url.isNotEmpty
         ? BrowserTabNavigation(windowId: windowId)
         : null,
-    wrap: (tab) => BrowserTabAnchor(windowId: windowId, child: tab),
     labelWidth: state.url.isEmpty ? null : BrowserTabNavigation.width,
+    wrap: (tab) => BrowserTabAnchor(windowId: windowId, child: tab),
   );
 
   /// The address entry, below the tab.
@@ -244,12 +245,15 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   Widget? overlay(NativeTile tile, BrowserNativeState state) =>
       BrowserTabAddressEntry(windowId: tile.windowId);
 
-  /// The page, as a bookmark.
+  /// The page, as a bookmark, and whether the tile blocks ads.
   @override
   List<Widget> menuItems(
     ApplicationTileId windowId,
     BrowserNativeState state,
-  ) => [BrowserBookmarkMenuItem(windowId: windowId)];
+  ) => [
+    BrowserBookmarkMenuItem(windowId: windowId),
+    BrowserBlockAdsMenuItem(windowId: windowId),
+  ];
 
   /// A tile left closes its address entry: it does not wait for the tile to
   /// be selected again.

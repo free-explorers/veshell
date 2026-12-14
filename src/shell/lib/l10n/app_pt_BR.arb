@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "Título (opcional)",
   "browserForgetSite": "Remover dos sites mais visitados",
   "browserBookmarkPage": "Adicionar aos favoritos",
-  "browserRemoveBookmark": "Remover dos favoritos"
+  "browserRemoveBookmark": "Remover dos favoritos",
+  "browserTurnOffAdBlocker": "Desativar o bloqueador de anúncios nesta aba",
+  "browserTurnOnAdBlocker": "Ativar o bloqueador de anúncios nesta aba"
 }

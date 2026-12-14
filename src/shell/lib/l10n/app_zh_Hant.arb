@@ -681,5 +681,7 @@
   "browserBookmarkTitle": "標題（選填）",
   "browserForgetSite": "從常用網站中移除",
   "browserBookmarkPage": "加入書籤",
-  "browserRemoveBookmark": "移除書籤"
+  "browserRemoveBookmark": "移除書籤",
+  "browserTurnOffAdBlocker": "在此分頁中關閉廣告封鎖",
+  "browserTurnOnAdBlocker": "在此分頁中開啟廣告封鎖"
 }
