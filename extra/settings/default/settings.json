@@ -112,7 +112,7 @@
         "color": "0xFF006888",
         "cursorTheme": "",
         "cursorSize": 24,
-        "focusIndicator": "grayscale",
+        "focusIndicator": "border",
         "workspaceIcon": "hybrid",
         "animationSpeed": 1,
         "optimizedOverview": true,

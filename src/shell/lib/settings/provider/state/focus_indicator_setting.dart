@@ -8,10 +8,10 @@ part 'focus_indicator_setting.g.dart';
 /// The enum names are the values stored under `theme.focusIndicator`.
 enum FocusIndicator {
   /// A primary-colored bar above and below the focused tile, sliding from
-  /// tile to tile as the focus moves.
+  /// tile to tile as the focus moves. The default.
   border,
 
-  /// Unfocused tiles are shown in a dimmed grayscale. The default.
+  /// Unfocused tiles are shown in a dimmed grayscale.
   grayscale,
 
   /// No extra emphasis beyond the workspace panel.
@@ -19,7 +19,7 @@ enum FocusIndicator {
 }
 
 const focusIndicatorPath = 'theme.focusIndicator';
-const FocusIndicator focusIndicatorFallback = FocusIndicator.grayscale;
+const FocusIndicator focusIndicatorFallback = FocusIndicator.border;
 
 @riverpod
 FocusIndicator focusIndicatorSetting(Ref ref) {
