@@ -385,7 +385,7 @@ class NotificationManager extends _$NotificationManager {
   /// brings the tile back when opened. A tile in view, on any monitor, says
   /// it itself.
   void notifyForTile(
-    PersistentWindowId windowId, {
+    ApplicationTileId windowId, {
     required String appId,
     required String appName,
     required String summary,
@@ -658,7 +658,7 @@ class NotificationManager extends _$NotificationManager {
         exactWindowId ??
         notification.targetWindowId ??
         resolveNotificationTargetWindow(ref, notification.dbusNotification) ??
-        (appId == null ? null : persistentWindowForAppId(ref, appId));
+        (appId == null ? null : applicationTileForAppId(ref, appId));
 
     // Keep the spec's default action: alongside revealing the window, the
     // sender is told the notification was activated.

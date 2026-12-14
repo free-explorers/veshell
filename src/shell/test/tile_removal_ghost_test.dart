@@ -8,7 +8,7 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
-const _windowId = PersistentWindowId('gone');
+const _windowId = ApplicationTileId('gone');
 
 /// A workspace showing its only window, so a slot can be tested on its own.
 class _Workspace extends WorkspaceState {
@@ -17,7 +17,7 @@ class _Workspace extends WorkspaceState {
     ref.keepAlive();
     return Workspace(
       workspaceId: workspaceId,
-      tileableWindowList: const IListConst([_windowId]),
+      applicationTiles: const IListConst([_windowId]),
       selectedIndex: 0,
       visibleLength: 1,
     );

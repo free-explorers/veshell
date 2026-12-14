@@ -8,7 +8,7 @@ import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/screen/provider/workspace_display_mode.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 /// The side of a workspace icon, in logical pixels.
@@ -26,17 +26,17 @@ class WorkspaceIcon extends HookConsumerWidget {
     final workspaceState = ref.watch(workspaceStateProvider(workspaceId));
 
     final appIdList = useMemoized(
-      () => workspaceState.tileableWindowList
+      () => workspaceState.applicationTiles
           .map(
             (windowId) => ref.read(
-              persistentWindowStateProvider(
+              applicationTileStateProvider(
                 windowId,
               ).select((value) => value.properties.appId),
             ),
           )
           .nonNulls
           .toList(),
-      [workspaceState.tileableWindowList],
+      [workspaceState.applicationTiles],
     );
 
     final forcedCategory = workspaceState.forcedCategory;

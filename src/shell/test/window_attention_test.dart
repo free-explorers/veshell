@@ -154,7 +154,7 @@ void main() {
     // A browser's new window has no client parent: the shell attached it to
     // the tile as a dialog, so its attention request belongs to that tile
     // (and is skipped while the tile is on screen).
-    const tile = PersistentWindowId('tile');
+    const tile = ApplicationTileId('tile');
     const dialog = DialogWindowId('dialog');
     final container = ProviderContainer(
       overrides: [

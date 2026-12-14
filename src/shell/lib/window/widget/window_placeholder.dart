@@ -14,9 +14,9 @@ import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/platform/provider/platform_event_recorder.dart';
 import 'package:shell/shared/widget/frosted_surface.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/window/provider/window_art.dart';
 import 'package:shell/window/provider/window_preview_image.dart';
@@ -78,7 +78,7 @@ class WindowPlaceholder extends HookConsumerWidget {
   /// opening morph, which draws the tile as it will look once focused.
   final bool? displayFocused;
   final bool isSelected;
-  final PersistentWindow window;
+  final ApplicationTile window;
 
   /// Launches the application and returns the spawned process, so the
   /// placeholder can follow its exit code and keep its logs on screen when the
@@ -157,14 +157,14 @@ class WindowPlaceholder extends HookConsumerWidget {
     Future<void> retry() async {
       launchFailed.value = false;
       await ref
-          .read(persistentWindowStateProvider(window.windowId).notifier)
+          .read(applicationTileStateProvider(window.windowId).notifier)
           .retryResume();
     }
 
     void forgetResumeContext() {
       startingTiles.done(window.windowId);
       ref
-          .read(persistentWindowStateProvider(window.windowId).notifier)
+          .read(applicationTileStateProvider(window.windowId).notifier)
           .forgetResumeContext();
     }
 
@@ -205,7 +205,7 @@ class WindowPlaceholder extends HookConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final notifier = ref.read(
-          persistentWindowStateProvider(window.windowId).notifier,
+          applicationTileStateProvider(window.windowId).notifier,
         );
 
         // An RTL directionality makes MenuAnchor right-align the menu with
@@ -614,7 +614,7 @@ class PlaceholderBackground extends ConsumerWidget {
 
   /// See [WindowArt.backdrop].
   final File? backdrop;
-  final PersistentWindowId windowId;
+  final ApplicationTileId windowId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

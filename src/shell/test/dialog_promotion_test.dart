@@ -6,17 +6,17 @@ import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
 import 'package:shell/platform/model/request/platform_request.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/dialog_window.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_manager_state.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 
-const _tile = PersistentWindowId('tile');
+const _tile = ApplicationTileId('tile');
 const _dialogA = DialogWindowId('dialog-a');
 const _dialogB = DialogWindowId('dialog-b');
 const _realWindowId = 'meta-real';
@@ -37,12 +37,12 @@ class _FakePlatformManager extends PlatformManager {
   Future<void> request(PlatformRequest request) async {}
 }
 
-class _TestTileState extends PersistentWindowState {
+class _TestTileState extends ApplicationTileState {
   _TestTileState(this._window);
-  final PersistentWindow _window;
+  final ApplicationTile _window;
 
   @override
-  PersistentWindow build(PersistentWindowId windowId) {
+  ApplicationTile build(ApplicationTileId windowId) {
     initialize(_window);
     return state;
   }
@@ -64,7 +64,7 @@ class _FixedMetaWindowState extends MetaWindowState {
   MetaWindow build(String id) => _window;
 }
 
-PersistentWindow _tileWindow() => const PersistentWindow(
+ApplicationTile _tileWindow() => const ApplicationTile(
   windowId: _tile,
   properties: WindowProperties(appId: 'sweethome3d', title: 'win0'),
 );
@@ -103,7 +103,7 @@ void main() {
       overrides: [
         windowManagerProvider.overrideWith(_TestWindowManager.new),
         platformManagerProvider.overrideWith(_FakePlatformManager.new),
-        persistentWindowStateProvider(
+        applicationTileStateProvider(
           _tile,
         ).overrideWith(() => _TestTileState(_tileWindow())),
         metaWindowStateProvider(_realWindowId).overrideWith(
@@ -130,7 +130,7 @@ void main() {
   }
 
   String? tileDisplayed(ProviderContainer container) =>
-      container.read(persistentWindowStateProvider(_tile)).metaWindowId;
+      container.read(applicationTileStateProvider(_tile)).metaWindowId;
 
   test('a sole extractable dialog is promoted to the tile', () {
     final container = createContainer();
@@ -202,7 +202,7 @@ void main() {
     'a tile that loses its displayed window promotes its sole dialog',
     () async {
       final container = createContainer();
-      final tile = container.read(persistentWindowStateProvider(_tile).notifier)
+      final tile = container.read(applicationTileStateProvider(_tile).notifier)
         ..addMetaWindow(_shownWindowId);
       expect(tileDisplayed(container), _shownWindowId);
 

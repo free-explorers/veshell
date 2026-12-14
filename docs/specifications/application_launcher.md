@@ -1,8 +1,11 @@
-# PersistentApplicationLauncher
+# ApplicationLauncherTileable
 
 ## Description
 
-a PersistentApplicationLauncher is a [Tileable](tileable.md) which is used to start new application opened as [PersistentWindow](persistent_window.md) that persist in the layout even when it's closed.
+The ApplicationLauncherTileable is the [Tileable](tileable.md) that ends every
+workspace's tile row. It holds no application: it starts new ones, each in an
+[ApplicationTile](application_tile.md) that stays in the layout even when the
+application is closed.
 
 ## Layout
 
@@ -32,7 +35,7 @@ and selects it. The launcher moves aside to the next slot, under the new tile
 shown twice: it holds still while the launched item lifts out of it as a card,
 then slides away, arriving as the card lands.
 The tile opens with the launched item morphing into its
-[placeholder](persistent_window.md), from where the item was:
+[placeholder](application_tile.md), from where the item was:
 
 - the item, as a card of the launcher's card color, grows into the
   placeholder's centered card (its rect, corners and translucent color);

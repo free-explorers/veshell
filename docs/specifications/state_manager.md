@@ -11,7 +11,7 @@ State lives under `$VESHELL_CONFIG_DIR/persistence`, one JSON file per key:
 
 | Key | Contents |
 | --- | --- |
-| `WindowManager` | the set of persistent tiles |
+| `WindowManager` | the set of application tiles |
 | `persistent_window_<uuid>` | a tile's application identity, title, display mode, custom exec, and resume context |
 | `workspace_<id>` | a workspace's tiles and selection |
 | `ScreenManager`, `screen_<id>` | screens and their workspaces |

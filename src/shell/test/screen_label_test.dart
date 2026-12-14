@@ -7,15 +7,15 @@ import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/screen_label.dart';
 import 'package:shell/screen/provider/screen_state.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 const _screenId = 'screen-1';
-const _windowA = PersistentWindowId('window-a');
+const _windowA = ApplicationTileId('window-a');
 
 class _FixedScreenState extends ScreenState {
   _FixedScreenState(this._screen);
@@ -33,12 +33,12 @@ class _FixedWorkspaceState extends WorkspaceState {
   Workspace build(WorkspaceId workspaceId) => _workspace;
 }
 
-class _FixedPersistentWindowState extends PersistentWindowState {
-  _FixedPersistentWindowState(this._window);
-  final PersistentWindow _window;
+class _FixedApplicationTileState extends ApplicationTileState {
+  _FixedApplicationTileState(this._window);
+  final ApplicationTile _window;
 
   @override
-  PersistentWindow build(PersistentWindowId windowId) => _window;
+  ApplicationTile build(ApplicationTileId windowId) => _window;
 }
 
 class _FixedLocalizedEntry extends LocalizedDesktopEntryForId {
@@ -57,10 +57,10 @@ LocalizedDesktopEntry _entry(String name) => LocalizedDesktopEntry(
 Workspace _workspace(
   String id, {
   WorkspaceCategory? category,
-  List<PersistentWindowId> windows = const [],
+  List<ApplicationTileId> windows = const [],
 }) => Workspace(
   workspaceId: id,
-  tileableWindowList: windows.lock,
+  applicationTiles: windows.lock,
   selectedIndex: 0,
   visibleLength: 1,
   category: category,
@@ -125,9 +125,9 @@ void main() {
         () =>
             _FixedWorkspaceState(_workspace('ws-1', windows: const [_windowA])),
       ),
-      persistentWindowStateProvider(_windowA).overrideWith(
-        () => _FixedPersistentWindowState(
-          const PersistentWindow(
+      applicationTileStateProvider(_windowA).overrideWith(
+        () => _FixedApplicationTileState(
+          const ApplicationTile(
             windowId: _windowA,
             properties: WindowProperties(appId: 'brave'),
           ),

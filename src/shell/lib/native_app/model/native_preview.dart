@@ -161,7 +161,7 @@ void _unpremultiply(Uint8List pixels) {
 /// fills the tile. Returns whether a preview was written; a blank frame keeps
 /// the previous one.
 Future<bool> storeNativePreview(
-  PersistentWindowId windowId,
+  ApplicationTileId windowId,
   Directory directory,
   ui.Image image,
 ) async {

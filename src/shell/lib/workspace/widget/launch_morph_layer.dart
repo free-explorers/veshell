@@ -2,9 +2,9 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/launch_morph.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launch_morph.dart';
 
 /// Draws the launch morphs of a workspace's tiles above its tile row.
 ///
@@ -17,7 +17,7 @@ class LaunchMorphLayer extends ConsumerWidget {
   const LaunchMorphLayer({required this.windowIds, super.key});
 
   /// The workspace's tiles.
-  final IList<PersistentWindowId> windowIds;
+  final IList<ApplicationTileId> windowIds;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,9 +42,7 @@ class LaunchMorphLayer extends ConsumerWidget {
                   child: Consumer(
                     builder: (context, ref, _) => LaunchMorph(
                       key: ObjectKey(request),
-                      window: ref.watch(
-                        persistentWindowStateProvider(windowId),
-                      ),
+                      window: ref.watch(applicationTileStateProvider(windowId)),
                       request: request,
                       onDone: () => ref
                           .read(launchMorphsProvider.notifier)

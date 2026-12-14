@@ -23,7 +23,7 @@ import 'package:shell/tile_grab/model/tile_grab_marker.dart';
 import 'package:shell/tile_grab/provider/tile_grab_controller.dart';
 import 'package:shell/tile_grab/widget/tile_drop_slot.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
@@ -32,8 +32,8 @@ import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/current_workspace_id.dart';
 import 'package:shell/workspace/widget/launch_morph_layer.dart';
 import 'package:shell/workspace/widget/tile_removal_ghost.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/persistent_application_launcher.dart';
-import 'package:shell/workspace/widget/tileable/persistent_window/persistent_window.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/application_launcher.dart';
+import 'package:shell/workspace/widget/tileable/application_tile/application_tile.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 import 'package:shell/workspace/widget/workspace_focusable.dart';
 import 'package:shell/workspace/widget/workspace_panel.dart';
@@ -110,8 +110,8 @@ class WorkspaceWidget extends HookConsumerWidget {
     // A tile selected otherwise keeps the keyboard, whatever the pointer was
     // moved onto before (while the overview covered the tiles, say).
     final selectedTile =
-        workspaceState.selectedIndex < workspaceState.tileableWindowList.length
-        ? workspaceState.tileableWindowList[workspaceState.selectedIndex]
+        workspaceState.selectedIndex < workspaceState.applicationTiles.length
+        ? workspaceState.applicationTiles[workspaceState.selectedIndex]
         : null;
     useEffect(() {
       if (isSelected) {
@@ -120,12 +120,12 @@ class WorkspaceWidget extends HookConsumerWidget {
       return null;
     }, [isSelected, selectedTile]);
 
-    final appLauncher = PersistentApplicationLauncher(
+    final appLauncher = ApplicationLauncherTileable(
       isSelected:
           workspaceState.selectedIndex ==
-          workspaceState.tileableWindowList.length,
+          workspaceState.applicationTiles.length,
       onSelect: (entry) {
-        final newWindowId = windowManager.createPersistentWindowForDesktopEntry(
+        final newWindowId = windowManager.createApplicationTileForDesktopEntry(
           entry,
         );
         // An installed application starts at once, as a native one opens:
@@ -142,9 +142,9 @@ class WorkspaceWidget extends HookConsumerWidget {
     );
 
     final tileableList = <Tileable>[];
-    for (final (index, windowId) in workspaceState.tileableWindowList.indexed) {
+    for (final (index, windowId) in workspaceState.applicationTiles.indexed) {
       tileableList.add(
-        PersistentWindowTileable(
+        ApplicationTileable(
           windowId: windowId,
           isSelected: workspaceState.selectedIndex == index,
           onGrabFocus: () => ref
@@ -157,9 +157,9 @@ class WorkspaceWidget extends HookConsumerWidget {
 
     // Which tiles show an open native application, by index.
     final nativeOpen = [
-      for (final windowId in workspaceState.tileableWindowList)
+      for (final windowId in workspaceState.applicationTiles)
         ref.watch(
-          persistentWindowStateProvider(
+          applicationTileStateProvider(
             windowId,
           ).select((window) => window.isNativeOpen),
         ),
@@ -179,7 +179,7 @@ class WorkspaceWidget extends HookConsumerWidget {
           grab != null && grab.settling
               ? tileGapIndex(
                   workspaceId: workspaceId,
-                  windowList: workspaceState.tileableWindowList,
+                  windowList: workspaceState.applicationTiles,
                   heldWindowId: grab.windowId,
                   target: grab.target,
                 )
@@ -190,7 +190,7 @@ class WorkspaceWidget extends HookConsumerWidget {
     // A tile of this workspace is opening with a launch morph.
     final isLaunching = ref.watch(
       launchMorphsProvider.select(
-        (morphs) => workspaceState.tileableWindowList.any(morphs.containsKey),
+        (morphs) => workspaceState.applicationTiles.any(morphs.containsKey),
       ),
     );
 
@@ -201,8 +201,8 @@ class WorkspaceWidget extends HookConsumerWidget {
     final previous = previousState.value;
     final previousList =
         previous != null &&
-            previous.tileableWindowList != workspaceState.tileableWindowList
-        ? previous.tileableWindowList
+            previous.applicationTiles != workspaceState.applicationTiles
+        ? previous.applicationTiles
         : null;
     // Tiles removed before the leading one shown move the view back with the
     // tiles after them (see `WorkspaceState.removeWindow`), so the tiles on
@@ -214,13 +214,13 @@ class WorkspaceWidget extends HookConsumerWidget {
       // A held tile is already drawn flying to its destination.
       leavingTiles.value = isGrabbing
           ? const {}
-          : _leavingTiles(ref, previous, workspaceState.tileableWindowList);
+          : _leavingTiles(ref, previous, workspaceState.applicationTiles);
     }
     previousState.value = workspaceState;
 
     double? initialDisplayIndexFor(Tileable tileable) {
       if (previousList == null) return null;
-      final index = tileable is PersistentWindowTileable
+      final index = tileable is ApplicationTileable
           ? previousList.indexOf(tileable.windowId)
           : previousList.length;
       return index < 0 ? null : (index - viewShift).toDouble();
@@ -309,10 +309,10 @@ class WorkspaceWidget extends HookConsumerWidget {
             CloseIntent: CallbackAction<CloseIntent>(
               onInvoke: (_) {
                 final tileable = tileableList[workspaceState.selectedIndex];
-                if (tileable is PersistentWindowTileable) {
+                if (tileable is ApplicationTileable) {
                   ref
                       .read(
-                        persistentWindowStateProvider(
+                        applicationTileStateProvider(
                           tileable.windowId,
                         ).notifier,
                       )
@@ -427,12 +427,12 @@ class WorkspaceWidget extends HookConsumerWidget {
                             for (final (index, tileable)
                                 in tileableList.indexed)
                               TileDropSlot(
-                                key: tileable is PersistentWindowTileable
+                                key: tileable is ApplicationTileable
                                     ? ValueKey(tileable.windowId)
                                     : const ValueKey('application-launcher'),
                                 workspaceId: workspaceId,
                                 index: index,
-                                windowId: tileable is PersistentWindowTileable
+                                windowId: tileable is ApplicationTileable
                                     ? tileable.windowId
                                     : null,
                                 initialDisplayIndex: initialDisplayIndexFor(
@@ -457,7 +457,7 @@ class WorkspaceWidget extends HookConsumerWidget {
                         // Above the row: the launcher slides aside under it.
                         Positioned.fill(
                           child: LaunchMorphLayer(
-                            windowIds: workspaceState.tileableWindowList,
+                            windowIds: workspaceState.applicationTiles,
                           ),
                         ),
                       ],
@@ -507,13 +507,13 @@ class _FocusSaturation extends StatelessWidget {
 Map<int, Widget> _leavingTiles(
   WidgetRef ref,
   Workspace previous,
-  IList<PersistentWindowId> windowList,
+  IList<ApplicationTileId> windowList,
 ) {
   final leaving = <int, Widget>{};
   var removedBefore = 0;
-  for (final (index, windowId) in previous.tileableWindowList.indexed) {
+  for (final (index, windowId) in previous.applicationTiles.indexed) {
     if (windowList.contains(windowId)) continue;
-    final provider = persistentWindowStateProvider(windowId);
+    final provider = applicationTileStateProvider(windowId);
     // One before the leading tile shown was off screen: the view moves back
     // over its slot, and no tile slides over its face.
     if (index >= previous.firstVisibleIndex && ref.exists(provider)) {

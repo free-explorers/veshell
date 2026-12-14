@@ -21,7 +21,7 @@ const _screen1 = 'screen-1';
 const _screen2 = 'screen-2';
 const _workspace1 = 'ws-1';
 const _workspace3 = 'ws-3';
-const _windowC = PersistentWindowId('window-c');
+const _windowC = ApplicationTileId('window-c');
 const _dialog = DialogWindowId('dialog');
 
 /// A read-only `Ref` for exercising the navigation functions directly.
@@ -45,16 +45,16 @@ class _RecordingScreenState extends ScreenState {
 class _RecordingWorkspaceState extends WorkspaceState {
   _RecordingWorkspaceState(this._workspace);
   final Workspace _workspace;
-  PersistentWindowId? selectedWindow;
+  ApplicationTileId? selectedWindow;
 
   @override
   Workspace build(WorkspaceId workspaceId) => _workspace;
 
   @override
-  void selectWindow(PersistentWindowId windowId) {
+  void selectWindow(ApplicationTileId windowId) {
     selectedWindow = windowId;
     state = state.copyWith(
-      selectedIndex: _workspace.tileableWindowList.indexOf(windowId),
+      selectedIndex: _workspace.applicationTiles.indexOf(windowId),
     );
   }
 }
@@ -70,9 +70,9 @@ class _FixedDialogState extends DialogWindowState {
 Screen _screen(String id, List<String> workspaces) =>
     Screen(screenId: id, workspaceList: workspaces.lock, selectedIndex: 0);
 
-Workspace _workspace(String id, List<PersistentWindowId> windows) => Workspace(
+Workspace _workspace(String id, List<ApplicationTileId> windows) => Workspace(
   workspaceId: id,
-  tileableWindowList: windows.lock,
+  applicationTiles: windows.lock,
   selectedIndex: 0,
   visibleLength: 1,
 );
@@ -124,7 +124,7 @@ void main() {
     ref = container.read(_refProvider);
   });
 
-  test('a persistent window selects its workspace and tile on its screen', () {
+  test('an application tile selects its workspace and tile on its screen', () {
     bringWindowIntoView(ref, _windowC);
 
     expect(container.read(focusedScreenProvider), _screen2);

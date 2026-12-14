@@ -4,7 +4,7 @@
 
 A native application is drawn by the shell itself (in Flutter) instead of
 running as a Wayland client. Each of its windows is a regular
-[PersistentWindow](persistent_window.md) tile, so tiling, workspaces, tile
+[ApplicationTile](application_tile.md) tile, so tiling, workspaces, tile
 grab, splits, the overview and the open-application counts apply to it
 unchanged. What it adds over a Wayland client is an **exact** resume: the tile
 holds the application's state itself, instead of a matched or guessed resume
@@ -57,16 +57,16 @@ what a tile does without it.
 
 ## Model
 
-- `PersistentWindow.nativeState` (`NativeState`, the application's own
+- `ApplicationTile.nativeState` (`NativeState`, the application's own
   state) is the tile's persisted state, `null` for a tile that shows a
   Wayland client. A tile is native for its whole life. It is stored with
   its application's state key (`NativeStateConverter`, under
   `runtimeType`), which finds the application that reads it back; the state
   of an application the shell no longer has reads as none.
-- `PersistentWindow.isNativeOpen` tells whether the native tile is open (live)
+- `ApplicationTile.isNativeOpen` tells whether the native tile is open (live)
   or shown as its placeholder. It is runtime-only, like `metaWindowId`: tiles
   restore closed after a restart, as every other tile does.
-- `PersistentWindow.isOpen` is true for a tile showing a Wayland window or an
+- `ApplicationTile.isOpen` is true for a tile showing a Wayland window or an
   open native application; the tab and the opening transition follow it.
 - The persisted schema is version 3 (`PersistenceStore.persistentWindow`); the
   v2 → v3 migration marks every older tile as non-native.
@@ -84,7 +84,7 @@ what a tile does without it.
   initial state, already open and named by it: there is no process to wait
   for. The launcher item's card grows into the whole tile, showing the
   application open in it, as for any application the launcher starts (see
-  [the launcher](persistent_application_launcher.md)): Web's new page
+  [the launcher](application_launcher.md)): Web's new page
   included (see [Web](browser.md)).
 - Picking it in the overview, which opens other applications as ephemeral
   windows, opens a tile in the screen's selected workspace instead and hides
@@ -95,7 +95,7 @@ what a tile does without it.
 - **Open**: `launchSelf` (a click on the placeholder) sets `isNativeOpen`.
   Nothing is started, so there is no launch to track, time out or record.
 - **State**: the application writes its state through
-  `PersistentWindowState.updateNativeState`, which persists it and keeps the
+  `ApplicationTileState.updateNativeState`, which persists it and keeps the
   tile's title in step (`NativeApplication.title`, e.g. `~/Documents` for
   Files), so the tab and the placeholder name what the tile reopens on. A
   window of its own never names the tile: its application does.
@@ -115,7 +115,7 @@ what a tile does without it.
   on a closed tile removes it, as for any tile.
 - **Display mode**: a native application is always maximized. Floating,
   fullscreen and game only make sense for a client, so the tile's tab, menu
-  and placeholder offer no mode (`PersistentWindow.hasDisplayModes`),
+  and placeholder offer no mode (`ApplicationTile.hasDisplayModes`),
   `setDisplayMode` ignores one, and a tile saved in another mode is restored
   maximized.
 - **Matching**: native tiles are left out of `windowsAvailableForMatching`, so
@@ -130,7 +130,7 @@ what a tile does without it.
   application again from its state (`NativeTile.isMirror`), without input;
   one whose content lives outside the shell (a Web page) opens nothing of
   its own.
-- **Running**: `PersistentWindow.isOpen` (a client or an open native
+- **Running**: `ApplicationTile.isOpen` (a client or an open native
   application) is what counts as running: the open-application counts, and
   the tile's face (`TileFace`, drawn by the tile grab and the removal ghost),
   which draws an open native application again from its state, without
@@ -151,7 +151,7 @@ with what the application draws over it (`wrapWindow`).
 ## Closing animation and preview
 
 A native tile closes like a Wayland window (see
-[PersistentWindow](persistent_window.md#opening-and-closing)): the tile's frame
+[ApplicationTile](application_tile.md#opening-and-closing)): the tile's frame
 is captured synchronously as the close is requested, and wraps back into the
 placeholder's card. While open, the tile stands for a window under the id
 `native:<uuid>`, which no Wayland window can have, so the closing machinery is
@@ -176,7 +176,7 @@ Files' lighter panels (its parent column) stand out from it.
 ## Placeholder
 
 A closed native tile's placeholder is the regular card (see
-[the placeholder card](persistent_window.md#placeholder-card)), whose slots
+[the placeholder card](application_tile.md#placeholder-card)), whose slots
 its application fills (`NativeApplication.placeholder`). Its input names its
 state and changes it: the folder Files shows, the directory Terminal starts
 in (`DirectoryInput`: `~` for the home directory; a folder that is not there

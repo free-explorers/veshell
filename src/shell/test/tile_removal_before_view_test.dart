@@ -36,9 +36,7 @@ class _Workspace extends WorkspaceState {
     ref.keepAlive();
     return Workspace(
       workspaceId: workspaceId,
-      tileableWindowList: [
-        for (final id in windows) PersistentWindowId(id),
-      ].lock,
+      applicationTiles: [for (final id in windows) ApplicationTileId(id)].lock,
       selectedIndex: selected,
       visibleLength: visible,
       firstVisibleIndex: leading,
@@ -60,17 +58,17 @@ class _PagedRow extends HookConsumerWidget {
     final last = previous.value;
     previous.value = workspace;
     final changed =
-        last != null && last.tileableWindowList != workspace.tileableWindowList;
+        last != null && last.applicationTiles != workspace.applicationTiles;
     final viewShift = changed
         ? last.firstVisibleIndex - workspace.firstVisibleIndex
         : 0;
-    double? startsAt(PersistentWindowId windowId) {
+    double? startsAt(ApplicationTileId windowId) {
       if (!changed) return null;
-      final index = last.tileableWindowList.indexOf(windowId);
+      final index = last.applicationTiles.indexOf(windowId);
       return index < 0 ? null : (index - viewShift).toDouble();
     }
 
-    final windowList = workspace.tileableWindowList;
+    final windowList = workspace.applicationTiles;
     return Align(
       alignment: Alignment.topLeft,
       child: SizedBox(
@@ -141,7 +139,7 @@ Future<void> _expectStill(
   }
   await container
       .read(workspaceStateProvider('ws').notifier)
-      .removeWindow(PersistentWindowId(id));
+      .removeWindow(ApplicationTileId(id));
   for (var frame = 0; frame < 20; frame++) {
     await tester.pump(const Duration(milliseconds: 20));
     for (final MapEntry(key: tile, value: dx) in shown.entries) {

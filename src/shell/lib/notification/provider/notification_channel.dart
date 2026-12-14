@@ -18,7 +18,7 @@ String workspaceNotificationChannel(WorkspaceId workspaceId) =>
     'workspace:$workspaceId';
 
 /// Popup channel name for a tileable panel button.
-String windowNotificationChannel(PersistentWindowId windowId) =>
+String windowNotificationChannel(ApplicationTileId windowId) =>
     'window:${windowId.uuid}';
 
 /// Converts a D-Bus `expireTimeout` (milliseconds) to a popup duration.

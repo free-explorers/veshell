@@ -16,14 +16,14 @@ import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/matching_decision.dart';
 import 'package:shell/window/model/matching_info.serializable.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_base.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/matching_utils.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
@@ -35,14 +35,14 @@ part 'matching_engine.g.dart';
 
 /// MatchingEngine attributes freshly mapped native windows
 /// ([MetaWindowId]) to shell-side [Window] containers
-/// ([PersistentWindowId], [DialogWindowId], [EphemeralWindowId]).
+/// ([ApplicationTileId], [DialogWindowId], [EphemeralWindowId]).
 ///
 /// Vocabulary used across this file and the matching utilities:
 ///
 /// - **MetaWindow**: the shell's mirror of one native Wayland/X11 window.
 ///   Short-lived, mirrors compositor events, reports properties (app id,
 ///   title, class, pid...) used for matching.
-/// - **Window / PersistentWindow**: the shell's own tile abstraction that
+/// - **Window / ApplicationTile**: the shell's own tile abstraction that
 ///   survives across sessions. It has its own identity (the desktop entry
 ///   `appId`), an app id that is *preserved* even when the displayed native
 ///   window reports a different one, and a display mode.
@@ -62,15 +62,15 @@ class MatchingEngine extends _$MatchingEngine {
 
   Window _getWindowState(WindowId windowId) => switch (windowId) {
     EphemeralWindowId() => ref.readEphemeralWindow(windowId),
-    PersistentWindowId() => ref.readPersistentWindow(windowId),
+    ApplicationTileId() => ref.readApplicationTile(windowId),
     DialogWindowId() => ref.readDialogWindow(windowId),
   };
 
   MatchingInfo _getWindowMatchingInfo(WindowId windowId) => switch (windowId) {
     EphemeralWindowId() =>
       ref.ephemeralWindowNotifier(windowId).getMatchingInfo(),
-    PersistentWindowId() =>
-      ref.persistentWindowNotifier(windowId).getMatchingInfo(),
+    ApplicationTileId() =>
+      ref.applicationTileNotifier(windowId).getMatchingInfo(),
     DialogWindowId() => throw Exception("Dialog don't have matching infos"),
   };
 
@@ -98,7 +98,7 @@ class MatchingEngine extends _$MatchingEngine {
     );
   }
 
-  /// Picks the persistent window that should own a newly mapped native
+  /// Picks the application tile that should own a newly mapped native
   /// window.
   ///
   /// The decision is split in three orthogonal steps, in this order:
@@ -134,7 +134,7 @@ class MatchingEngine extends _$MatchingEngine {
   ///   an application that already displays a surface).
   /// - Game with its own desktop file launched by Steam: reported id resolves
   ///   to a *different* entry than `steam` → provenance rejected → new
-  ///   persistent window, exactly like an untracked launch.
+  ///   application tile, exactly like an untracked launch.
   /// - Code OSS restores two windows at once and only one placeholder
   ///   matches by app id: the tile-side redistributor (not this method) sends
   ///   the overflow to the other placeholder.
@@ -267,7 +267,7 @@ class MatchingEngine extends _$MatchingEngine {
   /// Deterministic ordering key used only to break exact ties between
   /// candidates. It never overrides a better match.
   String _stableWindowKey(WindowId windowId) => switch (windowId) {
-    PersistentWindowId() => 'p:${windowId.uuid}',
+    ApplicationTileId() => 'p:${windowId.uuid}',
     EphemeralWindowId() => 'e:${windowId.uuid}',
     DialogWindowId() => 'd:${windowId.uuid}',
   };
@@ -414,9 +414,9 @@ class MatchingEngine extends _$MatchingEngine {
       '$owner -> $other owner=$ownerCost sibling=$otherCost',
     );
     switch (owner) {
-      case PersistentWindowId():
+      case ApplicationTileId():
         ref
-            .persistentWindowNotifier(owner)
+            .applicationTileNotifier(owner)
             .moveMetaWindowTo(
               metaWindowId,
               other,
@@ -443,8 +443,8 @@ class MatchingEngine extends _$MatchingEngine {
     // keeps the ordinary debounce.
     if (ownerTileOwnsNoWindow(owner)) {
       switch (other) {
-        case PersistentWindowId():
-          ref.persistentWindowNotifier(other).settleOwnedMetaWindowsNow();
+        case ApplicationTileId():
+          ref.applicationTileNotifier(other).settleOwnedMetaWindowsNow();
         case EphemeralWindowId():
           ref.ephemeralWindowNotifier(other).settleOwnedMetaWindowsNow();
         case DialogWindowId():
@@ -490,7 +490,7 @@ class MatchingEngine extends _$MatchingEngine {
   /// extraction does not simply re-absorb the window into another tile's
   /// displayed set, and [excludedWindowIds] removes the tile it is extracted
   /// from.
-  PersistentWindowId? findBestEmptyPlaceholderFor(
+  ApplicationTileId? findBestEmptyPlaceholderFor(
     MetaWindowId metaWindowId, {
     List<WindowId> excludedWindowIds = const [],
   }) {
@@ -498,10 +498,10 @@ class MatchingEngine extends _$MatchingEngine {
     final metaWindowMatchInfo = MatchingInfo.fromMetaWindow(metaWindow);
     final candidates = ref
         .read(windowsAvailableForMatchingProvider)
-        .whereType<PersistentWindowId>()
+        .whereType<ApplicationTileId>()
         .where((windowId) {
           if (excludedWindowIds.contains(windowId)) return false;
-          final state = ref.readPersistentWindow(windowId);
+          final state = ref.readApplicationTile(windowId);
           if (state.metaWindowId != null) return false;
           return _sameApplication(
             state.properties.appId,
@@ -519,7 +519,7 @@ class MatchingEngine extends _$MatchingEngine {
   /// Extracts a native window into a tile.
   ///
   /// Prefers an existing empty placeholder of the same application (see
-  /// [findBestEmptyPlaceholderFor]); when none matches, a new persistent tile
+  /// [findBestEmptyPlaceholderFor]); when none matches, a new application tile
   /// is created with [newTileDisplayMode] (defaulting to the normal mode). An
   /// existing placeholder keeps its own persisted display mode.
   /// [excludedWindowIds] is forwarded so the caller can keep the window from
@@ -540,12 +540,12 @@ class MatchingEngine extends _$MatchingEngine {
       matchingLog.info(
         'Extracting $metaWindowId onto existing empty placeholder $placeholder',
       );
-      ref.persistentWindowNotifier(placeholder).addMetaWindow(metaWindowId);
+      ref.applicationTileNotifier(placeholder).addMetaWindow(metaWindowId);
       destination = placeholder;
     } else {
       destination = await ref
           .read(windowManagerProvider.notifier)
-          .createPersistentWindowForMetaWindow(
+          .createApplicationTileForMetaWindow(
             metaWindowId: metaWindowId,
             displayMode: newTileDisplayMode,
           );
@@ -660,8 +660,7 @@ class MatchingEngine extends _$MatchingEngine {
   bool ownerTileOwnsNoWindow(WindowId windowId) {
     final root = rootTileFor(windowId);
     return switch (root) {
-      PersistentWindowId() =>
-        ref.readPersistentWindow(root).metaWindowId == null,
+      ApplicationTileId() => ref.readApplicationTile(root).metaWindowId == null,
       EphemeralWindowId() => ref.readEphemeralWindow(root).metaWindowId == null,
       DialogWindowId() => false,
     };
@@ -698,8 +697,8 @@ class MatchingEngine extends _$MatchingEngine {
   /// window, so it is ignored.
   void attachMetaWindowTo(WindowId windowId, MetaWindowId metaWindowId) {
     switch (windowId) {
-      case PersistentWindowId():
-        ref.persistentWindowNotifier(windowId).addMetaWindow(metaWindowId);
+      case ApplicationTileId():
+        ref.applicationTileNotifier(windowId).addMetaWindow(metaWindowId);
       case EphemeralWindowId():
         ref.ephemeralWindowNotifier(windowId).addMetaWindow(metaWindowId);
       case DialogWindowId():
@@ -798,9 +797,9 @@ class MatchingEngine extends _$MatchingEngine {
   /// of every Steam window. What sets it apart is its size, fixed at 600×286
   /// ([isSteamLaunchingDialog]). It counts only while a tile still waits for
   /// the first window of a launch Steam carries out
-  /// ([PersistentWindowState.awaitedLaunchCarrier]); of several such tiles,
+  /// ([ApplicationTileState.awaitedLaunchCarrier]); of several such tiles,
   /// the latest launch wins.
-  PersistentWindowId? steamLaunchingDialogTileFor(MetaWindowId metaWindowId) {
+  ApplicationTileId? steamLaunchingDialogTileFor(MetaWindowId metaWindowId) {
     final metaWindow = ref.readMetaWindow(metaWindowId);
     if (!isSteamLaunchingDialog(
       appId: metaWindow.appId,
@@ -810,12 +809,12 @@ class MatchingEngine extends _$MatchingEngine {
     )) {
       return null;
     }
-    PersistentWindowId? latest;
+    ApplicationTileId? latest;
     DateTime? latestSince;
     for (final windowId in ref.read(windowManagerProvider).windows) {
-      if (windowId is! PersistentWindowId) continue;
+      if (windowId is! ApplicationTileId) continue;
       if (!isCarriedOutBySteam(
-        ref.persistentWindowNotifier(windowId).awaitedLaunchCarrier,
+        ref.applicationTileNotifier(windowId).awaitedLaunchCarrier,
       )) {
         continue;
       }
@@ -834,12 +833,12 @@ class MatchingEngine extends _$MatchingEngine {
   bool _isGatheringLaunch(WindowId windowId) => switch (windowId) {
     EphemeralWindowId() =>
       ref.ephemeralWindowNotifier(windowId).isGatheringLaunch,
-    PersistentWindowId() =>
-      ref.persistentWindowNotifier(windowId).isGatheringLaunch,
+    ApplicationTileId() =>
+      ref.applicationTileNotifier(windowId).isGatheringLaunch,
     DialogWindowId() => false,
   };
 
-  /// Returns the persistent window owning the tracked launch of the given
+  /// Returns the application tile owning the tracked launch of the given
   /// native window, if provenance is known and the window is still an eligible
   /// destination.
   ///
@@ -950,7 +949,7 @@ class MatchingEngine extends _$MatchingEngine {
   ///    provenance.
   ///
   /// Window shape ([MetaWindow.isFixedSized], [MetaWindow.isModal]) is *not*
-  /// required: when no persistent window can host the window, grouping it
+  /// required: when no application tile can host the window, grouping it
   /// under its process sibling is preferred over a standalone tile.
   WindowId? _sameProcessSiblingFor(
     MetaWindow metaWindow, {
@@ -1045,10 +1044,10 @@ class MatchingEngine extends _$MatchingEngine {
     final workspace = ref.readWorkspace(screen.workspaceList[workspaceIndex]);
     final tileIndex = workspace.selectedIndex;
     // The slot past the last tile is the application launcher.
-    if (tileIndex < 0 || tileIndex >= workspace.tileableWindowList.length) {
+    if (tileIndex < 0 || tileIndex >= workspace.applicationTiles.length) {
       return null;
     }
-    return workspace.tileableWindowList[tileIndex];
+    return workspace.applicationTiles[tileIndex];
   }
 
   /// Whether a unified cgroup path names a per-application systemd scope
@@ -1149,9 +1148,9 @@ class MatchingEngine extends _$MatchingEngine {
     );
 
     switch (leastCostCandidate) {
-      case PersistentWindowId():
+      case ApplicationTileId():
         ref
-            .persistentWindowNotifier(leastCostCandidate)
+            .applicationTileNotifier(leastCostCandidate)
             .addMetaWindow(metaWindowId);
       case EphemeralWindowId():
         ref
@@ -1182,7 +1181,7 @@ class MatchingEngine extends _$MatchingEngine {
         unawaited(
           ref
               .read(windowManagerProvider.notifier)
-              .createPersistentWindowForMetaWindow(
+              .createApplicationTileForMetaWindow(
                 metaWindowId: metaWindowId,
                 displayMode: fullscreenLike ? DisplayMode.game : null,
               ),

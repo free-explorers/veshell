@@ -15,7 +15,7 @@ import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 
@@ -74,11 +74,11 @@ class WorkspaceState extends _$WorkspaceState {
   /// The window selected before the current one, selected again when the
   /// current one leaves the workspace; `null` when there is none to go back
   /// to. In memory only.
-  PersistentWindowId? _previousSelectedWindow;
+  ApplicationTileId? _previousSelectedWindow;
 
   /// The selected window, `null` when the application launcher is selected.
-  PersistentWindowId? get _selectedWindow =>
-      state.tileableWindowList.elementAtOrNull(state.selectedIndex);
+  ApplicationTileId? get _selectedWindow =>
+      state.applicationTiles.elementAtOrNull(state.selectedIndex);
 
   String get persistKey => 'workspace_$workspaceId';
   @override
@@ -91,15 +91,13 @@ class WorkspaceState extends _$WorkspaceState {
     );
 
     return stateOrNull?.copyWith(
-          tileableWindowList: stateOrNull!.tileableWindowList.where((
-            tileableId,
-          ) {
+          applicationTiles: stateOrNull!.applicationTiles.where((tileableId) {
             try {
-              ref.read(persistentWindowStateProvider(tileableId));
+              ref.read(applicationTileStateProvider(tileableId));
               return true;
             } catch (e) {
               print(
-                'Failed to load persistentWindowsState while restoring workspace state',
+                'Failed to load applicationTilesState while restoring workspace state',
               );
               return false;
             }
@@ -107,7 +105,7 @@ class WorkspaceState extends _$WorkspaceState {
         ) ??
         Workspace(
           workspaceId: workspaceId,
-          tileableWindowList: <PersistentWindowId>[].lock,
+          applicationTiles: <ApplicationTileId>[].lock,
           selectedIndex: 0,
           visibleLength: 1,
         );
@@ -118,26 +116,26 @@ class WorkspaceState extends _$WorkspaceState {
     ref.onDispose(() {
       storage.delete(persistKey);
     });
-    for (final windowId in state.tileableWindowList) {
+    for (final windowId in state.applicationTiles) {
       ref
-          .read(persistentWindowStateProvider(windowId).notifier)
+          .read(applicationTileStateProvider(windowId).notifier)
           .closeWindow(forceRemove: true);
     }
     _keepAliveLink?.close();
   }
 
-  void reorderWindowList(IList<PersistentWindowId> newWindowList) {
+  void reorderWindowList(IList<ApplicationTileId> newWindowList) {
     // first check if the list contain the same elements
     // then check if the elements are in different order
-    if (!state.tileableWindowList.equalItems(newWindowList) &&
-        state.tileableWindowList.length == newWindowList.length &&
-        state.tileableWindowList.every(
+    if (!state.applicationTiles.equalItems(newWindowList) &&
+        state.applicationTiles.length == newWindowList.length &&
+        state.applicationTiles.every(
           (element) => newWindowList.contains(element),
         )) {
       state = state.copyWith(
-        tileableWindowList: newWindowList,
+        applicationTiles: newWindowList,
         selectedIndex: newWindowList.indexOf(
-          state.tileableWindowList[state.selectedIndex],
+          state.applicationTiles[state.selectedIndex],
         ),
       );
     }
@@ -159,12 +157,12 @@ class WorkspaceState extends _$WorkspaceState {
     final index = state.selectedIndex;
     // The application launcher is the extra slot right after the windows, so
     // an index at (or past) the window count is not a reorderable window.
-    if (index < 0 || index >= state.tileableWindowList.length) return;
+    if (index < 0 || index >= state.applicationTiles.length) return;
     final target = index + direction;
-    if (target < 0 || target >= state.tileableWindowList.length) return;
-    final windowList = state.tileableWindowList;
+    if (target < 0 || target >= state.applicationTiles.length) return;
+    final windowList = state.applicationTiles;
     state = state.copyWith(
-      tileableWindowList: windowList
+      applicationTiles: windowList
           .removeAt(index)
           .insert(target, windowList[index]),
       selectedIndex: target,
@@ -172,20 +170,20 @@ class WorkspaceState extends _$WorkspaceState {
   }
 
   Future<void> addWindow(
-    PersistentWindowId windowId, {
+    ApplicationTileId windowId, {
     bool selectWindow = false,
   }) async {
     return insertWindow(
       windowId,
-      state.tileableWindowList.length,
+      state.applicationTiles.length,
       selectWindow: selectWindow,
     );
   }
 
   /// Inserts [windowId] right after the selected tile (at the end when the
   /// application launcher is selected) and selects it.
-  Future<void> insertWindowAfterSelected(PersistentWindowId windowId) {
-    final length = state.tileableWindowList.length;
+  Future<void> insertWindowAfterSelected(ApplicationTileId windowId) {
+    final length = state.applicationTiles.length;
     final index = state.selectedIndex < length
         ? state.selectedIndex + 1
         : length;
@@ -193,14 +191,14 @@ class WorkspaceState extends _$WorkspaceState {
   }
 
   Future<void> insertWindow(
-    PersistentWindowId windowId,
+    ApplicationTileId windowId,
     int index, {
     bool selectWindow = false,
   }) async {
     // Moving a window onto its own workspace is a no-op, not remove/reinsert.
     // In particular, the append index was computed before removal and would
     // be past the end of the shortened list.
-    if (state.tileableWindowList.contains(windowId)) {
+    if (state.applicationTiles.contains(windowId)) {
       if (selectWindow) this.selectWindow(windowId);
       return;
     }
@@ -210,10 +208,10 @@ class WorkspaceState extends _$WorkspaceState {
           .read(workspaceStateProvider(windowWorkspaceMap[windowId]!).notifier)
           .removeWindow(windowId);
     }
-    final newWindowList = state.tileableWindowList.insert(index, windowId);
+    final newWindowList = state.applicationTiles.insert(index, windowId);
     if (selectWindow) _previousSelectedWindow = _selectedWindow;
     state = state.copyWith(
-      tileableWindowList: newWindowList,
+      applicationTiles: newWindowList,
       category: state.forcedCategory ?? await _determineCategory(newWindowList),
       selectedIndex: selectWindow ? index : state.selectedIndex,
     );
@@ -222,12 +220,12 @@ class WorkspaceState extends _$WorkspaceState {
         .set(windowId, state.workspaceId);
   }
 
-  Future<void> removeWindow(PersistentWindowId windowId) async {
+  Future<void> removeWindow(ApplicationTileId windowId) async {
     final removedIsCurrentlyFocused =
-        state.selectedIndex < state.tileableWindowList.length &&
-        windowId == state.tileableWindowList[state.selectedIndex];
-    final removedIndex = state.tileableWindowList.indexOf(windowId);
-    final newWindowList = state.tileableWindowList.remove(windowId);
+        state.selectedIndex < state.applicationTiles.length &&
+        windowId == state.applicationTiles[state.selectedIndex];
+    final removedIndex = state.applicationTiles.indexOf(windowId);
+    final newWindowList = state.applicationTiles.remove(windowId);
 
     // A tile removed before the leading one shown pulls the shown tiles back
     // one slot: the view follows them, so what is on screen stays put.
@@ -246,16 +244,16 @@ class WorkspaceState extends _$WorkspaceState {
       _previousSelectedWindow = null;
     } else {
       if (previous == windowId) _previousSelectedWindow = null;
-      if (selectedIndex < state.tileableWindowList.length) {
+      if (selectedIndex < state.applicationTiles.length) {
         selectedIndex = newWindowList.indexOf(
-          state.tileableWindowList[state.selectedIndex],
+          state.applicationTiles[state.selectedIndex],
         );
       } else {
         selectedIndex--;
       }
     }
     state = state.copyWith(
-      tileableWindowList: newWindowList,
+      applicationTiles: newWindowList,
       category: state.forcedCategory ?? await _determineCategory(newWindowList),
       selectedIndex: selectedIndex,
       firstVisibleIndex: firstVisibleIndex,
@@ -272,15 +270,15 @@ class WorkspaceState extends _$WorkspaceState {
   Future<void> setForcedCategory(WorkspaceCategory? category) async {
     state = state.copyWith(forcedCategory: category);
     final resolved =
-        category ?? await _determineCategory(state.tileableWindowList);
+        category ?? await _determineCategory(state.applicationTiles);
     // The windows may have changed, or the choice been made again, while the
     // desktop entries were read; only the latest choice applies.
     if (state.forcedCategory != category) return;
     state = state.copyWith(category: resolved);
   }
 
-  void selectWindow(PersistentWindowId windowId) {
-    final index = state.tileableWindowList.indexOf(windowId);
+  void selectWindow(ApplicationTileId windowId) {
+    final index = state.applicationTiles.indexOf(windowId);
     if (index == -1) return;
     if (index == state.selectedIndex) return;
     _previousSelectedWindow = _selectedWindow;
@@ -300,7 +298,7 @@ class WorkspaceState extends _$WorkspaceState {
   /// be selected too; a step past either end is a no-op.
   void selectAdjacentTileable(int delta) {
     final index = state.selectedIndex + delta;
-    if (index < 0 || index > state.tileableWindowList.length) return;
+    if (index < 0 || index > state.applicationTiles.length) return;
     setSelectedIndex(index);
   }
 
@@ -327,12 +325,12 @@ class WorkspaceState extends _$WorkspaceState {
   }
 
   Future<WorkspaceCategory?> _determineCategory(
-    IList<PersistentWindowId> tileableWindowList,
+    IList<ApplicationTileId> applicationTiles,
   ) async {
-    final appIdList = tileableWindowList
+    final appIdList = applicationTiles
         .map(
           (windowId) => ref.read(
-            persistentWindowStateProvider(
+            applicationTileStateProvider(
               windowId,
             ).select((value) => value.properties.appId),
           ),

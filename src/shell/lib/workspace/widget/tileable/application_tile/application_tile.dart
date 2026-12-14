@@ -26,11 +26,11 @@ import 'package:shell/shared/widget/ellipsized_text.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/window/provider/selected_dialog_for_window.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/window/provider/window_close_requests.dart';
@@ -51,9 +51,9 @@ import 'package:shell/workspace/widget/tileable/tileable.dart';
 import 'package:shell/workspace/widget/workspace_focusable.dart';
 
 /// Tileable Window that persist when closed
-class PersistentWindowTileable extends Tileable {
+class ApplicationTileable extends Tileable {
   /// Const constructor
-  const PersistentWindowTileable({
+  const ApplicationTileable({
     required this.windowId,
     required super.isSelected,
     super.onGrabFocus,
@@ -61,10 +61,10 @@ class PersistentWindowTileable extends Tileable {
   });
 
   /// The id of the wayland surface
-  final PersistentWindowId windowId;
+  final ApplicationTileId windowId;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final window = ref.watch(persistentWindowStateProvider(windowId));
+    final window = ref.watch(applicationTileStateProvider(windowId));
 
     final persistentFocusNode = useFocusScopeNode(
       debugLabel: 'PersistentFocusNode ${window.properties.title}',
@@ -175,7 +175,7 @@ class PersistentWindowTileable extends Tileable {
       onLaunch: () {
         primaryFocusNode.requestFocus();
         return ref
-            .read(persistentWindowStateProvider(windowId).notifier)
+            .read(applicationTileStateProvider(windowId).notifier)
             .launchSelf();
       },
     );
@@ -478,7 +478,7 @@ class PersistentWindowTileable extends Tileable {
 
   @override
   Widget buildPanelWidget(BuildContext context, WidgetRef ref) {
-    final window = ref.watch(persistentWindowStateProvider(windowId));
+    final window = ref.watch(applicationTileStateProvider(windowId));
     final isRunning = window.isOpen;
     final metaWindowId = window.metaWindowId;
     final nativeState = window.nativeState;
@@ -519,7 +519,7 @@ class PersistentWindowTileable extends Tileable {
         final tab = GestureDetector(
           onTertiaryTapUp: (_) {
             ref
-                .read(persistentWindowStateProvider(windowId).notifier)
+                .read(applicationTileStateProvider(windowId).notifier)
                 .closeWindow();
           },
           child: MouseRegion(
@@ -605,7 +605,7 @@ class PersistentWindowTileable extends Tileable {
                               selectedMode: window.displayMode,
                               onSelected: ref
                                   .read(
-                                    persistentWindowStateProvider(
+                                    applicationTileStateProvider(
                                       windowId,
                                     ).notifier,
                                   )
@@ -621,7 +621,7 @@ class PersistentWindowTileable extends Tileable {
                                   onPressed: () {
                                     ref
                                         .read(
-                                          persistentWindowStateProvider(
+                                          applicationTileStateProvider(
                                             windowId,
                                           ).notifier,
                                         )
@@ -646,7 +646,7 @@ class PersistentWindowTileable extends Tileable {
 
   @override
   List<Widget> buildMenuChildren(BuildContext context, WidgetRef ref) {
-    final window = ref.read(persistentWindowStateProvider(windowId));
+    final window = ref.read(applicationTileStateProvider(windowId));
     final nativeState = window.nativeState;
     return [
       // A native application's own entries.
@@ -656,7 +656,7 @@ class PersistentWindowTileable extends Tileable {
       if (!window.isNative)
         MenuItemButton(
           onPressed: () {
-            final pid = ref.read(persistentWindowStateProvider(windowId)).pid;
+            final pid = ref.read(applicationTileStateProvider(windowId)).pid;
             if (pid != null) {
               ref
                   .read(logsForPidProvider(pid).notifier)
@@ -670,7 +670,7 @@ class PersistentWindowTileable extends Tileable {
         Consumer(
           builder: (context, subref, child) {
             final displayMode = subref.watch(
-              persistentWindowStateProvider(
+              applicationTileStateProvider(
                 windowId,
               ).select((value) => value.displayMode),
             );
@@ -679,7 +679,7 @@ class PersistentWindowTileable extends Tileable {
                 context,
                 selectedMode: displayMode,
                 onSelected: ref
-                    .read(persistentWindowStateProvider(windowId).notifier)
+                    .read(applicationTileStateProvider(windowId).notifier)
                     .setDisplayMode,
               ),
               child: Text(context.l10n.displayMode),
@@ -688,7 +688,7 @@ class PersistentWindowTileable extends Tileable {
         ),
       Consumer(
         builder: (context, subref, child) {
-          final window = subref.read(persistentWindowStateProvider(windowId));
+          final window = subref.read(applicationTileStateProvider(windowId));
           if (window.isNative ||
               (window.resumeContext == null &&
                   window.properties.title == null)) {
@@ -697,7 +697,7 @@ class PersistentWindowTileable extends Tileable {
           return MenuItemButton(
             onPressed: () {
               ref
-                  .read(persistentWindowStateProvider(windowId).notifier)
+                  .read(applicationTileStateProvider(windowId).notifier)
                   .forgetResumeContext();
             },
             leadingIcon: const ShellIcon(MdiIcons.eraser),
@@ -708,7 +708,7 @@ class PersistentWindowTileable extends Tileable {
       MenuItemButton(
         onPressed: () {
           ref
-              .read(persistentWindowStateProvider(windowId).notifier)
+              .read(applicationTileStateProvider(windowId).notifier)
               .closeWindow();
         },
         leadingIcon: const ShellIcon(MdiIcons.close),
@@ -720,7 +720,7 @@ class PersistentWindowTileable extends Tileable {
 
 /// The id an open native tile stands for a window under while it closes; no
 /// Wayland window has one like it.
-MetaWindowId nativeClosingWindowId(PersistentWindowId windowId) =>
+MetaWindowId nativeClosingWindowId(ApplicationTileId windowId) =>
     'native:${windowId.uuid}';
 
 /// Captures what the native tile [windowId] paints at [frameKey] and stores
@@ -730,7 +730,7 @@ MetaWindowId nativeClosingWindowId(PersistentWindowId windowId) =>
 /// application's view is gone by the next frame.
 void _storeNativePreview(
   ProviderContainer container,
-  PersistentWindowId windowId,
+  ApplicationTileId windowId,
   GlobalKey frameKey,
 ) {
   final boundary = frameKey.currentContext?.findRenderObject();
@@ -781,7 +781,7 @@ int? _windowTextureId(WidgetRef ref, MetaWindowId? metaWindowId) {
 /// preview.
 Future<void> _recordPreviewLayout(
   ProviderContainer container,
-  PersistentWindowId windowId,
+  ApplicationTileId windowId,
   Size size,
   bool fullBleed,
 ) async {

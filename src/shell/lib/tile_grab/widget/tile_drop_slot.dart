@@ -7,7 +7,7 @@ import 'package:shell/tile_grab/provider/tile_grab_controller.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/launch_morph.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launch_morph.dart';
 
 /// How long a tile takes to slide to a new slot.
 const _slideDuration = Duration(milliseconds: 240);
@@ -63,7 +63,7 @@ class TileDropSlot extends HookConsumerWidget {
   final int index;
 
   /// The window shown in the slot; `null` for the application launcher.
-  final PersistentWindowId? windowId;
+  final ApplicationTileId? windowId;
 
   /// The slot this tile was shown at before the window list changed, used
   /// as the starting point of a slot that has no position to carry over.
@@ -101,7 +101,7 @@ class TileDropSlot extends HookConsumerWidget {
     final (windowList, visibleLength) = ref.watch(
       workspaceStateProvider(
         workspaceId,
-      ).select((w) => (w.tileableWindowList, w.visibleLength)),
+      ).select((w) => (w.applicationTiles, w.visibleLength)),
     );
     // The launcher also slides when a launched tile takes its place, even in
     // a workspace showing a single tile: it moves aside under the new tile.

@@ -15,8 +15,8 @@ import 'package:shell/window/model/matching_decision.dart';
 import 'package:shell/window/model/matching_info.serializable.dart';
 import 'package:shell/window/model/window_base.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/window/provider/process_command_owners.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
@@ -639,9 +639,9 @@ mixin WindowProviderMixin<T extends Window> {
     );
     removeMetaWindow(metaWindowId, shouldNotify: false);
     switch (destination) {
-      case PersistentWindowId():
+      case ApplicationTileId():
         ref
-            .read(persistentWindowStateProvider(destination).notifier)
+            .read(applicationTileStateProvider(destination).notifier)
             .addMetaWindow(metaWindowId);
       case EphemeralWindowId():
         ref
@@ -782,7 +782,7 @@ mixin WindowProviderMixin<T extends Window> {
   /// the application starts to this tile.
   ///
   /// Requires the tile's persisted `appId` to resolve to a desktop entry.
-  /// Custom-command launches live in `PersistentWindowState` (they use the
+  /// Custom-command launches live in `ApplicationTileState` (they use the
   /// custom exec string instead).
   Future<Process?> launchSelf() async {
     final entry = await ref.read(

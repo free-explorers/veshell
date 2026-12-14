@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/app_drawer/app_grid.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_grid.dart';
 
 void main() {
   test('a tile fills its share of the width, 4:5', () {

@@ -1,6 +1,6 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
 
-/// What a persistent tile shows: each swap between them plays the tile's
+/// What an application tile shows: each swap between them plays the tile's
 /// transitions.
 enum TileShows {
   /// Its placeholder (or a launch, full tile).

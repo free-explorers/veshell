@@ -6,12 +6,12 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/monitor/provider/monitor_placement.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/matching_info.serializable.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_manager_state.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 
@@ -20,9 +20,9 @@ import 'package:shell/window/provider/window_manager/window_manager.dart';
 // its main window and "Launching..." (600×286) while the game's tile waits for
 // its first window.
 
-const _gameTile = PersistentWindowId('tile-deadlock');
-const _otherGameTile = PersistentWindowId('tile-other-game');
-const _steamTile = PersistentWindowId('tile-steam');
+const _gameTile = ApplicationTileId('tile-deadlock');
+const _otherGameTile = ApplicationTileId('tile-other-game');
+const _steamTile = ApplicationTileId('tile-steam');
 
 class _Windows extends WindowManager {
   _Windows(this._windows);
@@ -40,14 +40,14 @@ class _MetaWindow extends MetaWindowState {
   MetaWindow build(String id) => _window;
 }
 
-class _Tile extends PersistentWindowState {
+class _Tile extends ApplicationTileState {
   _Tile(this._window, {this.carrier, this.waitingSince});
-  final PersistentWindow _window;
+  final ApplicationTile _window;
   final Set<String>? carrier;
   final DateTime? waitingSince;
 
   @override
-  PersistentWindow build(PersistentWindowId windowId) => _window;
+  ApplicationTile build(ApplicationTileId windowId) => _window;
 
   @override
   Set<String>? get awaitedLaunchCarrier => carrier;
@@ -81,8 +81,8 @@ MetaWindow _steamWindow(
   geometry: Offset.zero & size,
 );
 
-PersistentWindow _game(PersistentWindowId id, String steamAppId) =>
-    PersistentWindow(
+ApplicationTile _game(ApplicationTileId id, String steamAppId) =>
+    ApplicationTile(
       windowId: id,
       properties: WindowProperties(
         appId: 'steam_app_$steamAppId',
@@ -91,7 +91,7 @@ PersistentWindow _game(PersistentWindowId id, String steamAppId) =>
       ),
     );
 
-const _steam = PersistentWindow(
+const _steam = ApplicationTile(
   windowId: _steamTile,
   properties: WindowProperties(
     appId: 'steam',
@@ -121,10 +121,10 @@ ProviderContainer _container(
         metaWindowStateProvider(
           window.id,
         ).overrideWith(() => _MetaWindow(window)),
-      persistentWindowStateProvider(
+      applicationTileStateProvider(
         _steamTile,
       ).overrideWith(() => _Tile(_steam)),
-      persistentWindowStateProvider(_gameTile).overrideWith(
+      applicationTileStateProvider(_gameTile).overrideWith(
         () => _Tile(
           _game(_gameTile, '1422450'),
           carrier: gameWaiting ? const {'steam'} : null,
@@ -132,7 +132,7 @@ ProviderContainer _container(
         ),
       ),
       if (withOtherWaitingGame)
-        persistentWindowStateProvider(_otherGameTile).overrideWith(
+        applicationTileStateProvider(_otherGameTile).overrideWith(
           () => _Tile(
             _game(_otherGameTile, '570'),
             carrier: const {'com.valvesoftware.Steam'},

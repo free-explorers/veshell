@@ -72,8 +72,8 @@ class _FixedWorkspaceState extends WorkspaceState {
   @override
   Workspace build(WorkspaceId workspaceId) => Workspace(
     workspaceId: workspaceId,
-    tileableWindowList: _tilesOfWorkspace[workspaceId]!
-        .map(PersistentWindowId.new)
+    applicationTiles: _tilesOfWorkspace[workspaceId]!
+        .map(ApplicationTileId.new)
         .toIList(),
     selectedIndex: 0,
     visibleLength: 1,
@@ -104,7 +104,7 @@ void main() {
 
     expect(
       container.read(windowIdsInViewProvider),
-      {const PersistentWindowId('a'), const PersistentWindowId('d')}.lock,
+      {const ApplicationTileId('a'), const ApplicationTileId('d')}.lock,
     );
   });
 }

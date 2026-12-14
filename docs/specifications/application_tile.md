@@ -1,12 +1,13 @@
-# TileableWindow
+# ApplicationTile
 
 ## Description
 
-a TileableWindow is a [Tileable](tileable.md) that represent an application window that persist in the layout even when it's closed.
+An ApplicationTile is a [Tileable](tileable.md) that holds an application and
+stays in the layout even when the application is closed: a Wayland client,
+resumed from its resume context, or an application the shell draws itself.
 
-A tile can also show an application the shell draws itself, with its exact
-state instead of a resume context: see
-[NativeApplication](native_application.md).
+An application the shell draws itself keeps its exact state instead of a
+resume context: see [NativeApplication](native_application.md).
 
 ## Launch lifecycle
 
@@ -109,7 +110,7 @@ A tile that has no window resumes its saved work when clicked; it is never
 started "fresh". Fresh launches remain the launcher's job (overview/app
 drawer), and nothing is started automatically at shell startup.
 
-The context lives in `PersistentWindow.resumeContext`, separate from
+The context lives in `ApplicationTile.resumeContext`, separate from
 `properties` (which follows the currently displayed window and is overwritten
 by helper surfaces). It stores:
 
@@ -205,7 +206,7 @@ does.
 A click on the placeholder (*Click to start*) starts the tile: a Start while
 it has no saved context yet, a Resume afterwards. A tile opened from the tiled
 launcher starts at once instead (see
-[PersistentApplicationLauncher](persistent_application_launcher.md)).
+[ApplicationLauncherTileable](application_launcher.md)).
 
 While a Start or Resume waits for its window, the card shows what the
 application prints, and keeps it after a failed launch, with Retry and Forget.

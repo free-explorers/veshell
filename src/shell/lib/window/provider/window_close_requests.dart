@@ -11,7 +11,7 @@ part 'window_close_requests.g.dart';
 @riverpod
 class WindowCloseRequests extends _$WindowCloseRequests {
   @override
-  int build(PersistentWindowId windowId) => 0;
+  int build(ApplicationTileId windowId) => 0;
 
   void request() => state++;
 }

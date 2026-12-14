@@ -7,10 +7,10 @@ import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/screen_state.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
 import 'package:shell/window/provider/window_manager/windows_available_for_matching.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
@@ -18,8 +18,8 @@ import 'package:shell/workspace/provider/workspace_state.dart';
 
 const _screenId = 'screen';
 const _workspaceId = 'workspace';
-const _codeA = PersistentWindowId('code-a');
-const _codeB = PersistentWindowId('code-b');
+const _codeA = ApplicationTileId('code-a');
+const _codeB = ApplicationTileId('code-b');
 const _metaCodeA = 'meta-code-a';
 const _metaCodeB = 'meta-code-b';
 const _metaNested = 'meta-nested';
@@ -35,12 +35,12 @@ class _FixedMetaWindowState extends MetaWindowState {
   MetaWindow build(String id) => _window;
 }
 
-class _FixedPersistentWindowState extends PersistentWindowState {
-  _FixedPersistentWindowState(this._window);
-  final PersistentWindow _window;
+class _FixedApplicationTileState extends ApplicationTileState {
+  _FixedApplicationTileState(this._window);
+  final ApplicationTile _window;
 
   @override
-  PersistentWindow build(PersistentWindowId windowId) => _window;
+  ApplicationTile build(ApplicationTileId windowId) => _window;
 }
 
 class _FixedScreenState extends ScreenState {
@@ -59,7 +59,7 @@ class _FixedWorkspaceState extends WorkspaceState {
   @override
   Workspace build(WorkspaceId workspaceId) => Workspace(
     workspaceId: workspaceId,
-    tileableWindowList: const [_codeA, _codeB].lock,
+    applicationTiles: const [_codeA, _codeB].lock,
     selectedIndex: _selectedIndex,
     visibleLength: 2,
   );
@@ -81,8 +81,8 @@ MetaWindow _metaWindow(String id, {String? appId}) => MetaWindow(
   appId: appId,
 );
 
-PersistentWindow _tile(PersistentWindowId id, String metaWindowId) =>
-    PersistentWindow(
+ApplicationTile _tile(ApplicationTileId id, String metaWindowId) =>
+    ApplicationTile(
       windowId: id,
       properties: const WindowProperties(appId: 'code-oss'),
       metaWindowId: metaWindowId,
@@ -101,11 +101,11 @@ ProviderContainer _container({required int selectedTileIndex}) {
       metaWindowStateProvider(
         _metaNested,
       ).overrideWith(() => _FixedMetaWindowState(_metaWindow(_metaNested))),
-      persistentWindowStateProvider(_codeA).overrideWith(
-        () => _FixedPersistentWindowState(_tile(_codeA, _metaCodeA)),
+      applicationTileStateProvider(_codeA).overrideWith(
+        () => _FixedApplicationTileState(_tile(_codeA, _metaCodeA)),
       ),
-      persistentWindowStateProvider(_codeB).overrideWith(
-        () => _FixedPersistentWindowState(_tile(_codeB, _metaCodeB)),
+      applicationTileStateProvider(_codeB).overrideWith(
+        () => _FixedApplicationTileState(_tile(_codeB, _metaCodeB)),
       ),
       windowsAvailableForMatchingProvider.overrideWithValue(const [
         _codeA,

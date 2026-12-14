@@ -12,7 +12,7 @@ import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/meta_window/provider/process_info_state.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:uuid/uuid.dart';
 
@@ -31,7 +31,7 @@ const _onBehalfUnitPrefix = 'veshell-launch-on-behalf-';
 
 String _windowKey(WindowId windowId) => switch (windowId) {
   DialogWindowId(:final uuid) => uuid,
-  PersistentWindowId(:final uuid) => uuid,
+  ApplicationTileId(:final uuid) => uuid,
   EphemeralWindowId(:final uuid) => uuid,
 };
 
@@ -200,15 +200,15 @@ class AppLaunch extends _$AppLaunch {
 
   /// The tile of the application installed under one of [desktopIds], other
   /// than [except], if any.
-  PersistentWindowId? _tileOf(
+  ApplicationTileId? _tileOf(
     Set<String> desktopIds, {
     required WindowId except,
   }) {
     for (final windowId in ref.read(windowManagerProvider).windows) {
-      if (windowId is PersistentWindowId &&
+      if (windowId is ApplicationTileId &&
           windowId != except &&
           desktopIds.contains(
-            ref.readPersistentWindow(windowId).properties.appId,
+            ref.readApplicationTile(windowId).properties.appId,
           )) {
         return windowId;
       }

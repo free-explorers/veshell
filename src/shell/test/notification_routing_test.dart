@@ -7,8 +7,8 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 void main() {
-  const windowA = PersistentWindowId('a');
-  const windowB = PersistentWindowId('b');
+  const windowA = ApplicationTileId('a');
+  const windowB = ApplicationTileId('b');
   const ephemeral = EphemeralWindowId('e');
   const dialog = DialogWindowId('d');
   const workspace1 = 'workspace-1';
@@ -21,7 +21,7 @@ void main() {
     WindowId? windowId, {
     Map<WindowId, WorkspaceId> workspaces = const {},
     WorkspaceId? focusedWorkspaceId = workspace1,
-    Set<PersistentWindowId> displayed = const {},
+    Set<ApplicationTileId> displayed = const {},
     Set<EphemeralWindowId> displayedEphemeral = const {},
   }) => routeForWindow(
     windowId,
@@ -88,8 +88,8 @@ void main() {
   });
 
   group('visibleWindowIds', () {
-    ISet<PersistentWindowId> visible(
-      List<PersistentWindowId> windows,
+    ISet<ApplicationTileId> visible(
+      List<ApplicationTileId> windows,
       int selectedIndex, {
       int visibleLength = 1,
     }) => visibleWindowIds(

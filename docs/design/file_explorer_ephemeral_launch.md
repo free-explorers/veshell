@@ -14,7 +14,7 @@ the overview's application search behave.
 
 Today it does the opposite: `xdg-open` starts an untracked process, the
 compositor sees a normal new toplevel, and the matching engine turns it into a
-persistent workspace tile.
+application tile.
 
 ## Current behavior (M2)
 
@@ -30,7 +30,7 @@ persistent workspace tile.
 - **Model** — `lib/window/model/ephemeral_window.dart`:
   `EphemeralWindow { windowId, properties, screenId, metaWindowId? }`.
   Ephemeral windows are runtime-only: `WindowManager.build` persists only
-  `PersistentWindowId` (`lib/window/provider/window_manager/window_manager.dart`).
+  `ApplicationTileId` (`lib/window/provider/window_manager/window_manager.dart`).
 - **Creation** — `WindowManager.createEphemeralWindowForDesktopEntry(entry, screenId)`.
 - **Overview flow** — `OverviewState.startEphemeralApplication(entry)`
   (`lib/overview/provider/overview_state.dart`): creates the window, adds it to

@@ -26,7 +26,7 @@ class DisplayedNotificationTarget extends NotificationTarget {
   final WorkspaceId workspaceId;
 
   /// The originating window.
-  final PersistentWindowId windowId;
+  final ApplicationTileId windowId;
 
   @override
   bool operator ==(Object other) =>
@@ -67,7 +67,7 @@ class TileNotificationTarget extends NotificationTarget {
   final WorkspaceId workspaceId;
 
   /// The window whose panel button should show the popup.
-  final PersistentWindowId windowId;
+  final ApplicationTileId windowId;
 
   @override
   bool operator ==(Object other) =>

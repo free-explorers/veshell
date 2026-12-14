@@ -6,9 +6,9 @@ import 'package:shell/platform/model/event/process_info/process_info.serializabl
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/systemd/provider/session_guard.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 
 part 'resume_context_recorder.g.dart';
@@ -47,7 +47,7 @@ class ResumeContextRecorder extends _$ResumeContextRecorder {
       final windowIds = ref
           .read(windowManagerProvider)
           .windows
-          .whereType<PersistentWindowId>()
+          .whereType<ApplicationTileId>()
           .toList();
       for (final windowId in windowIds) {
         if (!ref.mounted) {
@@ -81,9 +81,9 @@ class ResumeContextRecorder extends _$ResumeContextRecorder {
     }
   }
 
-  PersistentWindow? _tile(PersistentWindowId windowId) {
+  ApplicationTile? _tile(ApplicationTileId windowId) {
     try {
-      return ref.read(persistentWindowStateProvider(windowId));
+      return ref.read(applicationTileStateProvider(windowId));
     } on Object catch (error) {
       matchingLog.fine(
         'Resume poll skipped uninitialized tile $windowId: $error',
@@ -92,10 +92,10 @@ class ResumeContextRecorder extends _$ResumeContextRecorder {
     }
   }
 
-  void _capture(PersistentWindowId windowId, ProcessInfoMessage info) {
+  void _capture(ApplicationTileId windowId, ProcessInfoMessage info) {
     try {
       ref
-          .read(persistentWindowStateProvider(windowId).notifier)
+          .read(applicationTileStateProvider(windowId).notifier)
           .captureResumeContext(info);
     } on Object catch (error) {
       matchingLog.fine('Resume capture failed for $windowId: $error');

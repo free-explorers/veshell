@@ -7,35 +7,35 @@ import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer.dart';
+import 'package:shell/application/provider/icon_file_from_query.dart';
+import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/monitor/model/monitor.serializable.dart';
 import 'package:shell/monitor/provider/connected_monitor_list.dart';
 import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/monitor/provider/platform_focused_view.dart';
+import 'package:shell/monitor/widget/current_screen_id.dart' as monitor;
 import 'package:shell/overview/provider/overview_state.dart';
+import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/model/screen_manager_state.serializable.dart';
 import 'package:shell/screen/provider/screen_for_view.dart';
-import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/screen/widget/focus_follows_mouse.dart';
 import 'package:shell/settings/provider/state/focus_follows_mouse_setting.dart';
 import 'package:shell/settings/provider/state/focus_indicator_setting.dart';
-import 'package:shell/status_bar/provider/status_bar_settings.dart';
 import 'package:shell/shortcut_manager/model/navigation_intents.dart';
+import 'package:shell/status_bar/provider/status_bar_settings.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_manager_state.serializable.dart';
-import 'package:shell/window/provider/window_manager/window_manager.dart';
-import 'package:shell/application/provider/icon_file_from_query.dart';
-import 'package:shell/application/provider/localized_desktop_entries.dart';
-import 'package:shell/monitor/widget/current_screen_id.dart' as monitor;
-import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
+import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/persistent_application_launcher.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/application_launcher.dart';
 import 'package:shell/workspace/widget/workspace.dart';
 
 const _screen = 'screen-1';
@@ -80,15 +80,15 @@ class _FakeWorkspaceState extends WorkspaceState {
   @override
   Workspace build(WorkspaceId workspaceId) => Workspace(
     workspaceId: workspaceId,
-    tileableWindowList: <PersistentWindowId>[].lock,
+    applicationTiles: <ApplicationTileId>[].lock,
     selectedIndex: 0,
     visibleLength: 1,
   );
 }
 
-class _FakeWindowState extends PersistentWindowState {
+class _FakeWindowState extends ApplicationTileState {
   @override
-  PersistentWindow build(PersistentWindowId windowId) => PersistentWindow(
+  ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
     windowId: windowId,
     properties: const WindowProperties(appId: 'Alpha', title: 'Alpha'),
   );
@@ -103,12 +103,12 @@ class _NoLocalizedEntry extends LocalizedDesktopEntryForId {
 class _TwoTilesWorkspaceState extends WorkspaceState {
   _TwoTilesWorkspaceState(this.windowId);
 
-  final PersistentWindowId windowId;
+  final ApplicationTileId windowId;
 
   @override
   Workspace build(WorkspaceId workspaceId) => Workspace(
     workspaceId: workspaceId,
-    tileableWindowList: [windowId].lock,
+    applicationTiles: [windowId].lock,
     selectedIndex: 0,
     visibleLength: 2,
   );
@@ -214,7 +214,7 @@ void main() {
     // launcher search field is still reachable and can take focus.
     await tester.tap(
       find.descendant(
-        of: find.byType(PersistentApplicationLauncher),
+        of: find.byType(ApplicationLauncherTileable),
         matching: find.byType(TextField),
       ),
     );
@@ -549,7 +549,7 @@ void main() {
   testWidgets('crossing into a tile selects it, in a selected workspace only', (
     tester,
   ) async {
-    const windowA = PersistentWindowId('a');
+    const windowA = ApplicationTileId('a');
     tester.view
       ..physicalSize = const Size(2000, 1200)
       ..devicePixelRatio = 1;
@@ -574,9 +574,7 @@ void main() {
           workspaceStateProvider(
             _workspace,
           ).overrideWith(() => _TwoTilesWorkspaceState(windowA)),
-          persistentWindowStateProvider.overrideWith2(
-            (_) => _FakeWindowState(),
-          ),
+          applicationTileStateProvider.overrideWith2((_) => _FakeWindowState()),
           localizedDesktopEntryForIdProvider.overrideWith2(
             (_) => _NoLocalizedEntry(),
           ),

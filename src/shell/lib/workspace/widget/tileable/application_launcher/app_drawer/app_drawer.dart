@@ -13,8 +13,8 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/shortcut_manager/model/super_key.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/app_drawer/app_grid.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/launch_morph.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_grid.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launch_morph.dart';
 
 /// Launches [entry], from [origin] when known; completes once the launch has
 /// taken over (its opening animation included).

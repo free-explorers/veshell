@@ -271,7 +271,7 @@ class OverviewState extends _$OverviewState {
         )];
     final windowId = ref
         .read(windowManagerProvider.notifier)
-        .createPersistentWindowForDesktopEntry(entry);
+        .createApplicationTileForDesktopEntry(entry);
     unawaited(
       ref
           .workspaceNotifier(workspaceId)

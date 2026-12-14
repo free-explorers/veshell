@@ -10,14 +10,14 @@ part 'launch_morphs.g.dart';
 @Riverpod(keepAlive: true)
 class LaunchMorphs extends _$LaunchMorphs {
   @override
-  IMap<PersistentWindowId, LaunchMorphRequest> build() => const IMapConst({});
+  IMap<ApplicationTileId, LaunchMorphRequest> build() => const IMapConst({});
 
-  void start(PersistentWindowId windowId, LaunchMorphRequest request) {
+  void start(ApplicationTileId windowId, LaunchMorphRequest request) {
     state = state.add(windowId, request);
   }
 
   /// The morph of [windowId] is over (or abandoned).
-  void finish(PersistentWindowId windowId) {
+  void finish(ApplicationTileId windowId) {
     if (state.containsKey(windowId)) {
       state = state.remove(windowId);
     }

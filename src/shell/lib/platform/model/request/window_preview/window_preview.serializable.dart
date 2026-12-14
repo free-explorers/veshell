@@ -6,7 +6,7 @@ import 'package:shell/platform/provider/platform_manager.dart';
 part 'window_preview.serializable.freezed.dart';
 part 'window_preview.serializable.g.dart';
 
-/// Binds the last-frame preview of a persistent tile to the window it
+/// Binds the last-frame preview of an application tile to the window it
 /// displays, or clears that binding when the tile stops displaying it.
 ///
 /// The compositor writes the frame to the persistence directory when the
@@ -28,7 +28,7 @@ abstract class WindowPreviewMessage
   /// Factory
   factory WindowPreviewMessage({
     required MetaWindowId metaWindowId,
-    required String persistentWindowId,
+    required String applicationTileId,
     required bool attach,
   }) = _WindowPreviewMessage;
 

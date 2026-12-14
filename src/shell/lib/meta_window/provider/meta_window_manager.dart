@@ -13,12 +13,12 @@ import 'package:shell/platform/model/event/meta_window_patches/meta_window_patch
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/matching_decision.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
 import 'package:shell/window/provider/window_manager/matching_utils.dart';
@@ -225,10 +225,10 @@ class MetaWindowManager extends _$MetaWindowManager {
     // tagged by the compositor as it was created: no matching. A tile gone
     // or closed meanwhile has no use for it: its application closes it.
     if (metaWindow.nativeTile case final tile?) {
-      final owner = PersistentWindowId(tile);
+      final owner = ApplicationTileId(tile);
       bool isOpen;
       try {
-        isOpen = ref.readPersistentWindow(owner).isNativeOpen;
+        isOpen = ref.readApplicationTile(owner).isNativeOpen;
       } on Exception {
         isOpen = false;
       }
@@ -482,9 +482,7 @@ class MetaWindowManager extends _$MetaWindowManager {
     // reroute does not leave a stray empty placeholder. The dialog created just
     // after becomes the sole owner.
     (switch (currentOwner) {
-              PersistentWindowId() => ref.persistentWindowNotifier(
-                currentOwner,
-              ),
+              ApplicationTileId() => ref.applicationTileNotifier(currentOwner),
               DialogWindowId() => ref.dialogWindowNotifier(currentOwner),
               EphemeralWindowId() => ref.ephemeralWindowNotifier(currentOwner),
             }
@@ -497,7 +495,7 @@ class MetaWindowManager extends _$MetaWindowManager {
     final windowId = ref.read(metaWindowWindowMapProvider).get(id);
     if (windowId != null) {
       (switch (windowId) {
-                PersistentWindowId() => ref.persistentWindowNotifier(windowId),
+                ApplicationTileId() => ref.applicationTileNotifier(windowId),
                 DialogWindowId() => ref.dialogWindowNotifier(windowId),
                 EphemeralWindowId() => ref.ephemeralWindowNotifier(windowId),
               }

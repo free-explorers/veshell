@@ -434,7 +434,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             return;
         }
 
-        // The persistent tile that displays this window wants its last frame
+        // The application tile that displays this window wants its last frame
         // when the application closed it itself (quit, crash, kill): no close
         // request captured it. The last committed frame is still there, and a
         // client that is gone cannot change it. Its texture is also kept past

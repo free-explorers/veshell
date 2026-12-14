@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/workspace/widget/tile_face.dart';
 
 /// The face of a tile removed from a workspace, left in the slot it occupied
@@ -15,7 +15,7 @@ class TileRemovalGhost extends StatelessWidget {
   });
 
   /// The removed tile's last state.
-  final PersistentWindow window;
+  final ApplicationTile window;
 
   /// Whether it had the selected placeholder look.
   final bool focused;

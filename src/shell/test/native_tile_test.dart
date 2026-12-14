@@ -18,9 +18,9 @@ import 'package:shell/shared/model/persistence_schema.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/shared/util/file.dart';
 import 'package:shell/systemd/provider/session_guard.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_close_requests.dart';
 
 /// Fails any launch: a native tile must never start a process.
@@ -39,10 +39,10 @@ class _NoLaunch extends AppLaunch {
 
 void main() {
   group('persisted tile', () {
-    const windowId = PersistentWindowId('abc');
+    const windowId = ApplicationTileId('abc');
     late Directory directory;
     late ProviderContainer container;
-    late ProviderSubscription<PersistentWindow> subscription;
+    late ProviderSubscription<ApplicationTile> subscription;
 
     Future<void> boot(Map<String, dynamic> data, {required int version}) async {
       File('${directory.path}/persistent_window_abc.json').writeAsStringSync(
@@ -66,15 +66,15 @@ void main() {
       await container.read(persistentStorageStateProvider.future);
       container.listen(sessionGuardProvider, (_, _) {});
       subscription = container.listen(
-        persistentWindowStateProvider(windowId),
+        applicationTileStateProvider(windowId),
         (_, _) {},
       );
     }
 
-    PersistentWindow window() =>
-        container.read(persistentWindowStateProvider(windowId));
-    PersistentWindowState notifier() =>
-        container.read(persistentWindowStateProvider(windowId).notifier);
+    ApplicationTile window() =>
+        container.read(applicationTileStateProvider(windowId));
+    ApplicationTileState notifier() =>
+        container.read(applicationTileStateProvider(windowId).notifier);
 
     Map<String, dynamic> persistedData() {
       final raw =

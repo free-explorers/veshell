@@ -9,7 +9,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/app_icon.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/widget/window_placeholder.dart';
 import 'package:shell/workspace/model/launch_morph_request.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
@@ -70,7 +70,7 @@ class LaunchMorph extends HookConsumerWidget {
   });
 
   /// The launched tile's window.
-  final PersistentWindow window;
+  final ApplicationTile window;
 
   final LaunchMorphRequest request;
 

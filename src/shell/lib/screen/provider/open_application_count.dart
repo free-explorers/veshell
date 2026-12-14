@@ -3,7 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/available_screen_list.dart';
 import 'package:shell/screen/provider/screen_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 part 'open_application_count.g.dart';
@@ -20,11 +20,11 @@ int openApplicationCountForScreen(Ref ref, ScreenId screenId) {
     final windowIds = ref.watch(
       workspaceStateProvider(
         workspaceId,
-      ).select((workspace) => workspace.tileableWindowList),
+      ).select((workspace) => workspace.applicationTiles),
     );
     for (final windowId in windowIds) {
       final isRunning = ref.watch(
-        persistentWindowStateProvider(
+        applicationTileStateProvider(
           windowId,
         ).select((window) => window.isOpen),
       );

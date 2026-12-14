@@ -5,12 +5,12 @@ import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/platform/model/event/meta_window_patches/meta_window_patches.serializable.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/dialog_window.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/window/provider/window_provider.mixin.dart';
@@ -73,7 +73,7 @@ class DialogWindowState extends _$DialogWindowState
           excludedWindowIds: [state.parentWindowId],
         );
 
-    // This leaves the mapping pointing at the chosen persistent window.
+    // This leaves the mapping pointing at the chosen application tile.
     removeWindow();
   }
 
@@ -113,10 +113,10 @@ class DialogWindowState extends _$DialogWindowState
     // compositor accept their client-requested positions.
     final parentId = state.parentWindowId;
     DisplayMode? parentMode;
-    if (parentId is PersistentWindowId) {
+    if (parentId is ApplicationTileId) {
       try {
         parentMode = ref
-            .read(persistentWindowStateProvider(parentId))
+            .read(applicationTileStateProvider(parentId))
             .displayMode;
       } on Object {
         // The parent may still be initializing; default to the tiled

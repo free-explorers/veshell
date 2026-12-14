@@ -6,8 +6,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/app_drawer/app_drawer.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/app_drawer/app_grid.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_drawer.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_grid.dart';
 
 void main() {
   LocalizedDesktopEntry entry(String name) => LocalizedDesktopEntry(

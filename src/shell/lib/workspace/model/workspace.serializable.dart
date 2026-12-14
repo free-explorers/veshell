@@ -10,7 +10,9 @@ part 'workspace.serializable.g.dart';
 abstract class Workspace with _$Workspace {
   factory Workspace({
     required WorkspaceId workspaceId,
-    required IList<PersistentWindowId> tileableWindowList,
+    // Stored under its former name: tiles were windows then.
+    @JsonKey(name: 'tileableWindowList')
+    required IList<ApplicationTileId> applicationTiles,
     required int selectedIndex,
     required int visibleLength,
     @Default(0) int firstVisibleIndex,

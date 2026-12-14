@@ -12,24 +12,24 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/monitor/provider/platform_focused_view.dart';
 import 'package:shell/monitor/widget/current_screen_id.dart' as monitor;
+import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/model/screen_manager_state.serializable.dart';
 import 'package:shell/screen/provider/screen_for_view.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/screen/provider/screen_state.dart';
-import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/settings/provider/state/focus_indicator_setting.dart';
 import 'package:shell/status_bar/provider/status_bar_settings.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_manager_state.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/launch_morph.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/persistent_application_launcher.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/application_launcher.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launch_morph.dart';
 import 'package:shell/workspace/widget/workspace.dart';
 
 const _screen = 'screen-1';
@@ -45,14 +45,14 @@ class _FakeWindowManager extends WindowManager {
   WindowManagerState build() => WindowManagerState(windows: <WindowId>{}.lock);
 
   @override
-  PersistentWindowId createPersistentWindowForDesktopEntry(
+  ApplicationTileId createApplicationTileForDesktopEntry(
     LocalizedDesktopEntry entry,
-  ) => const PersistentWindowId('new');
+  ) => const ApplicationTileId('new');
 }
 
-class _FakeWindowState extends PersistentWindowState {
+class _FakeWindowState extends ApplicationTileState {
   @override
-  PersistentWindow build(PersistentWindowId windowId) => PersistentWindow(
+  ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
     windowId: windowId,
     properties: const WindowProperties(appId: 'Alpha', title: 'Alpha'),
   );
@@ -76,7 +76,7 @@ class _FakeWorkspaceState extends WorkspaceState {
     ref.keepAlive();
     return Workspace(
       workspaceId: workspaceId,
-      tileableWindowList: <PersistentWindowId>[].lock,
+      applicationTiles: <ApplicationTileId>[].lock,
       selectedIndex: 0,
       visibleLength: 1,
     );
@@ -84,13 +84,13 @@ class _FakeWorkspaceState extends WorkspaceState {
 
   @override
   Future<void> insertWindow(
-    PersistentWindowId windowId,
+    ApplicationTileId windowId,
     int index, {
     bool selectWindow = false,
   }) async {
     await Future<void>.delayed(Duration.zero);
     state = state.copyWith(
-      tileableWindowList: state.tileableWindowList.insert(index, windowId),
+      applicationTiles: state.applicationTiles.insert(index, windowId),
       selectedIndex: selectWindow ? index : state.selectedIndex,
     );
   }
@@ -120,7 +120,7 @@ void main() {
         focusIndicatorSettingProvider.overrideWithValue(FocusIndicator.none),
         statusBarSettingsProvider.overrideWithValue(statusBarSettingsFallback),
         screenStateProvider.overrideWith(_FixedScreenState.new),
-        persistentWindowStateProvider.overrideWith2((_) => _FakeWindowState()),
+        applicationTileStateProvider.overrideWith2((_) => _FakeWindowState()),
         workspaceStateProvider(
           _workspace,
         ).overrideWith(_FakeWorkspaceState.new),
@@ -161,7 +161,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final launcher = find.byType(
-      PersistentApplicationLauncher,
+      ApplicationLauncherTileable,
       skipOffstage: false,
     );
     final workspace = find.byType(WorkspaceWidget);

@@ -10,15 +10,15 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/workspace/model/launch_morph_request.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/app_drawer/app_drawer.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_drawer.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 import 'package:shell/workspace/widget/workspace_focusable.dart';
 
-/// The [Tileable] that launches applications as persistent window tiles (see
-/// `docs/specifications/persistent_application_launcher.md`).
-class PersistentApplicationLauncher extends Tileable {
+/// The [Tileable] that launches applications as application tile tiles (see
+/// `docs/specifications/application_launcher.md`).
+class ApplicationLauncherTileable extends Tileable {
   /// Const constructor
-  const PersistentApplicationLauncher({
+  const ApplicationLauncherTileable({
     required this.onSelect,
     required super.isSelected,
     super.key,
@@ -26,12 +26,12 @@ class PersistentApplicationLauncher extends Tileable {
 
   /// Creates the tile for the given entry, in the launcher's place; returns
   /// its window.
-  final PersistentWindowId Function(LocalizedDesktopEntry entry) onSelect;
+  final ApplicationTileId Function(LocalizedDesktopEntry entry) onSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final focusNode = useFocusScopeNode(
-      debugLabel: 'PersistentApplicationLauncher',
+      debugLabel: 'ApplicationLauncherTileable',
     );
     // The search field is the launcher's keyboard. The tile owns its node so it
     // can hand the caret over when it takes the keyboard, the way a window tile
@@ -99,7 +99,7 @@ class PersistentApplicationLauncher extends Tileable {
     useEffect(() {
       if (isSelected && workspaceCanFocus) {
         focusNode.requestFocus();
-        focusLog.info('PersistentApplicationLauncher requesting focus');
+        focusLog.info('ApplicationLauncherTileable requesting focus');
       }
       return null;
     }, [isSelected, workspaceCanFocus]);

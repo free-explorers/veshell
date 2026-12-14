@@ -146,7 +146,7 @@ glyph. No MIME database, no themed-icon lookup.
   choice matches the rest of the session.
 - A directory entry is opened by entering it.
 - Once a launcher starts, the overview is dismissed so the launched window is
-  visible, the same way navigating to a persistent tile dismisses it.
+  visible, the same way navigating to an application tile dismisses it.
 - The launched application is **not** attributed to a tile: it surfaces as an
   ordinary new window and the matching engine handles it like any other launch.
 - No `open with` chooser.

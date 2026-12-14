@@ -99,7 +99,7 @@ void main() {
       expect(
         container
             .read(workspaceStateProvider(freshWorkspaceId))
-            .tileableWindowList,
+            .applicationTiles,
         isEmpty,
       );
     },
@@ -125,7 +125,7 @@ void main() {
     expect(
       container
           .read(workspaceStateProvider(screen.workspaceList.single))
-          .tileableWindowList,
+          .applicationTiles,
       isEmpty,
     );
   });

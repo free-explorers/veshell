@@ -11,7 +11,7 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/current_workspace_id.dart';
-import 'package:shell/workspace/widget/tileable/persistent_window/persistent_window.dart';
+import 'package:shell/workspace/widget/tileable/application_tile/application_tile.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 import 'package:shell/workspace/widget/tileable_list.dart';
 
@@ -40,8 +40,8 @@ class _CountingPanelState extends State<_CountingPanel> {
       SizedBox(width: 120, child: Text(widget.label));
 }
 
-class _WindowTab extends PersistentWindowTileable {
-  const _WindowTab(PersistentWindowId id)
+class _WindowTab extends ApplicationTileable {
+  const _WindowTab(ApplicationTileId id)
     : super(windowId: id, isSelected: false);
 
   @override
@@ -78,7 +78,7 @@ class _StaticWorkspace extends WorkspaceState {
   @override
   Workspace build(WorkspaceId workspaceId) => Workspace(
     workspaceId: workspaceId,
-    tileableWindowList: const IListConst([PersistentWindowId('w1')]),
+    applicationTiles: const IListConst([ApplicationTileId('w1')]),
     selectedIndex: 0,
     visibleLength: 1,
   );
@@ -105,7 +105,7 @@ Widget _wrap(List<Tileable> tileableList) => ProviderScope(
 void main() {
   testWidgets('a workspace rebuild keeps panel items mounted', (tester) async {
     _panelMounts = 0;
-    const window = PersistentWindowId('w1');
+    const window = ApplicationTileId('w1');
     final first = _wrap([const _WindowTab(window), const _LauncherTab()]);
     await tester.pumpWidget(first);
     await tester.pump();
@@ -122,9 +122,9 @@ void main() {
 
   testWidgets('tabs squeeze before the list overflows', (tester) async {
     const windows = [
-      PersistentWindowId('w1'),
-      PersistentWindowId('w2'),
-      PersistentWindowId('w3'),
+      ApplicationTileId('w1'),
+      ApplicationTileId('w2'),
+      ApplicationTileId('w3'),
     ];
     await tester.pumpWidget(
       _wrap([
@@ -146,7 +146,7 @@ void main() {
     await tester.pumpWidget(
       _wrap([
         for (final window in windows) _WideTab(window),
-        const _WideTab(PersistentWindowId('w4')),
+        const _WideTab(ApplicationTileId('w4')),
         const _LauncherTab(),
       ]),
     );
@@ -166,7 +166,7 @@ void main() {
     tester,
   ) async {
     Widget row(int count) => _wrap([
-      for (var i = 1; i <= count; i++) _WideTab(PersistentWindowId('w$i')),
+      for (var i = 1; i <= count; i++) _WideTab(ApplicationTileId('w$i')),
       const _LauncherTab(),
     ]);
     await tester.pumpWidget(row(2));

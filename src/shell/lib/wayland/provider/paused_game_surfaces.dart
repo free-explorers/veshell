@@ -2,9 +2,9 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 
 part 'paused_game_surfaces.g.dart';
@@ -16,9 +16,9 @@ part 'paused_game_surfaces.g.dart';
 ISet<int> pausedGameSurfaces(Ref ref) {
   final windows = ref.watch(windowManagerProvider.select((s) => s.windows));
   final surfaces = <int>{};
-  for (final id in windows.whereType<PersistentWindowId>()) {
+  for (final id in windows.whereType<ApplicationTileId>()) {
     final (mode, metaWindowId) = ref.watch(
-      persistentWindowStateProvider(
+      applicationTileStateProvider(
         id,
       ).select((window) => (window.displayMode, window.metaWindowId)),
     );

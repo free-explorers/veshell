@@ -24,7 +24,7 @@ import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/systemd/provider/session_guard.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
@@ -41,10 +41,10 @@ import 'package:shell/window/widget/window_open_transition.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
-part 'persistent_window_state.g.dart';
+part 'application_tile_state.g.dart';
 
-/// Storage key under which a persistent tile's state is persisted.
-String persistentWindowStorageKey(PersistentWindowId windowId) =>
+/// Storage key under which an application tile's state is persisted.
+String applicationTileStorageKey(ApplicationTileId windowId) =>
     'persistent_window_${windowId.uuid}';
 
 /// A tile that survives compositor restarts.
@@ -64,9 +64,9 @@ String persistentWindowStorageKey(PersistentWindowId windowId) =>
 ///   `metaWindowId` and `pid` are runtime-only state cleared on boot.
 @riverpod
 @JsonPersist()
-class PersistentWindowState extends _$PersistentWindowState
-    with WindowProviderMixin<PersistentWindow> {
-  String get _persistKey => persistentWindowStorageKey(windowId);
+class ApplicationTileState extends _$ApplicationTileState
+    with WindowProviderMixin<ApplicationTile> {
+  String get _persistKey => applicationTileStorageKey(windowId);
 
   /// Whether the session is being torn down (logout/reboot/shutdown).
   ///
@@ -124,7 +124,7 @@ class PersistentWindowState extends _$PersistentWindowState
   static Duration scopeEndGrace = const Duration(seconds: 5);
 
   @override
-  PersistentWindow build(PersistentWindowId windowId) {
+  ApplicationTile build(ApplicationTileId windowId) {
     persist(
       key: _persistKey,
       ref.watch(persistentStorageStateProvider).requireValue,
@@ -147,7 +147,7 @@ class PersistentWindowState extends _$PersistentWindowState
       );
       return state;
     }
-    throw Exception('PersistentWindowState $windowId not yet initialized');
+    throw Exception('ApplicationTileState $windowId not yet initialized');
   }
 
   Future<void> deletePersistedState() async {
@@ -467,7 +467,7 @@ class PersistentWindowState extends _$PersistentWindowState
         WindowPreviewRequest(
           message: WindowPreviewMessage(
             metaWindowId: metaWindowId,
-            persistentWindowId: windowId.uuid,
+            applicationTileId: windowId.uuid,
             attach: attach,
           ),
         ),
@@ -757,23 +757,23 @@ class PersistentWindowState extends _$PersistentWindowState
   }
 }
 
-/// Access to [PersistentWindowState] for keepAlive providers.
+/// Access to [ApplicationTileState] for keepAlive providers.
 ///
 /// riverpod_lint flags keepAlive providers that use auto-dispose ones, but it
 /// cannot see a `ref.keepAlive()` link taken by hand. The state pins itself with one from `initialize` until `dispose`
 /// ([WindowProviderMixin]), so reading it from a keepAlive provider is safe.
 /// Only add accessors here for that reason: route anything else through
 /// `ref` so the lint keeps checking it.
-extension PersistentWindowStateAccess on Ref {
-  PersistentWindow readPersistentWindow(PersistentWindowId id) =>
-      read(persistentWindowStateProvider(id));
+extension ApplicationTileStateAccess on Ref {
+  ApplicationTile readApplicationTile(ApplicationTileId id) =>
+      read(applicationTileStateProvider(id));
 
-  PersistentWindowState persistentWindowNotifier(PersistentWindowId id) =>
-      read(persistentWindowStateProvider(id).notifier);
+  ApplicationTileState applicationTileNotifier(ApplicationTileId id) =>
+      read(applicationTileStateProvider(id).notifier);
 
-  ProviderSubscription<PersistentWindow> listenPersistentWindow(
-    PersistentWindowId id,
-    void Function(PersistentWindow? previous, PersistentWindow next) listener, {
+  ProviderSubscription<ApplicationTile> listenApplicationTile(
+    ApplicationTileId id,
+    void Function(ApplicationTile? previous, ApplicationTile next) listener, {
     void Function(Object error, StackTrace stackTrace)? onError,
-  }) => listen(persistentWindowStateProvider(id), listener, onError: onError);
+  }) => listen(applicationTileStateProvider(id), listener, onError: onError);
 }

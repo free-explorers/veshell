@@ -15,9 +15,9 @@ import 'package:shell/wayland/widget/surface.dart';
 import 'package:shell/wayland/widget/surface/pointer_listener.dart';
 import 'package:shell/wayland/widget/surface/surface_focus.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/window/provider/window_manager/title_reassociation.dart';
 
 class MetaSurfaceWidget extends HookConsumerWidget {
@@ -127,8 +127,8 @@ class MetaSurfaceWidget extends HookConsumerWidget {
       }
       final parent = ref.read(dialogWindowStateProvider(owner)).parentWindowId;
       final displayed = switch (parent) {
-        PersistentWindowId() =>
-          ref.read(persistentWindowStateProvider(parent)).metaWindowId,
+        ApplicationTileId() =>
+          ref.read(applicationTileStateProvider(parent)).metaWindowId,
         EphemeralWindowId() =>
           ref.read(ephemeralWindowStateProvider(parent)).metaWindowId,
         DialogWindowId() => null,

@@ -6,7 +6,9 @@ part 'window_id.serializable.g.dart';
 @freezed
 sealed class WindowId with _$WindowId {
   const factory WindowId.dialog(String uuid) = DialogWindowId;
-  const factory WindowId.persistent(String uuid) = PersistentWindowId;
+  // Stored as `persistent`, the name it had when tiles were windows.
+  @FreezedUnionValue('persistent')
+  const factory WindowId.applicationTile(String uuid) = ApplicationTileId;
   const factory WindowId.ephemeral(String uuid) = EphemeralWindowId;
 
   factory WindowId.fromJson(Map<String, dynamic> json) =>
@@ -35,8 +37,8 @@ sealed class WindowId {
   int get hashCode => _uuid.hashCode;
 }
 
-class PersistentWindowId extends WindowId {
-  const PersistentWindowId(super.uuid);
+class ApplicationTileId extends WindowId {
+  const ApplicationTileId(super.uuid);
 }
 
 class DialogWindowId extends WindowId {
@@ -47,15 +49,15 @@ class EphemeralWindowId extends WindowId {
   const EphemeralWindowId(super.uuid);
 }
 
-class PersistentWindowIdConverter
-    extends JsonConverter<PersistentWindowId, String> {
-  const PersistentWindowIdConverter();
+class ApplicationTileIdConverter
+    extends JsonConverter<ApplicationTileId, String> {
+  const ApplicationTileIdConverter();
 
   @override
-  PersistentWindowId fromJson(String uuid) {
-    return PersistentWindowId(uuid);
+  ApplicationTileId fromJson(String uuid) {
+    return ApplicationTileId(uuid);
   }
 
   @override
-  String toJson(PersistentWindowId object) => object.toString();
+  String toJson(ApplicationTileId object) => object.toString();
 } */

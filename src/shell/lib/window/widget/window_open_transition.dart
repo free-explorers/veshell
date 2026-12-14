@@ -14,7 +14,7 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/window_close_requests.dart';
 import 'package:shell/window/widget/window_placeholder.dart';
 
-/// How long a persistent tile takes to swap its placeholder for its window.
+/// How long an application tile takes to swap its placeholder for its window.
 const windowOpenTransitionDuration = Duration(milliseconds: 550);
 
 /// Key for a tile's placeholder/window switcher that keeps the opening
@@ -115,7 +115,7 @@ class WindowClosing {
 /// the closing is over. Nothing is captured or played unless [enabled].
 WindowClosing? useWindowClosing({
   required WidgetRef ref,
-  required PersistentWindowId windowId,
+  required ApplicationTileId windowId,
   required MetaWindowId? metaWindowId,
   required int closeRequests,
   required GlobalKey frameKey,

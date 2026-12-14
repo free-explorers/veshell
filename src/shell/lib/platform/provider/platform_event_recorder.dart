@@ -9,9 +9,9 @@ import 'package:shell/meta_window/provider/process_info_state.dart';
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/shared/util/logger.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
@@ -53,7 +53,7 @@ const _structuralEventMethods = <String>{
 };
 
 /// Records the compositor [PlatformEvent]s emitted around a debug launch,
-/// from before the launch until the target persistent window is matched, at
+/// from before the launch until the target application tile is matched, at
 /// least [_minRecordDuration] has elapsed, and the structural event stream has
 /// been quiet for [_quietPeriod]. Per-frame `commit_surface` churn is omitted.
 /// Writes the stream to a JSONL file (one `{ t, method, message }` per line),
@@ -71,13 +71,13 @@ const _structuralEventMethods = <String>{
 @Riverpod(keepAlive: true)
 class PlatformEventRecorder extends _$PlatformEventRecorder {
   StreamSubscription<PlatformEvent>? _events;
-  ProviderSubscription<PersistentWindow>? _target;
+  ProviderSubscription<ApplicationTile>? _target;
   void Function()? _decisionSubscription;
   Timer? _settleTimer;
   Timer? _timeoutTimer;
   final List<Map<String, Object?>> _buffer = [];
   Stopwatch? _stopwatch;
-  PersistentWindowId? _targetWindowId;
+  ApplicationTileId? _targetWindowId;
   bool _matched = false;
 
   @override
@@ -111,7 +111,7 @@ class PlatformEventRecorder extends _$PlatformEventRecorder {
   ///
   /// The launch happens regardless of whether recording could be set up, so a
   /// recorder failure never silently prevents the application from starting.
-  void recordLaunch(PersistentWindowId windowId) {
+  void recordLaunch(ApplicationTileId windowId) {
     if (isRecording) {
       matchingLog.info(
         'A recording is already running; ignoring launch of ${windowId.uuid}',
@@ -119,10 +119,10 @@ class PlatformEventRecorder extends _$PlatformEventRecorder {
       return;
     }
     _startRecording(windowId);
-    unawaited(ref.persistentWindowNotifier(windowId).launchSelf());
+    unawaited(ref.applicationTileNotifier(windowId).launchSelf());
   }
 
-  void _startRecording(PersistentWindowId windowId) {
+  void _startRecording(ApplicationTileId windowId) {
     _buffer.clear();
     _matched = false;
     _stopwatch = Stopwatch()..start();
@@ -162,14 +162,14 @@ class PlatformEventRecorder extends _$PlatformEventRecorder {
       });
       decisionRecorder.start();
 
-      _target = ref.listenPersistentWindow(windowId, (previous, next) {
+      _target = ref.listenApplicationTile(windowId, (previous, next) {
         if (next.metaWindowId != null && !_matched) {
           _matched = true;
           matchingLog.info('Launch matched for tile ${windowId.uuid}');
           _armSettle();
         }
       });
-      final current = ref.readPersistentWindow(windowId);
+      final current = ref.readApplicationTile(windowId);
       if (current.metaWindowId != null) {
         _matched = true;
         _armSettle();
@@ -220,13 +220,13 @@ class PlatformEventRecorder extends _$PlatformEventRecorder {
   /// Best-effort by design: the target tile is always present, but a peer tile
   /// whose state cannot be read (e.g. a window id left in the manager without
   /// a state file) is skipped rather than aborting the recording.
-  Map<String, Object?> _sessionHeader(PersistentWindowId targetWindowId) {
-    final target = ref.readPersistentWindow(targetWindowId);
+  Map<String, Object?> _sessionHeader(ApplicationTileId targetWindowId) {
+    final target = ref.readApplicationTile(targetWindowId);
     final appId = target.properties.appId;
     final tiles = <Map<String, Object?>>[_tileSummary(target, isTarget: true)];
     for (final windowId in _peerWindowIds(targetWindowId)) {
       try {
-        final window = ref.readPersistentWindow(windowId);
+        final window = ref.readApplicationTile(windowId);
         if (window.properties.appId != appId) continue;
         tiles.add(_tileSummary(window, isTarget: false));
       } on Object catch (error) {
@@ -246,13 +246,13 @@ class PlatformEventRecorder extends _$PlatformEventRecorder {
     };
   }
 
-  /// Persistent tile ids known to the window manager, excluding the target.
-  Iterable<PersistentWindowId> _peerWindowIds(
-    PersistentWindowId targetWindowId,
+  /// Application tile ids known to the window manager, excluding the target.
+  Iterable<ApplicationTileId> _peerWindowIds(
+    ApplicationTileId targetWindowId,
   ) sync* {
     try {
       for (final windowId in ref.read(windowManagerProvider).windows) {
-        if (windowId is PersistentWindowId &&
+        if (windowId is ApplicationTileId &&
             windowId.uuid != targetWindowId.uuid) {
           yield windowId;
         }
@@ -263,7 +263,7 @@ class PlatformEventRecorder extends _$PlatformEventRecorder {
   }
 
   Map<String, Object?> _tileSummary(
-    PersistentWindow window, {
+    ApplicationTile window, {
     required bool isTarget,
   }) {
     Object? workspaceId;
@@ -309,7 +309,7 @@ class PlatformEventRecorder extends _$PlatformEventRecorder {
     _targetWindowId = null;
     final appId = windowId == null
         ? 'unknown'
-        : ref.readPersistentWindow(windowId).properties.appId;
+        : ref.readApplicationTile(windowId).properties.appId;
 
     // The `process_info` events already carry the `/proc` facts, but a final
     // snapshot makes the dump self-contained and easy to read.

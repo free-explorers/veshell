@@ -17,18 +17,18 @@ import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/dialog_window.dart';
 import 'package:shell/window/model/ephemeral_window.dart';
 import 'package:shell/window/model/matching_decision.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_manager_state.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/title_reassociation.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
@@ -54,14 +54,14 @@ class WindowManager extends _$WindowManager {
 
     return stateOrNull?.copyWith(
           windows: state.windows
-              .whereType<PersistentWindowId>()
+              .whereType<ApplicationTileId>()
               // Drop ids whose state file is missing: such a tile cannot be
               // restored and reading its provider would throw forever.
               .where(
-                (id) => storage.read(persistentWindowStorageKey(id)) != null,
+                (id) => storage.read(applicationTileStorageKey(id)) != null,
               )
               // Widen back to `WindowId`: `whereType` would otherwise leave an
-              // `ISet<PersistentWindowId>` behind and adding a dialog/ephemeral
+              // `ISet<ApplicationTileId>` behind and adding a dialog/ephemeral
               // id to it throws at runtime.
               .map<WindowId>((id) => id)
               .toISet(),
@@ -69,19 +69,19 @@ class WindowManager extends _$WindowManager {
         WindowManagerState(windows: <WindowId>{}.lock);
   }
 
-  /// Create persistent window for desktop entry
-  PersistentWindowId createPersistentWindowForDesktopEntry(
+  /// Create application tile for desktop entry
+  ApplicationTileId createApplicationTileForDesktopEntry(
     LocalizedDesktopEntry entry,
   ) {
-    final windowId = PersistentWindowId(_uuidGenerator.v4());
-    _log.info('Creating new PersistentWindow $windowId');
+    final windowId = ApplicationTileId(_uuidGenerator.v4());
+    _log.info('Creating new ApplicationTile $windowId');
     final appId = entry.desktopEntry.id ?? '';
     // A native application opens at once on its initial state: there is no
     // process to start, so no reason to stop on the placeholder.
     final nativeState = nativeApplicationForAppId(
       appId,
     )?.initialState(home: Platform.environment['HOME'] ?? '/');
-    final persistentWindow = PersistentWindow(
+    final applicationTile = ApplicationTile(
       windowId: windowId,
       properties: WindowProperties(
         appId: appId,
@@ -94,7 +94,7 @@ class WindowManager extends _$WindowManager {
       isNativeOpen: nativeState != null,
     );
 
-    ref.persistentWindowNotifier(windowId).initialize(persistentWindow);
+    ref.applicationTileNotifier(windowId).initialize(applicationTile);
 
     state = state.copyWith(windows: state.windows.add(windowId));
     return windowId;
@@ -102,10 +102,10 @@ class WindowManager extends _$WindowManager {
 
   /// Creates the tile of a native application, open on [nativeState]: a
   /// Terminal opened from Files in a folder, a page a page opened.
-  PersistentWindowId createNativeWindow(NativeState nativeState) {
-    final windowId = PersistentWindowId(_uuidGenerator.v4());
-    _log.info('Creating new native PersistentWindow $windowId');
-    final persistentWindow = PersistentWindow(
+  ApplicationTileId createNativeWindow(NativeState nativeState) {
+    final windowId = ApplicationTileId(_uuidGenerator.v4());
+    _log.info('Creating new native ApplicationTile $windowId');
+    final applicationTile = ApplicationTile(
       windowId: windowId,
       properties: WindowProperties(
         appId: nativeApplicationOf(nativeState).appId,
@@ -114,12 +114,12 @@ class WindowManager extends _$WindowManager {
       nativeState: nativeState,
       isNativeOpen: true,
     );
-    ref.persistentWindowNotifier(windowId).initialize(persistentWindow);
+    ref.applicationTileNotifier(windowId).initialize(applicationTile);
     state = state.copyWith(windows: state.windows.add(windowId));
     return windowId;
   }
 
-  /// Create persistent window for desktop entry
+  /// Create application tile for desktop entry
   EphemeralWindowId createEphemeralWindowForDesktopEntry(
     LocalizedDesktopEntry entry,
     ScreenId screenId,
@@ -174,15 +174,15 @@ class WindowManager extends _$WindowManager {
     return windowId;
   }
 
-  Future<PersistentWindowId> createPersistentWindowForMetaWindow({
+  Future<ApplicationTileId> createApplicationTileForMetaWindow({
     required MetaWindowId metaWindowId,
     DisplayMode? displayMode,
   }) async {
     // create a new window
-    final windowId = PersistentWindowId(_uuidGenerator.v4());
+    final windowId = ApplicationTileId(_uuidGenerator.v4());
 
     _log.info(
-      'Creating new PersistentWindow $windowId for surface $metaWindowId',
+      'Creating new ApplicationTile $windowId for surface $metaWindowId',
     );
 
     final metaWindow = ref.readMetaWindow(metaWindowId);
@@ -191,7 +191,7 @@ class WindowManager extends _$WindowManager {
       localizedDesktopEntryForIdProvider(metaWindow.appId ?? '').future,
     );
 
-    final persistentWindow = PersistentWindow(
+    final applicationTile = ApplicationTile(
       windowId: windowId,
       properties: WindowProperties.fromMetaWindow(metaWindow).copyWith(
         appId:
@@ -204,8 +204,8 @@ class WindowManager extends _$WindowManager {
     // The matcher chose this tile for the native window; if a late relation
     // re-routes the window into a dialog, this now-empty tile is disposable
     // (see `detachForReroute`).
-    ref.persistentWindowNotifier(windowId)
-      ..initialize(persistentWindow)
+    ref.applicationTileNotifier(windowId)
+      ..initialize(applicationTile)
       ..markAutoCreatedForMatching();
 
     state = state.copyWith(windows: state.windows.add(windowId));
@@ -315,8 +315,8 @@ class WindowManager extends _$WindowManager {
       ..removeWindow();
 
     switch (tile) {
-      case PersistentWindowId():
-        ref.persistentWindowNotifier(tile).addMetaWindow(metaWindowId);
+      case ApplicationTileId():
+        ref.applicationTileNotifier(tile).addMetaWindow(metaWindowId);
       case EphemeralWindowId():
         ref.ephemeralWindowNotifier(tile).addMetaWindow(metaWindowId);
       case DialogWindowId():

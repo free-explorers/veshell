@@ -15,17 +15,17 @@ part 'starting_tiles.g.dart';
 @Riverpod(keepAlive: true)
 class StartingTiles extends _$StartingTiles {
   @override
-  IMap<PersistentWindowId, bool> build() => const IMapConst({});
+  IMap<ApplicationTileId, bool> build() => const IMapConst({});
 
   /// [windowId]'s application is to start as soon as its tile is shown.
-  void request(PersistentWindowId windowId) {
+  void request(ApplicationTileId windowId) {
     state = state.add(windowId, false);
   }
 
   /// Whether the caller is the one to begin [windowId]'s requested launch:
   /// only the first claim is, so a placeholder built again never begins it
   /// twice.
-  bool claim(PersistentWindowId windowId) {
+  bool claim(ApplicationTileId windowId) {
     if (state[windowId] != false) {
       return false;
     }
@@ -34,7 +34,7 @@ class StartingTiles extends _$StartingTiles {
   }
 
   /// [windowId] no longer shows its application starting.
-  void done(PersistentWindowId windowId) {
+  void done(ApplicationTileId windowId) {
     if (state.containsKey(windowId)) {
       state = state.remove(windowId);
     }

@@ -12,7 +12,7 @@ import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/selected_dialog_for_window.dart';
 
-const _parent = PersistentWindowId('parent');
+const _parent = ApplicationTileId('parent');
 const _dialogA = DialogWindowId('a');
 const _dialogB = DialogWindowId('b');
 

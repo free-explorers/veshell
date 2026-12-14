@@ -8,7 +8,7 @@ import 'package:shell/tile_grab/model/tile_drop.dart';
 import 'package:shell/tile_grab/model/tile_grab.dart';
 import 'package:shell/tile_grab/provider/tile_grab_controller.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/widget/tile_face.dart';
 
 /// Scale of a pressed tile that has not popped off its slot yet.
@@ -156,7 +156,7 @@ class _TileFace extends ConsumerWidget {
     required this.radius,
   });
 
-  final PersistentWindowId windowId;
+  final ApplicationTileId windowId;
   final Size layoutSize;
   final Size windowSize;
   final double elevation;
@@ -164,7 +164,7 @@ class _TileFace extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => TileFace(
-    window: ref.watch(persistentWindowStateProvider(windowId)),
+    window: ref.watch(applicationTileStateProvider(windowId)),
     layoutSize: layoutSize,
     windowSize: windowSize,
     elevation: elevation,

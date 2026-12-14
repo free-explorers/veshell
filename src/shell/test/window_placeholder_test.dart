@@ -11,14 +11,14 @@ import 'package:shell/application/provider/icon_background_image.dart';
 import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/resume_context.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/window_art.dart';
 import 'package:shell/window/widget/window_placeholder.dart';
 
-const _windowId = PersistentWindowId('placeholder-test');
+const _windowId = ApplicationTileId('placeholder-test');
 
 class _FixedLocalizedEntry extends LocalizedDesktopEntryForId {
   _FixedLocalizedEntry(this._entry);
@@ -51,7 +51,7 @@ ui.Image _image() {
 
 Future<void> _pumpPlaceholder(
   WidgetTester tester,
-  PersistentWindow window, {
+  ApplicationTile window, {
   bool hasDesktopEntry = true,
   List<Override> overrides = const [],
   Size size = const Size(1280, 800),
@@ -85,8 +85,8 @@ Future<void> _pumpPlaceholder(
   await tester.pump();
 }
 
-PersistentWindow _window({String? title, ResumeContext? resumeContext}) =>
-    PersistentWindow(
+ApplicationTile _window({String? title, ResumeContext? resumeContext}) =>
+    ApplicationTile(
       windowId: _windowId,
       properties: WindowProperties(appId: 'brave-browser', title: title),
       resumeContext: resumeContext,
