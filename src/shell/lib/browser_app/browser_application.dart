@@ -8,11 +8,15 @@ import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
+import 'package:shell/browser_app/provider/browser_asks.dart';
+import 'package:shell/browser_app/provider/browser_media.dart';
+import 'package:shell/browser_app/provider/browser_notifications.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/browser_app.dart';
 import 'package:shell/browser_app/widget/browser_block_ads_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_bookmark_menu_item.dart';
+import 'package:shell/browser_app/widget/browser_permissions_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_placeholder.dart';
 import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
 import 'package:shell/browser_app/widget/browser_tab_navigation.dart';
@@ -23,6 +27,7 @@ import 'package:shell/native_app/native_application.dart';
 import 'package:shell/settings/model/setting_group.dart';
 import 'package:shell/settings/model/setting_property.dart';
 import 'package:shell/settings/widget/expandable_search_result.dart';
+import 'package:shell/shared/mpris/model/mpris_player.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -158,7 +163,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   /// have been cleared); a private page shows that it is.
   @override
   Widget? icon(BrowserNativeState state, {String? title}) {
-    if (state.favicon.isNotEmpty && File(state.favicon).existsSync()) {
+    if (_hasFavicon(state)) {
       return AppIconByPath(path: state.favicon, title: title);
     }
     if (state.private) {
@@ -174,6 +179,13 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     }
     return null;
   }
+
+  static bool _hasFavicon(BrowserNativeState state) =>
+      state.favicon.isNotEmpty && File(state.favicon).existsSync();
+
+  @override
+  String? iconKey(BrowserNativeState state) =>
+      _hasFavicon(state) ? state.favicon : (state.private ? 'private' : null);
 
   /// A page to resume: its icon, its title and its address; the private
   /// switch.
@@ -245,7 +257,8 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   Widget? overlay(NativeTile tile, BrowserNativeState state) =>
       BrowserTabAddressEntry(windowId: tile.windowId);
 
-  /// The page, as a bookmark, and whether the tile blocks ads.
+  /// The page, as a bookmark, whether the tile blocks ads, and what its site
+  /// was allowed.
   @override
   List<Widget> menuItems(
     ApplicationTileId windowId,
@@ -253,6 +266,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   ) => [
     BrowserBookmarkMenuItem(windowId: windowId),
     BrowserBlockAdsMenuItem(windowId: windowId),
+    BrowserPermissionsMenuItem(windowId: windowId),
   ];
 
   /// A tile left closes its address entry: it does not wait for the tile to
@@ -262,13 +276,22 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
       ref.read(browserAddressEntryProvider(windowId).notifier).hide();
 
   /// The pages follow the Web settings: the compositor keeps them for the
-  /// helper.
+  /// helper. What they ask, notify and play reaches the shell whether their
+  /// tile is shown or not.
   @override
-  void start(WidgetRef ref) => ref.listenManual(
-    browserPageSettingsProvider,
-    (_, settings) => unawaited(BrowserPages.configure(settings)),
-    fireImmediately: true,
-  );
+  void start(WidgetRef ref) => ref
+    ..listenManual(
+      browserPageSettingsProvider,
+      (_, settings) => unawaited(BrowserPages.configure(settings)),
+      fireImmediately: true,
+    )
+    ..listenManual(browserAsksProvider, (_, _) {})
+    ..listenManual(browserNotificationsProvider, (_, _) {})
+    ..listenManual(browserMediaProvider, (_, _) {});
+
+  @override
+  ApplicationTileId? tileOfPlayer(WidgetRef ref, MprisPlayer player) =>
+      ref.watch(browserMediaProvider.select((tiles) => tiles[player.busName]));
 
   /// The page lives in the helper process: its window and web process go
   /// with the tile.
@@ -280,6 +303,11 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   @override
   BrowserNativeState stateAfterClose(BrowserNativeState state) =>
       state.private ? const BrowserNativeState(private: true) : state;
+
+  /// The pages it went back and forward to.
+  @override
+  void onRemove(Ref ref, ApplicationTileId windowId) =>
+      unawaited(BrowserPages.forget(windowId));
 
   @override
   void closeOrphanWindow(ApplicationTileId owner) =>

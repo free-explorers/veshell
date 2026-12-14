@@ -7,6 +7,7 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/overview/helm/control_panel/media_player/widget/mpris_artwork.dart';
 import 'package:shell/overview/helm/control_panel/media_player/widget/mpris_seek_bar.dart';
 import 'package:shell/shared/mpris/model/mpris_loop_status.dart';
@@ -15,6 +16,9 @@ import 'package:shell/shared/mpris/model/mpris_track.dart';
 import 'package:shell/shared/mpris/provider/mpris_manager.dart';
 import 'package:shell/shared/widget/horizontal_scrim.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
+import 'package:shell/window/provider/window_navigator.dart';
+import 'package:shell/window/widget/window_icon.dart';
 
 /// The media control card, or `null` when no player is on the session bus.
 ///
@@ -183,18 +187,35 @@ class _MediaHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    // A page of the shell's browser plays in a tile: it names the player.
+    final tileId = nativeTileOfPlayer(ref, player);
+    final tile = tileId == null
+        ? null
+        : ref.watch(applicationTileStateProvider(tileId));
     final identity = player.identity;
+    // Several pages may play: each is told by its tile's title.
+    final titles = {
+      for (final candidate in players)
+        if (nativeTileOfPlayer(ref, candidate) case final tile?)
+          candidate.busName: ?ref.watch(
+            applicationTileStateProvider(
+              tile,
+            ).select((tile) => tile.properties.title),
+          ),
+    };
     return Row(
       children: [
         SizedBox.square(
           dimension: 20,
-          child: AppIconById(
-            id: player.iconId,
-            fallback: ShellIcon(
-              MdiIcons.musicNote,
-              color: theme.colorScheme.primary,
-            ),
-          ),
+          child: tile != null
+              ? WindowIcon(window: tile)
+              : AppIconById(
+                  id: player.iconId,
+                  fallback: ShellIcon(
+                    MdiIcons.musicNote,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -205,11 +226,13 @@ class _MediaHeader extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        if (player.canRaise)
+        if (tileId != null || player.canRaise)
           IconButton(
             tooltip: context.l10n.bringToFront,
             visualDensity: VisualDensity.compact,
-            onPressed: () => ref.read(mprisManagerProvider.notifier).raise(),
+            onPressed: tileId != null
+                ? () => ref.read(windowNavigatorProvider)(tileId)
+                : ref.read(mprisManagerProvider.notifier).raise,
             icon: const ShellIcon(MdiIcons.openInNew),
           ),
         if (players.length > 1)
@@ -234,9 +257,10 @@ class _MediaHeader extends ConsumerWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          candidate.identity.isEmpty
-                              ? candidate.busName
-                              : candidate.identity,
+                          titles[candidate.busName] ??
+                              (candidate.identity.isEmpty
+                                  ? candidate.busName
+                                  : candidate.identity),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),

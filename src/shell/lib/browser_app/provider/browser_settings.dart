@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/browser_app/model/browser_bookmark.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
+import 'package:shell/browser_app/provider/browser_permissions.dart';
 import 'package:shell/settings/provider/settings_properties.dart';
 import 'package:shell/settings/provider/util/json_value_by_path.dart';
 import 'package:shell/theme/provider/theme.dart';
@@ -54,6 +55,7 @@ Map<String, Object> browserPageSettings(Ref ref) {
     'blockAds': ref.watch(browserBlockAdsProvider),
     'dark': true,
     'background': browserCssColor(surface),
+    'permissions': ref.watch(browserPermissionsProvider).sites,
   };
 }
 

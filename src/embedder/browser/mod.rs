@@ -9,10 +9,12 @@
 //! connection it creates itself (so it knows which client the helper is),
 //! and drives it over a second socket ([`ipc`]).
 
+pub mod asks;
 pub mod content_blocker;
 pub mod helper;
 pub mod ipc;
 pub mod page_icon;
+pub mod sessions;
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
@@ -35,7 +37,7 @@ use crate::backend::Backend;
 use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
 use crate::flutter_engine::platform_channels::method_channel::MethodChannel;
 use crate::state::State;
-use ipc::{Event, Labels, Navigation, PageState, Request, Settings};
+use ipc::{Answer, Event, Labels, Navigation, PageState, Request, Settings};
 
 /// The app id of the Browser's windows.
 pub const APP_ID: &str = "veshell.browser";
@@ -202,6 +204,49 @@ pub fn block_ads<BackendData: Backend + 'static>(
         &Request::BlockAds {
             tile: tile.to_owned(),
             block_ads,
+        },
+    )
+}
+
+/// The user's [answer] to what a page asked under [id]; moot once the helper
+/// is gone, and its pages with it.
+pub fn answer<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    id: u64,
+    answer: Answer,
+) -> Result<(), String> {
+    if state.browser.helper.is_none() {
+        return Ok(());
+    }
+    send(state, &Request::Answer { id, answer })
+}
+
+/// The user opened a page's notification [id], or dismissed it.
+pub fn notification<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    id: u64,
+    opened: bool,
+) -> Result<(), String> {
+    if state.browser.helper.is_none() {
+        return Ok(());
+    }
+    send(state, &Request::Notification { id, opened })
+}
+
+/// Removes [tile]'s back and forward history. The helper does while it runs:
+/// it saves the history of a page that closes, which may be under way.
+pub fn forget<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    tile: &str,
+) -> Result<(), String> {
+    if state.browser.helper.is_none() {
+        sessions::forget(tile);
+        return Ok(());
+    }
+    send(
+        state,
+        &Request::Forget {
+            tile: tile.to_owned(),
         },
     )
 }
@@ -376,6 +421,7 @@ fn helper_stopped<BackendData: Backend + 'static>(state: &mut State<BackendData>
     for (tile, mut page) in pages {
         page.has_crashed = true;
         page.is_loading = false;
+        page.is_playing_audio = false;
         notify_page(state, &tile, &page);
     }
 }
@@ -405,6 +451,36 @@ fn handle_event<BackendData: Backend + 'static>(state: &mut State<BackendData>, 
                 json!({ "tileId": tile, "url": url }),
             );
         }
+        Event::Asked {
+            tile,
+            id,
+            origin,
+            popup,
+            ask,
+        } => push(
+            state,
+            "asked",
+            json!({ "tileId": tile, "id": id, "origin": origin, "popup": popup, "ask": ask }),
+        ),
+        Event::AskWithdrawn { tile, id } => {
+            push(state, "ask_withdrawn", json!({ "tileId": tile, "id": id }));
+        }
+        Event::Notified {
+            tile,
+            id,
+            origin,
+            title,
+            body,
+        } => push(
+            state,
+            "notified",
+            json!({ "tileId": tile, "id": id, "origin": origin, "title": title, "body": body }),
+        ),
+        Event::NotificationClosed { tile, id } => push(
+            state,
+            "notification_closed",
+            json!({ "tileId": tile, "id": id }),
+        ),
     }
 }
 

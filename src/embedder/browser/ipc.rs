@@ -2,6 +2,8 @@
 //! object per line, over the socket the compositor hands the helper. Pages
 //! are named by the uuid of the tile that shows them.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 /// The environment variable naming the helper's end of the socket.
@@ -42,6 +44,20 @@ pub enum Request {
         tile: String,
         block_ads: bool,
     },
+    /// The user's answer to what a page asked ([`Event::Asked`]).
+    Answer {
+        id: u64,
+        answer: Answer,
+    },
+    /// The user opened a page's notification, or dismissed it.
+    Notification {
+        id: u64,
+        opened: bool,
+    },
+    /// Removes the tile's back and forward history.
+    Forget {
+        tile: String,
+    },
     /// Closes the page: its window, its web view and its web process.
     Close {
         tile: String,
@@ -72,6 +88,9 @@ pub struct Settings {
     /// The shell's surface color (`#rrggbb`), which a page's window shows
     /// until the page starts to draw; empty for GTK's own.
     pub background: String,
+    /// What the user answered, for good, to the sites that asked for a
+    /// permission: by origin, then by permission.
+    pub permissions: BTreeMap<String, BTreeMap<String, bool>>,
 }
 
 impl Default for Settings {
@@ -81,6 +100,7 @@ impl Default for Settings {
             block_ads: true,
             dark: false,
             background: String::new(),
+            permissions: BTreeMap::new(),
         }
     }
 }
@@ -128,6 +148,145 @@ pub enum Event {
         tile: String,
         url: String,
     },
+    /// The page asks the user something, for the shell to draw. Its answer
+    /// names [id].
+    Asked {
+        tile: String,
+        id: u64,
+        /// The site asking (`https://example.org`).
+        origin: String,
+        /// Asked by a dialog of the tile rather than by its page.
+        popup: bool,
+        ask: Ask,
+    },
+    /// The page no longer asks [id]: it went, or withdrew it.
+    AskWithdrawn {
+        tile: String,
+        id: u64,
+    },
+    /// The page shows a notification.
+    Notified {
+        tile: String,
+        id: u64,
+        /// The site it is from (`https://example.org`).
+        origin: String,
+        title: String,
+        body: String,
+    },
+    /// The page closed its notification [id].
+    NotificationClosed {
+        tile: String,
+        id: u64,
+    },
+}
+
+/// What a page asks the user.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Ask {
+    /// `alert`.
+    Alert { message: String },
+    /// `confirm`.
+    Confirm { message: String },
+    /// `prompt`, with the text it proposes.
+    Prompt { message: String, text: String },
+    /// Leaving a page that says it has changes to lose.
+    Leave,
+    /// `notifications`, `geolocation`, `camera`, `microphone`,
+    /// `cameraAndMicrophone` or `clipboard`.
+    Permission { permission: String },
+    /// A user name and a password, for a server or a proxy.
+    Auth {
+        host: String,
+        realm: String,
+        proxy: bool,
+        /// Those given before were refused.
+        retry: bool,
+        user: String,
+    },
+    /// Files to send.
+    Files {
+        multiple: bool,
+        filter: Option<FileFilter>,
+    },
+    /// An option of a list (`<select>`), drawn at this place of the page.
+    Select {
+        x: i32,
+        y: i32,
+        width: i32,
+        height: i32,
+        options: Vec<SelectOption>,
+    },
+    /// An entry of the context menu, opened at this point of the page.
+    Menu {
+        x: i32,
+        y: i32,
+        entries: Vec<MenuEntry>,
+    },
+}
+
+/// The files an input takes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FileFilter {
+    pub name: String,
+    pub patterns: Vec<FilePattern>,
+}
+
+/// A glob (0) or a MIME type (1), as the file chooser's portal numbers them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FilePattern {
+    pub kind: u32,
+    pub pattern: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SelectOption {
+    pub label: String,
+    pub enabled: bool,
+    /// The name of the options that follow (`<optgroup>`).
+    pub group: bool,
+    /// Under such a name.
+    pub child: bool,
+    pub selected: bool,
+}
+
+/// An entry of the context menu, named by what it does; a separator does
+/// nothing.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MenuEntry {
+    pub action: String,
+    pub enabled: bool,
+}
+
+impl MenuEntry {
+    pub fn separator() -> Self {
+        Self {
+            action: String::new(),
+            enabled: false,
+        }
+    }
+
+    pub fn is_separator(&self) -> bool {
+        self.action.is_empty()
+    }
+}
+
+/// The user's answer to an [`Ask`]; refused by default.
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Answer {
+    pub accepted: bool,
+    /// What was typed, the user name, or the context menu's entry.
+    pub text: String,
+    pub password: String,
+    /// The option chosen in a list.
+    pub index: Option<u32>,
+    /// The paths of the files to send.
+    pub files: Vec<String>,
 }
 
 /// The shell's words in the page's menus, which WebKit says in its own
@@ -163,6 +322,11 @@ pub struct PageState {
     pub icon: String,
     /// The page's web process (or the whole helper) crashed or was killed.
     pub has_crashed: bool,
+    /// The page plays sound.
+    pub is_playing_audio: bool,
+    /// What the names of the pages' media players start with on the session
+    /// bus, after `org.mpris.MediaPlayer2.`.
+    pub player: String,
 }
 
 #[cfg(test)]
@@ -216,12 +380,17 @@ mod tests {
                 block_ads: true,
                 dark: true,
                 background: "#101418".into(),
+                permissions: [(
+                    "https://a.org".to_owned(),
+                    [("notifications".to_owned(), true)].into(),
+                )]
+                .into(),
             },
         };
         let line = serde_json::to_string(&request).unwrap();
         assert_eq!(
             line,
-            r##"{"type":"configure","settings":{"cookies":"noThirdParty","blockAds":true,"dark":true,"background":"#101418"}}"##
+            r##"{"type":"configure","settings":{"cookies":"noThirdParty","blockAds":true,"dark":true,"background":"#101418","permissions":{"https://a.org":{"notifications":true}}}}"##
         );
         assert_eq!(serde_json::from_str::<Request>(&line).unwrap(), request);
     }
@@ -244,6 +413,32 @@ mod tests {
             line,
             r#"{"type":"new_tile_requested","tile":"t","url":"https://a.org"}"#
         );
+    }
+
+    #[test]
+    fn an_ask_names_its_kind() {
+        let event = Event::Asked {
+            tile: "t".into(),
+            id: 3,
+            origin: "https://a.org".into(),
+            popup: false,
+            ask: Ask::Confirm {
+                message: "Sure?".into(),
+            },
+        };
+        let line = serde_json::to_string(&event).unwrap();
+        assert_eq!(
+            line,
+            r#"{"type":"asked","tile":"t","id":3,"origin":"https://a.org","popup":false,"ask":{"kind":"confirm","message":"Sure?"}}"#
+        );
+        assert_eq!(serde_json::from_str::<Event>(&line).unwrap(), event);
+    }
+
+    #[test]
+    fn an_answer_refuses_by_default() {
+        let answer: Answer = serde_json::from_str("{}").unwrap();
+        assert_eq!(answer, Answer::default());
+        assert!(!answer.accepted);
     }
 
     #[test]

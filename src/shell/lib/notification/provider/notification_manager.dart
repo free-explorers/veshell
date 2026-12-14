@@ -58,6 +58,12 @@ class NotificationManager extends _$NotificationManager {
   /// opening notice covers an attention request made meanwhile.
   final _openingWindows = <MetaWindowId>{};
 
+  /// What to tell the tile that sent each live notification of a tile
+  /// ([addFromTile]) once it is opened or dismissed.
+  ///
+  /// Runtime-only: no client knows these notifications.
+  final _fromTiles = <int, void Function({required bool opened})>{};
+
   @override
   NotificationManagerState build() {
     persist(
@@ -435,6 +441,50 @@ class NotificationManager extends _$NotificationManager {
     _showPopup(notification);
   }
 
+  /// Adds a notification of what the tile [windowId] shows (a Web page), as
+  /// if it were a client's: it goes where a client's would, opening it brings
+  /// the tile back, and it stays in the history, unless it is [transient].
+  ///
+  /// [onClosed] is told once that the user opened it, or dismissed it; not
+  /// when it is closed by [closeNotification] as `closedByCall`.
+  int addFromTile(
+    ApplicationTileId windowId, {
+    required String appName,
+    required String summary,
+    required void Function({required bool opened}) onClosed,
+    String? appId,
+    String appIcon = '',
+    String body = '',
+    bool transient = false,
+  }) {
+    final id = state.lastIndex + 1;
+    final notification = Notification(
+      id: id,
+      appId: appId,
+      dbusNotification: DbusNotification(
+        pid: null,
+        appName: appName,
+        replacesId: 0,
+        appIcon: appIcon,
+        summary: summary,
+        body: body,
+        actions: const [],
+        hints: const NotificationHints(),
+        expireTimeout: -1,
+      ),
+      createdAt: DateTime.now(),
+      targetWindowId: windowId,
+      isSynthetic: transient,
+    );
+    _fromTiles[id] = onClosed;
+    state = state.copyWith(
+      notificationMap: state.notificationMap.add(id, notification),
+      lastIndex: id,
+    );
+    _showPopup(notification);
+    return id;
+  }
+
   /// How long an attention request waits for its window to be placed.
   static const _attentionPlacementTimeout = Duration(seconds: 2);
 
@@ -672,6 +722,8 @@ class NotificationManager extends _$NotificationManager {
       await _emitActionInvoked(id, defaultAction.key);
     }
 
+    _fromTiles.remove(id)?.call(opened: true);
+
     if (target != null) {
       navigationLog.info('Opening notification $id -> $target');
       bringWindowIntoView(ref, target);
@@ -719,6 +771,14 @@ class NotificationManager extends _$NotificationManager {
     if (notification == null) {
       return;
     }
+    // An expired popup leaves the notification to open.
+    final isFromTile = _fromTiles.containsKey(id);
+    if (isFromTile && reason != NotificationCloseReason.expired) {
+      final onClosed = _fromTiles.remove(id);
+      if (reason != NotificationCloseReason.closedByCall) {
+        onClosed?.call(opened: false);
+      }
+    }
 
     if (notification.isSynthetic) {
       _clearPopup(id);
@@ -741,7 +801,7 @@ class NotificationManager extends _$NotificationManager {
       return;
     }
 
-    final shouldSignal = !notification.isClosed;
+    final shouldSignal = !notification.isClosed && !isFromTile;
     // Update state synchronously, before awaiting the signal, so re-entrant
     // route listeners observe the new read/closed flags and converge instead
     // of signaling the same notification twice.

@@ -17,9 +17,11 @@ use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use webkit6::prelude::*;
 
+use super::asks::{self, Asks};
 use super::content_blocker::{ContentBlocker, PageBlocker};
 use super::ipc::{self, CookiePolicy, Event, Labels, Navigation, PageState, Request, Settings};
 use super::page_icon::{IconLink, PageIcons};
+use super::sessions;
 
 /// A page: its window and its web view.
 struct Page {
@@ -84,12 +86,16 @@ const PAGE_META_SCRIPT: &str = r#"(() => {
 })()"#;
 
 /// The helper's state, on GTK's thread.
-struct Helper {
+pub struct Helper {
     pages: RefCell<HashMap<String, Page>>,
     /// The pages' session ([`session`]).
     session: webkit6::NetworkSession,
     /// The pages' content: the content blocker's rules.
     blocker: Rc<ContentBlocker>,
+    /// What the pages ask the user, until the shell answers.
+    pub asks: Asks,
+    /// The pages' notifications, until they close, by tile.
+    notifications: RefCell<HashMap<u64, (String, webkit6::Notification)>>,
     /// The pages' large icons, fetched once per address.
     icons: Rc<PageIcons>,
     /// The private pages' session, in memory, while one is open.
@@ -127,6 +133,8 @@ pub fn run() -> i32 {
         eprintln!("veshell browser: {error}");
         return 1;
     }
+    // What the pages' media players call themselves.
+    glib::set_application_name("Web");
     let Ok(events) = socket.try_clone() else {
         return 1;
     };
@@ -134,6 +142,8 @@ pub fn run() -> i32 {
         pages: RefCell::new(HashMap::new()),
         session: session(),
         blocker: ContentBlocker::new(),
+        asks: Asks::default(),
+        notifications: RefCell::new(HashMap::new()),
         icons: Rc::new(PageIcons::new()),
         private_session: RefCell::new(None),
         events: RefCell::new(events),
@@ -142,6 +152,13 @@ pub fn run() -> i32 {
         settings: RefCell::new(Settings::default()),
         css: gtk4::CssProvider::new(),
     });
+    follow_permissions(&helper);
+    // The servers' passwords are kept for the session only: looking for one in
+    // the keyring first would hold each question back, for long without one.
+    helper
+        .session
+        .set_persistent_credential_storage_enabled(false);
+    save_downloads(&helper.session);
     if let Some(display) = gdk::Display::default() {
         gtk4::style_context_add_provider_for_display(
             &display,
@@ -169,6 +186,10 @@ fn listen(helper: &Rc<Helper>, mut socket: UnixStream) {
             loop {
                 match socket.read(&mut buffer) {
                     Ok(0) => {
+                        let tiles: Vec<String> = helper.pages.borrow().keys().cloned().collect();
+                        for tile in tiles {
+                            helper.save_session(&tile);
+                        }
                         helper.main_loop.quit();
                         return glib::ControlFlow::Break;
                     }
@@ -222,7 +243,23 @@ fn handle(helper: &Rc<Helper>, request: Request) {
                 navigate(page, Navigation::Reload);
             }
         }
+        Request::Answer { id, answer } => helper.asks.answer(helper, id, &answer),
+        Request::Notification { id, opened } => {
+            let notification = helper
+                .notifications
+                .borrow()
+                .get(&id)
+                .map(|(_, notification)| notification.clone());
+            if let Some(notification) = notification {
+                if opened {
+                    notification.clicked();
+                }
+                notification.close();
+            }
+        }
+        Request::Forget { tile } => sessions::forget(&tile),
         Request::Close { tile } => {
+            helper.leave(&tile);
             let page = helper.pages.borrow_mut().remove(&tile);
             if let Some(page) = page {
                 page.window.destroy();
@@ -316,8 +353,140 @@ fn navigate(page: &Page, action: Navigation) {
     }
 }
 
+/// Tells the pages what the user already answered to their sites, so that
+/// they know without asking (`Notification.permission`,
+/// `navigator.permissions`).
+fn follow_permissions(helper: &Rc<Helper>) {
+    let Some(context) = webkit6::WebContext::default() else {
+        return;
+    };
+    let weak = Rc::downgrade(helper);
+    context.connect_initialize_notification_permissions(move |context| {
+        let Some(helper) = weak.upgrade() else {
+            return;
+        };
+        let settings = helper.settings.borrow();
+        let origins = |allowed: bool| -> Vec<webkit6::SecurityOrigin> {
+            settings
+                .permissions
+                .iter()
+                .filter(|(_, answers)| answers.get("notifications") == Some(&allowed))
+                .map(|(origin, _)| webkit6::SecurityOrigin::for_uri(origin))
+                .collect()
+        };
+        let (allowed, denied) = (origins(true), origins(false));
+        context.initialize_notification_permissions(
+            &allowed.iter().collect::<Vec<_>>(),
+            &denied.iter().collect::<Vec<_>>(),
+        );
+    });
+}
+
+/// The state of permission [name] for [origin], as the user answered it.
+fn permission_state(settings: &Settings, origin: &str, name: &str) -> webkit6::PermissionState {
+    match settings
+        .permissions
+        .get(origin)
+        .and_then(|answers| answers.get(name))
+    {
+        Some(true) => webkit6::PermissionState::Granted,
+        Some(false) => webkit6::PermissionState::Denied,
+        None => webkit6::PermissionState::Prompt,
+    }
+}
+
+/// What the names of the pages' media players start with on the session bus,
+/// after `org.mpris.MediaPlayer2.`: in its sandbox, WebKit names an
+/// application after its executable.
+fn media_player_name() -> &'static str {
+    static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    NAME.get_or_init(|| {
+        std::env::current_exe()
+            .ok()
+            .and_then(|path| {
+                glib::compute_checksum_for_string(glib::ChecksumType::Sha256, path.to_str()?)
+            })
+            .map(|hash| format!("org.webkit.app-{hash}"))
+            .unwrap_or_default()
+    })
+}
+
+/// Saves what [session]'s pages download in the user's downloads, under a
+/// name not taken yet (WebKit fails on one that is).
+fn save_downloads(session: &webkit6::NetworkSession) {
+    session.connect_download_started(|_, download| {
+        download.connect_decide_destination(|download, name| {
+            if asks::is_copy(download) {
+                return false;
+            }
+            let directory = glib::user_special_dir(glib::UserDirectory::Downloads)
+                .unwrap_or_else(glib::home_dir);
+            let _ = std::fs::create_dir_all(&directory);
+            match free_path(&directory, name).to_str() {
+                Some(path) => {
+                    download.set_destination(path);
+                    true
+                }
+                None => false,
+            }
+        });
+    });
+}
+
+/// [name] in [directory], numbered when it is taken: `report (2).pdf`.
+fn free_path(directory: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let name = std::path::Path::new(name)
+        .file_name()
+        .unwrap_or(std::ffi::OsStr::new("download"));
+    let path = directory.join(name);
+    if !path.exists() {
+        return path;
+    }
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let extension = path
+        .extension()
+        .map(|extension| format!(".{}", extension.to_string_lossy()))
+        .unwrap_or_default();
+    (2..)
+        .map(|number| directory.join(format!("{stem} ({number}){extension}")))
+        .find(|numbered| !numbered.exists())
+        .unwrap_or_else(|| path.clone())
+}
+
 impl Helper {
-    fn send(&self, event: &Event) {
+    /// [tile]'s page goes: its history is saved, what it asked is withdrawn,
+    /// its notifications close.
+    fn leave(self: &Rc<Self>, tile: &str) {
+        self.save_session(tile);
+        self.asks.withdraw(self, tile);
+        let notifications: Vec<webkit6::Notification> = self
+            .notifications
+            .borrow()
+            .values()
+            .filter(|(owner, _)| owner == tile)
+            .map(|(_, notification)| notification.clone())
+            .collect();
+        for notification in notifications {
+            notification.close();
+        }
+    }
+
+    /// Saves the back and forward history of [tile]'s page, unless it is
+    /// private.
+    fn save_session(&self, tile: &str) {
+        let session = self
+            .pages
+            .borrow()
+            .get(tile)
+            .filter(|page| !page.private)
+            .and_then(|page| page.view.session_state())
+            .and_then(|state| state.serialize());
+        if let Some(session) = session {
+            sessions::save(tile, &session);
+        }
+    }
+
+    pub fn send(&self, event: &Event) {
         let Ok(mut line) = serde_json::to_vec(event) else {
             return;
         };
@@ -334,6 +503,7 @@ impl Helper {
             .get_or_insert_with(|| {
                 let session = webkit6::NetworkSession::new_ephemeral();
                 follow_settings(&session, &self.settings.borrow());
+                save_downloads(&session);
                 session
             })
             .clone()
@@ -365,6 +535,8 @@ impl Helper {
             description: meta.description,
             excerpt: meta.excerpt,
             icon: meta.icon,
+            is_playing_audio: view.is_playing_audio(),
+            player: media_player_name().to_owned(),
         };
         drop(pages);
         self.send(&Event::Page {
@@ -382,6 +554,14 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
         return;
     }
     let blocker = helper.blocker.page(block_ads);
+    blocker.manager.add_script(&webkit6::UserScript::for_world(
+        asks::MENU_TARGET_SCRIPT,
+        webkit6::UserContentInjectedFrames::TopFrame,
+        webkit6::UserScriptInjectionTime::Start,
+        asks::WORLD,
+        &[],
+        &[],
+    ));
     let view = if private {
         webkit6::WebView::builder()
             .network_session(&helper.private_session())
@@ -450,6 +630,10 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
         let report = report.clone();
         move |_| report()
     });
+    view.connect_is_playing_audio_notify({
+        let report = report.clone();
+        move |_| report()
+    });
     view.connect_is_loading_notify({
         let report = report.clone();
         move |_| report()
@@ -495,7 +679,40 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
     });
 
     add_shortcuts(helper, &tile, &window, &view);
-    connect_new_pages(helper, &tile, &window, &view);
+    asks::connect(helper, &tile, &view, false);
+    connect_notifications(helper, &tile, &view);
+    view.connect_query_permission_state({
+        let weak = Rc::downgrade(helper);
+        move |_, query| {
+            let (Some(helper), Some(origin), Some(name)) =
+                (weak.upgrade(), query.security_origin(), query.name())
+            else {
+                return false;
+            };
+            query.finish(if private {
+                webkit6::PermissionState::Prompt
+            } else {
+                permission_state(&helper.settings.borrow(), &origin.to_str(), &name)
+            });
+            true
+        }
+    });
+    view.connect_load_changed({
+        let weak = Rc::downgrade(helper);
+        let tile = tile.clone();
+        move |_, event| {
+            let Some(helper) = weak.upgrade() else {
+                return;
+            };
+            match event {
+                // What the page before asked is moot.
+                webkit6::LoadEvent::Started => helper.asks.withdraw(&helper, &tile),
+                webkit6::LoadEvent::Finished => helper.save_session(&tile),
+                _ => {}
+            }
+        }
+    });
+    connect_new_pages(helper, &tile, &window, &view, false);
 
     window.connect_close_request({
         let weak = Rc::downgrade(helper);
@@ -504,6 +721,7 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
             // Closed by the compositor's xdg close, not by a request: the
             // page goes with its window.
             if let Some(helper) = weak.upgrade() {
+                helper.leave(&tile);
                 let page = helper.pages.borrow_mut().remove(&tile);
                 if page.is_some() {
                     helper.forget_private_session();
@@ -520,7 +738,8 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
     helper.blocker.when_ready({
         let view = view.clone();
         let url = url.to_owned();
-        move || view.load_uri(&url)
+        let session = (!private).then(|| sessions::load(&tile)).flatten();
+        move || load_with_session(&view, &url, session)
     });
     helper.pages.borrow_mut().insert(
         tile,
@@ -535,6 +754,65 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
             meta,
         },
     );
+}
+
+/// Loads [url] in [view] with the back and forward history it had
+/// ([session]), where it left it when it was on [url].
+fn load_with_session(view: &webkit6::WebView, url: &str, session: Option<Vec<u8>>) {
+    if let Some(session) = session {
+        view.restore_session_state(&webkit6::WebViewSessionState::new(
+            &glib::Bytes::from_owned(session),
+        ));
+        let current = view
+            .back_forward_list()
+            .and_then(|list| list.current_item());
+        if let Some(current) = current {
+            if current.uri().as_deref() == Some(url) {
+                view.go_to_back_forward_list_item(&current);
+                return;
+            }
+        }
+    }
+    view.load_uri(url);
+}
+
+/// Gives the shell the notifications of the page in [view].
+fn connect_notifications(helper: &Rc<Helper>, tile: &str, view: &webkit6::WebView) {
+    let weak = Rc::downgrade(helper);
+    let tile = tile.to_owned();
+    view.connect_show_notification(move |view, notification| {
+        let Some(helper) = weak.upgrade() else {
+            return false;
+        };
+        let id = notification.id();
+        let text = |value: Option<glib::GString>| value.map(String::from).unwrap_or_default();
+        notification.connect_closed({
+            let weak = weak.clone();
+            let tile = tile.clone();
+            move |_| {
+                if let Some(helper) = weak.upgrade() {
+                    if helper.notifications.borrow_mut().remove(&id).is_some() {
+                        helper.send(&Event::NotificationClosed {
+                            tile: tile.clone(),
+                            id,
+                        });
+                    }
+                }
+            }
+        });
+        helper.send(&Event::Notified {
+            tile: tile.clone(),
+            id,
+            origin: asks::origin(view),
+            title: text(notification.title()),
+            body: text(notification.body()),
+        });
+        helper
+            .notifications
+            .borrow_mut()
+            .insert(id, (tile.clone(), notification.clone()));
+        true
+    });
 }
 
 /// Keeps [meta] to what the page in [view] says of itself: forgotten as a
@@ -564,7 +842,7 @@ fn connect_page_meta(
             let report = report.clone();
             view.evaluate_javascript(
                 PAGE_META_SCRIPT,
-                Some("veshell"),
+                Some(asks::WORLD),
                 None,
                 None::<&gtk4::gio::Cancellable>,
                 move |result| {
@@ -626,6 +904,7 @@ fn connect_new_pages(
     tile: &str,
     window: &gtk4::Window,
     view: &webkit6::WebView,
+    popup: bool,
 ) {
     let request_tile = {
         let weak = Rc::downgrade(helper);
@@ -676,37 +955,40 @@ fn connect_new_pages(
         }
     });
 
-    view.connect_context_menu({
-        let weak = Rc::downgrade(helper);
-        let request_tile = request_tile.clone();
-        move |_, menu, hit| {
-            let Some(helper) = weak.upgrade() else {
-                return false;
-            };
-            let Some(link) = hit.link_uri().map(String::from) else {
-                return false;
-            };
-            let label = match helper.labels.borrow().open_link_in_new_tab.clone() {
-                label if label.is_empty() => "Open link in new tab".to_owned(),
-                label => label,
-            };
-            let action = gtk4::gio::SimpleAction::new("open-link-in-new-tab", None);
-            action.connect_activate({
-                let request_tile = request_tile.clone();
-                move |_, _| request_tile(link.clone())
-            });
-            for (position, item) in menu.items().into_iter().enumerate() {
-                if item.stock_action() == webkit6::ContextMenuAction::OpenLinkInNewWindow {
-                    menu.remove(&item);
-                    menu.insert(
-                        &webkit6::ContextMenuItem::from_gaction(&action, &label, None),
-                        position as i32,
-                    );
+    // The shell draws the menu of the tile's page ([`asks`]).
+    if popup {
+        view.connect_context_menu({
+            let weak = Rc::downgrade(helper);
+            let request_tile = request_tile.clone();
+            move |_, menu, hit| {
+                let Some(helper) = weak.upgrade() else {
+                    return false;
+                };
+                let Some(link) = hit.link_uri().map(String::from) else {
+                    return false;
+                };
+                let label = match helper.labels.borrow().open_link_in_new_tab.clone() {
+                    label if label.is_empty() => "Open link in new tab".to_owned(),
+                    label => label,
+                };
+                let action = gtk4::gio::SimpleAction::new("open-link-in-new-tab", None);
+                action.connect_activate({
+                    let request_tile = request_tile.clone();
+                    move |_, _| request_tile(link.clone())
+                });
+                for (position, item) in menu.items().into_iter().enumerate() {
+                    if item.stock_action() == webkit6::ContextMenuAction::OpenLinkInNewWindow {
+                        menu.remove(&item);
+                        menu.insert(
+                            &webkit6::ContextMenuItem::from_gaction(&action, &label, None),
+                            position as i32,
+                        );
+                    }
                 }
+                false
             }
-            false
-        }
-    });
+        });
+    }
 
     // `create` wants the new page's web view; the binding cannot answer none
     // (a page refused), so it is connected by name.
@@ -781,7 +1063,9 @@ fn open_dialog(
             }
         }
     });
-    connect_new_pages(helper, tile, &window, &popup);
+    connect_new_pages(helper, tile, &window, &popup, true);
+    asks::connect(helper, tile, &popup, true);
+    connect_notifications(helper, tile, &popup);
     popup
 }
 
@@ -845,4 +1129,26 @@ fn add_shortcuts(helper: &Rc<Helper>, tile: &str, window: &gtk4::Window, view: &
         }
     });
     window.add_controller(buttons);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_taken_name_is_numbered() {
+        let directory =
+            std::env::temp_dir().join(format!("veshell-downloads-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&directory).unwrap();
+        let free = |name: &str| free_path(&directory, name);
+
+        assert_eq!(free("a.pdf"), directory.join("a.pdf"));
+        std::fs::write(directory.join("a.pdf"), "").unwrap();
+        assert_eq!(free("a.pdf"), directory.join("a (2).pdf"));
+        std::fs::write(directory.join("a (2).pdf"), "").unwrap();
+        assert_eq!(free("a.pdf"), directory.join("a (3).pdf"));
+        // Never out of the downloads.
+        assert_eq!(free("../b.pdf"), directory.join("b.pdf"));
+        std::fs::remove_dir_all(directory).unwrap();
+    }
 }

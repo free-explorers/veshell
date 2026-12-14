@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
+import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/browser_site_icon.dart';
 import 'package:shell/browser_app/widget/search_engine_icon.dart';
@@ -144,11 +146,14 @@ class BrowserAddressInput extends ConsumerWidget {
       if (state.url.isNotEmpty)
         IconButton(
           tooltip: context.l10n.browserForgetPage,
-          onPressed: () => _setState(
-            ref,
-            windowId,
-            BrowserNativeState(private: state.private),
-          ),
+          onPressed: () {
+            _setState(
+              ref,
+              windowId,
+              BrowserNativeState(private: state.private),
+            );
+            unawaited(BrowserPages.forget(windowId));
+          },
           icon: const ShellIcon(MdiIcons.close),
         ),
     ],

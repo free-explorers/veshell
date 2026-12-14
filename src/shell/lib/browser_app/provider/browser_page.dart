@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/browser_app/model/browser_ask.serializable.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
@@ -79,6 +80,22 @@ abstract final class BrowserPages {
   /// Closes [tile]'s page: its window, web view and web process go.
   static Future<void> close(ApplicationTileId tile) =>
       _channel.invokeMethod<void>('browser_close', {'tileId': tile.uuid});
+
+  /// Answers what a page asked under [id].
+  static Future<void> answer(int id, BrowserAnswer answer) =>
+      _channel.invokeMethod<void>('browser_answer', {
+        'id': id,
+        'answer': answer.toJson(),
+      });
+
+  /// The user [opened] a page's notification [id], or closed it.
+  static Future<void> notification(int id, {required bool opened}) => _channel
+      .invokeMethod<void>('browser_notification', {'id': id, 'opened': opened});
+
+  /// Forgets what is kept of [tile]'s page while it is closed: the pages it
+  /// goes back and forward to.
+  static Future<void> forget(ApplicationTileId tile) =>
+      _channel.invokeMethod<void>('browser_forget', {'tileId': tile.uuid});
 
   /// The shell's Browser settings, which the pages follow: the compositor
   /// keeps them for the helper's next start.
