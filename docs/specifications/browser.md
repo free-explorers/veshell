@@ -33,7 +33,8 @@ file, never a stale cached image. WebKit forgets the icon on each load until
 the new page's comes; the tile keeps the previous one meanwhile while the
 page stays on the same host (`browserFaviconFor`), and shows the Browser's
 own icon on another host until the new one comes, or when the file is gone
-(a cleared cache).
+(a cleared cache). WebKit reads no SVG favicon: a page without one it can
+read takes its [large icon](#large-icon) as its favicon.
 
 It stands for the tile wherever the shell shows one: the workspace's icon
 ([Workspace icons](screen_panel.md#workspace-icons)), the media card and the
