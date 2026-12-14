@@ -301,7 +301,8 @@ refused, when its page leaves, closes or crashes (`ask_withdrawn`).
 - **Context menu**: WebKit's entries in the shell's menu, words and icons,
   at the point pressed. Inspecting, spelling and input methods are left
   out. What is copied is set once the page has the keyboard back: only the
-  client with the keyboard may.
+  client with the keyboard may. A long press opens it too, and never follows
+  the link pressed (`MENU_SCRIPT`: WebKit clicks it as the next one starts).
 - **Lists** (`<select>`): the options under their field, at least as wide, the
   chosen one in view, checked, and with the keyboard; a group's name above
   its options.
