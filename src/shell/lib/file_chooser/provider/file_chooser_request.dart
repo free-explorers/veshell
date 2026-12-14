@@ -41,7 +41,8 @@ class FileChooserRequest extends _$FileChooserRequest {
     return null;
   }
 
-  /// Asks for files for the shell itself (a Web page that sends some), in the
+  /// Asks for files for the shell itself (a Web page that sends or saves
+  /// some; [name] in [folder] is where to save at first), in the
   /// window [metaWindowId]'s tile, as for a client. [onDecision] is told the
   /// URIs chosen, none when the user dropped the flow, or at once when another
   /// request is being answered. Returns the token to [withdraw] it.
@@ -49,7 +50,10 @@ class FileChooserRequest extends _$FileChooserRequest {
     required String appName,
     required ValueChanged<List<String>> onDecision,
     MetaWindowId? metaWindowId,
+    FileChooserMode mode = FileChooserMode.open,
     bool multiple = false,
+    String? folder,
+    String? name,
     List<FileChooserFilterMessage> filters = const [],
   }) {
     final token = --_lastOwn;
@@ -63,12 +67,14 @@ class FileChooserRequest extends _$FileChooserRequest {
       consentToken: token,
       appName: appName,
       title: '',
-      mode: FileChooserMode.open,
+      mode: mode,
       multiple: multiple,
       directory: false,
       files: const [],
       filters: filters,
       metaWindowId: metaWindowId,
+      currentFolder: folder,
+      currentName: name,
     );
     return token;
   }

@@ -528,16 +528,14 @@ class _DialogTab extends ConsumerWidget {
     }
     final app = nativeApplicationOf(nativeState);
     final progress = app.progress(ref, tileId);
-    final wrap = app
-        .tab(
-          ref,
-          tileId,
-          nativeState,
-          isSelected: isSelected,
-          isOpen: window.isOpen,
-          hasWindow: window.metaWindowId != null,
-        )
-        .wrap;
+    final nativeTab = app.tab(
+      ref,
+      tileId,
+      nativeState,
+      isSelected: isSelected,
+      isOpen: window.isOpen,
+      hasWindow: window.metaWindowId != null,
+    );
     final tab = PanelTab(
       icon: Stack(
         fit: StackFit.expand,
@@ -559,6 +557,7 @@ class _DialogTab extends ConsumerWidget {
       trailingBuilder: (foregroundColor) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          ?nativeTab.action?.call(foregroundColor),
           _PillActionButton(
             color: foregroundColor,
             tooltip: context.l10n.extractToNewTile,
@@ -578,7 +577,7 @@ class _DialogTab extends ConsumerWidget {
         ],
       ),
     );
-    return wrap?.call(tab) ?? tab;
+    return nativeTab.wrap?.call(tab) ?? tab;
   }
 
   Widget _dialogTab(
@@ -643,8 +642,8 @@ class _DialogTab extends ConsumerWidget {
         padding: EdgeInsets.all(4),
         child: ShellIcon(MdiIcons.folderOpen),
       ),
-      label: chooser != null && chooser.title.isNotEmpty
-          ? chooser.title
+      label: chooser != null
+          ? fileChooserTitle(context.l10n, chooser)
           : context.l10n.openFile,
       isSelected: isSelected,
       onTap: onTap,

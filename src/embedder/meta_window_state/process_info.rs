@@ -302,6 +302,11 @@ fn is_wine_loader(exe: &str) -> bool {
         .is_some_and(|name| WINE_LOADER_NAMES.contains(&name))
 }
 
+/// The activation token process [pid] was started with, if any.
+pub fn activation_token(pid: i32) -> Option<String> {
+    read_environ(Path::new("/proc"), pid).remove("XDG_ACTIVATION_TOKEN")
+}
+
 /// The initial environment of [pid] (`/proc/<pid>/environ`), empty when
 /// unreadable.
 fn read_environ(proc_root: &Path, pid: i32) -> HashMap<String, String> {

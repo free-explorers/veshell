@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "دوسری ایپلیکیشنز کے لنکس کھولتا ہے",
   "defaultFileManager": "فائل مینیجر",
   "defaultFileManagerDescription": "فولڈرز کھولتا ہے اور دوسری ایپلیکیشنز کی بتائی ہوئی فائلیں دکھاتا ہے",
+  "browserAskDownloadLocation": "ہمیشہ پوچھیں کہ کہاں محفوظ کرنا ہے",
+  "browserAskDownloadLocationDescription": "ہر ڈاؤن لوڈ براہ راست ڈاؤن لوڈز میں جانے کے بجائے فولڈر پوچھتا ہے",
   "browserCookies": "کوکیز",
   "browserCookiesDescription": "کن سائٹس کے لیے صفحہ کوکیز رکھ سکتا ہے",
   "browserCookiesAll": "تمام سائٹس",
@@ -708,6 +710,7 @@
   "browserSignIn": "سائن ان کریں",
   "browserSignInRefused": "صارف نام یا پاس ورڈ مسترد کر دیا گیا۔",
   "browserUserName": "صارف نام",
+  "browserSavePage": "صفحہ محفوظ کریں",
   "browserSaveLink": "لنک محفوظ کریں",
   "browserOpenImage": "تصویر نئے ٹیب میں کھولیں",
   "browserCopyImage": "تصویر کاپی کریں",
@@ -718,5 +721,11 @@
   "browserSaveMedia": "میڈیا محفوظ کریں",
   "browserToggleSound": "آواز چالو یا بند کریں",
   "browserToggleControls": "کنٹرولز دکھائیں یا چھپائیں",
-  "browserPasteAsPlainText": "سادہ متن کے طور پر پیسٹ کریں"
+  "browserPasteAsPlainText": "سادہ متن کے طور پر پیسٹ کریں",
+  "browserDownloads": "ڈاؤن لوڈز",
+  "browserDownloadProgress": "{total} میں سے {received}",
+  "browserDownloadFinished": "ڈاؤن لوڈ مکمل",
+  "browserDownloadFailed": "ڈاؤن لوڈ ناکام",
+  "browserDownloadMissing": "حذف یا منتقل شدہ",
+  "browserShowInFolder": "فولڈر میں دکھائیں"
 }

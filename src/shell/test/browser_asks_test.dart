@@ -15,6 +15,7 @@ import 'package:shell/browser_app/provider/browser_media.dart';
 import 'package:shell/browser_app/provider/browser_notifications.dart';
 import 'package:shell/browser_app/provider/browser_permissions.dart';
 import 'package:shell/browser_app/widget/browser_asks_layer.dart';
+import 'package:shell/file_chooser/model/file_chooser_request/file_chooser_request.serializable.dart';
 import 'package:shell/file_chooser/provider/file_chooser_request.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/notification/model/notification_close_reason.dart';
@@ -225,6 +226,45 @@ void main() {
       expect(answers().keys, [2]);
       expect(answers()[2]!.accepted, isFalse);
       expect(container.read(fileChooserRequestProvider), isNotNull);
+    });
+  });
+
+  group('saving', () {
+    BrowserAsk save(String name) => BrowserAsk.save(name: name, folder: '/');
+    FileChooserRequestMessage? chooser() =>
+        container.read(fileChooserRequestProvider);
+    void approve(String path) => container
+        .read(fileChooserRequestProvider.notifier)
+        .approve([Uri.file(path).toString()]);
+
+    test('the file chooser says where', () {
+      ask(save('a b.pdf'));
+      expect(chooser()!.mode, FileChooserMode.save);
+      expect(chooser()!.currentName, 'a b.pdf');
+      expect(chooser()!.currentFolder, '/');
+      approve('/tmp/c d.pdf');
+      expect(answers()[1]!.files, ['/tmp/c d.pdf']);
+
+      // The next one starts there.
+      ask(save('e.pdf'), id: 2);
+      expect(chooser()!.currentFolder, '/tmp');
+      container.read(fileChooserRequestProvider.notifier).cancel();
+      expect(answers()[2]!.accepted, isFalse);
+    });
+
+    test('several wait for their turn', () async {
+      ask(save('a'));
+      ask(save('b'), id: 2);
+      ask(save('c'), id: 3);
+      await pumpEventQueue();
+      expect(answers(), isEmpty);
+
+      events.add(BrowserAskWithdrawnMessage(tileId: 'a', id: 2));
+      approve('/tmp/a');
+      await pumpEventQueue();
+      expect(chooser()!.currentName, 'c');
+      approve('/tmp/c');
+      expect(answers().keys, [1, 3]);
     });
   });
 

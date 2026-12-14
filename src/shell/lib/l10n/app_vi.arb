@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "Mở liên kết của các ứng dụng khác",
   "defaultFileManager": "Trình quản lý tệp",
   "defaultFileManagerDescription": "Mở thư mục và hiển thị các tệp mà ứng dụng khác trỏ tới",
+  "browserAskDownloadLocation": "Luôn hỏi nơi lưu",
+  "browserAskDownloadLocationDescription": "Mỗi lượt tải xuống hỏi thư mục thay vì lưu thẳng vào Tải xuống",
   "browserCookies": "Cookie",
   "browserCookiesDescription": "Trang được giữ cookie cho những trang web nào",
   "browserCookiesAll": "Mọi trang web",
@@ -708,6 +710,7 @@
   "browserSignIn": "Đăng nhập",
   "browserSignInRefused": "Tên người dùng hoặc mật khẩu bị từ chối.",
   "browserUserName": "Tên người dùng",
+  "browserSavePage": "Lưu trang",
   "browserSaveLink": "Lưu liên kết",
   "browserOpenImage": "Mở hình ảnh trong thẻ mới",
   "browserCopyImage": "Sao chép hình ảnh",
@@ -718,5 +721,11 @@
   "browserSaveMedia": "Lưu nội dung đa phương tiện",
   "browserToggleSound": "Bật hoặc tắt âm thanh",
   "browserToggleControls": "Hiện hoặc ẩn các nút điều khiển",
-  "browserPasteAsPlainText": "Dán dưới dạng văn bản thuần túy"
+  "browserPasteAsPlainText": "Dán dưới dạng văn bản thuần túy",
+  "browserDownloads": "Tải xuống",
+  "browserDownloadProgress": "{received} trên {total}",
+  "browserDownloadFinished": "Đã tải xuống xong",
+  "browserDownloadFailed": "Tải xuống thất bại",
+  "browserDownloadMissing": "Đã xóa hoặc di chuyển",
+  "browserShowInFolder": "Hiện trong thư mục"
 }

@@ -45,6 +45,7 @@ BrowserEvent? _decode(MethodCall call) {
     'new_tile_requested' => BrowserNewTileRequestedMessage.fromJson(arguments),
     'asked' => BrowserAskedMessage.fromJson(arguments),
     'ask_withdrawn' => BrowserAskWithdrawnMessage.fromJson(arguments),
+    'download_changed' => BrowserDownloadChangedMessage.fromJson(arguments),
     'notified' => BrowserNotifiedMessage.fromJson(arguments),
     'notification_closed' => BrowserNotificationClosedMessage.fromJson(
       arguments,

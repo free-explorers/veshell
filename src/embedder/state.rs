@@ -56,7 +56,9 @@ use smithay::wayland::shell::xdg::{PopupSurface, ToplevelSurface, XdgShellState}
 use smithay::wayland::shm::{ShmHandler, ShmState};
 use smithay::wayland::socket::ListeningSocketSource;
 use smithay::wayland::viewporter::{ViewportCachedState, ViewporterState};
-use smithay::wayland::xdg_activation::{XdgActivationState, XdgActivationToken};
+use smithay::wayland::xdg_activation::{
+    XdgActivationState, XdgActivationToken, XdgActivationTokenData,
+};
 use smithay::wayland::xwayland_shell::{self};
 use smithay::xwayland::X11Surface;
 use tracing::{info, warn};
@@ -86,6 +88,15 @@ use crate::{flutter_engine, Backend, ClientState};
 #[derive(Clone, Copy, Debug)]
 pub struct PopupPointerGrab {
     pub surface_id: u64,
+}
+
+/// What an opening token stands for ([`State::mint_opening_token`]).
+pub struct Opening {
+    /// The window the user opened something from.
+    pub from: String,
+    /// The windows there already were.
+    pub mapped: HashSet<String>,
+    pub minted: Instant,
 }
 
 pub struct State<BackendData: Backend + 'static> {
@@ -220,6 +231,9 @@ pub struct State<BackendData: Backend + 'static> {
     /// instead of being read as a demand for attention. Single-use, pruned by
     /// age.
     pub trusted_activation_tokens: HashMap<String, (Option<String>, Instant)>,
+    /// Activation tokens the shell asked for to open a file from a window.
+    /// Single-use, pruned by age.
+    pub opening_tokens: HashMap<String, Opening>,
     pub xdg_dialog_state: XdgDialogState,
     pub xdg_popups: HashMap<u64, PopupSurface>,
     pub xdg_shell_state: XdgShellState,
@@ -794,6 +808,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             xdg_activation_state,
             xdg_foreign_state: crate::wayland::xdg_foreign::XdgForeignState::new(),
             trusted_activation_tokens: HashMap::new(),
+            opening_tokens: HashMap::new(),
             meta_window_state: MetaWindowState::new(),
             x11_surfaces: HashMap::new(),
             x11_surface_per_x11_window: HashMap::new(),
@@ -883,6 +898,76 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         self.trusted_activation_tokens
             .remove(token)
             .map(|(meta_window_id, _)| meta_window_id)
+    }
+
+    /// Mints an activation token for what the user opens from `meta_window_id`
+    /// (a downloaded file): the window an application opens with it is opened
+    /// from that one. Handed to the application in its environment.
+    pub fn mint_opening_token(&mut self, meta_window_id: &str) -> Option<String> {
+        // An application may take a while to start.
+        const TOKEN_TTL: Duration = Duration::from_secs(60);
+        let stale: Vec<String> = self
+            .opening_tokens
+            .iter()
+            .filter(|(_, opening)| opening.minted.elapsed() > TOKEN_TTL)
+            .map(|(token, _)| token.clone())
+            .collect();
+        for token in stale {
+            self.take_opening_token(&token);
+            self.xdg_activation_state
+                .remove_token(&XdgActivationToken::from(token));
+        }
+
+        let surface_id = self
+            .meta_window_state
+            .meta_windows
+            .get(meta_window_id)?
+            .surface_id;
+        let surface = self.surfaces.get(&surface_id)?.clone();
+        let data = XdgActivationTokenData {
+            surface: Some(surface),
+            ..Default::default()
+        };
+        let token = self
+            .xdg_activation_state
+            .create_external_token(Some(data))
+            .0
+            .as_str()
+            .to_owned();
+        let mapped = self
+            .meta_window_state
+            .meta_windows
+            .values()
+            .filter(|window| window.mapped)
+            .map(|window| window.id.clone())
+            .collect();
+        self.opening_tokens.insert(
+            token.clone(),
+            Opening {
+                from: meta_window_id.to_owned(),
+                mapped,
+                minted: Instant::now(),
+            },
+        );
+        Some(token)
+    }
+
+    pub fn take_opening_token(&mut self, token: &str) -> Option<Opening> {
+        self.opening_tokens.remove(token)
+    }
+
+    /// The window the first one of process `pid` is opened from, when the
+    /// process was started with an opening token and never activates its
+    /// window with it (many X11 applications, or toolkits that ignore it).
+    pub fn opener_of_process(&mut self, pid: i32) -> Option<String> {
+        if self.opening_tokens.is_empty() {
+            return None;
+        }
+        let token = crate::meta_window_state::process_info::activation_token(pid)?;
+        let opening = self.take_opening_token(&token)?;
+        self.xdg_activation_state
+            .remove_token(&XdgActivationToken::from(token));
+        Some(opening.from)
     }
 
     /// Drops trusted activation tokens that were minted but never used, so a

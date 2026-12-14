@@ -19,6 +19,7 @@ use webkit6::prelude::*;
 
 use super::asks::{self, Asks};
 use super::content_blocker::{ContentBlocker, PageBlocker};
+use super::downloads::{self, Downloads};
 use super::ipc::{self, CookiePolicy, Event, Labels, Navigation, PageState, Request, Settings};
 use super::page_icon::{IconLink, PageIcons};
 use super::sessions;
@@ -94,6 +95,8 @@ pub struct Helper {
     blocker: Rc<ContentBlocker>,
     /// What the pages ask the user, until the shell answers.
     pub asks: Asks,
+    /// What the pages download, until it ends.
+    pub downloads: Downloads,
     /// The pages' notifications, until they close, by tile.
     notifications: RefCell<HashMap<u64, (String, webkit6::Notification)>>,
     /// The pages' large icons, fetched once per address.
@@ -143,6 +146,7 @@ pub fn run() -> i32 {
         session: session(),
         blocker: ContentBlocker::new(),
         asks: Asks::default(),
+        downloads: Downloads::default(),
         notifications: RefCell::new(HashMap::new()),
         icons: Rc::new(PageIcons::new()),
         private_session: RefCell::new(None),
@@ -158,7 +162,7 @@ pub fn run() -> i32 {
     helper
         .session
         .set_persistent_credential_storage_enabled(false);
-    save_downloads(&helper.session);
+    downloads::save(&helper, &helper.session);
     if let Some(display) = gdk::Display::default() {
         gtk4::style_context_add_provider_for_display(
             &display,
@@ -234,7 +238,11 @@ fn handle(helper: &Rc<Helper>, request: Request) {
         }
         Request::Navigate { tile, action } => {
             if let Some(page) = helper.pages.borrow().get(&tile) {
-                navigate(page, action);
+                if action == Navigation::Save {
+                    downloads::save_page(helper, &tile, &page.view);
+                } else {
+                    navigate(page, action);
+                }
             }
         }
         Request::BlockAds { tile, block_ads } => {
@@ -257,6 +265,7 @@ fn handle(helper: &Rc<Helper>, request: Request) {
                 notification.close();
             }
         }
+        Request::CancelDownload { id } => helper.downloads.cancel(&id),
         Request::Forget { tile } => sessions::forget(&tile),
         Request::Close { tile } => {
             helper.leave(&tile);
@@ -350,6 +359,7 @@ fn navigate(page: &Page, action: Navigation) {
             page.view.reload();
         }
         Navigation::Stop => page.view.stop_loading(),
+        Navigation::Save => {}
     }
 }
 
@@ -411,49 +421,12 @@ fn media_player_name() -> &'static str {
     })
 }
 
-/// Saves what [session]'s pages download in the user's downloads, under a
-/// name not taken yet (WebKit fails on one that is).
-fn save_downloads(session: &webkit6::NetworkSession) {
-    session.connect_download_started(|_, download| {
-        download.connect_decide_destination(|download, name| {
-            if asks::is_copy(download) {
-                return false;
-            }
-            let directory = glib::user_special_dir(glib::UserDirectory::Downloads)
-                .unwrap_or_else(glib::home_dir);
-            let _ = std::fs::create_dir_all(&directory);
-            match free_path(&directory, name).to_str() {
-                Some(path) => {
-                    download.set_destination(path);
-                    true
-                }
-                None => false,
-            }
-        });
-    });
-}
-
-/// [name] in [directory], numbered when it is taken: `report (2).pdf`.
-fn free_path(directory: &std::path::Path, name: &str) -> std::path::PathBuf {
-    let name = std::path::Path::new(name)
-        .file_name()
-        .unwrap_or(std::ffi::OsStr::new("download"));
-    let path = directory.join(name);
-    if !path.exists() {
-        return path;
-    }
-    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    let extension = path
-        .extension()
-        .map(|extension| format!(".{}", extension.to_string_lossy()))
-        .unwrap_or_default();
-    (2..)
-        .map(|number| directory.join(format!("{stem} ({number}){extension}")))
-        .find(|numbered| !numbered.exists())
-        .unwrap_or_else(|| path.clone())
-}
-
 impl Helper {
+    /// Whether every download asks where to save it.
+    pub fn asks_download_location(&self) -> bool {
+        self.settings.borrow().ask_download_location
+    }
+
     /// [tile]'s page goes: its history is saved, what it asked is withdrawn,
     /// its notifications close.
     fn leave(self: &Rc<Self>, tile: &str) {
@@ -497,13 +470,13 @@ impl Helper {
 
     /// The private pages' session: made for the first, dropped with the
     /// last ([`Self::forget_private_session`]), its data with it.
-    fn private_session(&self) -> webkit6::NetworkSession {
+    fn private_session(self: &Rc<Self>) -> webkit6::NetworkSession {
         self.private_session
             .borrow_mut()
             .get_or_insert_with(|| {
                 let session = webkit6::NetworkSession::new_ephemeral();
                 follow_settings(&session, &self.settings.borrow());
-                save_downloads(&session);
+                downloads::save(self, &session);
                 session
             })
             .clone()
@@ -682,6 +655,8 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
         }
     });
 
+    downloads::set_tile(&view, &tile);
+    downloads::connect(&view, false);
     add_shortcuts(helper, &tile, &window, &view);
     asks::connect(helper, &tile, &view, false);
     connect_notifications(helper, &tile, &view);
@@ -1067,6 +1042,8 @@ fn open_dialog(
             }
         }
     });
+    downloads::set_tile(&popup, tile);
+    downloads::connect(&popup, true);
     connect_new_pages(helper, tile, &window, &popup, true);
     asks::connect(helper, tile, &popup, true);
     connect_notifications(helper, tile, &popup);
@@ -1113,6 +1090,34 @@ fn add_shortcuts(helper: &Rc<Helper>, tile: &str, window: &gtk4::Window, view: &
     });
     window.add_controller(keys);
 
+    // Saving is the page's own first (an editor): WebKit lets through what
+    // the page does not take.
+    let save = gtk4::EventControllerKey::new();
+    save.set_propagation_phase(gtk4::PropagationPhase::Bubble);
+    save.connect_key_pressed({
+        let weak = Rc::downgrade(helper);
+        let tile = tile.to_owned();
+        let view = view.downgrade();
+        move |_, key, _, modifiers| {
+            let modifiers = modifiers
+                & (gdk::ModifierType::SHIFT_MASK
+                    | gdk::ModifierType::CONTROL_MASK
+                    | gdk::ModifierType::ALT_MASK
+                    | gdk::ModifierType::SUPER_MASK
+                    | gdk::ModifierType::META_MASK);
+            if modifiers != gdk::ModifierType::CONTROL_MASK
+                || !matches!(key, gdk::Key::s | gdk::Key::S)
+            {
+                return glib::Propagation::Proceed;
+            }
+            if let (Some(helper), Some(view)) = (weak.upgrade(), view.upgrade()) {
+                downloads::save_page(&helper, &tile, &view);
+            }
+            glib::Propagation::Stop
+        }
+    });
+    window.add_controller(save);
+
     // The mouse's back and forward buttons (`BTN_SIDE`, `BTN_EXTRA`; the
     // compositor sends `BTN_BACK` and `BTN_FORWARD` as them).
     let buttons = gtk4::GestureClick::new();
@@ -1133,26 +1138,4 @@ fn add_shortcuts(helper: &Rc<Helper>, tile: &str, window: &gtk4::Window, view: &
         }
     });
     window.add_controller(buttons);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_taken_name_is_numbered() {
-        let directory =
-            std::env::temp_dir().join(format!("veshell-downloads-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&directory).unwrap();
-        let free = |name: &str| free_path(&directory, name);
-
-        assert_eq!(free("a.pdf"), directory.join("a.pdf"));
-        std::fs::write(directory.join("a.pdf"), "").unwrap();
-        assert_eq!(free("a.pdf"), directory.join("a (2).pdf"));
-        std::fs::write(directory.join("a (2).pdf"), "").unwrap();
-        assert_eq!(free("a.pdf"), directory.join("a (3).pdf"));
-        // Never out of the downloads.
-        assert_eq!(free("../b.pdf"), directory.join("b.pdf"));
-        std::fs::remove_dir_all(directory).unwrap();
-    }
 }

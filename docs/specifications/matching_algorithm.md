@@ -345,6 +345,15 @@ this proves to lose useful same-application hints, the fallback should be
 reinstated scoped to the focused surface of the **same** application rather
 than unconditionally.
 
+The shell declares an opener too, for a file the user opens from a window (a
+[Web download](browser.md#downloads)): it starts the default application with a
+token the compositor mints for that window (`opening_token`), in
+`XDG_ACTIVATION_TOKEN` and `DESKTOP_STARTUP_ID`. The window activated with it
+records the relation; so does the first window of a process started with it that
+never activates one (X11 applications). A window that was there before the
+token is focused and brought into view instead: the application shows the file
+in it.
+
 A window without a relation can therefore land out of view; the shell then
 announces it instead of guessing its origin (see
 [Windows opened out of view](notification.md#windows-opened-out-of-view)).

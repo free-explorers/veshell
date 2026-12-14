@@ -36,6 +36,7 @@ class BrowserAsksLayer extends ConsumerWidget {
             BrowserAuthAsk() => true,
             BrowserPermissionAsk() ||
             BrowserFilesAsk() ||
+            BrowserSaveAsk() ||
             BrowserSelectAsk() ||
             BrowserMenuAsk() => false,
           },

@@ -605,7 +605,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         // A client-declared parent and an activation "opened from" hint are
         // independent signals and are recorded separately.
         let meta_window_parent = xdg_parent.or(foreign_parent);
-        let activated_by = activation_parent;
+        let activated_by = activation_parent.or_else(|| self.opener_of_process(pid));
 
         let is_decorated = surface.with_cached_state(|state| {
             state
@@ -709,6 +709,8 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             .map(|(_, x, y)| Point::from((x, y)).into())
             .or_else(|| Some(x11_surface.last_configure().loc.into()));
 
+        let activated_by = self.opener_of_process(pid);
+
         self.emit_process_info(pid);
 
         let meta_window = self.create_meta_window(MetaWindow {
@@ -719,7 +721,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             binary_name: binary_name.clone(),
             pid,
             parent: meta_window_parent,
-            activated_by: None,
+            activated_by,
             title: if !x11_surface.title().is_empty() {
                 Some(x11_surface.title())
             } else {

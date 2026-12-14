@@ -53,7 +53,8 @@ what a tile does without it.
   of (a page's), for the media card to show and reveal.
 - **Tab**: a live title (what a Terminal runs), a progress ring (a copy, a
   page loading), and `tab` (`NativeTab`: a click on the selected tab's
-  icon, a label in place of the title and the room it needs, a wrapper around the tab); an
+  icon, a label in place of the title and the room it needs, a wrapper around the tab,
+  a button before its close button); an
   `overlay` over the selected tile; entries in the tile's menu; and
   `onDeselected`.
 - **Lifecycle**: `start` (once, with the shell), `confirmClose` (a Terminal

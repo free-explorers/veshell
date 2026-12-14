@@ -9,6 +9,7 @@ import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_asks.dart';
+import 'package:shell/browser_app/provider/browser_downloads.dart';
 import 'package:shell/browser_app/provider/browser_media.dart';
 import 'package:shell/browser_app/provider/browser_notifications.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
@@ -16,8 +17,10 @@ import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/browser_app.dart';
 import 'package:shell/browser_app/widget/browser_block_ads_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_bookmark_menu_item.dart';
+import 'package:shell/browser_app/widget/browser_downloads_button.dart';
 import 'package:shell/browser_app/widget/browser_permissions_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_placeholder.dart';
+import 'package:shell/browser_app/widget/browser_save_page_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
 import 'package:shell/browser_app/widget/browser_tab_navigation.dart';
 import 'package:shell/browser_app/widget/settings/cookie_policy_editor.dart';
@@ -80,6 +83,10 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
       'blockAds': SettingProperty<bool>(
         name: l10n.browserBlockAds,
         description: l10n.browserBlockAdsDescription,
+      ),
+      'askDownloadLocation': SettingProperty<bool>(
+        name: l10n.browserAskDownloadLocation,
+        description: l10n.browserAskDownloadLocationDescription,
       ),
       'cookies': SettingProperty<String>(
         name: l10n.browserCookies,
@@ -266,7 +273,19 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
         ? BrowserTabNavigation(windowId: windowId)
         : null,
     labelWidth: state.url.isEmpty ? null : BrowserTabNavigation.width,
-    wrap: (tab) => BrowserTabAnchor(windowId: windowId, child: tab),
+    action:
+        isSelected &&
+            ref.watch(
+              browserDownloadsProvider.select(
+                (downloads) => downloads.containsKey(windowId),
+              ),
+            )
+        ? (color) => BrowserDownloadsButton(windowId: windowId, color: color)
+        : null,
+    wrap: (tab) => BrowserEndedDownloadNotice(
+      windowId: windowId,
+      child: BrowserTabAnchor(windowId: windowId, child: tab),
+    ),
   );
 
   /// The address entry, below the tab.
@@ -274,7 +293,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   Widget? overlay(NativeTile tile, BrowserNativeState state) =>
       BrowserTabAddressEntry(windowId: tile.windowId);
 
-  /// The page, as a bookmark, whether the tile blocks ads, and what its site
+  /// The page, as a bookmark and as a file, whether the tile blocks ads, and what its site
   /// was allowed.
   @override
   List<Widget> menuItems(
@@ -282,6 +301,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     BrowserNativeState state,
   ) => [
     BrowserBookmarkMenuItem(windowId: windowId),
+    BrowserSavePageMenuItem(windowId: windowId),
     BrowserBlockAdsMenuItem(windowId: windowId),
     BrowserPermissionsMenuItem(windowId: windowId),
   ];
@@ -304,6 +324,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     )
     ..listenManual(browserAsksProvider, (_, _) {})
     ..listenManual(browserNotificationsProvider, (_, _) {})
+    ..listenManual(browserDownloadsProvider, (_, _) {})
     ..listenManual(browserMediaProvider, (_, _) {});
 
   @override
@@ -313,18 +334,25 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   /// The page lives in the helper process: its window and web process go
   /// with the tile.
   @override
-  void onClose(Ref ref, ApplicationTileId windowId, BrowserNativeState _) =>
-      unawaited(BrowserPages.close(windowId));
+  void onClose(Ref ref, ApplicationTileId windowId, BrowserNativeState state) {
+    unawaited(BrowserPages.close(windowId));
+    if (state.private) {
+      ref.read(browserDownloadsProvider.notifier).forget(windowId);
+    }
+  }
 
   /// A private page leaves nothing behind: its tile is a new private page.
   @override
   BrowserNativeState stateAfterClose(BrowserNativeState state) =>
       state.private ? const BrowserNativeState(private: true) : state;
 
-  /// The pages it went back and forward to.
+  /// The pages it went back and forward to, and the list of what they
+  /// downloaded.
   @override
-  void onRemove(Ref ref, ApplicationTileId windowId) =>
-      unawaited(BrowserPages.forget(windowId));
+  void onRemove(Ref ref, ApplicationTileId windowId) {
+    unawaited(BrowserPages.forget(windowId));
+    ref.read(browserDownloadsProvider.notifier).forget(windowId);
+  }
 
   @override
   void closeOrphanWindow(ApplicationTileId owner) =>

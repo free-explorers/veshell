@@ -18,6 +18,7 @@ void main() {
       containsAll([
         browserSearchEnginePath,
         browserBlockAdsPath,
+        browserAskDownloadLocationPath,
         browserCookiesPath,
       ]),
     );

@@ -252,7 +252,13 @@ class NativePlaceholder {
 
 /// What a native application adds to its tile's tab.
 class NativeTab {
-  const NativeTab({this.onIconTap, this.label, this.labelWidth, this.wrap});
+  const NativeTab({
+    this.onIconTap,
+    this.label,
+    this.labelWidth,
+    this.action,
+    this.wrap,
+  });
 
   /// A click on the selected tab's icon (the address entry); null leaves the
   /// icon part of the tab.
@@ -264,6 +270,10 @@ class NativeTab {
   /// The width of [label], which the tab gives its title too: selecting it
   /// does not resize it. Null for the title's own.
   final double? labelWidth;
+
+  /// A button before the tab's own (a page's downloads), in the tab's color
+  /// when it has one.
+  final Widget Function(Color? color)? action;
 
   /// Wraps the whole tab (to attach something below it).
   final Widget Function(Widget tab)? wrap;

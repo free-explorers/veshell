@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "他のアプリケーションのリンクを開きます",
   "defaultFileManager": "ファイルマネージャー",
   "defaultFileManagerDescription": "フォルダーを開き、他のアプリケーションが示すファイルを表示します",
+  "browserAskDownloadLocation": "保存先を毎回確認する",
+  "browserAskDownloadLocationDescription": "ダウンロードフォルダーに直接保存せず、毎回フォルダーを確認します",
   "browserCookies": "Cookie",
   "browserCookiesDescription": "ページが Cookie を保存できるサイト",
   "browserCookiesAll": "すべてのサイト",
@@ -708,6 +710,7 @@
   "browserSignIn": "ログイン",
   "browserSignInRefused": "ユーザー名またはパスワードが拒否されました。",
   "browserUserName": "ユーザー名",
+  "browserSavePage": "ページを保存",
   "browserSaveLink": "リンク先を保存",
   "browserOpenImage": "画像を新しいタブで開く",
   "browserCopyImage": "画像をコピー",
@@ -718,5 +721,11 @@
   "browserSaveMedia": "メディアを保存",
   "browserToggleSound": "音声のオン/オフ",
   "browserToggleControls": "コントロールの表示/非表示",
-  "browserPasteAsPlainText": "プレーンテキストとして貼り付け"
+  "browserPasteAsPlainText": "プレーンテキストとして貼り付け",
+  "browserDownloads": "ダウンロード",
+  "browserDownloadProgress": "{received} / {total}",
+  "browserDownloadFinished": "ダウンロードが完了しました",
+  "browserDownloadFailed": "ダウンロードに失敗しました",
+  "browserDownloadMissing": "削除または移動されました",
+  "browserShowInFolder": "フォルダーで表示"
 }

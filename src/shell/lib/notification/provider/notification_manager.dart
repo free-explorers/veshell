@@ -391,8 +391,8 @@ class NotificationManager extends _$NotificationManager {
   /// Tells about something that happened in the tile [windowId] (a file
   /// copy that ended, say) while the tile is out of view: a notification that
   /// brings the tile back when opened. A tile in view, on any monitor, says
-  /// it itself.
-  void notifyForTile(
+  /// it itself: false then.
+  bool notifyForTile(
     ApplicationTileId windowId, {
     required String appId,
     required String appName,
@@ -402,7 +402,7 @@ class NotificationManager extends _$NotificationManager {
     // In view on any monitor, focused or not.
     final host = ref.read(hostedTilesProvider.notifier).hostOf(windowId);
     if (ref.read(windowIdsInViewProvider).contains(host ?? windowId)) {
-      return;
+      return false;
     }
     final route = routeForWindow(
       windowId,
@@ -416,7 +416,7 @@ class NotificationManager extends _$NotificationManager {
     );
     if (route is DisplayedNotificationTarget ||
         route is EphemeralDisplayedNotificationTarget) {
-      return;
+      return false;
     }
     final id = state.lastIndex + 1;
     final notification = Notification(
@@ -443,6 +443,7 @@ class NotificationManager extends _$NotificationManager {
     );
     notificationLog.info('Synthesized notification $id for tile $windowId');
     _showPopup(notification);
+    return true;
   }
 
   /// Adds a notification of what the tile [windowId] shows (a Web page), as

@@ -179,7 +179,7 @@ class _RecordingOpener extends FileOpener {
   static final opened = <String>[];
 
   @override
-  Future<bool> openFile(DirectoryPath path) async {
+  Future<bool> openFile(DirectoryPath path, {String? from}) async {
     opened.add(path.path);
     return true;
   }

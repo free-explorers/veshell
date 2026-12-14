@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "Diğer uygulamaların bağlantılarını açar",
   "defaultFileManager": "Dosya yöneticisi",
   "defaultFileManagerDescription": "Klasörleri açar ve diğer uygulamaların gösterdiği dosyaları görüntüler",
+  "browserAskDownloadLocation": "Nereye kaydedileceğini her zaman sor",
+  "browserAskDownloadLocationDescription": "Her indirme, doğrudan İndirilenler yerine klasörü sorar",
   "browserCookies": "Çerezler",
   "browserCookiesDescription": "Bir sayfanın hangi siteler için çerez tutabileceği",
   "browserCookiesAll": "Tüm siteler",
@@ -708,6 +710,7 @@
   "browserSignIn": "Oturum aç",
   "browserSignInRefused": "Kullanıcı adı veya parola reddedildi.",
   "browserUserName": "Kullanıcı adı",
+  "browserSavePage": "Sayfayı kaydet",
   "browserSaveLink": "Bağlantıyı kaydet",
   "browserOpenImage": "Resmi yeni sekmede aç",
   "browserCopyImage": "Resmi kopyala",
@@ -718,5 +721,11 @@
   "browserSaveMedia": "Medyayı kaydet",
   "browserToggleSound": "Sesi aç veya kapat",
   "browserToggleControls": "Denetimleri göster veya gizle",
-  "browserPasteAsPlainText": "Düz metin olarak yapıştır"
+  "browserPasteAsPlainText": "Düz metin olarak yapıştır",
+  "browserDownloads": "İndirilenler",
+  "browserDownloadProgress": "{received} / {total}",
+  "browserDownloadFinished": "İndirme tamamlandı",
+  "browserDownloadFailed": "İndirme başarısız",
+  "browserDownloadMissing": "Silinmiş veya taşınmış",
+  "browserShowInFolder": "Klasörde göster"
 }

@@ -863,6 +863,10 @@
   "@defaultFileManagerDescription": {
     "description": "Description of the setting choosing the application that opens folders."
   },
+  "browserAskDownloadLocation": "Always ask where to save files",
+  "@browserAskDownloadLocation": {"description": "Setting: whether every download of the Browser asks where to save it"},
+  "browserAskDownloadLocationDescription": "Every download asks for a folder instead of going straight to Downloads",
+  "@browserAskDownloadLocationDescription": {"description": "Description of the Browser's download location setting"},
   "browserCookies": "Cookies",
   "@browserCookies": {"description": "Setting: which cookies the Browser's pages accept"},
   "browserCookiesDescription": "Which sites a page may keep cookies for",
@@ -929,6 +933,8 @@
   "@browserSignInRefused": {"description": "Web: the user name and password sent before were wrong"},
   "browserUserName": "User name",
   "@browserUserName": {"description": "Web: the field of a user name"},
+  "browserSavePage": "Save page",
+  "@browserSavePage": {"description": "Web: page and tab menus, saves the page shown as a file in the downloads"},
   "browserSaveLink": "Save link",
   "@browserSaveLink": {"description": "Web: page context menu, downloads what the link leads to"},
   "browserOpenImage": "Open image in new tab",
@@ -950,5 +956,17 @@
   "browserToggleControls": "Show or hide controls",
   "@browserToggleControls": {"description": "Web: page context menu, on a video or a sound"},
   "browserPasteAsPlainText": "Paste as plain text",
-  "@browserPasteAsPlainText": {"description": "Web: page context menu"}
+  "@browserPasteAsPlainText": {"description": "Web: page context menu"},
+  "browserDownloads": "Downloads",
+  "@browserDownloads": {"description": "Web: the files a page downloaded, and the tab button listing them"},
+  "browserDownloadProgress": "{received} of {total}",
+  "@browserDownloadProgress": {"description": "Web: how much of a file is downloaded, as sizes (3 MiB of 10 MiB)", "placeholders": {"received": {"type": "String"}, "total": {"type": "String"}}},
+  "browserDownloadFinished": "Download finished",
+  "@browserDownloadFinished": {"description": "Web: notification, a file is downloaded"},
+  "browserDownloadFailed": "Download failed",
+  "@browserDownloadFailed": {"description": "Web: a file could not be downloaded"},
+  "browserDownloadMissing": "Deleted or moved",
+  "@browserDownloadMissing": {"description": "Web: a downloaded file that is no longer there"},
+  "browserShowInFolder": "Show in folder",
+  "@browserShowInFolder": {"description": "Web: shows a downloaded file in its folder"}
 }

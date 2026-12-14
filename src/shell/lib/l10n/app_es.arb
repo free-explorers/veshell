@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "Abre los enlaces de otras aplicaciones",
   "defaultFileManager": "Gestor de archivos",
   "defaultFileManagerDescription": "Abre las carpetas y muestra los archivos que indican otras aplicaciones",
+  "browserAskDownloadLocation": "Preguntar siempre dónde guardar",
+  "browserAskDownloadLocationDescription": "Cada descarga pregunta la carpeta en lugar de ir directamente a Descargas",
   "browserCookies": "Cookies",
   "browserCookiesDescription": "Para qué sitios puede guardar cookies una página",
   "browserCookiesAll": "Todos los sitios",
@@ -708,6 +710,7 @@
   "browserSignIn": "Iniciar sesión",
   "browserSignInRefused": "Se ha rechazado el nombre de usuario o la contraseña.",
   "browserUserName": "Nombre de usuario",
+  "browserSavePage": "Guardar página",
   "browserSaveLink": "Guardar enlace",
   "browserOpenImage": "Abrir imagen en una pestaña nueva",
   "browserCopyImage": "Copiar imagen",
@@ -718,5 +721,11 @@
   "browserSaveMedia": "Guardar multimedia",
   "browserToggleSound": "Activar o desactivar el sonido",
   "browserToggleControls": "Mostrar u ocultar los controles",
-  "browserPasteAsPlainText": "Pegar sin formato"
+  "browserPasteAsPlainText": "Pegar sin formato",
+  "browserDownloads": "Descargas",
+  "browserDownloadProgress": "{received} de {total}",
+  "browserDownloadFinished": "Descarga completada",
+  "browserDownloadFailed": "Error en la descarga",
+  "browserDownloadMissing": "Eliminado o movido",
+  "browserShowInFolder": "Mostrar en la carpeta"
 }

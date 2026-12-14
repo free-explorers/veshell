@@ -9,6 +9,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -16,6 +17,7 @@ use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use webkit6::prelude::*;
 
+use super::downloads;
 use super::helper::Helper;
 use super::ipc::{Answer, Ask, Event, FileFilter, FilePattern, MenuEntry, SelectOption};
 
@@ -51,9 +53,14 @@ enum Pending {
     Permission(webkit6::PermissionRequest),
     Auth(webkit6::AuthenticationRequest),
     Files(webkit6::FileChooserRequest),
+    Save(OnPlace),
     Select(webkit6::OptionMenu),
     Menu(MenuTarget),
 }
+
+/// What a file to save waits for: where the user wants it, or nothing when
+/// they do not want it any more.
+type OnPlace = Box<dyn FnOnce(&Rc<Helper>, Option<PathBuf>)>;
 
 /// What the context menu was opened on.
 struct MenuTarget {
@@ -142,6 +149,10 @@ fn resolve(helper: &Rc<Helper>, tile: &str, pending: Pending, answer: &Answer) {
             request.select_files(&files);
         }
         Pending::Files(request) => request.cancel(),
+        Pending::Save(on_place) => {
+            let path = answer.files.first().filter(|_| answer.accepted);
+            on_place(helper, path.map(PathBuf::from));
+        }
         Pending::Select(menu) => {
             if let Some(index) = answer.index.filter(|_| answer.accepted) {
                 menu.activate_item(index);
@@ -153,6 +164,29 @@ fn resolve(helper: &Rc<Helper>, tile: &str, pending: Pending, answer: &Answer) {
         }
         Pending::Menu(_) => {}
     }
+}
+
+/// Asks where [tile]'s page at [origin] saves a file, as [name] in [folder]
+/// unless the user says otherwise.
+pub fn place(
+    helper: &Rc<Helper>,
+    tile: &str,
+    origin: String,
+    name: &str,
+    folder: &Path,
+    on_place: impl FnOnce(&Rc<Helper>, Option<PathBuf>) + 'static,
+) {
+    let id = helper.asks.hold(tile, Pending::Save(Box::new(on_place)));
+    helper.send(&Event::Asked {
+        tile: tile.to_owned(),
+        id,
+        origin,
+        popup: false,
+        ask: Ask::Save {
+            name: name.to_owned(),
+            folder: folder.to_string_lossy().into_owned(),
+        },
+    });
 }
 
 /// The site [view] is on, as the shell names it: `https://example.org`.
@@ -445,6 +479,13 @@ fn menu_entries(menu: &webkit6::ContextMenu) -> Vec<MenuEntry> {
                 action: action.to_owned(),
                 enabled: item.gaction().is_none_or(|action| action.is_enabled()),
             });
+            // WebKit has no entry for it: after those of the page itself.
+            if action == "reload" {
+                entries.push(MenuEntry {
+                    action: "savePage".to_owned(),
+                    enabled: true,
+                });
+            }
         }
     }
     if entries.last().is_some_and(MenuEntry::is_separator) {
@@ -501,10 +542,7 @@ fn run_menu_entry(helper: &Rc<Helper>, tile: &str, target: MenuTarget, action: &
             });
         }
     };
-    let save = |url: &str| {
-        // The download goes on by itself.
-        let _ = view.download_uri(url);
-    };
+    let save = |url: &str| downloads::save_uri(&view, url);
     match action {
         "openLink" => open(link),
         "openImage" => open(image),
@@ -520,6 +558,7 @@ fn run_menu_entry(helper: &Rc<Helper>, tile: &str, target: MenuTarget, action: &
         "forward" => view.go_forward(),
         "stop" => view.stop_loading(),
         "reload" => view.reload(),
+        "savePage" => downloads::save_page(helper, tile, &view),
         "cut" => edit(&view, "Cut"),
         "copy" => edit(&view, "Copy"),
         "paste" => edit(&view, "Paste"),

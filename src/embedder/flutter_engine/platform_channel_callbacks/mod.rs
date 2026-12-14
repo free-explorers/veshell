@@ -32,6 +32,7 @@ mod notification_closed;
 mod notification_notify_result;
 mod notification_ready;
 mod on_shell_ready;
+mod opening_token;
 mod pointer_exit;
 mod pointer_focus;
 mod release_texture;
@@ -110,6 +111,9 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "browser_answer" => self::browser::browser_answer(method_call, result, data),
             "browser_notification" => {
                 self::browser::browser_notification(method_call, result, data)
+            }
+            "browser_cancel_download" => {
+                self::browser::browser_cancel_download(method_call, result, data)
             }
             "browser_forget" => self::browser::browser_forget(method_call, result, data),
             "browser_close" => self::browser::browser_close(method_call, result, data),
@@ -193,6 +197,7 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "system_tray_ready" => {
                 self::system_tray_ready::system_tray_ready(method_call, result, data)
             }
+            "opening_token" => self::opening_token::opening_token(method_call, result, data),
             "system_tray_activation_token" => {
                 self::system_tray_activation_token::system_tray_activation_token(
                     method_call,

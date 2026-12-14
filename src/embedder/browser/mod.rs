@@ -11,6 +11,7 @@
 
 pub mod asks;
 pub mod content_blocker;
+pub mod downloads;
 pub mod helper;
 pub mod ipc;
 pub mod page_icon;
@@ -37,7 +38,9 @@ use crate::backend::Backend;
 use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
 use crate::flutter_engine::platform_channels::method_channel::MethodChannel;
 use crate::state::State;
-use ipc::{Answer, Event, Labels, Navigation, PageState, Request, Settings};
+use ipc::{
+    Answer, DownloadState, DownloadStatus, Event, Labels, Navigation, PageState, Request, Settings,
+};
 
 /// The app id of the Browser's windows.
 pub const APP_ID: &str = "veshell.browser";
@@ -59,6 +62,8 @@ pub struct Browser {
     awaiting_window: VecDeque<AwaitingWindow>,
     /// The pages open in the helper, by tile, with what the shell was told.
     pages: HashMap<String, PageState>,
+    /// What the pages download, under way, with the tile it is of.
+    downloads: HashMap<String, (String, DownloadState)>,
     /// The tiles whose page is private: nothing of it is written down, not
     /// even its window's last frame.
     private_tiles: std::collections::HashSet<String>,
@@ -231,6 +236,17 @@ pub fn notification<BackendData: Backend + 'static>(
         return Ok(());
     }
     send(state, &Request::Notification { id, opened })
+}
+
+/// Cancels the download [id]; moot once it ended.
+pub fn cancel_download<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    id: String,
+) -> Result<(), String> {
+    if !state.browser.downloads.contains_key(&id) {
+        return Ok(());
+    }
+    send(state, &Request::CancelDownload { id })
 }
 
 /// Removes [tile]'s back and forward history. The helper does while it runs:
@@ -424,6 +440,12 @@ fn helper_stopped<BackendData: Backend + 'static>(state: &mut State<BackendData>
         page.is_playing_audio = false;
         notify_page(state, &tile, &page);
     }
+    // What it was downloading ends with it.
+    let downloads: Vec<_> = state.browser.downloads.drain().collect();
+    for (_, (tile, mut download)) in downloads {
+        download.status = DownloadStatus::Failed;
+        notify_download(state, &tile, &download);
+    }
 }
 
 fn handle_event<BackendData: Backend + 'static>(state: &mut State<BackendData>, event: Event) {
@@ -476,6 +498,17 @@ fn handle_event<BackendData: Backend + 'static>(state: &mut State<BackendData>, 
             "notified",
             json!({ "tileId": tile, "id": id, "origin": origin, "title": title, "body": body }),
         ),
+        Event::Download { tile, download } => {
+            notify_download(state, &tile, &download);
+            if download.status == DownloadStatus::Running {
+                state
+                    .browser
+                    .downloads
+                    .insert(download.id.clone(), (tile, download));
+            } else {
+                state.browser.downloads.remove(&download.id);
+            }
+        }
         Event::NotificationClosed { tile, id } => push(
             state,
             "notification_closed",
@@ -493,6 +526,18 @@ fn notify_page<BackendData: Backend + 'static>(
         state,
         "page_changed",
         json!({ "tileId": tile, "page": page }),
+    );
+}
+
+fn notify_download<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    tile: &str,
+    download: &DownloadState,
+) {
+    push(
+        state,
+        "download_changed",
+        json!({ "tileId": tile, "download": download }),
     );
 }
 

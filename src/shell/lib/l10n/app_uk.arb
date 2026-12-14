@@ -675,6 +675,8 @@
   "defaultWebBrowserDescription": "Відкриває посилання з інших застосунків",
   "defaultFileManager": "Файловий менеджер",
   "defaultFileManagerDescription": "Відкриває теки й показує файли, на які вказують інші застосунки",
+  "browserAskDownloadLocation": "Завжди питати, куди зберігати",
+  "browserAskDownloadLocationDescription": "Кожне завантаження питає папку, а не зберігається одразу в «Завантаження»",
   "browserCookies": "Файли cookie",
   "browserCookiesDescription": "Для яких сайтів сторінка може зберігати файли cookie",
   "browserCookiesAll": "Усі сайти",
@@ -708,6 +710,7 @@
   "browserSignIn": "Увійти",
   "browserSignInRefused": "Ім’я користувача або пароль відхилено.",
   "browserUserName": "Ім’я користувача",
+  "browserSavePage": "Зберегти сторінку",
   "browserSaveLink": "Зберегти посилання",
   "browserOpenImage": "Відкрити зображення в новій вкладці",
   "browserCopyImage": "Копіювати зображення",
@@ -718,5 +721,11 @@
   "browserSaveMedia": "Зберегти медіа",
   "browserToggleSound": "Увімкнути або вимкнути звук",
   "browserToggleControls": "Показати або сховати елементи керування",
-  "browserPasteAsPlainText": "Вставити як звичайний текст"
+  "browserPasteAsPlainText": "Вставити як звичайний текст",
+  "browserDownloads": "Завантаження",
+  "browserDownloadProgress": "{received} з {total}",
+  "browserDownloadFinished": "Завантаження завершено",
+  "browserDownloadFailed": "Не вдалося завантажити",
+  "browserDownloadMissing": "Видалено або переміщено",
+  "browserShowInFolder": "Показати в папці"
 }

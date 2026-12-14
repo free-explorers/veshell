@@ -624,6 +624,7 @@ class ApplicationTileable extends Tileable {
                             width: nativeTab?.labelWidth,
                           ),
                         ),
+                        ?nativeTab?.action?.call(null),
                         const SizedBox(width: 8),
                         if (isRecording)
                           SizedBox(
