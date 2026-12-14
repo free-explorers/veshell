@@ -1,6 +1,7 @@
 # Password managers
 
-> Draft, tracked in issue #391: nothing described here is built yet.
+> Tracked in issue #391. Built so far: the [contract](#provider-contract) and
+> its providers (`src/embedder/vault/`), which the compositor does not start yet.
 
 ## Description
 
@@ -36,26 +37,41 @@ Bitwarden <-> provider --+        |         +--> other applications: inserts tex
 
 ## Provider contract
 
-A provider is a process the compositor starts, with one end of a socket pair:
-one JSON object per line, as with Web's helper. It opens no port. A provider
-that crashes leaves the session alone; its vault shows as unavailable.
+A provider is a process the compositor starts. It reads requests on its
+standard input and writes messages on its standard output, one JSON object per
+line (`contract.rs`), and ends when its input closes. It opens no port. A
+provider that crashes leaves the session alone; its vault shows as unavailable.
+
+Its first message is `hello`, with the contract's version and what it can do.
+Each request has an `id`, which its answer repeats; requests are answered in
+order. A `status` message tells that the vault changed by itself.
+
+```
+< {"type":"hello","version":1,"capabilities":{"unlock":"password","search":true,...}}
+> {"id":1,"op":"find","target":"https://example.org"}
+< {"type":"answer","id":1,"ok":{"accounts":[{"id":"1","title":"Example","user_name":"alice"}]}}
+> {"id":2,"op":"get","account":"1","field":"password"}
+< {"type":"answer","id":2,"ok":{"secret":"..."}}
+```
+
+Veshell's own providers are `veshell vault-provider NAME`: `keepassxc`,
+`bitwarden` and `fake`.
 
 | Operation | Answer | Required |
 | --- | --- | --- |
-| `status` | `unavailable`, `locked` or `ready` | yes |
+| `status` | `not_installed`, `not_running`, `not_signed_in`, `locked` or `ready` | yes |
 | `unlock` | Opens the vault: the manager asks by itself, or takes the master password | yes |
 | `find(target)` | The accounts of a site or an application: id, title, user name | yes |
-| `get(id, field)` | One secret, as it is about to be used | yes |
+| `get(id, field)` | The user name, password or one-time code, as it is about to be used | yes |
 | `search(text)` | The accounts matching a free text | no |
 | `lock`, `totp`, `save`, `generate` | As the manager allows | no |
 
 - A provider declares what it can do, and whether a `find` may make its
   manager ask the user something. The shell shows only what is possible.
 - `find` and `search` never answer a secret. A provider whose manager returns
-  passwords with its lists drops them at once, and reads the chosen one again
-  in `get`.
-- A target is an origin (`https://example.org`), or an application,
-  `app://<application id>`.
+  passwords with its lists keeps them to itself.
+- A target is an HTTPS origin (`https://example.org`; `http` for `localhost`
+  only), or an application, `app://<application id>`. Any other is refused.
 - Several providers may be active; the list names each account's vault then.
 - A provider handles secrets: only the ones the user turned on in the settings
   are started. KeePassXC and Bitwarden ship with Veshell. Another program can
@@ -66,16 +82,20 @@ that crashes leaves the session alone; its vault shows as unavailable.
 
 Through the protocol of its browser extension (a local socket, encrypted
 messages). KeePassXC must be running with its browser integration on, and asks
-the user to accept the association once.
+the user to accept the association once. The association is saved in the
+user's data (`veshell/vaults/keepassxc.json`), readable by this user alone.
 
 - It matches the addresses, `app://` ones included, and signals when the
   database locks and unlocks.
 - The protocol has no free search. KeePassXC offers one only as the
   session's Secret Service, which another keyring usually owns: `search` is
-  declared only when KeePassXC owns it. Otherwise the list searches by the
-  address typed.
+  declared only when KeePassXC owns it (to build). Otherwise the list searches by
+  the address typed.
 - A `find` may make KeePassXC ask for access to an entry: it is only sent once
-  the user opens the list.
+  the user opens the list. The passwords it answers are kept in the provider
+  for a minute, until the database locks or until the next `find`: reading them
+  again could make KeePassXC ask a second time.
+- `unlock` makes KeePassXC show its window; a `status` message follows.
 - When the vault locks is KeePassXC's own setting.
 
 ## Bitwarden
@@ -89,8 +109,14 @@ and self-hosted ones; `bw` requires HTTPS. The user signs in once with
 - It matches the addresses, `app://` ones included, and has a free search.
 - Unlocking gives a session key. The provider keeps it in memory, stops `bw`
   when idle (it holds about 200 MB) and starts it again with the key (about a
-  third of a second): the master password is asked once per session.
-- To tell that a login is available without starting `bw`, the provider keeps
+  third of a second): the master password is asked once per session. `bw` only
+  takes the key from its environment, which the user's other programs can read
+  while it runs: this does not protect from a malicious program of the same
+  user.
+- The vault is synchronized when it is unlocked and as `bw` stops, when nobody
+  waits for it.
+- An entry that asks for the master password again gives only its user name.
+- To build: to tell that a login is available without starting `bw`, the provider keeps
   in memory the titles, user names and addresses of the vault, without
   secrets. This only decides whether to show the badge: the accounts offered
   are always the ones `bw` matches.
@@ -203,8 +229,8 @@ polkit dialog.
 - A secret goes from the provider to the compositor, then to Web's helper or
   the focused client. It never reaches the shell, a log, a saved state or a
   crash report.
-- The buffers holding one are cleared after use, and the processes that handle
-  them are not dumpable.
+- The providers clear the secrets they keep once done with them, as far as the
+  libraries they go through allow, and their processes are not dumpable.
 - A password the user copies is offered with `x-kde-passwordManagerHint`, and
   removed from the clipboard after a delay if it is still there.
 
@@ -216,8 +242,8 @@ the sites and applications set to *Never here*.
 
 ## Steps
 
-1. The contract, the fake provider, KeePassXC and Bitwarden.
-2. Web: detection, badge, list and filling.
+1. The contract, the fake provider, KeePassXC and Bitwarden (done).
+2. The compositor starting the providers, and Web: detection, badge, list and filling.
 3. The shortcut and the list in the other applications, with key presses.
 4. `text-input`: detection, badge next to the field, insertion.
 5. One-time codes, then saving and generating passwords.

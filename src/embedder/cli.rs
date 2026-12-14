@@ -23,6 +23,9 @@ pub enum Action {
     },
     /// Run the Browser's helper, for the compositor (see `crate::browser`).
     Browser,
+    /// Run a password manager's provider, for the compositor (see
+    /// `crate::vault`).
+    VaultProvider { name: String },
     /// Open links or files in one of the shell's applications, in the
     /// running session (see `crate::open_request`).
     Open { app: String, targets: Vec<String> },
@@ -60,6 +63,10 @@ Options:
     /// The subcommand the compositor runs as the Browser's helper. Not in
     /// [Self::USAGE] either.
     pub const BROWSER: &'static str = "browser";
+
+    /// The subcommand the compositor runs as a password manager's provider.
+    /// Not in [Self::USAGE] either.
+    pub const VAULT_PROVIDER: &'static str = "vault-provider";
 
     /// The subcommand the desktop files of the shell's applications run.
     const OPEN: &'static str = "open";
@@ -99,6 +106,19 @@ Options:
             return Ok(Self {
                 session,
                 action: Action::Browser,
+            });
+        }
+
+        if arguments
+            .peek()
+            .is_some_and(|first| first == Self::VAULT_PROVIDER)
+        {
+            arguments.next();
+            let [name] = <[String; 1]>::try_from(arguments.collect::<Vec<_>>())
+                .map_err(|_| "vault-provider expects a password manager".to_string())?;
+            return Ok(Self {
+                session,
+                action: Action::VaultProvider { name },
             });
         }
 
@@ -223,6 +243,18 @@ mod tests {
         assert!(parse(&["preview", "pdf"]).is_err());
         // Only as the first argument.
         assert!(parse(&["--session", "preview", "pdf", "/a", "/b"]).is_err());
+    }
+
+    #[test]
+    fn vault_provider_takes_a_name() {
+        assert_eq!(
+            parse(&["vault-provider", "keepassxc"]).unwrap().action,
+            Action::VaultProvider {
+                name: "keepassxc".into()
+            }
+        );
+        assert!(parse(&["vault-provider"]).is_err());
+        assert!(parse(&["vault-provider", "keepassxc", "x"]).is_err());
     }
 
     #[test]
