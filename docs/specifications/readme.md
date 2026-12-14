@@ -40,6 +40,7 @@ answer. Each service specification records its exact split.
 - [Lock screen](/specifications/lock_screen.md)
 - [Navigation and actions](/specifications/navigation.md)
   - [Tile grab](/specifications/tile_grab.md)
+- [Default applications](/specifications/default_applications.md)
 - [Environment variables](/specifications/environment_variables.md)
 - [Build identity and version reporting](/specifications/build_identity.md)
 - [Notification](/specifications/notification.md)

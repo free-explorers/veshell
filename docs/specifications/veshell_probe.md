@@ -134,7 +134,9 @@ The probe works against one of two instances:
   - temporary XDG directories (videos, data, cache) and a temporary `HOME`,
     so nothing reaches the user's;
   - a private session bus of its own (`dbus-daemon`), so its MPRIS, media
-    keys, notifications and portal calls never meet the user's session;
+    keys, notifications and portal calls never meet the user's session. The
+    services it starts get the instance's environment and no display: a link
+    opened through the portal cannot reach the user's applications;
   - a **fixture**: the desktop entries, icons and settings the scenario needs,
     put on `XDG_DATA_DIRS` instead of the system's.
 

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Web
+Comment=Browse the web
+Exec=veshell open veshell.browser %U
+NoDisplay=true
+StartupNotify=true

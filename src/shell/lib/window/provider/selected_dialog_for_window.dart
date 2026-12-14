@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/file_chooser/provider/file_chooser_for_window.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
@@ -6,6 +8,7 @@ import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
+import 'package:shell/window/provider/hosted_tiles.dart';
 
 part 'selected_dialog_for_window.g.dart';
 
@@ -24,6 +27,49 @@ class SelectedDialogForWindow extends _$SelectedDialogForWindow {
   void select(DialogAreaEntry? entry) {
     state = entry;
   }
+}
+
+/// Shows [entry] in the dialog area of [parentId], which may not be built yet:
+/// the selection is only kept while something listens to it, so it is held
+/// until the area takes over.
+void selectInDialogArea(Ref ref, WindowId parentId, DialogAreaEntry entry) {
+  final selection = selectedDialogForWindowProvider(parentId);
+  final hold = ref.listen(selection, (_, _) {});
+  ref.read(selection.notifier).select(entry);
+  Timer(const Duration(seconds: 1), hold.close);
+}
+
+/// Keeps what the dialog area of [parentId] shows in front of what opens
+/// next: without a choice, the area shows the newest.
+void keepDialogAreaSelection(Ref ref, WindowId parentId) {
+  final shown = ref.read(shownHostedTileProvider(parentId));
+  if (shown != null) {
+    selectInDialogArea(ref, parentId, HostedTileEntry(shown));
+  }
+}
+
+/// The native application the dialog area of [parentId] shows, or `null` when
+/// it shows something else: the selected one, or the newest when nothing is
+/// selected. A floating dialog sits above it, and takes the keyboard.
+@riverpod
+ApplicationTileId? shownHostedTile(Ref ref, WindowId parentId) {
+  final hosted = ref.watch(hostedTilesOfProvider(parentId));
+  if (hosted.isEmpty) {
+    return null;
+  }
+  final dialogIds = ref.watch(dialogSetForWindowProvider(parentId));
+  if (_newestFloatingMetaWindowId(ref, dialogIds) != null) {
+    return null;
+  }
+  final hasChooser = ref.watch(fileChooserForWindowProvider(parentId)) != null;
+  return switch (ref.watch(selectedDialogForWindowProvider(parentId))) {
+    HostedTileEntry(:final tileId) when hosted.contains(tileId) => tileId,
+    DialogWindowEntry(:final dialogWindowId)
+        when dialogIds.contains(dialogWindowId) =>
+      null,
+    // The area then shows its last entry.
+    _ => hasChooser ? null : hosted.last,
+  };
 }
 
 /// The meta window a tile should activate: the dialog its single focus node
@@ -58,6 +104,10 @@ MetaWindowId? selectedDialogMetaWindowForWindow(Ref ref, WindowId parentId) {
   }
 
   if (stored is FileChooserEntry) {
+    return null;
+  }
+  // The application shown over the tile takes the keyboard itself.
+  if (ref.watch(shownHostedTileProvider(parentId)) != null) {
     return null;
   }
   var selected = dialogIds.last;

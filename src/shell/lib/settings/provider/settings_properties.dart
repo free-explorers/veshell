@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/default_applications/model/default_application.dart';
+import 'package:shell/default_applications/widget/default_application_editor.dart';
 import 'package:shell/file_explorer/widget/file_sort_editor.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/monitor/model/monitor.serializable.dart';
@@ -697,6 +699,42 @@ class SettingsProperties extends _$SettingsProperties {
         },
       ),
       // Each native application's own settings.
+      'defaultApplications': SettingGroup(
+        name: l10n.defaultApplications,
+        description: null,
+        icon: MdiIcons.applicationCogOutline,
+        children: {
+          for (final (role, name, description) in [
+            (
+              DefaultApplication.webBrowser,
+              l10n.defaultWebBrowser,
+              l10n.defaultWebBrowserDescription,
+            ),
+            (
+              DefaultApplication.fileManager,
+              l10n.defaultFileManager,
+              l10n.defaultFileManagerDescription,
+            ),
+          ])
+            role.name: SettingProperty<String>(
+              name: name,
+              description: description,
+              buildSearchResult: (context, path, property) =>
+                  ExpandableSearchResult<String>(
+                    path: path,
+                    property: property,
+                    buildValue: (context, value, {required isExpanded}) =>
+                        DefaultApplicationValue(role: role),
+                    buildEditor: (context, {required isExpanded}) =>
+                        DefaultApplicationEditor(
+                          role: role,
+                          path: path,
+                          property: property,
+                        ),
+                  ),
+            ),
+        },
+      ),
       for (final app in nativeApplications) app.stateKey: ?app.settings(l10n),
       'files': SettingGroup(
         name: l10n.files,

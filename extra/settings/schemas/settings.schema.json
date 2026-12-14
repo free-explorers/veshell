@@ -400,6 +400,19 @@
             },
             "additionalProperties": false
         },
+        "defaultApplications": {
+            "type": "object",
+            "description": "The desktop-file id of the application that opens each kind of thing for the others.",
+            "properties": {
+                "webBrowser": {
+                    "type": "string"
+                },
+                "fileManager": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
         "files": {
             "type": "object",
             "properties": {

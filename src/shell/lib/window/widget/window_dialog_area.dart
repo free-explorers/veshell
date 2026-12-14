@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -13,6 +14,7 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/platform/model/request/activate_window/activate_window.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/shared/widget/frosted_surface.dart';
@@ -21,11 +23,15 @@ import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
+import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/window/provider/selected_dialog_for_window.dart';
+import 'package:shell/window/widget/hosted_tile_body.dart';
 import 'package:shell/window/widget/window.dart';
 import 'package:shell/window/widget/window_dialogs.dart';
+import 'package:shell/window/widget/window_icon.dart';
 
 /// Fraction of a tile's shortest side left as a frosted margin around the
 /// dialog panel.
@@ -51,8 +57,9 @@ bool tileShowsDialogs({
 }) => displayMode != DisplayMode.game || !hasWindow;
 
 /// The dialog area of a tile: the native windows attached to [parentWindowId]
-/// that are regular top-levels (plus the trusted file chooser) presented as a
-/// tabbed panel over the tile, whose content is blurred while the area is open.
+/// that are regular top-levels, the native applications open over it and the
+/// trusted file chooser, presented as a tabbed panel over the tile, whose
+/// content is blurred while the area is open.
 ///
 /// A window the client declares a dialog — a client parent, a modal hint or a
 /// fixed size — is not a tab: it floats at its natural size instead (see
@@ -67,6 +74,7 @@ class WindowDialogArea extends HookConsumerWidget {
     required this.parentWindowId,
     required this.child,
     this.dialogsEnabled = true,
+    this.hostedFocusNode,
     super.key,
   });
 
@@ -81,10 +89,17 @@ class WindowDialogArea extends HookConsumerWidget {
   /// ignores them); the chooser is unaffected.
   final bool dialogsEnabled;
 
+  /// The focus node of the native application shown over the tile (see
+  /// `HostedTiles`): the tile gives it the keyboard.
+  final FocusNode? hostedFocusNode;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dialogIds = ref.watch(dialogSetForWindowProvider(parentWindowId));
     final chooser = ref.watch(fileChooserForWindowProvider(parentWindowId));
+    final hostedIds = dialogsEnabled
+        ? ref.watch(hostedTilesOfProvider(parentWindowId))
+        : const IListConst<ApplicationTileId>([]);
 
     // Split the dialogs by presentation, using the same predicate that offers
     // extraction: a regular top-level is a tab (and can be pulled out to a tile
@@ -106,6 +121,7 @@ class WindowDialogArea extends HookConsumerWidget {
 
     final entries = <DialogAreaEntry>[
       for (final dialogId in areaDialogIds) DialogWindowEntry(dialogId),
+      for (final tileId in hostedIds) HostedTileEntry(tileId),
       if (chooser != null) const FileChooserEntry(),
     ];
 
@@ -214,6 +230,7 @@ class WindowDialogArea extends HookConsumerWidget {
               entries: panel.entries,
               selected: panel.selected,
               chooser: panel.chooser,
+              hostedFocusNode: hostedFocusNode,
               onSelect: (entry) {
                 selectionNotifier.select(entry);
                 _activateEntry(ref, entry);
@@ -363,12 +380,14 @@ class _DialogPanel extends StatelessWidget {
     required this.entries,
     required this.selected,
     required this.chooser,
+    required this.hostedFocusNode,
     required this.onSelect,
   });
 
   final List<DialogAreaEntry> entries;
   final DialogAreaEntry selected;
   final FileChooserRequestMessage? chooser;
+  final FocusNode? hostedFocusNode;
   final ValueChanged<DialogAreaEntry> onSelect;
 
   @override
@@ -414,7 +433,11 @@ class _DialogPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Expanded(
-                  child: _DialogBody(selected: selected, chooser: chooser),
+                  child: _DialogBody(
+                    selected: selected,
+                    chooser: chooser,
+                    hostedFocusNode: hostedFocusNode,
+                  ),
                 ),
               ],
             ),
@@ -486,8 +509,76 @@ class _DialogTab extends ConsumerWidget {
         ref,
         dialogWindowId,
       ),
+      HostedTileEntry(:final tileId) => _hostedTab(context, ref, tileId),
       FileChooserEntry() => _chooserTab(context, ref),
     };
+  }
+
+  /// A native application's tab: what its tile's tab shows, taken out or
+  /// closed here.
+  Widget _hostedTab(
+    BuildContext context,
+    WidgetRef ref,
+    ApplicationTileId tileId,
+  ) {
+    final window = ref.watch(applicationTileStateProvider(tileId));
+    final nativeState = window.native?.state;
+    if (nativeState == null) {
+      return const SizedBox.shrink();
+    }
+    final app = nativeApplicationOf(nativeState);
+    final progress = app.progress(ref, tileId);
+    final wrap = app
+        .tab(
+          ref,
+          tileId,
+          nativeState,
+          isSelected: isSelected,
+          isOpen: window.isOpen,
+          hasWindow: window.metaWindowId != null,
+        )
+        .wrap;
+    final tab = PanelTab(
+      icon: Stack(
+        fit: StackFit.expand,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(4),
+            child: WindowIcon(window: window),
+          ),
+          if (progress != null)
+            CircularProgressIndicator(value: progress.value, strokeWidth: 2),
+        ],
+      ),
+      label:
+          app.liveTitle(ref, tileId) ??
+          window.properties.title ??
+          context.l10n.unknown,
+      isSelected: isSelected,
+      onTap: onTap,
+      trailingBuilder: (foregroundColor) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _PillActionButton(
+            color: foregroundColor,
+            tooltip: context.l10n.extractToNewTile,
+            icon: MdiIcons.openInNew,
+            onPressed: () => unawaited(
+              ref.read(hostedTilesProvider.notifier).extract(tileId),
+            ),
+          ),
+          _PillActionButton(
+            color: foregroundColor,
+            tooltip: context.l10n.close,
+            icon: MdiIcons.close,
+            onPressed: () => ref
+                .read(applicationTileStateProvider(tileId).notifier)
+                .closeWindow(),
+          ),
+        ],
+      ),
+    );
+    return wrap?.call(tab) ?? tab;
   }
 
   Widget _dialogTab(
@@ -601,10 +692,15 @@ class _PillActionButton extends StatelessWidget {
 /// The selected entry's body: the dialog's surface filling the region, or the
 /// trusted chooser.
 class _DialogBody extends StatelessWidget {
-  const _DialogBody({required this.selected, required this.chooser});
+  const _DialogBody({
+    required this.selected,
+    required this.chooser,
+    required this.hostedFocusNode,
+  });
 
   final DialogAreaEntry selected;
   final FileChooserRequestMessage? chooser;
+  final FocusNode? hostedFocusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -612,6 +708,10 @@ class _DialogBody extends StatelessWidget {
       DialogWindowEntry(:final dialogWindowId) => _DialogWindowBody(
         key: ValueKey(dialogWindowId.uuid),
         dialogWindowId: dialogWindowId,
+      ),
+      HostedTileEntry(:final tileId) => _WholePixels(
+        key: ValueKey(tileId.uuid),
+        child: HostedTileBody(tileId: tileId, focusNode: hostedFocusNode),
       ),
       FileChooserEntry() =>
         chooser == null
@@ -663,12 +763,24 @@ class _DialogWindowBody extends HookConsumerWidget {
       ),
     );
 
-    final window = WindowWidget(
-      metaWindowId: dialog.metaWindowId,
-      focusNode: focusNode,
-      sizesSurface: ownsSurface,
+    return _WholePixels(
+      child: WindowWidget(
+        metaWindowId: dialog.metaWindowId,
+        focusNode: focusNode,
+        sizesSurface: ownsSurface,
+      ),
     );
+  }
+}
 
+/// The room of the panel's body for [child], which shows a live surface.
+class _WholePixels extends StatelessWidget {
+  const _WholePixels({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         // Host the live surface at a whole-pixel size, pinned to the top-left
@@ -679,7 +791,7 @@ class _DialogWindowBody extends HookConsumerWidget {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
         if (!width.isFinite || !height.isFinite) {
-          return window;
+          return child;
         }
         return SizedBox(
           width: width.floorToDouble(),
@@ -690,7 +802,7 @@ class _DialogWindowBody extends HookConsumerWidget {
           // the size or origin the whole-pixel contract above relies on.
           child: ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: window,
+            child: child,
           ),
         );
       },

@@ -246,6 +246,18 @@ void main() {
   });
 
   group('isolated instance', () {
+    test("its bus starts services away from the developer's display", () {
+      final environment = privateBusEnvironment({
+        'HOME': '/tmp/veshell-probe-x/home',
+        'WAYLAND_DISPLAY': 'wayland-1',
+        'DISPLAY': ':0',
+      });
+      expect(environment['HOME'], '/tmp/veshell-probe-x/home');
+      expect(environment['WAYLAND_DISPLAY'], isNot('wayland-1'));
+      expect(environment['WAYLAND_DISPLAY'], isNotEmpty);
+      expect(environment, isNot(contains('DISPLAY')));
+    });
+
     test('its environment keeps it in its own directory', () {
       final environment = isolatedEnvironment(
         base: {

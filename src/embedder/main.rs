@@ -44,6 +44,7 @@ mod meta_window_state;
 mod mouse_button_tracker;
 mod night_light;
 mod notification;
+mod open_request;
 mod output_layout;
 mod pointer_constraints;
 mod portal;
@@ -94,6 +95,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Action::Browser => {
             // Nothing else of the compositor: the process is a GTK client.
             std::process::exit(browser::helper::run());
+        }
+        Action::Open { app, targets } => {
+            // Only hands [targets] to the session that is running.
+            std::process::exit(open_request::client::run(&app, &targets));
         }
         Action::Run => {}
     }

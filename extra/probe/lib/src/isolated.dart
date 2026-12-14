@@ -173,6 +173,16 @@ Map<String, String> isolatedEnvironment({
     ..remove('VESHELL_VSCODE_DEBUG');
 }
 
+/// The environment of the private session bus of an instance running in
+/// [environment], which every service it starts inherits (the portals, which
+/// open links and folders in other applications): the instance's, and no
+/// display. With the developer's, such a service would act in their session.
+Map<String, String> privateBusEnvironment(Map<String, String> environment) => {
+  ...environment,
+  // Named, as clients try a default one otherwise.
+  'WAYLAND_DISPLAY': 'veshell-probe-no-display',
+}..remove('DISPLAY');
+
 /// Lays out the directories [isolatedEnvironment] points into.
 void prepareIsolatedRoot(String root, {String systemShare = '/usr/share'}) {
   for (final name in [
@@ -311,7 +321,7 @@ Future<IsolatedInstance> _startIsolatedInstance({
       root: root,
       fixtureShare: fixtureShare,
     );
-    owned.bus = await startPrivateBus(root);
+    owned.bus = await startPrivateBus(root, environment);
     if (headless) {
       final host = await startHeadlessHost(root: root, size: size);
       owned.host = host.pid;
@@ -492,18 +502,22 @@ class _OwnedProcesses {
   }
 }
 
-/// Starts a private session bus for an isolated instance (see
-/// [isolatedEnvironment]); returns its process.
-Future<int> startPrivateBus(String root) async {
+/// Starts a private session bus for an isolated instance running in
+/// [environment] (see [privateBusEnvironment]); returns its process.
+Future<int> startPrivateBus(
+  String root,
+  Map<String, String> environment,
+) async {
   final socket = p.join(root, 'bus');
   final Process process;
   try {
-    process = await Process.start('dbus-daemon', [
-      '--session',
-      '--nofork',
-      '--nopidfile',
-      '--address=unix:path=$socket',
-    ], mode: ProcessStartMode.detached);
+    process = await Process.start(
+      'dbus-daemon',
+      ['--session', '--nofork', '--nopidfile', '--address=unix:path=$socket'],
+      environment: privateBusEnvironment(environment),
+      includeParentEnvironment: false,
+      mode: ProcessStartMode.detached,
+    );
   } on ProcessException catch (error) {
     throw ProbeError(
       'Cannot start a private session bus (dbus-daemon): $error',

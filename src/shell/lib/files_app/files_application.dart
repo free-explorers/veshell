@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:shell/default_applications/model/default_application.dart';
 import 'package:shell/file_explorer/model/file_operations.dart';
 import 'package:shell/file_explorer/model/files_places.dart';
 import 'package:shell/files_app/model/files_state.serializable.dart';
@@ -54,6 +55,22 @@ class FilesApplication extends NativeApplication<FilesNativeState> {
   @override
   FilesNativeState stateForDirectory(String path) =>
       FilesNativeState(path: path);
+
+  @override
+  DefaultApplication get defaultFor => DefaultApplication.fileManager;
+
+  /// A folder, or the folder a file is in, with the file selected.
+  @override
+  Future<FilesNativeState?> stateForUri(Uri uri, {bool select = false}) async {
+    if (!uri.isScheme('file') || uri.host.isNotEmpty) {
+      return null;
+    }
+    final path = p.normalize(uri.toFilePath());
+    if (path == '/' || (!select && await FileSystemEntity.isDirectory(path))) {
+      return FilesNativeState(path: path);
+    }
+    return FilesNativeState(path: p.dirname(path), selectedPath: path);
+  }
 
   /// Its folder, with the home directory spelled `~`, the trash's files by
   /// the trash's name, and the Places level by its name.
