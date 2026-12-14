@@ -16,15 +16,14 @@ Raw<Stream<BrowserEvent>> browserEvents(Ref ref) {
   const channel = MethodChannel('veshell/browser', JSONMethodCodec());
   final controller = StreamController<BrowserEvent>.broadcast();
   channel.setMethodCallHandler((call) async {
-    final arguments = (call.arguments as Map).cast<String, dynamic>();
-    final event = switch (call.method) {
-      'page_changed' => BrowserPageChangedMessage.fromJson(arguments),
-      'address_requested' => BrowserAddressRequestedMessage.fromJson(arguments),
-      'new_tile_requested' => BrowserNewTileRequestedMessage.fromJson(
-        arguments,
-      ),
-      _ => null,
-    };
+    final BrowserEvent? event;
+    try {
+      event = _decode(call);
+    } on Object catch (error, stackTrace) {
+      // The compositor would be told, and nobody else.
+      _log.severe('Unreadable ${call.method}', error, stackTrace);
+      return;
+    }
     if (event == null) {
       _log.warning('Unknown Browser event: ${call.method}');
       return;
@@ -36,4 +35,20 @@ Raw<Stream<BrowserEvent>> browserEvents(Ref ref) {
     unawaited(controller.close());
   });
   return controller.stream;
+}
+
+BrowserEvent? _decode(MethodCall call) {
+  final arguments = (call.arguments as Map).cast<String, dynamic>();
+  return switch (call.method) {
+    'page_changed' => BrowserPageChangedMessage.fromJson(arguments),
+    'address_requested' => BrowserAddressRequestedMessage.fromJson(arguments),
+    'new_tile_requested' => BrowserNewTileRequestedMessage.fromJson(arguments),
+    'asked' => BrowserAskedMessage.fromJson(arguments),
+    'ask_withdrawn' => BrowserAskWithdrawnMessage.fromJson(arguments),
+    'notified' => BrowserNotifiedMessage.fromJson(arguments),
+    'notification_closed' => BrowserNotificationClosedMessage.fromJson(
+      arguments,
+    ),
+    _ => null,
+  };
 }

@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Notification;
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/capture/provider/recording_workspaces.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/notification/model/notification.serializable.dart';
@@ -26,13 +27,21 @@ const _screen = 'screen-1';
 const _workspace = 'ws-1';
 
 /// Windows `w0`, `w1`... of the applications named by this map.
-const _appIdOfWindow = {
+final _appIdOfWindow = {
   'w0': 'editor',
   'w1': 'browser',
   'w2': 'editor',
   'w3': 'player',
   'w4': 'chat',
   'w5': 'mail',
+  for (final id in _pageOfWindow.keys) id: 'veshell.browser',
+};
+
+/// The pages of the Web tiles among them, by their window.
+const _pageOfWindow = {
+  'page': BrowserNativeState(url: 'https://a.org'),
+  'private1': BrowserNativeState(url: 'https://b.org', private: true),
+  'private2': BrowserNativeState(url: 'https://c.org', private: true),
 };
 
 class _FixedScreenState extends ScreenState {
@@ -49,7 +58,14 @@ class _FixedWindowState extends ApplicationTileState {
   ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
     windowId: windowId,
     properties: WindowProperties(appId: _appIdOfWindow[windowId.uuid]!),
+    source: switch (_pageOfWindow[windowId.uuid]) {
+      final page? => TileSource.native(state: page),
+      null => const TileSource.client(),
+    },
   );
+
+  void show(BrowserNativeState page) =>
+      state = state.copyWith(source: TileSource.native(state: page));
 }
 
 class _NoLocalizedEntry extends LocalizedDesktopEntryForId {
@@ -140,6 +156,42 @@ WorkspaceCategory? _shownCategory(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('a Web tile counts by what its icon shows', (tester) async {
+    await _pumpButton(
+      tester,
+      _workspaceOf(0).copyWith(
+        applicationTiles: [
+          for (final id in _pageOfWindow.keys) ApplicationTileId(id),
+        ].lock,
+      ),
+      WorkspaceDisplayMode.hybrid,
+    );
+
+    // One application: its icons, not the category. The two private pages
+    // count as one, and come first.
+    expect(_shownCategory(tester), isNull);
+    final icons = tester.widget<SplitIcon>(find.byType(SplitIcon)).children;
+    expect(icons, hasLength(2));
+    expect(icons.last, isA<AppIconById>());
+
+    // A page turned private joins them.
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SplitIcon)),
+    );
+    (container.read(
+              applicationTileStateProvider(
+                const ApplicationTileId('page'),
+              ).notifier,
+            )
+            as _FixedWindowState)
+        .show(const BrowserNativeState(private: true));
+    await tester.pump();
+    expect(
+      tester.widget<SplitIcon>(find.byType(SplitIcon)).children,
+      hasLength(1),
+    );
+  });
+
   test('applications rank by presence, ties in order of appearance', () {
     expect(rankApplications(['a', 'b', 'c', 'b', 'd', 'c', 'b']), [
       'b',

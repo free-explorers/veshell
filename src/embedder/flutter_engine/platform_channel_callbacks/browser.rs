@@ -7,7 +7,7 @@ use smithay::utils::Size;
 use crate::backend::Backend;
 use crate::browser::{
     self,
-    ipc::{Labels, Navigation, Settings},
+    ipc::{Answer, Labels, Navigation, Settings},
 };
 use crate::flutter_engine::platform_channels::method_call::MethodCall;
 use crate::flutter_engine::platform_channels::method_result::MethodResult;
@@ -35,6 +35,12 @@ struct PagePayload {
 }
 
 fn payload(method_call: &MethodCall<serde_json::Value>) -> Option<PagePayload> {
+    arguments(method_call)
+}
+
+fn arguments<T: serde::de::DeserializeOwned>(
+    method_call: &MethodCall<serde_json::Value>,
+) -> Option<T> {
     method_call
         .arguments()
         .cloned()
@@ -162,6 +168,52 @@ pub fn browser_block_ads<BackendData: Backend + 'static>(
         return invalid(result, "browser_block_ads");
     };
     answer(result, browser::block_ads(data, &tile_id, block_ads));
+}
+
+/// `{id, answer}`: the user's answer to what a page asked.
+pub fn browser_answer<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    result: Box<dyn MethodResult<serde_json::Value>>,
+    data: &mut State<BackendData>,
+) {
+    #[derive(Deserialize)]
+    struct Payload {
+        id: u64,
+        answer: Answer,
+    }
+    let Some(Payload { id, answer: given }) = arguments(&method_call) else {
+        return invalid(result, "browser_answer");
+    };
+    answer(result, browser::answer(data, id, given));
+}
+
+/// `{id, opened}`: a page's notification was opened, or dismissed.
+pub fn browser_notification<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    result: Box<dyn MethodResult<serde_json::Value>>,
+    data: &mut State<BackendData>,
+) {
+    #[derive(Deserialize)]
+    struct Payload {
+        id: u64,
+        opened: bool,
+    }
+    let Some(Payload { id, opened }) = arguments(&method_call) else {
+        return invalid(result, "browser_notification");
+    };
+    answer(result, browser::notification(data, id, opened));
+}
+
+/// `{tileId}`: removes the tile's back and forward history.
+pub fn browser_forget<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    result: Box<dyn MethodResult<serde_json::Value>>,
+    data: &mut State<BackendData>,
+) {
+    let Some(PagePayload { tile_id, .. }) = payload(&method_call) else {
+        return invalid(result, "browser_forget");
+    };
+    answer(result, browser::forget(data, &tile_id));
 }
 
 /// `{tileId}`: closes the tile's page, its window and its web process.
