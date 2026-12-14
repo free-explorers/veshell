@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:json_annotation/json_annotation.dart';
+import 'package:shell/browser_app/browser_application.dart';
 import 'package:shell/files_app/files_application.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.dart';
@@ -12,6 +13,7 @@ import 'package:shell/terminal_app/terminal_application.dart';
 const List<NativeApplication> nativeApplications = [
   FilesApplication(),
   TerminalApplication(),
+  BrowserApplication(),
 ];
 
 /// The native application with [appId], or null for any other id.

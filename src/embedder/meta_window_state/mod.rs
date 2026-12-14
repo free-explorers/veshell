@@ -524,18 +524,46 @@ impl<BackendData: Backend + 'static> State<BackendData> {
                     .map(|geometry| geometry.into())
             });
 
-        let pid = {
-            let client = surface.wl_surface().client().unwrap();
+        // A Browser page's window: it belongs to its tile, under the Browser's
+        // app id. A window of the helper with a parent is a page another
+        // opened (`window.open`): a dialog of its opener's tile, which takes
+        // no page's place. The helper's Wayland connection is a socket pair
+        // the compositor made, whose credentials are the compositor's own: the
+        // helper names its process.
+        let browser_client = surface.wl_surface().client().and_then(|client| {
+            let pid = self.browser.helper_pid(&client)?;
+            Some((client, pid))
+        });
+        let browser_page = match (&browser_client, &parent_surface) {
+            (Some((client, _)), None) => self.browser.page_for_new_window(client),
+            _ => None,
+        };
+        // The page's window takes its tile's size from its initial configure:
+        // its first buffer fills the tile, never shows at the window's own
+        // size until the shell resizes it.
+        if let Some(size) = browser_page.as_ref().and_then(|page| page.size) {
+            surface.with_pending_state(|state| state.size = Some(size));
+        }
 
-            let credentials = client.get_credentials(&self.display_handle).unwrap();
+        let pid = match &browser_client {
+            Some((_, helper_pid)) => *helper_pid,
+            None => {
+                let client = surface.wl_surface().client().unwrap();
 
-            credentials.pid
+                let credentials = client.get_credentials(&self.display_handle).unwrap();
+
+                credentials.pid
+            }
         };
 
         let binary_name = get_binary_name_from_pid(pid);
-        let app_id = determine_desktop_file_app_id_from_pid(pid)
-            .or(surface_app_id)
-            .or_else(|| binary_name.clone());
+        let app_id = match browser_client {
+            Some(_) => Some(crate::browser::APP_ID.to_owned()),
+            None => determine_desktop_file_app_id_from_pid(pid)
+                .or(surface_app_id)
+                .or_else(|| binary_name.clone()),
+        };
+        let native_tile = browser_page.map(|page| page.tile);
 
         let surface_id = get_surface_id(surface.wl_surface());
 
@@ -597,6 +625,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
 
         let meta_window = self.create_meta_window(MetaWindow {
             id: Uuid::new_v4().hyphenated().to_string(),
+            native_tile,
             surface_id,
             app_id: app_id.clone(),
             binary_name: binary_name.clone(),
@@ -684,6 +713,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
 
         let meta_window = self.create_meta_window(MetaWindow {
             id: uuid::Uuid::new_v4().to_string(),
+            native_tile: None,
             surface_id,
             app_id: app_id.clone(),
             binary_name: binary_name.clone(),
@@ -851,6 +881,7 @@ mod tests {
     fn window(id: &str, pid: i32, app_id: Option<&str>) -> MetaWindow {
         MetaWindow {
             id: id.to_string(),
+            native_tile: None,
             app_id: app_id.map(str::to_string),
             binary_name: None,
             pid,

@@ -101,6 +101,12 @@ libc = "0.2.189"
 # the version Smithay already uses.
 drm-ffi = "0.9.1"
 gstreamer = "0.24.5"
+# The Browser's helper (`veshell browser`, see src/embedder/browser): its pages
+# are WebKitGTK views in GTK windows, Wayland clients of the compositor.
+gtk4 = { version = "0.10", features = ["v4_6"] }
+webkit6 = "0.5"
+# The content blocker's downloads, on the helper's main loop.
+soup3 = "0.8"
 gstreamer-app = "0.24.5"
 fontdue = "0.9"
 # File previews (`veshell preview`, see src/embedder/preview): documents to

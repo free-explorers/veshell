@@ -9,6 +9,7 @@ use crate::state::State;
 
 pub(crate) mod activate_window;
 mod adjust_brightness;
+mod browser;
 mod clipboard_files;
 mod close_window;
 mod file_chooser_decision;
@@ -102,6 +103,11 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "media_player_close" => {
                 self::media_player::media_player_close(method_call, result, data)
             }
+            "browser_open" => self::browser::browser_open(method_call, result, data),
+            "browser_load" => self::browser::browser_load(method_call, result, data),
+            "browser_navigate" => self::browser::browser_navigate(method_call, result, data),
+            "browser_close" => self::browser::browser_close(method_call, result, data),
+            "browser_configure" => self::browser::browser_configure(method_call, result, data),
             "surface_visibility" => {
                 self::surface_visibility::surface_visibility(method_call, result, data)
             }

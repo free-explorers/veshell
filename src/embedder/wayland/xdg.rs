@@ -803,6 +803,17 @@ pub mod xdg {
 
             let activated_surface_id = get_surface_id(&surface);
 
+            // A Browser page's window belongs to its tile, which the shell
+            // places and shows: the helper activating it (a page opened in a
+            // background tab, from its opener's token) neither asks for
+            // attention nor makes the opener its owner.
+            if self
+                .get_meta_window(activated_surface_id)
+                .is_some_and(|meta_window| meta_window.native_tile.is_some())
+            {
+                return;
+            }
+
             // Only the opener the requesting client actually declared. The
             // previous fallback to the keyboard-focused surface made
             // `activatedBy` mean "whatever was focused" for programmatic

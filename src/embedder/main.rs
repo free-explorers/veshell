@@ -24,6 +24,7 @@ use crate::state::State;
 
 mod backend;
 mod brightness;
+mod browser;
 mod build_info;
 mod capture;
 mod cli;
@@ -89,6 +90,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         } => {
             // Nothing else of the compositor: this process only reads [path].
             std::process::exit(preview::run(kind, path, directory));
+        }
+        Action::Browser => {
+            // Nothing else of the compositor: the process is a GTK client.
+            std::process::exit(browser::helper::run());
         }
         Action::Run => {}
     }

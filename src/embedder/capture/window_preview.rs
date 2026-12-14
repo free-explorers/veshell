@@ -149,6 +149,14 @@ pub(crate) fn persist_window_preview<BackendData: Backend + 'static>(
     else {
         return;
     };
+    // A private Browser page leaves nothing on disk.
+    if meta_window
+        .native_tile
+        .as_deref()
+        .is_some_and(|tile| state.browser.is_private(tile))
+    {
+        return;
+    }
     let surface = state.surfaces.get(&meta_window.surface_id).cloned();
     let last_texture = state
         .texture_ids_per_surface_id

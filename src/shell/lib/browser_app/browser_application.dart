@@ -1,0 +1,281 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/browser_app/model/browser_page.serializable.dart';
+import 'package:shell/browser_app/model/browser_state.serializable.dart';
+import 'package:shell/browser_app/model/browser_url.dart';
+import 'package:shell/browser_app/provider/browser_page.dart';
+import 'package:shell/browser_app/provider/browser_settings.dart';
+import 'package:shell/browser_app/widget/browser_app.dart';
+import 'package:shell/browser_app/widget/browser_bookmark_menu_item.dart';
+import 'package:shell/browser_app/widget/browser_placeholder.dart';
+import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
+import 'package:shell/browser_app/widget/browser_tab_navigation.dart';
+import 'package:shell/browser_app/widget/settings/cookie_policy_editor.dart';
+import 'package:shell/browser_app/widget/settings/search_engine_editor.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/native_app/native_application.dart';
+import 'package:shell/settings/model/setting_group.dart';
+import 'package:shell/settings/model/setting_property.dart';
+import 'package:shell/settings/widget/expandable_search_result.dart';
+import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
+
+/// Web, the shell's browser (see `docs/specifications/browser.md`). Its pages
+/// are windows of a helper process, which come to their tiles.
+class BrowserApplication extends NativeApplication<BrowserNativeState> {
+  const BrowserApplication();
+
+  static const id = 'veshell.browser';
+
+  @override
+  String get appId => id;
+
+  @override
+  String name(AppLocalizations l10n) => l10n.browser;
+
+  @override
+  String keywords(AppLocalizations l10n) => l10n.browserAppKeywords;
+
+  @override
+  String get categories => 'Network;WebBrowser;';
+
+  @override
+  String get iconName => 'veshell-browser';
+
+  @override
+  String get iconAsset => 'assets/native-app-web.svg';
+
+  @override
+  SettingGroup settings(AppLocalizations l10n) => SettingGroup(
+    name: l10n.browser,
+    description: null,
+    icon: MdiIcons.web,
+    children: {
+      'searchEngine': SettingProperty<String>(
+        name: l10n.browserSearchEngine,
+        description: l10n.browserSearchEngineDescription,
+        buildSearchResult: (context, path, property) =>
+            ExpandableSearchResult<String>(
+              path: path,
+              property: property,
+              buildValue: (context, value, {required isExpanded}) =>
+                  const SearchEngineValue(),
+              buildEditor: (context, {required isExpanded}) =>
+                  SearchEngineEditor(path: path, property: property),
+            ),
+      ),
+      'blockAds': SettingProperty<bool>(
+        name: l10n.browserBlockAds,
+        description: l10n.browserBlockAdsDescription,
+      ),
+      'cookies': SettingProperty<String>(
+        name: l10n.browserCookies,
+        description: l10n.browserCookiesDescription,
+        buildSearchResult: (context, path, property) =>
+            ExpandableSearchResult<String>(
+              path: path,
+              property: property,
+              buildValue: (context, value, {required isExpanded}) =>
+                  const BrowserCookiePolicyValue(),
+              buildEditor: (context, {required isExpanded}) =>
+                  BrowserCookiePolicyEditor(path: path, property: property),
+            ),
+      ),
+    },
+  );
+
+  @override
+  String get stateKey => 'browser';
+
+  @override
+  BrowserNativeState stateFromJson(Map<String, dynamic> json) =>
+      BrowserNativeState.fromJson(json);
+
+  /// A new page.
+  @override
+  BrowserNativeState initialState({required String home}) =>
+      const BrowserNativeState();
+
+  /// A page by its title, else its address without the scheme; a new page,
+  /// and a private one, by nothing it shows: the application's name.
+  @override
+  String title(
+    BrowserNativeState state,
+    AppLocalizations l10n, {
+    String? home,
+  }) => switch (state) {
+    BrowserNativeState(private: true) => l10n.browser,
+    BrowserNativeState(:final title) when title.isNotEmpty => title,
+    BrowserNativeState(:final url) when url.isNotEmpty => browserDisplayUrl(
+      url,
+    ),
+    _ => l10n.browser,
+  };
+
+  /// The new page, or the page's crash screen; a page's own window
+  /// otherwise.
+  @override
+  Widget buildContent(NativeTile tile, BrowserNativeState state) => BrowserApp(
+    windowId: tile.windowId,
+    state: state,
+    focusNode: tile.focusNode,
+    isMirror: tile.isMirror,
+  );
+
+  /// A page with an address, until its window comes; one whose helper went
+  /// away shows its crash screen at once.
+  @override
+  bool waitsForWindow(
+    WidgetRef ref,
+    ApplicationTileId windowId,
+    BrowserNativeState state,
+  ) =>
+      state.url.isNotEmpty &&
+      !(ref.watch(
+            browserPageStateProvider(
+              windowId,
+            ).select((page) => page?.hasCrashed),
+          ) ??
+          false);
+
+  @override
+  Widget wrapWindow(NativeTile tile, BrowserNativeState state, Widget window) =>
+      BrowserWindowView(
+        windowId: tile.windowId,
+        state: state,
+        focusNode: tile.focusNode,
+        child: window,
+      );
+
+  /// The page's icon while its file is there (the cache it lives in may
+  /// have been cleared); a private page shows that it is.
+  @override
+  Widget? icon(BrowserNativeState state, {String? title}) {
+    if (state.favicon.isNotEmpty && File(state.favicon).existsSync()) {
+      return AppIconByPath(path: state.favicon, title: title);
+    }
+    if (state.private) {
+      return LayoutBuilder(
+        builder: (context, constraints) => ShellIcon(
+          MdiIcons.incognito,
+          size: constraints.biggest.shortestSide.isFinite
+              ? constraints.biggest.shortestSide
+              : null,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      );
+    }
+    return null;
+  }
+
+  /// A page to resume: its icon, its title and its address; the private
+  /// switch.
+  @override
+  NativePlaceholder placeholder(
+    BuildContext context,
+    WidgetRef ref,
+    ApplicationTileId windowId,
+    BrowserNativeState state, {
+    required Widget tileIcon,
+  }) => NativePlaceholder(
+    icon: state.url.isEmpty
+        ? null
+        : BrowserPageIcon(state: state, fallback: tileIcon),
+    title: state.url.isEmpty ? null : browserPageTitle(state),
+    actions: [
+      BrowserPrivateToggle(
+        private: state.private,
+        onChanged: (private) => ref
+            .read(applicationTileStateProvider(windowId).notifier)
+            .updateNativeState(state.copyWith(private: private)),
+      ),
+    ],
+    input: (maxWidth) => BrowserAddressInput(
+      windowId: windowId,
+      state: state,
+      maxWidth: maxWidth,
+    ),
+  );
+
+  /// A page loading rings the icon with its progress.
+  @override
+  TabProgress? progress(WidgetRef ref, ApplicationTileId windowId) => ref.watch(
+    browserPageStateProvider(windowId).select(
+      (page) => switch (page) {
+        BrowserPage(isLoading: true, :final progress) => (
+          value: progress > 0 ? progress : null,
+        ),
+        _ => null,
+      },
+    ),
+  );
+
+  /// The selected tab of an open page navigates it instead of naming it, and
+  /// its icon opens the address entry, attached below the tab.
+  @override
+  NativeTab tab(
+    WidgetRef ref,
+    ApplicationTileId windowId,
+    BrowserNativeState state, {
+    required bool isSelected,
+    required bool isOpen,
+    required bool hasWindow,
+  }) => NativeTab(
+    onIconTap: isSelected && isOpen && hasWindow
+        ? () =>
+              ref.read(browserAddressEntryProvider(windowId).notifier).toggle()
+        : null,
+    label: isSelected && isOpen && state.url.isNotEmpty
+        ? BrowserTabNavigation(windowId: windowId)
+        : null,
+    wrap: (tab) => BrowserTabAnchor(windowId: windowId, child: tab),
+  );
+
+  /// The address entry, below the tab.
+  @override
+  Widget? overlay(NativeTile tile, BrowserNativeState state) =>
+      BrowserTabAddressEntry(windowId: tile.windowId);
+
+  /// The page, as a bookmark.
+  @override
+  List<Widget> menuItems(
+    ApplicationTileId windowId,
+    BrowserNativeState state,
+  ) => [BrowserBookmarkMenuItem(windowId: windowId)];
+
+  /// A tile left closes its address entry: it does not wait for the tile to
+  /// be selected again.
+  @override
+  void onDeselected(WidgetRef ref, ApplicationTileId windowId) =>
+      ref.read(browserAddressEntryProvider(windowId).notifier).hide();
+
+  /// The pages follow the Web settings: the compositor keeps them for the
+  /// helper.
+  @override
+  void start(WidgetRef ref) => ref.listenManual(
+    browserPageSettingsProvider,
+    (_, settings) => unawaited(BrowserPages.configure(settings)),
+    fireImmediately: true,
+  );
+
+  /// The page lives in the helper process: its window and web process go
+  /// with the tile.
+  @override
+  void onClose(Ref ref, ApplicationTileId windowId, BrowserNativeState _) =>
+      unawaited(BrowserPages.close(windowId));
+
+  /// A private page leaves nothing behind: its tile is a new private page.
+  @override
+  BrowserNativeState stateAfterClose(BrowserNativeState state) =>
+      state.private ? const BrowserNativeState(private: true) : state;
+
+  @override
+  void closeOrphanWindow(ApplicationTileId owner) =>
+      unawaited(BrowserPages.close(owner));
+}

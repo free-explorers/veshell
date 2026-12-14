@@ -1,0 +1,838 @@
+//! The Browser's helper (`veshell browser`): each page is a WebKitGTK view
+//! filling an undecorated GTK window, a Wayland client of the compositor that
+//! started it. The shell draws everything around the page; GTK only carries
+//! the window, its input and its popups.
+//!
+//! The compositor drives it over the socket it inherits ([`ipc`]); the helper
+//! ends when that socket closes.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::os::fd::{AsRawFd, FromRawFd, RawFd};
+use std::os::unix::net::UnixStream;
+use std::rc::Rc;
+
+use gtk4::prelude::*;
+use gtk4::{gdk, glib};
+use webkit6::prelude::*;
+
+use super::content_blocker::ContentBlocker;
+use super::ipc::{self, CookiePolicy, Event, Labels, Navigation, PageState, Request, Settings};
+use super::page_icon::{IconLink, PageIcons};
+
+/// A page: its window and its web view.
+struct Page {
+    window: gtk4::Window,
+    view: webkit6::WebView,
+    private: bool,
+    has_crashed: Rc<RefCell<bool>>,
+    /// The page has started to draw (its first load committed): its window
+    /// is white where the page draws nothing, as the web expects.
+    drawn: Rc<std::cell::Cell<bool>>,
+    favicon: Rc<RefCell<String>>,
+    meta: Rc<RefCell<PageMeta>>,
+}
+
+/// What a loaded page says of itself (see [`PageState`]).
+#[derive(Default, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct PageMeta {
+    site_name: String,
+    description: String,
+    excerpt: String,
+    /// The icons the page names, and its web app manifest's address: where
+    /// its large icon is looked for.
+    icons: Vec<IconLink>,
+    manifest: String,
+    /// Its large icon, once fetched ([`PageIcons`]).
+    #[serde(skip)]
+    icon: String,
+}
+
+/// Reads [`PageMeta`] from the page, in a world of its own (the page's
+/// scripts cannot change what it sees).
+const PAGE_META_SCRIPT: &str = r#"(() => {
+  const meta = (selector) => document.querySelector(selector)?.content?.trim() || '';
+  const tag = (name) =>
+    meta(`meta[property="${name}"]`) || meta(`meta[name="${name}"]`);
+  const root = document.querySelector('article, main, [role=main]') || document.body;
+  let excerpt = '';
+  for (const paragraph of root ? root.querySelectorAll('p') : []) {
+    const text = (paragraph.innerText || '').replace(/\s+/g, ' ').trim();
+    if (text.length >= 80) {
+      excerpt = text.length > 400 ? text.slice(0, 400).trimEnd() + '…' : text;
+      break;
+    }
+  }
+  const icons = [...document.querySelectorAll('link[rel][href]')]
+    .filter((link) => /(^|\s)(icon|apple-touch-icon(-precomposed)?)(\s|$)/i.test(link.rel))
+    .map((link) => ({
+      url: link.href,
+      sizes: link.getAttribute('sizes') || '',
+      type: link.type || '',
+      rel: link.rel.toLowerCase(),
+    }));
+  return JSON.stringify({
+    icons,
+    manifest: document.querySelector('link[rel~="manifest"][href]')?.href || '',
+    siteName: tag('og:site_name') || tag('application-name'),
+    description: tag('og:description') || tag('description') || tag('twitter:description'),
+    excerpt,
+  });
+})()"#;
+
+/// The helper's state, on GTK's thread.
+struct Helper {
+    pages: RefCell<HashMap<String, Page>>,
+    /// The pages' session ([`session`]).
+    session: webkit6::NetworkSession,
+    /// Every page's content: the content blocker's rules.
+    blocker: Rc<ContentBlocker>,
+    /// The pages' large icons, fetched once per address.
+    icons: Rc<PageIcons>,
+    /// The private pages' session, in memory, while one is open.
+    private_session: RefCell<Option<webkit6::NetworkSession>>,
+    events: RefCell<UnixStream>,
+    main_loop: glib::MainLoop,
+    /// The shell's words for the pages' menus, as the last page opened gave
+    /// them.
+    labels: RefCell<Labels>,
+    /// The shell's settings, as last given.
+    settings: RefCell<Settings>,
+    /// The windows' background, the shell's surface color.
+    css: gtk4::CssProvider,
+}
+
+/// Runs the helper; answers its exit status.
+pub fn run() -> i32 {
+    let Some(socket) = std::env::var(ipc::SOCKET_FD_ENV)
+        .ok()
+        .and_then(|fd| fd.parse::<RawFd>().ok())
+    else {
+        eprintln!("veshell browser is started by the compositor");
+        return 1;
+    };
+    // Inherited from the compositor, ours alone: WebKit's processes must not
+    // inherit it in turn, or the compositor would not see the helper end.
+    unsafe {
+        let flags = libc::fcntl(socket, libc::F_GETFD);
+        if flags >= 0 {
+            libc::fcntl(socket, libc::F_SETFD, flags | libc::FD_CLOEXEC);
+        }
+    }
+    let socket = unsafe { UnixStream::from_raw_fd(socket) };
+    if let Err(error) = gtk4::init() {
+        eprintln!("veshell browser: {error}");
+        return 1;
+    }
+    let Ok(events) = socket.try_clone() else {
+        return 1;
+    };
+    let helper = Rc::new(Helper {
+        pages: RefCell::new(HashMap::new()),
+        session: session(),
+        blocker: ContentBlocker::new(),
+        icons: Rc::new(PageIcons::new()),
+        private_session: RefCell::new(None),
+        events: RefCell::new(events),
+        main_loop: glib::MainLoop::new(None, false),
+        labels: RefCell::new(Labels::default()),
+        settings: RefCell::new(Settings::default()),
+        css: gtk4::CssProvider::new(),
+    });
+    if let Some(display) = gdk::Display::default() {
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &helper.css,
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
+    listen(&helper, socket);
+    helper.main_loop.run();
+    0
+}
+
+/// Reads the compositor's requests as they come; the helper quits when the
+/// compositor closes the socket.
+fn listen(helper: &Rc<Helper>, mut socket: UnixStream) {
+    let _ = socket.set_nonblocking(true);
+    let fd = socket.as_raw_fd();
+    let helper = helper.clone();
+    let mut pending = Vec::new();
+    glib::unix_fd_add_local(
+        fd,
+        glib::IOCondition::IN | glib::IOCondition::HUP | glib::IOCondition::ERR,
+        move |_, _| {
+            let mut buffer = [0u8; 4096];
+            loop {
+                match socket.read(&mut buffer) {
+                    Ok(0) => {
+                        helper.main_loop.quit();
+                        return glib::ControlFlow::Break;
+                    }
+                    Ok(read) => pending.extend_from_slice(&buffer[..read]),
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => break,
+                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(_) => {
+                        helper.main_loop.quit();
+                        return glib::ControlFlow::Break;
+                    }
+                }
+            }
+            while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
+                let line: Vec<u8> = pending.drain(..=end).collect();
+                match serde_json::from_slice::<Request>(&line) {
+                    Ok(request) => handle(&helper, request),
+                    Err(error) => eprintln!("veshell browser: bad request: {error}"),
+                }
+            }
+            glib::ControlFlow::Continue
+        },
+    );
+}
+
+fn handle(helper: &Rc<Helper>, request: Request) {
+    match request {
+        Request::Open {
+            tile,
+            url,
+            private,
+            labels,
+        } => {
+            *helper.labels.borrow_mut() = labels;
+            open(helper, tile, &url, private);
+        }
+        Request::Load { tile, url } => {
+            if let Some(page) = helper.pages.borrow().get(&tile) {
+                *page.has_crashed.borrow_mut() = false;
+                page.view.load_uri(&url);
+            }
+        }
+        Request::Navigate { tile, action } => {
+            if let Some(page) = helper.pages.borrow().get(&tile) {
+                navigate(page, action);
+            }
+        }
+        Request::Close { tile } => {
+            let page = helper.pages.borrow_mut().remove(&tile);
+            if let Some(page) = page {
+                page.window.destroy();
+            }
+            helper.forget_private_session();
+        }
+        Request::Configure { settings } => {
+            follow_settings(&helper.session, &settings);
+            if let Some(private) = helper.private_session.borrow().as_ref() {
+                follow_settings(private, &settings);
+            }
+            helper.blocker.set_enabled(settings.block_ads);
+            follow_appearance(helper, &settings);
+            *helper.settings.borrow_mut() = settings;
+        }
+    }
+}
+
+/// The pages' session, kept under the user's data and cache, in folders of
+/// the Browser's own (`veshell/browser/`): its cookies (`cookies.sqlite`, so
+/// that sign-ins outlive the helper), storage, and cache. WebKit's default
+/// session keeps no cookies, and shares its folders with any WebKitGTK
+/// application.
+fn session() -> webkit6::NetworkSession {
+    let data = glib::user_data_dir().join("veshell").join("browser");
+    let cache = glib::user_cache_dir().join("veshell").join("browser");
+    let session = webkit6::NetworkSession::new(data.to_str(), cache.to_str());
+    if let (Some(cookies), Some(path)) = (
+        session.cookie_manager(),
+        data.join("cookies.sqlite").to_str(),
+    ) {
+        // WebKit creates the file, not its folders.
+        let _ = std::fs::create_dir_all(&data);
+        cookies.set_persistent_storage(path, webkit6::CookiePersistentStorage::Sqlite);
+    }
+    // The pages' icons, which the shell draws as their tiles' logos.
+    if let Some(data) = session.website_data_manager() {
+        data.set_favicons_enabled(true);
+    }
+    follow_settings(&session, &Settings::default());
+    session
+}
+
+/// Makes [session] follow the shell's [settings].
+/// Follows the shell's look: its color scheme, which the pages are told, and
+/// its surface color, which a page's window shows until the page draws.
+fn follow_appearance(helper: &Helper, settings: &Settings) {
+    if let Some(gtk_settings) = gtk4::Settings::default() {
+        // WebKitGTK answers `prefers-color-scheme` from it.
+        gtk_settings.set_gtk_application_prefer_dark_theme(settings.dark);
+    }
+    let background = background_color(settings);
+    #[allow(deprecated)]
+    helper.css.load_from_data(&match background {
+        Some(color) => format!("window {{ background-color: {color}; }}"),
+        None => String::new(),
+    });
+    for page in helper.pages.borrow().values() {
+        if !page.drawn.get() {
+            page.view
+                .set_background_color(&background.unwrap_or(gdk::RGBA::WHITE));
+        }
+    }
+}
+
+/// The color a page's window shows until the page draws, if the shell gave
+/// one.
+fn background_color(settings: &Settings) -> Option<gdk::RGBA> {
+    gdk::RGBA::parse(settings.background.as_str()).ok()
+}
+
+fn follow_settings(session: &webkit6::NetworkSession, settings: &Settings) {
+    if let Some(cookies) = session.cookie_manager() {
+        cookies.set_accept_policy(match settings.cookies {
+            CookiePolicy::All => webkit6::CookieAcceptPolicy::Always,
+            CookiePolicy::NoThirdParty => webkit6::CookieAcceptPolicy::NoThirdParty,
+            CookiePolicy::None => webkit6::CookieAcceptPolicy::Never,
+        });
+    }
+}
+
+fn navigate(page: &Page, action: Navigation) {
+    match action {
+        Navigation::Back => page.view.go_back(),
+        Navigation::Forward => page.view.go_forward(),
+        Navigation::Reload => {
+            *page.has_crashed.borrow_mut() = false;
+            page.view.reload();
+        }
+        Navigation::Stop => page.view.stop_loading(),
+    }
+}
+
+impl Helper {
+    fn send(&self, event: &Event) {
+        let Ok(mut line) = serde_json::to_vec(event) else {
+            return;
+        };
+        line.push(b'\n');
+        // The compositor going away ends the helper through the read side.
+        let _ = self.events.borrow_mut().write_all(&line);
+    }
+
+    /// The private pages' session: made for the first, dropped with the
+    /// last ([`Self::forget_private_session`]), its data with it.
+    fn private_session(&self) -> webkit6::NetworkSession {
+        self.private_session
+            .borrow_mut()
+            .get_or_insert_with(|| {
+                let session = webkit6::NetworkSession::new_ephemeral();
+                follow_settings(&session, &self.settings.borrow());
+                session
+            })
+            .clone()
+    }
+
+    fn forget_private_session(&self) {
+        if !self.pages.borrow().values().any(|page| page.private) {
+            self.private_session.borrow_mut().take();
+        }
+    }
+
+    fn report(&self, tile: &str) {
+        let pages = self.pages.borrow();
+        let Some(page) = pages.get(tile) else {
+            return;
+        };
+        let view = &page.view;
+        let meta = page.meta.borrow().clone();
+        let state = PageState {
+            uri: view.uri().map(String::from).unwrap_or_default(),
+            title: view.title().map(String::from).unwrap_or_default(),
+            progress: view.estimated_load_progress(),
+            is_loading: view.is_loading(),
+            can_go_back: view.can_go_back(),
+            can_go_forward: view.can_go_forward(),
+            has_crashed: *page.has_crashed.borrow(),
+            favicon: page.favicon.borrow().clone(),
+            site_name: meta.site_name,
+            description: meta.description,
+            excerpt: meta.excerpt,
+            icon: meta.icon,
+        };
+        drop(pages);
+        self.send(&Event::Page {
+            tile: tile.to_owned(),
+            page: state,
+        });
+    }
+}
+
+/// Opens [tile]'s page on [url] in a window of its own. The window is created
+/// now, before any other request is read: the compositor pairs the helper's
+/// toplevels with its pages in the order it asked for them.
+fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool) {
+    if helper.pages.borrow().contains_key(&tile) {
+        return;
+    }
+    let view = if private {
+        webkit6::WebView::builder()
+            .network_session(&helper.private_session())
+            .user_content_manager(&helper.blocker.manager)
+            .build()
+    } else {
+        webkit6::WebView::builder()
+            .network_session(&helper.session)
+            .user_content_manager(&helper.blocker.manager)
+            .build()
+    };
+    if let Some(settings) = WebViewExt::settings(&view) {
+        settings.set_enable_smooth_scrolling(true);
+    }
+    // The shell's color until the page draws, never a white flash; then
+    // white where the page draws nothing, as it was written for.
+    let drawn = Rc::new(std::cell::Cell::new(false));
+    if let Some(color) = background_color(&helper.settings.borrow()) {
+        view.set_background_color(&color);
+    }
+    view.connect_load_changed({
+        let drawn = drawn.clone();
+        move |view, event| {
+            if event == webkit6::LoadEvent::Committed && !drawn.get() {
+                drawn.set(true);
+                view.set_background_color(&gdk::RGBA::WHITE);
+            }
+        }
+    });
+    let window = gtk4::Window::builder()
+        .decorated(false)
+        .child(&view)
+        .title(url)
+        .build();
+    let has_crashed = Rc::new(RefCell::new(false));
+    let favicon = Rc::new(RefCell::new(String::new()));
+    let meta = Rc::new(RefCell::new(PageMeta::default()));
+
+    let weak = Rc::downgrade(helper);
+    let report = {
+        let tile = tile.clone();
+        move || {
+            if let Some(helper) = weak.upgrade() {
+                helper.report(&tile);
+            }
+        }
+    };
+    view.connect_title_notify({
+        let report = report.clone();
+        let window = window.downgrade();
+        move |view| {
+            // The tab shows the window's title, as for any window.
+            if let (Some(window), Some(title)) = (window.upgrade(), view.title()) {
+                if !title.is_empty() {
+                    window.set_title(Some(&title));
+                }
+            }
+            report();
+        }
+    });
+    view.connect_uri_notify({
+        let report = report.clone();
+        move |_| report()
+    });
+    view.connect_estimated_load_progress_notify({
+        let report = report.clone();
+        move |_| report()
+    });
+    view.connect_is_loading_notify({
+        let report = report.clone();
+        move |_| report()
+    });
+    if let Some(history) = view.back_forward_list() {
+        // Not bound by webkit6 (a raw pointer argument): connected by name.
+        history.connect_local("changed", false, {
+            let report = report.clone();
+            move |_| {
+                report();
+                None
+            }
+        });
+    }
+    // Nothing of a private page is written down: neither its icon nor what it
+    // says of itself.
+    if !private {
+        connect_page_meta(&view, &meta, &helper.icons, &report);
+    }
+    view.connect_favicon_notify({
+        let report = report.clone();
+        let favicon = favicon.clone();
+        move |view| {
+            if private {
+                return;
+            }
+            *favicon.borrow_mut() = view
+                .favicon()
+                .and_then(|texture| save_favicon(&texture))
+                .unwrap_or_default();
+            report();
+        }
+    });
+    view.connect_web_process_terminated({
+        let report = report.clone();
+        let has_crashed = has_crashed.clone();
+        move |_, reason| {
+            if reason != webkit6::WebProcessTerminationReason::TerminatedByApi {
+                *has_crashed.borrow_mut() = true;
+                report();
+            }
+        }
+    });
+
+    add_shortcuts(helper, &tile, &window, &view);
+    connect_new_pages(helper, &tile, &window, &view);
+
+    window.connect_close_request({
+        let weak = Rc::downgrade(helper);
+        let tile = tile.clone();
+        move |_| {
+            // Closed by the compositor's xdg close, not by a request: the
+            // page goes with its window.
+            if let Some(helper) = weak.upgrade() {
+                let page = helper.pages.borrow_mut().remove(&tile);
+                if page.is_some() {
+                    helper.forget_private_session();
+                    helper.send(&Event::Closed { tile: tile.clone() });
+                }
+            }
+            glib::Propagation::Proceed
+        }
+    });
+
+    window.present();
+    // The window now, for the compositor to pair it; its page once it is
+    // filtered.
+    helper.blocker.when_ready({
+        let view = view.clone();
+        let url = url.to_owned();
+        move || view.load_uri(&url)
+    });
+    helper.pages.borrow_mut().insert(
+        tile,
+        Page {
+            window,
+            view,
+            private,
+            has_crashed,
+            drawn,
+            favicon,
+            meta,
+        },
+    );
+}
+
+/// Keeps [meta] to what the page in [view] says of itself: forgotten as a
+/// load starts, read once it has finished.
+fn connect_page_meta(
+    view: &webkit6::WebView,
+    meta: &Rc<RefCell<PageMeta>>,
+    icons: &Rc<PageIcons>,
+    report: &(impl Fn() + Clone + 'static),
+) {
+    let meta = meta.clone();
+    let icons = icons.clone();
+    let report = report.clone();
+    // Counts the loads: an icon fetched for a page left since is dropped.
+    let loads = Rc::new(std::cell::Cell::new(0_u64));
+    view.connect_load_changed(move |view, event| match event {
+        webkit6::LoadEvent::Started => {
+            loads.set(loads.get() + 1);
+            *meta.borrow_mut() = PageMeta::default();
+            report();
+        }
+        webkit6::LoadEvent::Finished => {
+            let meta = meta.clone();
+            let icons = icons.clone();
+            let loads = loads.clone();
+            let load = loads.get();
+            let report = report.clone();
+            view.evaluate_javascript(
+                PAGE_META_SCRIPT,
+                Some("veshell"),
+                None,
+                None::<&gtk4::gio::Cancellable>,
+                move |result| {
+                    let Some(read) = result
+                        .ok()
+                        .and_then(|value| serde_json::from_str::<PageMeta>(&value.to_str()).ok())
+                    else {
+                        return;
+                    };
+                    let (links, manifest) = (read.icons.clone(), read.manifest.clone());
+                    *meta.borrow_mut() = read;
+                    report();
+                    // Then its large icon, which may take a download or two.
+                    glib::MainContext::default().spawn_local(async move {
+                        let icon = icons.icon(links, &manifest).await;
+                        if let Some(icon) = icon.filter(|_| loads.get() == load) {
+                            meta.borrow_mut().icon = icon;
+                            report();
+                        }
+                    });
+                },
+            );
+        }
+        _ => {}
+    });
+}
+
+/// Saves [texture] as a PNG in the user's cache, named after its content;
+/// answers its path.
+fn save_favicon(texture: &gdk::Texture) -> Option<String> {
+    use std::hash::{Hash, Hasher};
+
+    let png = texture.save_to_png_bytes();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    png.as_ref().hash(&mut hasher);
+    let directory = glib::user_cache_dir().join("veshell").join("favicons");
+    let path = directory.join(format!("{:016x}.png", hasher.finish()));
+    if !path.exists() {
+        std::fs::create_dir_all(&directory).ok()?;
+        // Written aside, then moved: the shell never reads half a file.
+        let partial = path.with_extension("png.partial");
+        std::fs::write(&partial, png.as_ref()).ok()?;
+        std::fs::rename(&partial, &path).ok()?;
+    }
+    path.to_str().map(str::to_owned)
+}
+
+/// Where the pages a page asks for go.
+///
+/// - In a new tile next to its own, which the shell makes: a link followed
+///   with the middle button or `Ctrl`, and the context menu's *Open link in
+///   new tab* (in place of WebKit's link in a new window).
+/// - In a dialog of its tile: a `target=_blank` link and `window.open`, as a
+///   web view related to [view] (it is the new page's `window.opener`), in a
+///   window transient for [window], which the compositor gives the tile as a
+///   dialog. The dialog's own pages go the same ways.
+fn connect_new_pages(
+    helper: &Rc<Helper>,
+    tile: &str,
+    window: &gtk4::Window,
+    view: &webkit6::WebView,
+) {
+    let request_tile = {
+        let weak = Rc::downgrade(helper);
+        let tile = tile.to_owned();
+        move |url: String| {
+            if let Some(helper) = weak.upgrade() {
+                if !url.is_empty() {
+                    helper.send(&Event::NewTileRequested {
+                        tile: tile.clone(),
+                        url,
+                    });
+                }
+            }
+        }
+    };
+
+    view.connect_decide_policy({
+        let request_tile = request_tile.clone();
+        move |_, decision, kind| {
+            if !matches!(
+                kind,
+                webkit6::PolicyDecisionType::NavigationAction
+                    | webkit6::PolicyDecisionType::NewWindowAction
+            ) {
+                return false;
+            }
+            let Some(mut action) = decision
+                .downcast_ref::<webkit6::NavigationPolicyDecision>()
+                .and_then(|decision| decision.navigation_action())
+            else {
+                return false;
+            };
+            let control = action.modifiers() & gdk::ModifierType::CONTROL_MASK.bits() != 0;
+            let middle = action.mouse_button() == 2;
+            if action.navigation_type() != webkit6::NavigationType::LinkClicked
+                || !(middle || control)
+            {
+                return false;
+            }
+            let url = action
+                .request()
+                .and_then(|request| request.uri())
+                .map(String::from)
+                .unwrap_or_default();
+            decision.ignore();
+            request_tile(url);
+            true
+        }
+    });
+
+    view.connect_context_menu({
+        let weak = Rc::downgrade(helper);
+        let request_tile = request_tile.clone();
+        move |_, menu, hit| {
+            let Some(helper) = weak.upgrade() else {
+                return false;
+            };
+            let Some(link) = hit.link_uri().map(String::from) else {
+                return false;
+            };
+            let label = match helper.labels.borrow().open_link_in_new_tab.clone() {
+                label if label.is_empty() => "Open link in new tab".to_owned(),
+                label => label,
+            };
+            let action = gtk4::gio::SimpleAction::new("open-link-in-new-tab", None);
+            action.connect_activate({
+                let request_tile = request_tile.clone();
+                move |_, _| request_tile(link.clone())
+            });
+            for (position, item) in menu.items().into_iter().enumerate() {
+                if item.stock_action() == webkit6::ContextMenuAction::OpenLinkInNewWindow {
+                    menu.remove(&item);
+                    menu.insert(
+                        &webkit6::ContextMenuItem::from_gaction(&action, &label, None),
+                        position as i32,
+                    );
+                }
+            }
+            false
+        }
+    });
+
+    // `create` wants the new page's web view; the binding cannot answer none
+    // (a page refused), so it is connected by name.
+    view.connect_local("create", false, {
+        let weak = Rc::downgrade(helper);
+        let tile = tile.to_owned();
+        let window = window.downgrade();
+        move |values| {
+            let helper = weak.upgrade()?;
+            let window = window.upgrade()?;
+            let opener = values.first()?.get::<webkit6::WebView>().ok()?;
+            let popup = open_dialog(&helper, &tile, &window, &opener);
+            Some(popup.upcast::<gtk4::Widget>().to_value())
+        }
+    });
+}
+
+/// A page [opener] opened for itself: its web view, shown once WebKit says
+/// it is ready, in a window transient for [parent] (a dialog of the tile),
+/// sized as the page asked, and gone when the page closes itself or with
+/// [parent].
+fn open_dialog(
+    helper: &Rc<Helper>,
+    tile: &str,
+    parent: &gtk4::Window,
+    opener: &webkit6::WebView,
+) -> webkit6::WebView {
+    let popup = webkit6::WebView::builder().related_view(opener).build();
+    if let Some(settings) = WebViewExt::settings(&popup) {
+        settings.set_enable_smooth_scrolling(true);
+    }
+    let window = gtk4::Window::builder()
+        .decorated(false)
+        .transient_for(parent)
+        .destroy_with_parent(true)
+        .child(&popup)
+        .build();
+    popup.connect_title_notify({
+        let window = window.downgrade();
+        move |popup| {
+            if let (Some(window), Some(title)) = (window.upgrade(), popup.title()) {
+                window.set_title(Some(&title));
+            }
+        }
+    });
+    popup.connect_ready_to_show({
+        let window = window.downgrade();
+        move |popup| {
+            let Some(window) = window.upgrade() else {
+                return;
+            };
+            // The size `window.open` asked for; WebKit says 100 × 100 when
+            // the page asked none (a `target=_blank` link).
+            let geometry = popup
+                .window_properties()
+                .map(|properties| properties.geometry())
+                .filter(|geometry| geometry.width() > 100 || geometry.height() > 100);
+            match geometry {
+                Some(geometry) => {
+                    window.set_default_size(geometry.width().max(200), geometry.height().max(150))
+                }
+                None => window.set_default_size(1024, 768),
+            }
+            window.present();
+        }
+    });
+    popup.connect_close({
+        let window = window.downgrade();
+        move |_| {
+            if let Some(window) = window.upgrade() {
+                window.destroy();
+            }
+        }
+    });
+    connect_new_pages(helper, tile, &window, &popup);
+    popup
+}
+
+/// The page's own keys and buttons: the address entry (drawn by the shell),
+/// history and reload.
+fn add_shortcuts(helper: &Rc<Helper>, tile: &str, window: &gtk4::Window, view: &webkit6::WebView) {
+    let keys = gtk4::EventControllerKey::new();
+    keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
+    keys.connect_key_pressed({
+        let weak = Rc::downgrade(helper);
+        let tile = tile.to_owned();
+        let view = view.downgrade();
+        move |_, key, _, modifiers| {
+            let (Some(helper), Some(view)) = (weak.upgrade(), view.upgrade()) else {
+                return glib::Propagation::Proceed;
+            };
+            let modifiers = modifiers
+                & (gdk::ModifierType::SHIFT_MASK
+                    | gdk::ModifierType::CONTROL_MASK
+                    | gdk::ModifierType::ALT_MASK
+                    | gdk::ModifierType::SUPER_MASK
+                    | gdk::ModifierType::META_MASK);
+            let control = modifiers == gdk::ModifierType::CONTROL_MASK;
+            let alt = modifiers == gdk::ModifierType::ALT_MASK;
+            let none = modifiers.is_empty();
+            match key {
+                gdk::Key::l | gdk::Key::L if control => {
+                    helper.send(&Event::AddressRequested { tile: tile.clone() })
+                }
+                gdk::Key::F6 if none => {
+                    helper.send(&Event::AddressRequested { tile: tile.clone() })
+                }
+                gdk::Key::Left if alt => view.go_back(),
+                gdk::Key::Right if alt => view.go_forward(),
+                gdk::Key::F5 if none => view.reload(),
+                gdk::Key::r | gdk::Key::R if control => view.reload(),
+                _ => return glib::Propagation::Proceed,
+            }
+            glib::Propagation::Stop
+        }
+    });
+    window.add_controller(keys);
+
+    // The mouse's back and forward buttons (`BTN_SIDE`, `BTN_EXTRA`; the
+    // compositor sends `BTN_BACK` and `BTN_FORWARD` as them).
+    let buttons = gtk4::GestureClick::new();
+    buttons.set_button(0);
+    buttons.set_propagation_phase(gtk4::PropagationPhase::Capture);
+    buttons.connect_pressed({
+        let view = view.downgrade();
+        move |gesture, _, _, _| {
+            let Some(view) = view.upgrade() else {
+                return;
+            };
+            match gesture.current_button() {
+                8 => view.go_back(),
+                9 => view.go_forward(),
+                _ => return,
+            }
+            gesture.set_state(gtk4::EventSequenceState::Claimed);
+        }
+    });
+    window.add_controller(buttons);
+}

@@ -95,6 +95,12 @@
             }
         }
     },
+    "browser": {
+        "searchEngine": "duckduckgo",
+        "cookies": "noThirdParty",
+        "blockAds": true,
+        "bookmarks": []
+    },
     "files": {
         "showHidden": false,
         "sortBy": "name",

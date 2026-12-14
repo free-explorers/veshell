@@ -1,0 +1,54 @@
+import 'package:flutter/foundation.dart';
+
+/// A page kept for later, listed at the top of a new Browser page
+/// (`browser.bookmarks`).
+@immutable
+class BrowserBookmark {
+  const BrowserBookmark({
+    required this.url,
+    this.title = '',
+    this.favicon = '',
+  });
+
+  /// [json] as stored, or `null` when it is not a bookmark.
+  static BrowserBookmark? fromJson(Object? json) {
+    if (json is! Map) {
+      return null;
+    }
+    final url = json['url'];
+    if (url is! String || url.isEmpty) {
+      return null;
+    }
+    final title = json['title'];
+    final favicon = json['favicon'];
+    return BrowserBookmark(
+      url: url,
+      title: title is String ? title : '',
+      favicon: favicon is String ? favicon : '',
+    );
+  }
+
+  final String url;
+
+  /// The page's title when it was kept; its address names it without one.
+  final String title;
+
+  /// The page's icon (a PNG in the user's cache), if it had one.
+  final String favicon;
+
+  Map<String, Object> toJson() => {
+    'url': url,
+    if (title.isNotEmpty) 'title': title,
+    if (favicon.isNotEmpty) 'favicon': favicon,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is BrowserBookmark &&
+      other.url == url &&
+      other.title == title &&
+      other.favicon == favicon;
+
+  @override
+  int get hashCode => Object.hash(url, title, favicon);
+}
