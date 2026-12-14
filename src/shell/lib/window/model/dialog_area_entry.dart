@@ -4,10 +4,11 @@ import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// One entry shown in a tile's dialog area: a native dialog attached to the
-/// tile, or the shell's trusted file chooser.
+/// tile, a native application open over it, or the shell's trusted file
+/// chooser.
 ///
-/// The area lists these in display order (dialogs by creation, the chooser
-/// last), and selection is expressed as one of them (see
+/// The area lists these in display order (dialogs by creation, then the
+/// applications, the chooser last), and selection is expressed as one of them (see
 /// `selectedDialogForWindowProvider`).
 @immutable
 sealed class DialogAreaEntry {
@@ -37,6 +38,27 @@ final class DialogWindowEntry extends DialogAreaEntry {
 
   @override
   String toString() => 'DialogWindowEntry(${dialogWindowId.uuid})';
+}
+
+/// A native application shown over the area's parent tile (see `HostedTiles`).
+final class HostedTileEntry extends DialogAreaEntry {
+  const HostedTileEntry(this.tileId);
+
+  /// The application's own tile.
+  final ApplicationTileId tileId;
+
+  @override
+  String get id => tileId.uuid;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HostedTileEntry && other.tileId == tileId;
+
+  @override
+  int get hashCode => tileId.hashCode;
+
+  @override
+  String toString() => 'HostedTileEntry(${tileId.uuid})';
 }
 
 /// The trusted file chooser requested by a window of the area's parent tile.

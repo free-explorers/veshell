@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/default_applications/model/default_application.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/settings/model/setting_group.dart';
@@ -70,6 +71,16 @@ abstract class NativeApplication<S extends NativeState> {
   /// that opens folders (a Terminal starts in it); null for one that does
   /// not.
   S? stateForDirectory(String path) => null;
+
+  /// What the application is opened for on behalf of the others, as long as
+  /// the user does not choose another one; null when nothing opens it.
+  DefaultApplication? get defaultFor => null;
+
+  /// The state it opens on to show [uri], or, when [select] is set, the file
+  /// [uri] selected in its folder; null for what it does not open. The
+  /// address comes from another application: only what it knows to be a
+  /// document goes through.
+  Future<S?> stateForUri(Uri uri, {bool select = false}) async => null;
 
   /// What the tile showing [state] is called: its tab's title while nothing
   /// live names it, and its stored title. [home] is the user's home

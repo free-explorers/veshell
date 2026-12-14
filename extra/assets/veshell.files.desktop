@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Browse folders and files
+Exec=veshell open veshell.files %U
+NoDisplay=true
+StartupNotify=true

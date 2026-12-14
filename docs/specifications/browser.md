@@ -391,7 +391,8 @@ private if the page is. The new page has no opener (`window.opener` is
 null). It loads at once, at the size of the page that opened it (its tile
 is in the same workspace), though nothing shows it: its title, icon and
 what it says of itself reach its tile before it is selected
-(`BrowserPageState.openUnseen`).
+(`BrowserPageState.openUnseen`). From a page shown
+[over another tile](default_applications.md), it opens in the next tab there.
 
 ## Dialogs
 

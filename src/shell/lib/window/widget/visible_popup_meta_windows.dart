@@ -3,6 +3,7 @@ import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 
 /// The meta windows whose popups may be visible on a tile.
@@ -19,10 +20,22 @@ List<MetaWindowId> visiblePopupMetaWindowIds({
   required bool allDialogsVisible,
   required DialogAreaEntry? selectedEntry,
   required bool chooserVisible,
+  ApplicationTileId? hostedTile,
 }) {
   final visible = <MetaWindowId>{};
   if (mainMetaWindowId != null) {
     visible.add(mainMetaWindowId);
+  }
+  // The native application shown over the tile, when it has a window.
+  if (hostedTile != null) {
+    final metaWindowId = ref.watch(
+      applicationTileStateProvider(
+        hostedTile,
+      ).select((window) => window.metaWindowId),
+    );
+    if (metaWindowId != null) {
+      visible.add(metaWindowId);
+    }
   }
   if (!dialogsEnabled) {
     return visible.toList(growable: false);

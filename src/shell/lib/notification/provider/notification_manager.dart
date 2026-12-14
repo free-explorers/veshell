@@ -32,6 +32,7 @@ import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
 import 'package:shell/window/provider/window_navigation.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
@@ -339,6 +340,7 @@ class NotificationManager extends _$NotificationManager {
       displayedEphemeralWindowIds: ref.read(
         displayedEphemeralWindowIdsProvider,
       ),
+      hostedTiles: ref.read(hostedTilesProvider),
     );
     if (route is DisplayedNotificationTarget ||
         route is EphemeralDisplayedNotificationTarget) {
@@ -398,7 +400,8 @@ class NotificationManager extends _$NotificationManager {
     String body = '',
   }) {
     // In view on any monitor, focused or not.
-    if (ref.read(windowIdsInViewProvider).contains(windowId)) {
+    final host = ref.read(hostedTilesProvider.notifier).hostOf(windowId);
+    if (ref.read(windowIdsInViewProvider).contains(host ?? windowId)) {
       return;
     }
     final route = routeForWindow(
@@ -409,6 +412,7 @@ class NotificationManager extends _$NotificationManager {
       displayedEphemeralWindowIds: ref.read(
         displayedEphemeralWindowIdsProvider,
       ),
+      hostedTiles: ref.read(hostedTilesProvider),
     );
     if (route is DisplayedNotificationTarget ||
         route is EphemeralDisplayedNotificationTarget) {
@@ -584,6 +588,7 @@ class NotificationManager extends _$NotificationManager {
       displayedEphemeralWindowIds: ref.read(
         displayedEphemeralWindowIdsProvider,
       ),
+      hostedTiles: ref.read(hostedTilesProvider),
     );
     final channel = _popupChannelFor(target);
     if (channel == null) {

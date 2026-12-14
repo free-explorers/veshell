@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/capture/provider/screen_cast_consent.dart';
 import 'package:shell/capture/provider/screen_cast_indicator.dart';
 import 'package:shell/capture/provider/screenshot_prompt.dart';
+import 'package:shell/default_applications/provider/default_applications.dart';
+import 'package:shell/default_applications/provider/open_requests.dart';
 import 'package:shell/dev_tools/probe/probe_service.dart';
 import 'package:shell/file_chooser/provider/file_chooser_request.dart';
 import 'package:shell/gamepad/provider/gamepad_navigation.dart';
@@ -268,6 +270,9 @@ class _EagerInitialization extends ConsumerWidget {
       // The gamepad drives navigation from the first frame, before any
       // widget asks for it.
       ..listen(gamepadNavigationProvider, (_, _) {})
+      // Links and folders other applications open.
+      ..listen(mimeAppsWriterProvider, (_, _) {})
+      ..listen(openRequestsProvider, (_, _) {})
       ..listen(batteryNotificationProvider, (_, _) {})
       // Capture consent/prompt/indicator subscribe at shell start so a
       // portal flow is never dropped while a view is being rebuilt.

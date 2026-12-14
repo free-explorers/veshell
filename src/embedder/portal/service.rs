@@ -2368,7 +2368,7 @@ fn handle_portal_capture_outcome<BackendData: crate::backend::Backend + 'static>
 /// path the requesting app can follow. Paths routinely contain spaces
 /// ("Veshell Screenshot ....png"), which are not valid in a URI, so every
 /// byte outside the RFC 3986 unreserved set plus `/` is percent-encoded.
-fn uri_for_path(path: &std::path::Path) -> String {
+pub(crate) fn uri_for_path(path: &std::path::Path) -> String {
     let mut uri = String::from("file://");
     for byte in path.to_string_lossy().bytes() {
         match byte {

@@ -29,6 +29,7 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
+import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/window/provider/process_command_owners.dart';
 import 'package:shell/window/provider/resume_context_capture.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
@@ -409,6 +410,11 @@ class ApplicationTileState extends _$ApplicationTileState
     }
     _updateClient((client) => client.copyWith(displayMode: mode));
     updateMetaWindowDisplayMode();
+    // Neither shows a dialog area: what was open over the window takes a
+    // place of its own.
+    if (mode == DisplayMode.floating || mode == DisplayMode.game) {
+      unawaited(ref.read(hostedTilesProvider.notifier).releaseAll(windowId));
+    }
   }
 
   void updateMetaWindowDisplayMode() {
@@ -672,6 +678,15 @@ class ApplicationTileState extends _$ApplicationTileState
       app.onClose(ref, windowId, native.state);
       state = state.copyWith(source: native.copyWith(isOpen: false));
       updateNativeState(app.stateAfterClose(native.state));
+      // Shown over another tile, it has no placeholder to go back to.
+      final hostedTiles = ref.read(hostedTilesProvider.notifier);
+      if (hostedTiles.hostOf(windowId) != null) {
+        scheduleMicrotask(() {
+          if (ref.mounted && hostedTiles.hostOf(windowId) != null) {
+            removeWindow();
+          }
+        });
+      }
     }
   }
 
@@ -688,6 +703,9 @@ class ApplicationTileState extends _$ApplicationTileState
       ref
           .read(dialogWindowStateProvider(dialogWindowId).notifier)
           .closeWindow();
+    }
+    if (forceRemove) {
+      ref.read(hostedTilesProvider.notifier).closeAll(windowId);
     }
     if (state.source case NativeSource(isOpen: true)) {
       if (!forceRemove) {
@@ -781,11 +799,21 @@ class ApplicationTileState extends _$ApplicationTileState
     // launch (see [AppLaunch.cancelPendingLaunch]); a tile that showed a window
     // is not "pending" and is left to close through its window.
     ref.read(appLaunchProvider.notifier).cancelPendingLaunch(state.windowId);
+    final hostedTiles = ref.read(hostedTilesProvider.notifier)
+      ..forget(windowId);
     final workspaceId = ref.read(windowWorkspaceMapProvider).get(windowId);
     if (workspaceId != null) {
-      ref
-          .read(workspaceStateProvider(workspaceId).notifier)
-          .removeWindow(windowId);
+      final workspace = ref.read(workspaceStateProvider(workspaceId).notifier);
+      if (hostedTiles.isHost(windowId)) {
+        // What is open over the tile takes its place before it goes.
+        unawaited(
+          hostedTiles
+              .releaseAll(windowId)
+              .then((_) => workspace.removeWindow(windowId)),
+        );
+      } else {
+        workspace.removeWindow(windowId);
+      }
     }
     ref.read(windowManagerProvider.notifier).removeWindow(state.windowId);
     deletePersistedState();

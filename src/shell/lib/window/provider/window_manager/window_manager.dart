@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
@@ -29,6 +30,7 @@ import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
+import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/title_reassociation.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
@@ -52,9 +54,21 @@ class WindowManager extends _$WindowManager {
       options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),
     );
 
+    // What the last session had open over another tile went with it.
+    final hosted = stateOrNull?.hosted ?? const ISetConst<String>({});
+    for (final uuid in hosted) {
+      unawaited(
+        Future.value(
+          storage.delete(applicationTileStorageKey(ApplicationTileId(uuid))),
+        ),
+      );
+    }
+
     return stateOrNull?.copyWith(
+          hosted: const ISetConst({}),
           windows: state.windows
               .whereType<ApplicationTileId>()
+              .where((id) => !hosted.contains(id.uuid))
               // Drop ids whose state file is missing: such a tile cannot be
               // restored and reading its provider would throw forever.
               .where(
@@ -236,8 +250,14 @@ class WindowManager extends _$WindowManager {
 
   DialogWindowId createDialogWindowForMetaWindow(
     MetaWindowId metaWindowId,
-    WindowId parentWindowId,
+    WindowId ownerWindowId,
   ) {
+    // A tile shown over another one has no dialog area: its dialogs open in
+    // the one it is in.
+    final parentWindowId = ownerWindowId is ApplicationTileId
+        ? ref.read(hostedTilesProvider.notifier).hostOf(ownerWindowId) ??
+              ownerWindowId
+        : ownerWindowId;
     // create a new window
     final windowId = DialogWindowId(_uuidGenerator.v4());
     final metaWindow = ref.readMetaWindow(metaWindowId);
@@ -324,6 +344,15 @@ class WindowManager extends _$WindowManager {
       case DialogWindowId():
         break;
     }
+  }
+
+  /// Remembers whether [tile] is shown over another one (see `HostedTiles`).
+  void markHosted(ApplicationTileId tile, {required bool hosted}) {
+    state = state.copyWith(
+      hosted: hosted
+          ? state.hosted.add(tile.uuid)
+          : state.hosted.remove(tile.uuid),
+    );
   }
 
   void removeWindow(WindowId windowId) {

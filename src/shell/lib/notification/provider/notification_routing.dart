@@ -18,6 +18,7 @@ import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
+import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
@@ -143,6 +144,7 @@ IMap<int, NotificationTarget> notificationRoutes(Ref ref) {
   final displayedEphemeralWindows = ref.watch(
     displayedEphemeralWindowIdsProvider,
   );
+  final hostedTiles = ref.watch(hostedTilesProvider);
 
   final routes = <int, NotificationTarget>{};
   for (final notification in notifications.values) {
@@ -152,6 +154,7 @@ IMap<int, NotificationTarget> notificationRoutes(Ref ref) {
       focusedWorkspaceId: focusedWorkspace,
       displayedWindowIds: displayedWindows,
       displayedEphemeralWindowIds: displayedEphemeralWindows,
+      hostedTiles: hostedTiles,
     );
   }
   return routes.lock;
@@ -209,6 +212,7 @@ NotificationTarget routeForWindow(
   required WorkspaceId? focusedWorkspaceId,
   required ISet<ApplicationTileId> displayedWindowIds,
   required ISet<EphemeralWindowId> displayedEphemeralWindowIds,
+  IList<HostedTile> hostedTiles = const IListConst([]),
 }) {
   if (windowId is EphemeralWindowId) {
     // Ephemeral windows are only on screen while their overview is open.
@@ -218,6 +222,20 @@ NotificationTarget routeForWindow(
   }
   if (windowId is! ApplicationTileId) {
     return const UnresolvedNotificationTarget();
+  }
+  // A tile shown over another one is where that one is.
+  final host = hostedTiles
+      .where((hosted) => hosted.tile == windowId)
+      .firstOrNull
+      ?.host;
+  if (host != null) {
+    return routeForWindow(
+      host,
+      windowWorkspaceMap: windowWorkspaceMap,
+      focusedWorkspaceId: focusedWorkspaceId,
+      displayedWindowIds: displayedWindowIds,
+      displayedEphemeralWindowIds: displayedEphemeralWindowIds,
+    );
   }
   final workspaceId = windowWorkspaceMap[windowId];
   if (workspaceId == null) {
