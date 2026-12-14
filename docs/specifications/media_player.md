@@ -16,6 +16,10 @@ album art, a seek bar, and the transport controls (previous, play/pause, next),
 plus shuffle and repeat. When several players run at once, the header offers a
 switcher.
 
+A player in a native application's tile (a Web page,
+`NativeApplication.tileOfPlayer`) shows the tile's icon, and its title in the
+switcher; *Bring to front* reveals the tile.
+
 Volume is controlled only through the existing Volume card's PulseAudio
 controls. MPRIS player volume is not exposed or tracked: some players (including
 Chromium-based browsers) report `Volume` but do not implement writes, making a

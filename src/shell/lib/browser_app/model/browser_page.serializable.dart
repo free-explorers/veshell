@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:shell/browser_app/model/browser_ask.serializable.dart';
 
 part 'browser_page.serializable.freezed.dart';
 part 'browser_page.serializable.g.dart';
@@ -31,6 +32,13 @@ abstract class BrowserPage with _$BrowserPage {
     /// The page's web process, or the whole helper, crashed or was killed:
     /// the tile offers to reload it, the rest of the session is unaffected.
     @Default(false) bool hasCrashed,
+
+    /// The page is heard.
+    @Default(false) bool isPlayingAudio,
+
+    /// What the names of the pages' media players start with on the session
+    /// bus, after `org.mpris.MediaPlayer2.`.
+    @Default('') String player,
   }) = _BrowserPage;
 
   factory BrowserPage.fromJson(Map<String, dynamic> json) =>
@@ -84,4 +92,70 @@ abstract class BrowserNewTileRequestedMessage
 
   factory BrowserNewTileRequestedMessage.fromJson(Map<String, dynamic> json) =>
       _$BrowserNewTileRequestedMessageFromJson(json);
+}
+
+/// A Browser tile's page, or a dialog of it ([popup]), asks the user something
+/// and waits for the answer to [id]: `asked`. [origin] is the site that asks
+/// (`https://example.org`).
+@freezed
+abstract class BrowserAskedMessage
+    with _$BrowserAskedMessage
+    implements BrowserEvent {
+  factory BrowserAskedMessage({
+    required String tileId,
+    required int id,
+    required String origin,
+    required bool popup,
+    required BrowserAsk ask,
+  }) = _BrowserAskedMessage;
+
+  factory BrowserAskedMessage.fromJson(Map<String, dynamic> json) =>
+      _$BrowserAskedMessageFromJson(json);
+}
+
+/// What a page asked under [id] needs no answer any more (it went, or took its
+/// question back): `ask_withdrawn`.
+@freezed
+abstract class BrowserAskWithdrawnMessage
+    with _$BrowserAskWithdrawnMessage
+    implements BrowserEvent {
+  factory BrowserAskWithdrawnMessage({
+    required String tileId,
+    required int id,
+  }) = _BrowserAskWithdrawnMessage;
+
+  factory BrowserAskWithdrawnMessage.fromJson(Map<String, dynamic> json) =>
+      _$BrowserAskWithdrawnMessageFromJson(json);
+}
+
+/// A Browser tile's page shows a notification: `notified`.
+@freezed
+abstract class BrowserNotifiedMessage
+    with _$BrowserNotifiedMessage
+    implements BrowserEvent {
+  factory BrowserNotifiedMessage({
+    required String tileId,
+    required int id,
+    required String origin,
+    required String title,
+    required String body,
+  }) = _BrowserNotifiedMessage;
+
+  factory BrowserNotifiedMessage.fromJson(Map<String, dynamic> json) =>
+      _$BrowserNotifiedMessageFromJson(json);
+}
+
+/// The page took its notification [id] back: `notification_closed`.
+@freezed
+abstract class BrowserNotificationClosedMessage
+    with _$BrowserNotificationClosedMessage
+    implements BrowserEvent {
+  factory BrowserNotificationClosedMessage({
+    required String tileId,
+    required int id,
+  }) = _BrowserNotificationClosedMessage;
+
+  factory BrowserNotificationClosedMessage.fromJson(
+    Map<String, dynamic> json,
+  ) => _$BrowserNotificationClosedMessageFromJson(json);
 }

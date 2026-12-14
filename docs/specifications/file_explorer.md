@@ -408,8 +408,7 @@ From the application's design (#383), still to come:
 - drops from a Wayland client into Files;
 - the picker rebuilt on the application's columns (the chooser keeps the
   overview's explorer, with the places menu and drops from Files; its
-  placement as a sheet over the whole tile is still to design), and the
-  Browser's file chooser.
+  placement as a sheet over the whole tile is still to design).
 
 ## Overview Files pane
 
@@ -543,7 +542,8 @@ Each milestone must pass `cargo check` (Rust + full Dart build),
 ## Portal file chooser
 
 The trusted FileChooser dialog (`file_chooser/`) embeds the same explorer with
-its own browse state.
+its own browse state. A Web page's file input opens it too
+(`FileChooserRequest.ask`), without the portal: the decision goes to the page.
 
 - **It takes the keyboard on open.** The hosting tile keeps its own focus node
   focused, so the dialog requests focus explicitly rather than relying on

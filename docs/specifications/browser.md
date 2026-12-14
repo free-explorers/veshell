@@ -35,6 +35,10 @@ page stays on the same host (`browserFaviconFor`), and shows the Browser's
 own icon on another host until the new one comes, or when the file is gone
 (a cleared cache).
 
+It stands for the tile wherever the shell shows one: the workspace's icon
+([Workspace icons](screen_panel.md#workspace-icons)), the media card and the
+page's notifications. The overview's tabs hold no Web tile.
+
 ## New page
 
 A new page (a tile with no address) is Web's own screen, full tile, on the
@@ -198,6 +202,12 @@ pages follow them too.
 trackers with uBlock Origin Lite's network rules (`content_blocker.rs`), for
 every page, private ones included.
 
+- **One tile's exception**: the tab's menu offers *Turn off ad blocker in this
+  tab*, then *Turn on ad blocker in this tab* (`BrowserBlockAdsMenuItem`,
+  absent from a new page and while the setting is off). The page reloads to
+  follow. The choice is the tile's (`BrowserNativeState.blockAds`): it holds
+  from site to site and across restarts, and a page opened from it in a new
+  tile blocks again. Closing a private page forgets it.
 - **Lists**: uBlock Origin Lite's default ones (uBlock filters, EasyList,
   EasyPrivacy, uBlock's badware list), as it publishes them already parsed:
   Chrome's declarativeNetRequest rules, one JSON file per list
@@ -256,10 +266,102 @@ The selected tab of an open page shows previous, next and reload
 enabled as the page's history allows. The other tabs, and a closed page's,
 show the title.
 
+Selecting a tab does not resize it: a page's tab is as wide as its buttons
+need, selected or not, open or closed. A longer title is cut (it shows whole on
+hover). Only a tab squeezed narrower than its buttons grows to show them while
+selected, then shrinks back.
+
 The tab's menu (right click or long press) starts with *Bookmark this page*
 (`BrowserBookmarkMenuItem`): the page's address, title and icon go to the
 end of the bookmarks; on a page already kept it is *Remove bookmark*. A new
-page has neither.
+page has neither. The ad blocker's entry follows it
+([Content blocking](#content-blocking)), then, on a site answered for good,
+*Forget this site's permissions* ([Permissions](#permissions)).
+
+## What a page asks
+
+WebKitGTK draws none of its own dialogs, menus or lists: the helper gives
+the shell what a page asks (`asked`, `BrowserAsk`), holds it under a number,
+and passes the answer on (`browser_answer`, `BrowserAnswer`). Nothing else
+waits meanwhile: the other pages go on. A question goes unanswered, as
+refused, when its page leaves, closes or crashes (`ask_withdrawn`).
+
+`BrowserAsksLayer` draws them over the page's tile, in the shell's look:
+
+- **The page's dialogs**: `alert`, `confirm`, `prompt`, and leaving a page
+  with changes to lose, as a card over a scrim (`TileQuestion`, which a
+  Terminal asking before it closes uses too), named after the site
+  (*example.org says*). Enter accepts, Escape refuses. They come one at a
+  time.
+- **A user name and password** (HTTP Basic, Digest, NTLM, Negotiate; a
+  server's or a proxy's), the same way, saying when those given before were
+  refused. They are kept until the helper ends, never written down: WebKit
+  does not look in the keyring. A certificate is still asked by WebKit.
+- **Context menu**: WebKit's entries in the shell's menu, words and icons,
+  at the point pressed. Inspecting, spelling and input methods are left
+  out. What is copied is set once the page has the keyboard back: only the
+  client with the keyboard may.
+- **Lists** (`<select>`): the options under their field, at least as wide, the
+  chosen one in view, checked, and with the keyboard; a group's name above
+  its options.
+- **Files to send**: [Files](#files).
+
+A question takes the keyboard only from its own page: one asked by a page
+out of view, or in another tile, takes it once its tile has it. The page has
+it back once answered.
+
+A dialog of the tile asks the same way, over the dialogs; its context menu
+and its lists stay WebKitGTK's own.
+
+## Permissions
+
+A site that wants to show notifications, know where the user is, use the
+camera or the microphone, or read the clipboard asks in a card at the top of
+the tile. The page goes on, with the keyboard, and only a click answers.
+*Remember for this site* keeps the answer for the site (its origin): on by
+default for notifications only. A remembered answer is given at once, and
+told to the pages that look before they ask. They are saved with the shell's
+other state (`browser_permissions`); the tab's menu forgets a site's. A
+private page is asked every time, and nothing of it is remembered. Sharing the
+screen asks nothing here: the portal asks what to share.
+
+## Notifications
+
+A page's notification is a notification of the shell, named after its site,
+with its favicon (`browserNotificationsProvider`): it is routed as an
+application's ([Notification](notification.md#routing)) and stays in the
+history. Opening it brings the tile back and tells the page (`onclick`);
+dismissing it does too (`onclose`), not the end of its popup. One the page
+closes is closed. A private page's leaves the history with its popup.
+
+## Media
+
+A page that plays sound or video has the overview's media card, as any player
+([Media player](media_player.md)): WebKit gives each page an MPRIS player. It
+names them after the program (`org.webkit.app-` and the SHA-256 of its path),
+not the page: the shell takes a player that starts to play for the page that
+started to be heard last (`browserMediaProvider`). The card shows the page's
+favicon, and brings its tile to the front.
+
+## Files
+
+A page asking for files to send opens the shell's own file chooser
+([Portal file chooser](file_explorer.md#portal-file-chooser)), in the dialog
+area of its tile, with the types the page takes. One chooser is open at a
+time: another page asking meanwhile gets no file.
+
+What a page downloads goes to the user's downloads, numbered when its name is
+taken (`report (2).pdf`).
+
+## Back and forward
+
+A tile closed, or the shell restarted, reopens its page with the pages before
+and after it. The helper keeps them per tile, under the user's data
+(`veshell/browser/sessions/<tile>`, readable by the user alone), as each page
+finishes loading and as it closes. They go with the tile, with *Forget this
+page*, and, for tiles that no longer exist, as the shell starts. A tile opened
+on another address than the one it closed on goes there after them. A private
+page keeps none.
 
 ## Keys
 
@@ -309,18 +411,23 @@ the tile's page, or when the page calls `window.close`.
   `WAYLAND_SOCKET`), so it knows which client the helper is, and drives it
   over a second socket (`VESHELL_BROWSER_SOCKET`). The shell's requests
   are `browser_*` platform calls; what it is told of the pages
-  (`page_changed`, `address_requested`, `new_tile_requested`) comes on the
+  (`page_changed`, `address_requested`, `new_tile_requested`, `asked`,
+  `ask_withdrawn`, `notified`, `notification_closed`) comes on the
   `veshell/browser` channel, which only the Web application listens to.
 - `ipc.rs`: one JSON object per line. Requests: open, load, navigate
-  (back, forward, reload, stop), close, configure (the shell's settings). Events: the page's state, the address
-  entry asked for, a page closed by its window, a page asked for in a new
-  tile. Pages are named by their
+  (back, forward, reload, stop), block ads or not, close, configure (the shell's settings and the sites'
+  permissions), answer a question, a notification opened or dismissed, forget
+  a tile. Events: the page's state, the address entry asked for, a page closed
+  by its window, a page asked for in a new tile, a question, a notification,
+  and either one withdrawn. Pages are named by their
   tile's uuid.
 - Windows and tiles are paired in order: the helper creates the pages'
   windows in the order it is asked, and the compositor gives each new
   toplevel of the helper without a parent to the oldest page waiting for
   one. A toplevel with a parent is a dialog of its parent's tile, under the
   app id `veshell.browser` whatever GTK sets.
+- `asks.rs` holds what the pages ask until it is answered; `sessions.rs` keeps
+  their back and forward history.
 - `helper.rs` is the helper: GTK 4 and WebKitGTK on its own main loop. It
   ends when the compositor's socket closes; the compositor sees it end when
   its socket does.
@@ -333,13 +440,8 @@ inheriting it.
 
 ## Still to build
 
-- Shell-drawn `alert`/`confirm`/`prompt`, permission requests, HTTP
-  authentication, context menus and `<select>` popups, in place of
-  WebKitGTK's own.
-- Session restore of the back/forward history.
-- The favicon in the workspace's icon and the overview's tabs (they show
-  the Browser's); web notifications, media sessions; the file chooser as
-  Files.
+- The context menu and the lists of a tile's dialogs, drawn by the shell.
+- The downloads shown by the shell, with their progress.
 - A URL typed in the overview search opens a Browser tile.
 - The shell's fonts followed by the pages.
 - Cleaning the cached icons no tile, site or bookmark refers to.

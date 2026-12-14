@@ -6,13 +6,13 @@
 //! uBlock's own) already parsed, as Chrome's declarativeNetRequest rules, one
 //! JSON file per list. The helper downloads them, only when they changed,
 //! turns them into one WebKit content rule list ([`convert`]), compiles it
-//! once, and adds it to every page. The last good lists and their compiled
+//! once, and adds it to every page that blocks. The last good lists and their compiled
 //! form stay in the user's cache, so pages are filtered at once and offline.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gtk4::glib;
@@ -42,10 +42,17 @@ fn filter_id(index: usize) -> String {
 /// How often the lists are checked while the helper runs.
 const UPDATE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// The blocker of the helper's pages: every page's user content manager.
-pub struct ContentBlocker {
-    /// Shared by every page, private or not; a dialog shares its opener's.
+/// A page's content, filtered or not. A dialog shares its opener's.
+pub struct PageBlocker {
     pub manager: webkit6::UserContentManager,
+    /// Whether the page blocks, while the blocker is on.
+    blocks: Cell<bool>,
+}
+
+/// The blocker of the helper's pages.
+pub struct ContentBlocker {
+    /// The open pages', private or not.
+    pages: RefCell<Vec<Weak<PageBlocker>>>,
     store: webkit6::UserContentFilterStore,
     /// The downloaded lists, with their `ETag`s.
     lists: PathBuf,
@@ -68,7 +75,7 @@ impl ContentBlocker {
         let compiled = directory.join("compiled");
         let _ = std::fs::create_dir_all(&compiled);
         Rc::new(Self {
-            manager: webkit6::UserContentManager::new(),
+            pages: RefCell::new(Vec::new()),
             store: webkit6::UserContentFilterStore::new(compiled.to_str().unwrap_or_default()),
             lists: directory.join("lists"),
             count: compiled.join("count"),
@@ -91,6 +98,23 @@ impl ContentBlocker {
         }
     }
 
+    /// The blocker of a new page, which [blocks] or not.
+    pub fn page(&self, blocks: bool) -> Rc<PageBlocker> {
+        let page = Rc::new(PageBlocker {
+            manager: webkit6::UserContentManager::new(),
+            blocks: Cell::new(blocks),
+        });
+        self.apply_to(&page);
+        self.pages.borrow_mut().push(Rc::downgrade(&page));
+        page
+    }
+
+    /// [page] blocks or not, from its next load.
+    pub fn set_page_blocks(&self, page: &PageBlocker, blocks: bool) {
+        page.blocks.set(blocks);
+        self.apply_to(page);
+    }
+
     /// Runs [load], a page's first load, once the lists compiled last time
     /// filter the pages: a page opened as the helper starts is filtered too.
     /// Nothing waits for the lists' first download.
@@ -111,10 +135,20 @@ impl ContentBlocker {
     }
 
     fn apply(&self) {
-        self.manager.remove_all_filters();
-        if self.enabled.get() {
+        self.pages.borrow_mut().retain(|page| {
+            let Some(page) = page.upgrade() else {
+                return false;
+            };
+            self.apply_to(&page);
+            true
+        });
+    }
+
+    fn apply_to(&self, page: &PageBlocker) {
+        page.manager.remove_all_filters();
+        if self.enabled.get() && page.blocks.get() {
             for filter in self.filters.borrow().iter() {
-                self.manager.add_filter(filter);
+                page.manager.add_filter(filter);
             }
         }
     }

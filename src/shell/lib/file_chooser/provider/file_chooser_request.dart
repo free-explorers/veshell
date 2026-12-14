@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/file_chooser/model/file_chooser_decision/file_chooser_decision.serializable.dart';
 import 'package:shell/file_chooser/model/file_chooser_request/file_chooser_request.serializable.dart';
+import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 
@@ -13,11 +17,18 @@ part 'file_chooser_request.g.dart';
 /// token-keyed dismiss event as the capture prompts.
 @Riverpod(keepAlive: true)
 class FileChooserRequest extends _$FileChooserRequest {
+  /// What the shell's own requests ([ask]) are told, by token; the token of
+  /// the last one, below zero: the compositor's are not.
+  final _own = <int, ValueChanged<List<String>>>{};
+  var _lastOwn = 0;
+
   @override
   FileChooserRequestMessage? build() {
     final subscription = ref.watch(platformManagerProvider).listen((next) {
       if (next case final FileChooserRequestEvent event) {
+        final replaced = state;
         state = event.message;
+        _own.remove(replaced?.consentToken)?.call(const []);
       }
       if (next case final ScreenCastConsentDismissedEvent event) {
         if (state?.consentToken == event.message.consentToken) {
@@ -30,6 +41,46 @@ class FileChooserRequest extends _$FileChooserRequest {
     return null;
   }
 
+  /// Asks for files for the shell itself (a Web page that sends some), in the
+  /// window [metaWindowId]'s tile, as for a client. [onDecision] is told the
+  /// URIs chosen, none when the user dropped the flow, or at once when another
+  /// request is being answered. Returns the token to [withdraw] it.
+  int ask({
+    required String appName,
+    required ValueChanged<List<String>> onDecision,
+    MetaWindowId? metaWindowId,
+    bool multiple = false,
+    List<FileChooserFilterMessage> filters = const [],
+  }) {
+    final token = --_lastOwn;
+    if (state != null) {
+      scheduleMicrotask(() => onDecision(const []));
+      return token;
+    }
+    _own[token] = onDecision;
+    state = FileChooserRequestMessage(
+      requestHandle: '',
+      consentToken: token,
+      appName: appName,
+      title: '',
+      mode: FileChooserMode.open,
+      multiple: multiple,
+      directory: false,
+      files: const [],
+      filters: filters,
+      metaWindowId: metaWindowId,
+    );
+    return token;
+  }
+
+  /// The files asked for under [token] are not wanted any more.
+  void withdraw(int token) {
+    _own.remove(token);
+    if (state?.consentToken == token) {
+      state = null;
+    }
+  }
+
   /// The user confirmed the selection: the dialog closes itself and the
   /// decision travels to the compositor, which completes the portal request.
   void approve(List<String> uris) {
@@ -38,6 +89,10 @@ class FileChooserRequest extends _$FileChooserRequest {
       return;
     }
     state = null;
+    if (_own.remove(request.consentToken) case final onDecision?) {
+      onDecision(uris);
+      return;
+    }
     ref
         .read(platformManagerProvider.notifier)
         .request(
@@ -58,6 +113,10 @@ class FileChooserRequest extends _$FileChooserRequest {
       return;
     }
     state = null;
+    if (_own.remove(request.consentToken) case final onDecision?) {
+      onDecision(const []);
+      return;
+    }
     ref
         .read(platformManagerProvider.notifier)
         .request(

@@ -1,13 +1,16 @@
 import 'dart:io';
 
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:shell/browser_app/browser_application.dart';
 import 'package:shell/files_app/files_application.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/native_app/native_application.dart';
+import 'package:shell/shared/mpris/model/mpris_player.dart';
 import 'package:shell/terminal_app/terminal_application.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
 
 /// The shell's native applications: the only place that names them.
 const List<NativeApplication> nativeApplications = [
@@ -48,6 +51,17 @@ String nativeTitle(NativeState state, AppLocalizations l10n, {String? home}) =>
     nativeApplicationOf(
       state,
     ).title(state, l10n, home: home ?? Platform.environment['HOME']);
+
+/// The tile of a native application the media [player] plays in; null for
+/// another client's player.
+ApplicationTileId? nativeTileOfPlayer(WidgetRef ref, MprisPlayer player) {
+  for (final app in nativeApplications) {
+    if (app.tileOfPlayer(ref, player) case final tile?) {
+      return tile;
+    }
+  }
+  return null;
+}
 
 /// The picture the shell draws for a native application's icon [name], the
 /// same whatever the icon theme; null for any other icon.

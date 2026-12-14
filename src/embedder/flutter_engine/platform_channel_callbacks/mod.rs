@@ -106,6 +106,12 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "browser_open" => self::browser::browser_open(method_call, result, data),
             "browser_load" => self::browser::browser_load(method_call, result, data),
             "browser_navigate" => self::browser::browser_navigate(method_call, result, data),
+            "browser_block_ads" => self::browser::browser_block_ads(method_call, result, data),
+            "browser_answer" => self::browser::browser_answer(method_call, result, data),
+            "browser_notification" => {
+                self::browser::browser_notification(method_call, result, data)
+            }
+            "browser_forget" => self::browser::browser_forget(method_call, result, data),
             "browser_close" => self::browser::browser_close(method_call, result, data),
             "browser_configure" => self::browser::browser_configure(method_call, result, data),
             "surface_visibility" => {

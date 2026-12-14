@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/file_explorer/widget/files_drag.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/shared/widget/tile_question.dart';
 import 'package:shell/terminal_app/model/terminal_palette.dart';
 import 'package:shell/terminal_app/model/terminal_screen.dart';
 import 'package:shell/terminal_app/model/terminal_state.serializable.dart';
@@ -694,73 +695,28 @@ class _CloseConfirmation extends ConsumerWidget {
             return const SizedBox.shrink();
           }
           final l10n = context.l10n;
-          final theme = Theme.of(context);
           void cancel() {
             controller.closeConfirmation.value = null;
             onCancel();
           }
 
-          return ColoredBox(
-            color: theme.colorScheme.scrim.withValues(alpha: 0.32),
-            child: Center(
-              child: CallbackShortcuts(
-                bindings: {
-                  const SingleActivator(LogicalKeyboardKey.escape): cancel,
-                },
-                child: Material(
-                  elevation: 6,
-                  color: theme.colorScheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(28),
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 360),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.terminalProcessRunning(process),
-                            style: theme.textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            l10n.terminalCloseEndsIt,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 24),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton(
-                                autofocus: true,
-                                onPressed: cancel,
-                                child: Text(
-                                  MaterialLocalizations.of(
-                                    context,
-                                  ).cancelButtonLabel,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              FilledButton(
-                                onPressed: () => ref
-                                    .read(
-                                      applicationTileStateProvider(
-                                        windowId,
-                                      ).notifier,
-                                    )
-                                    .confirmNativeClose(),
-                                child: Text(l10n.terminalCloseAnyway),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+          return TileQuestion(
+            title: l10n.terminalProcessRunning(process),
+            content: Text(l10n.terminalCloseEndsIt),
+            onCancel: cancel,
+            actions: [
+              TextButton(
+                autofocus: true,
+                onPressed: cancel,
+                child: Text(l10n.cancel),
               ),
-            ),
+              FilledButton(
+                onPressed: () => ref
+                    .read(applicationTileStateProvider(windowId).notifier)
+                    .confirmNativeClose(),
+                child: Text(l10n.terminalCloseAnyway),
+              ),
+            ],
           );
         },
       );

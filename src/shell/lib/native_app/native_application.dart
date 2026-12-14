@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/settings/model/setting_group.dart';
+import 'package:shell/shared/mpris/model/mpris_player.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// An application the shell draws itself, whose windows are tiles (see
@@ -98,6 +99,10 @@ abstract class NativeApplication<S extends NativeState> {
   /// for the application's.
   Widget? icon(S state, {String? title}) => null;
 
+  /// Tells the [icon] of [state] from another's: two tiles with the same key
+  /// count as one in their workspace's icon. Null for the application's.
+  String? iconKey(S state) => null;
+
   // ---------------------------------------------------------------------------
   // Placeholder
   // ---------------------------------------------------------------------------
@@ -153,6 +158,10 @@ abstract class NativeApplication<S extends NativeState> {
   /// Starts what the application needs while the shell runs (settings the
   /// compositor keeps for it).
   void start(WidgetRef ref) {}
+
+  /// The tile the media [player] plays in, when it is the application's: the
+  /// media card then leads to the tile. Null for any other player.
+  ApplicationTileId? tileOfPlayer(WidgetRef ref, MprisPlayer player) => null;
 
   /// Whether the open tile may close now. An application that asks first (a
   /// Terminal running a program) shows its question, and closes the tile
@@ -232,7 +241,7 @@ class NativePlaceholder {
 
 /// What a native application adds to its tile's tab.
 class NativeTab {
-  const NativeTab({this.onIconTap, this.label, this.wrap});
+  const NativeTab({this.onIconTap, this.label, this.labelWidth, this.wrap});
 
   /// A click on the selected tab's icon (the address entry); null leaves the
   /// icon part of the tab.
@@ -240,6 +249,10 @@ class NativeTab {
 
   /// In place of the title (a page's navigation).
   final Widget? label;
+
+  /// The width of [label], which the tab gives its title too: selecting it
+  /// does not resize it. Null for the title's own.
+  final double? labelWidth;
 
   /// Wraps the whole tab (to attach something below it).
   final Widget Function(Widget tab)? wrap;

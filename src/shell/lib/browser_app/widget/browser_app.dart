@@ -9,6 +9,7 @@ import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
+import 'package:shell/browser_app/widget/browser_asks_layer.dart';
 import 'package:shell/browser_app/widget/browser_new_page.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -77,6 +78,7 @@ class BrowserApp extends HookConsumerWidget {
             windowId,
             state.url,
             private: state.private,
+            blockAds: state.blockAds,
             size: size.value,
             openLinkInNewTab: openLinkInNewTab,
           ),
@@ -147,7 +149,7 @@ class BrowserWindowView extends HookConsumerWidget {
   );
 }
 
-/// The load progress, the crash screen and the address entry, over [child].
+/// The load progress, the crash screen and what the page asks, over [child].
 class _BrowserOverlays extends ConsumerWidget {
   const _BrowserOverlays({
     required this.windowId,
@@ -187,6 +189,7 @@ class _BrowserOverlays extends ConsumerWidget {
             ),
           ),
         if (page != null && page.hasCrashed) _CrashedPage(onReload: onReload),
+        BrowserAsksLayer(windowId: windowId, focusNode: focusNode),
       ],
     );
   }

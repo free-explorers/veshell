@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:shell/browser_app/model/browser_ask.serializable.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
 
@@ -39,7 +40,26 @@ void main() {
         'tileId': 'a',
         'url': 'https://example.org/next',
       });
+      await _fromCompositor('asked', {
+        'tileId': 'a',
+        'id': 1,
+        'origin': 'https://example.org',
+        'popup': false,
+        'ask': {
+          'kind': 'files',
+          'multiple': false,
+          'filter': {
+            'name': 'Text',
+            'patterns': [
+              {'kind': 1, 'pattern': 'text/plain'},
+            ],
+          },
+        },
+      });
       await _fromCompositor('unknown', {'tileId': 'a'});
+      // Nor does one it cannot read stop the others.
+      await _fromCompositor('notified', {'tileId': 'a'});
+      await _fromCompositor('ask_withdrawn', {'tileId': 'a', 'id': 1});
       await pumpEventQueue();
 
       expect(events, [
@@ -52,6 +72,13 @@ void main() {
           'url',
           'https://example.org/next',
         ),
+        isA<BrowserAskedMessage>().having(
+          (event) =>
+              (event.ask as BrowserFilesAsk).filter?.patterns.single.kind,
+          'pattern kind',
+          1,
+        ),
+        isA<BrowserAskWithdrawnMessage>(),
       ]);
     },
   );

@@ -28,6 +28,10 @@ void main() {
       expect(web.title(page, l10n), l10n.browser);
     });
 
+    test('a tile saved before the exception blocks ads', () {
+      expect(web.stateFromJson({'url': 'https://a.org'}).blockAds, isTrue);
+    });
+
     test('a page keeps its address when it closes', () {
       const page = BrowserNativeState(url: 'https://a.org', title: 'A');
 

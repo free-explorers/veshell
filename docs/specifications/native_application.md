@@ -45,9 +45,13 @@ what a tile does without it.
   `wrapWindow` (see below).
 - **Placeholder**: `placeholder` fills the card's slots
   (`NativePlaceholder`: icon, title, actions, input).
+- **Icon and media**: `icon`, what the tile shows in place of the
+  application's icon (a page's favicon), and `iconKey`, which tells two of them
+  apart in their workspace's icon; `tileOfPlayer`, the tile a media player is
+  of (a page's), for the media card to show and reveal.
 - **Tab**: a live title (what a Terminal runs), a progress ring (a copy, a
   page loading), and `tab` (`NativeTab`: a click on the selected tab's
-  icon, a label in place of the title, a wrapper around the tab); an
+  icon, a label in place of the title and the room it needs, a wrapper around the tab); an
   `overlay` over the selected tile; entries in the tile's menu; and
   `onDeselected`.
 - **Lifecycle**: `start` (once, with the shell), `confirmClose` (a Terminal

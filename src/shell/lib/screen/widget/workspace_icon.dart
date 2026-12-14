@@ -1,13 +1,16 @@
 import 'dart:math' as math;
 
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/native_app/model/native_state.dart';
+import 'package:shell/native_app/native_application.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/screen/provider/workspace_display_mode.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
@@ -16,7 +19,7 @@ const double workspaceIconSize = 24;
 
 /// The icon of a workspace button, following the `theme.workspaceIcon`
 /// setting, unless the workspace has a fixed category.
-class WorkspaceIcon extends HookConsumerWidget {
+class WorkspaceIcon extends ConsumerWidget {
   const WorkspaceIcon({required this.workspaceId, super.key});
   final WorkspaceId workspaceId;
 
@@ -25,35 +28,29 @@ class WorkspaceIcon extends HookConsumerWidget {
     final displayMode = ref.watch(currentWorkspaceDisplayModeProvider);
     final workspaceState = ref.watch(workspaceStateProvider(workspaceId));
 
-    final appIdList = useMemoized(
-      () => workspaceState.applicationTiles
-          .map(
-            (windowId) => ref.read(
-              applicationTileStateProvider(
-                windowId,
-              ).select((value) => value.properties.appId),
-            ),
-          )
-          .nonNulls
-          .toList(),
-      [workspaceState.applicationTiles],
-    );
+    // Each tile by what its icon shows: a native application's may be its own
+    // (a page's icon).
+    final icons = [
+      for (final windowId in workspaceState.applicationTiles)
+        ref.watch(applicationTileStateProvider(windowId).select(_tileIcon)),
+    ];
 
     final forcedCategory = workspaceState.forcedCategory;
     if (forcedCategory != null) return CategoryIcon(category: forcedCategory);
-    if (appIdList.isEmpty) return const ShellIcon(MdiIcons.plus);
+    if (icons.isEmpty) return const ShellIcon(MdiIcons.plus);
 
-    final rankedAppIdList = rankApplications(appIdList);
+    final rankedIcons = rankApplications(icons);
+    final hasOneApplication =
+        icons.map((icon) => icon.appId).toSet().length == 1;
     Widget applicationIcon() => SplitIcon(
       children: [
-        for (final appId in rankedAppIdList.take(SplitIcon.maxShares))
-          AppIconById(id: appId),
+        for (final icon in rankedIcons.take(SplitIcon.maxShares)) icon.build(),
       ],
     );
 
     return switch (displayMode) {
       WorkspaceDisplayMode.hybrid =>
-        rankedAppIdList.length == 1 || workspaceState.category == null
+        hasOneApplication || workspaceState.category == null
             ? applicationIcon()
             : CategoryIcon(category: workspaceState.category!),
       WorkspaceDisplayMode.category => CategoryIcon(
@@ -64,12 +61,46 @@ class WorkspaceIcon extends HookConsumerWidget {
   }
 }
 
-/// The distinct application ids of [appIdList], the most present first;
-/// applications present as often keep the order they first appear in.
-List<String> rankApplications(List<String> appIdList) {
-  final countMap = <String, int>{};
-  for (final appId in appIdList) {
-    countMap.update(appId, (count) => count + 1, ifAbsent: () => 1);
+/// What stands for [tile] in its workspace's icon: its application, or what a
+/// native application's tile shows instead.
+_TileIcon _tileIcon(ApplicationTile tile) =>
+    _TileIcon(tile.properties.appId, tile.native?.state);
+
+/// Two tiles whose icons show the same are equal.
+@immutable
+class _TileIcon {
+  _TileIcon(this.appId, NativeState? state)
+    : key = state == null ? null : nativeApplicationOf(state).iconKey(state),
+      _state = state;
+
+  final String appId;
+
+  /// See [NativeApplication.iconKey].
+  final String? key;
+  final NativeState? _state;
+
+  Widget build() {
+    final state = _state;
+    return (state == null || key == null
+            ? null
+            : nativeApplicationOf(state).icon(state)) ??
+        AppIconById(id: appId);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _TileIcon && other.appId == appId && other.key == key;
+
+  @override
+  int get hashCode => Object.hash(appId, key);
+}
+
+/// The distinct elements of [icons], the most present first; those present as
+/// often keep the order they first appear in.
+List<T> rankApplications<T>(List<T> icons) {
+  final countMap = <T, int>{};
+  for (final icon in icons) {
+    countMap.update(icon, (count) => count + 1, ifAbsent: () => 1);
   }
   // A map iterates in insertion order, so the index breaks the ties.
   final distinct = countMap.keys.toList();

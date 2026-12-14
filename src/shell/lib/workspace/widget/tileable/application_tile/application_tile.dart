@@ -47,6 +47,7 @@ import 'package:shell/window/widget/window_placeholder.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/current_workspace_id.dart';
+import 'package:shell/workspace/widget/tileable/application_tile/tab_label.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 import 'package:shell/workspace/widget/workspace_focusable.dart';
 
@@ -573,7 +574,13 @@ class ApplicationTileable extends Tileable {
                         const SizedBox(width: 16),
                         // A native application may show something else in
                         // place of the title (a page's navigation).
-                        nativeTab?.label ?? Flexible(child: label),
+                        Expanded(
+                          child: TabLabel(
+                            title: label,
+                            controls: nativeTab?.label,
+                            width: nativeTab?.labelWidth,
+                          ),
+                        ),
                         const SizedBox(width: 8),
                         if (isRecording)
                           SizedBox(
