@@ -280,11 +280,11 @@ class PlatformEventRecorder extends _$PlatformEventRecorder {
       'windowClass': window.properties.windowClass,
       'startupId': window.properties.startupId,
       'displayMode': window.displayMode.name,
-      'customExec': window.customExec,
+      'customExec': window.client?.customExec,
       'workspaceId': workspaceId,
       'metaWindowId': window.metaWindowId,
-      'isWaitingForSurface': window.isWaitingForSurface,
-      'pid': window.pid,
+      'isWaitingForSurface': window.client?.isWaitingForSurface ?? false,
+      'pid': window.client?.pid,
     };
   }
 

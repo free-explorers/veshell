@@ -66,10 +66,9 @@ class _FixedWindowState extends ApplicationTileState {
     windowId: windowId,
     properties: const WindowProperties(appId: 'app'),
     metaWindowId: _isRunning(windowId.uuid) ? 'meta-${windowId.uuid}' : null,
-    nativeState: _nativeOpen.contains(windowId.uuid)
-        ? const _OpenState()
-        : null,
-    isNativeOpen: _nativeOpen.contains(windowId.uuid),
+    source: _nativeOpen.contains(windowId.uuid)
+        ? const TileSource.native(state: _OpenState(), isOpen: true)
+        : const TileSource.client(),
   );
 
   static bool _isRunning(String uuid) => _tilesOfWorkspace.values.firstWhere(

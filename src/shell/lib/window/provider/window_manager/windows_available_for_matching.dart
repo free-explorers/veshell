@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/monitor/provider/connected_monitor_list.dart';
 import 'package:shell/monitor/provider/monitor_configuration_state.dart';
 import 'package:shell/screen/provider/screen_state.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
@@ -50,7 +51,7 @@ bool _isNativeTile(Ref ref, WindowId windowId) {
     return false;
   }
   try {
-    return ref.readApplicationTile(windowId).isNative;
+    return ref.readApplicationTile(windowId).source is NativeSource;
   } on Object {
     // Not restored yet: whatever it is, the matcher skips it until it is,
     // and the list is made again then.

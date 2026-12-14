@@ -6,8 +6,23 @@ An ApplicationTile is a [Tileable](tileable.md) that holds an application and
 stays in the layout even when the application is closed: a Wayland client,
 resumed from its resume context, or an application the shell draws itself.
 
-An application the shell draws itself keeps its exact state instead of a
-resume context: see [NativeApplication](native_application.md).
+## Source
+
+What the tile holds is its `source`, a sealed `TileSource`:
+
+- `ClientSource`: a Wayland client, started from its desktop entry or custom
+  exec and resumed from its resume context. It has the display modes, and the
+  runtime state of its launch (`pid`, `isWaitingForSurface`,
+  `resumeTimedOut`).
+- `NativeSource`: an application the shell draws itself, kept on its exact
+  state instead of a resume context: see
+  [NativeApplication](native_application.md).
+
+The rest is the same for both: the tab, the placeholder, the window the tile
+displays (`metaWindowId`, a native application's own window included), its
+dialogs, its preview and its place in the workspace. The tile's state
+(`ApplicationTileState`) dispatches on the source where the two differ:
+launching, closing, removing, the title, and the menu entries.
 
 ## Launch lifecycle
 

@@ -90,8 +90,9 @@ class WindowManager extends _$WindowManager {
             ? entry.entries[DesktopEntryKey.name.string]
             : nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
       ),
-      nativeState: nativeState,
-      isNativeOpen: nativeState != null,
+      source: nativeState == null
+          ? const TileSource.client()
+          : TileSource.native(state: nativeState, isOpen: true),
     );
 
     ref.applicationTileNotifier(windowId).initialize(applicationTile);
@@ -111,8 +112,7 @@ class WindowManager extends _$WindowManager {
         appId: nativeApplicationOf(nativeState).appId,
         title: nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
       ),
-      nativeState: nativeState,
-      isNativeOpen: true,
+      source: TileSource.native(state: nativeState, isOpen: true),
     );
     ref.applicationTileNotifier(windowId).initialize(applicationTile);
     state = state.copyWith(windows: state.windows.add(windowId));
@@ -198,7 +198,9 @@ class WindowManager extends _$WindowManager {
             desktopEntryForSurface?.desktopEntry.id ?? (metaWindow.appId ?? ''),
       ),
       metaWindowId: metaWindowId,
-      displayMode: displayMode ?? DisplayMode.maximized,
+      source: TileSource.client(
+        displayMode: displayMode ?? DisplayMode.maximized,
+      ),
     );
 
     // The matcher chose this tile for the native window; if a late relation

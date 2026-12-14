@@ -34,7 +34,8 @@ extension PersistenceStoreSchema on PersistenceStore {
     // Version 1 is the first versioned on-disk layout (the envelope).
     // Version 2 adds the per-tile resume context and its runtime timeout flag.
     // Version 3 adds the native tile state and its runtime open flag.
-    PersistenceStore.persistentWindow => 3,
+    // Version 4 groups what the tile holds under its source.
+    PersistenceStore.persistentWindow => 4,
     _ => 1,
   };
 }
@@ -239,6 +240,7 @@ _persistenceMigrations = {
       0: (data) => data,
       if (store == PersistenceStore.persistentWindow) 1: _applicationTileV1ToV2,
       if (store == PersistenceStore.persistentWindow) 2: _applicationTileV2ToV3,
+      if (store == PersistenceStore.persistentWindow) 3: _applicationTileV3ToV4,
     },
 };
 
@@ -259,3 +261,34 @@ Map<String, dynamic> _applicationTileV2ToV3(Map<String, dynamic> data) => {
   'nativeState': data['nativeState'],
   'isNativeOpen': data['isNativeOpen'] ?? false,
 };
+
+/// The fields that described a tile's application, now its source's.
+const _applicationTileSourceFields = [
+  'customExec',
+  'resumeContext',
+  'displayMode',
+  'pid',
+  'isWaitingForSurface',
+  'resumeTimedOut',
+  'nativeState',
+  'isNativeOpen',
+];
+
+/// Groups what the tile holds under `source`: a native application's state,
+/// or the client's launch and resume fields.
+Map<String, dynamic> _applicationTileV3ToV4(Map<String, dynamic> data) {
+  final nativeState = data['nativeState'];
+  return {
+    for (final entry in data.entries)
+      if (!_applicationTileSourceFields.contains(entry.key))
+        entry.key: entry.value,
+    'source': nativeState == null
+        ? {
+            'kind': 'client',
+            'customExec': data['customExec'],
+            'resumeContext': data['resumeContext'],
+            'displayMode': data['displayMode'] ?? 'maximized',
+          }
+        : {'kind': 'native', 'state': nativeState},
+  };
+}

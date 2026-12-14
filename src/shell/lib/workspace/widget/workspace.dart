@@ -161,7 +161,7 @@ class WorkspaceWidget extends HookConsumerWidget {
         ref.watch(
           applicationTileStateProvider(
             windowId,
-          ).select((window) => window.isNativeOpen),
+          ).select((window) => window.native?.isOpen ?? false),
         ),
     ];
 

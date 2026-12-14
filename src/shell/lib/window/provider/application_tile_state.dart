@@ -60,8 +60,8 @@ String applicationTileStorageKey(ApplicationTileId windowId) =>
 ///   it again even after the window closed.
 /// - Display-mode preferences persist like `displayMode` and are re-applied
 ///   to whatever native window becomes displayed.
-/// - `build` restores without a native window: `isWaitingForSurface`,
-///   `metaWindowId` and `pid` are runtime-only state cleared on boot.
+/// - `build` restores without a window: `metaWindowId` and what the source
+///   keeps of a launch (see [TileSource]) are runtime-only, cleared on boot.
 @riverpod
 @JsonPersist()
 class ApplicationTileState extends _$ApplicationTileState
@@ -89,9 +89,16 @@ class ApplicationTileState extends _$ApplicationTileState
   /// Steam's "Launching..." dialog shown during the wait belongs to this
   /// tile, see `MatchingEngine.steamLaunchingDialogTileFor`.
   Set<String>? get awaitedLaunchCarrier =>
-      state.isWaitingForSurface && state.metaWindowId == null
+      _client?.isWaitingForSurface == true && state.metaWindowId == null
       ? _launch?.carriedOutBy
       : null;
+
+  ClientSource? get _client => state.client;
+
+  /// Applies [update] to the client the tile holds; a native tile has none.
+  void _updateClient(ClientSource Function(ClientSource client) update) {
+    state = _withClient(state, update);
+  }
 
   void _stopResumeTracking() {
     _resumeTimeoutTimer?.cancel();
@@ -135,14 +142,15 @@ class ApplicationTileState extends _$ApplicationTileState
     if (stateOrNull != null) {
       initialize(
         state.copyWith(
-          isWaitingForSurface: false,
           metaWindowId: null,
-          pid: null,
-          resumeTimedOut: false,
-          isNativeOpen: false,
-          displayMode: state.hasDisplayModes
-              ? state.displayMode
-              : DisplayMode.maximized,
+          source: switch (state.source) {
+            final ClientSource client => client.copyWith(
+              pid: null,
+              isWaitingForSurface: false,
+              resumeTimedOut: false,
+            ),
+            final NativeSource native => native.copyWith(isOpen: false),
+          },
         ),
       );
       return state;
@@ -169,14 +177,18 @@ class ApplicationTileState extends _$ApplicationTileState
   /// multi-window application fills them from one launch.
   @override
   Future<Process?> launchSelf() async {
-    if (state.isNative) {
-      // The shell draws the application itself: nothing to start, and the
-      // tile reopens on its exact saved state.
-      openNative();
-      return null;
+    final ClientSource client;
+    switch (state.source) {
+      case NativeSource():
+        // The shell draws the application itself: nothing to start, and the
+        // tile reopens on its exact saved state.
+        openNative();
+        return null;
+      case final ClientSource source:
+        client = source;
     }
     final home = Platform.environment['HOME'];
-    final entry = state.customExec == null
+    final entry = client.customExec == null
         ? await ref.read(
             localizedDesktopEntryForIdProvider(state.properties.appId).future,
           )
@@ -185,8 +197,8 @@ class ApplicationTileState extends _$ApplicationTileState
       return null;
     }
     final plan = buildResumeLaunchPlan(
-      context: state.resumeContext,
-      customExec: state.customExec,
+      context: client.resumeContext,
+      customExec: client.customExec,
       execTemplate:
           entry?.desktopEntry.entries[DesktopEntryKey.exec.string]?.value,
       entryName: entry?.entries[DesktopEntryKey.name.string],
@@ -219,13 +231,15 @@ class ApplicationTileState extends _$ApplicationTileState
     }
 
     _stopResumeTracking();
-    state = state.copyWith(
-      resumeContext: plan.context.copyWith(
-        capturedAt: plan.context.capturedAt ?? DateTime.now(),
+    _updateClient(
+      (client) => client.copyWith(
+        resumeContext: plan.context.copyWith(
+          capturedAt: plan.context.capturedAt ?? DateTime.now(),
+        ),
+        isWaitingForSurface: true,
+        resumeTimedOut: false,
+        pid: process.pid,
       ),
-      isWaitingForSurface: true,
-      resumeTimedOut: false,
-      pid: process.pid,
     );
     // The pid is the launcher's (systemd-run); multi-process apps report
     // other pids from their own windows. It is a weak match signal, the
@@ -256,7 +270,7 @@ class ApplicationTileState extends _$ApplicationTileState
     switch (event) {
       case LaunchExited(:final exitCode):
         matchingLog.info('Launch of tile $windowId exited with code $exitCode');
-        if (event.isClean && state.isWaitingForSurface) {
+        if (event.isClean && _client?.isWaitingForSurface == true) {
           // A clean exit before any window is a hand-off, not the end of the
           // launch: the application went on elsewhere, and its window is
           // still to come. Ending the wait here would put the idle launcher
@@ -279,7 +293,7 @@ class ApplicationTileState extends _$ApplicationTileState
           return;
         }
         _stopResumeTracking();
-        state = state.copyWith(isWaitingForSurface: false);
+        _updateClient((client) => client.copyWith(isWaitingForSurface: false));
       case LaunchUnitStarted(:final unit):
         // The application really started: the timeout no longer applies, and
         // a tile that already gave up waits again (the user answered a slow
@@ -287,14 +301,19 @@ class ApplicationTileState extends _$ApplicationTileState
         matchingLog.info('Launch of tile $windowId started in $unit');
         _resumeTimeoutTimer?.cancel();
         _resumeTimeoutTimer = null;
-        if (state.metaWindowId == null && state.resumeTimedOut) {
-          state = state.copyWith(
-            isWaitingForSurface: true,
-            resumeTimedOut: false,
+        if (state.metaWindowId == null && _client?.resumeTimedOut == true) {
+          _updateClient(
+            (client) => client.copyWith(
+              isWaitingForSurface: true,
+              resumeTimedOut: false,
+            ),
           );
         }
       case LaunchUnitEnded(:final unit):
-        if (state.metaWindowId != null || !state.isWaitingForSurface) return;
+        if (state.metaWindowId != null ||
+            _client?.isWaitingForSurface != true) {
+          return;
+        }
         matchingLog.info(
           'Launch of tile $windowId left $unit before any window',
         );
@@ -309,7 +328,7 @@ class ApplicationTileState extends _$ApplicationTileState
 
   void _onResumeTimeout() {
     _resumeTimeoutTimer = null;
-    if (!ref.mounted || !state.isWaitingForSurface) {
+    if (!ref.mounted || _client?.isWaitingForSurface != true) {
       return;
     }
     if (state.metaWindowId != null) {
@@ -319,12 +338,16 @@ class ApplicationTileState extends _$ApplicationTileState
       'Resume of tile $windowId produced no window in time; keeping the saved '
       'context',
     );
-    state = state.copyWith(isWaitingForSurface: false, resumeTimedOut: true);
+    _updateClient(
+      (client) =>
+          client.copyWith(isWaitingForSurface: false, resumeTimedOut: true),
+    );
   }
 
   /// Captures process facts into the tile's resume context.
   void captureResumeContext(ProcessInfoMessage? info) {
-    if (_isSessionLeaving || info == null) {
+    final client = _client;
+    if (_isSessionLeaving || info == null || client == null) {
       return;
     }
     final ownsCommand = ref
@@ -333,11 +356,11 @@ class ApplicationTileState extends _$ApplicationTileState
     final captured = captureResumeContextFromProcessInfo(info);
     final next = captured == null || ownsCommand
         ? captured
-        : withForeignCommand(captured, saved: state.resumeContext);
-    if (next == null || sameResumeContext(state.resumeContext, next)) {
+        : withForeignCommand(captured, saved: client.resumeContext);
+    if (next == null || sameResumeContext(client.resumeContext, next)) {
       return;
     }
-    state = state.copyWith(resumeContext: next);
+    _updateClient((client) => client.copyWith(resumeContext: next));
   }
 
   void _captureFromPid(int? pid) {
@@ -353,7 +376,10 @@ class ApplicationTileState extends _$ApplicationTileState
   Future<void> retryResume() async {
     ref.read(appLaunchProvider.notifier).cancelPendingLaunch(state.windowId);
     _stopResumeTracking();
-    state = state.copyWith(isWaitingForSurface: false, resumeTimedOut: false);
+    _updateClient(
+      (client) =>
+          client.copyWith(isWaitingForSurface: false, resumeTimedOut: false),
+    );
     await launchSelf();
   }
 
@@ -361,25 +387,27 @@ class ApplicationTileState extends _$ApplicationTileState
   void forgetResumeContext() {
     ref.read(appLaunchProvider.notifier).cancelPendingLaunch(state.windowId);
     _stopResumeTracking();
-    state = state.copyWith(
-      resumeContext: null,
-      properties: state.properties.copyWith(title: null),
-      isWaitingForSurface: false,
-      resumeTimedOut: false,
+    state = _withClient(
+      state.copyWith(properties: state.properties.copyWith(title: null)),
+      (client) => client.copyWith(
+        resumeContext: null,
+        isWaitingForSurface: false,
+        resumeTimedOut: false,
+      ),
     );
   }
 
   void setCustomExec(String? exec) {
-    state = state.copyWith(customExec: exec);
+    _updateClient((client) => client.copyWith(customExec: exec));
   }
 
   /// Sets how the tile shows its window. A native application is always
   /// maximized: the other modes only make sense for a client.
   void setDisplayMode(DisplayMode mode) {
-    if (!state.hasDisplayModes) {
+    if (_client == null) {
       return;
     }
-    state = state.copyWith(displayMode: mode);
+    _updateClient((client) => client.copyWith(displayMode: mode));
     updateMetaWindowDisplayMode();
   }
 
@@ -514,7 +542,10 @@ class ApplicationTileState extends _$ApplicationTileState
       // still dropped, so a cancelled shutdown does not leave the tile
       // pointing at a destroyed window.
       if (metaWindowId == null && state.metaWindowId != null) {
-        state = state.copyWith(metaWindowId: null, isWaitingForSurface: false);
+        state = _withClient(
+          state.copyWith(metaWindowId: null),
+          (client) => client.copyWith(isWaitingForSurface: false),
+        );
       }
       return;
     }
@@ -528,7 +559,10 @@ class ApplicationTileState extends _$ApplicationTileState
       // The native window is gone: drop the reference so the tile falls back
       // to its placeholder. Keeping it would make MetaSurfaceWidget read the
       // destroyed MetaWindowState (and updateMetaWindowDisplayMode patch it).
-      state = state.copyWith(metaWindowId: null, isWaitingForSurface: false);
+      state = _withClient(
+        state.copyWith(metaWindowId: null),
+        (client) => client.copyWith(isWaitingForSurface: false),
+      );
       updateMetaWindowDisplayMode();
       return;
     }
@@ -545,15 +579,21 @@ class ApplicationTileState extends _$ApplicationTileState
     // other identity fields follow the displayed window so the stored title
     // tracks what the tile actually shows (used by the next burst and by the
     // relaunch matching).
-    state = state.copyWith(
-      metaWindowId: metaWindowId,
-      isWaitingForSurface: false,
-      resumeTimedOut: false,
-      pid: metaWindow.pid,
-      properties: state.properties.copyWith(
-        title: state.isNative ? state.properties.title : metaWindow.title,
-        windowClass: metaWindow.windowClass,
-        startupId: metaWindow.startupId,
+    state = _withClient(
+      state.copyWith(
+        metaWindowId: metaWindowId,
+        properties: state.properties.copyWith(
+          title: state.source is NativeSource
+              ? state.properties.title
+              : metaWindow.title,
+          windowClass: metaWindow.windowClass,
+          startupId: metaWindow.startupId,
+          pid: metaWindow.pid,
+        ),
+      ),
+      (client) => client.copyWith(
+        isWaitingForSurface: false,
+        resumeTimedOut: false,
         pid: metaWindow.pid,
       ),
     );
@@ -576,7 +616,7 @@ class ApplicationTileState extends _$ApplicationTileState
     state = state.copyWith(
       properties: state.properties.copyWith(
         title:
-            state.isNative ||
+            state.source is NativeSource ||
                 isGenericTitle(metaWindow.title, state.properties.title)
             ? state.properties.title
             : metaWindow.title,
@@ -590,38 +630,35 @@ class ApplicationTileState extends _$ApplicationTileState
 
   /// Opens a native tile on its saved state.
   void openNative() {
-    if (!state.isNative || state.isNativeOpen) {
-      return;
+    if (state.source case final NativeSource native when !native.isOpen) {
+      state = state.copyWith(source: native.copyWith(isOpen: true));
     }
-    state = state.copyWith(isNativeOpen: true, resumeTimedOut: false);
   }
 
   /// Replaces the saved state of a native tile; the tile's title follows it,
   /// so the tab and the placeholder name what the tile shows.
   void updateNativeState(NativeState nativeState) {
-    if (!state.isNative || state.nativeState == nativeState) {
-      return;
+    if (state.source case final NativeSource native
+        when native.state != nativeState) {
+      state = state.copyWith(
+        source: native.copyWith(state: nativeState),
+        properties: state.properties.copyWith(
+          title: nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
+        ),
+      );
     }
-    state = state.copyWith(
-      nativeState: nativeState,
-      properties: state.properties.copyWith(
-        title: nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
-      ),
-    );
   }
 
   /// Closes the open native tile, once its application lets it (see
   /// `NativeApplication.confirmClose`).
   Future<void> _closeNativeWhenConfirmed() async {
-    final nativeState = state.nativeState;
-    if (nativeState == null) {
-      return;
-    }
-    final confirmed = await nativeApplicationOf(
-      nativeState,
-    ).confirmClose(ref, windowId);
-    if (confirmed && ref.mounted && state.isNativeOpen) {
-      _closeNative();
+    if (state.source case NativeSource(state: final nativeState)) {
+      final confirmed = await nativeApplicationOf(
+        nativeState,
+      ).confirmClose(ref, windowId);
+      if (confirmed && ref.mounted) {
+        _closeNative();
+      }
     }
   }
 
@@ -629,15 +666,13 @@ class ApplicationTileState extends _$ApplicationTileState
   /// The tile captures its last frame on the request, before the application
   /// is torn down.
   void _closeNative() {
-    final nativeState = state.nativeState;
-    if (nativeState == null || !state.isNativeOpen) {
-      return;
+    if (state.source case final NativeSource native when native.isOpen) {
+      ref.read(windowCloseRequestsProvider(windowId).notifier).request();
+      final app = nativeApplicationOf(native.state);
+      app.onClose(ref, windowId, native.state);
+      state = state.copyWith(source: native.copyWith(isOpen: false));
+      updateNativeState(app.stateAfterClose(native.state));
     }
-    ref.read(windowCloseRequestsProvider(windowId).notifier).request();
-    final app = nativeApplicationOf(nativeState);
-    app.onClose(ref, windowId, nativeState);
-    state = state.copyWith(isNativeOpen: false);
-    updateNativeState(app.stateAfterClose(nativeState));
   }
 
   /// Closes the open native tile even though its application asked first.
@@ -654,7 +689,7 @@ class ApplicationTileState extends _$ApplicationTileState
           .read(dialogWindowStateProvider(dialogWindowId).notifier)
           .closeWindow();
     }
-    if (state.isNativeOpen) {
+    if (state.source case NativeSource(isOpen: true)) {
       if (!forceRemove) {
         unawaited(_closeNativeWhenConfirmed());
         return;
@@ -732,7 +767,7 @@ class ApplicationTileState extends _$ApplicationTileState
   @override
   void removeWindow() {
     _stopResumeTracking();
-    if (state.nativeState case final nativeState?) {
+    if (state.source case NativeSource(state: final nativeState)) {
       nativeApplicationOf(nativeState).onRemove(ref, windowId);
     }
     // The tile is going away: stop the compositor from writing a preview for
@@ -777,3 +812,13 @@ extension ApplicationTileStateAccess on Ref {
     void Function(Object error, StackTrace stackTrace)? onError,
   }) => listen(applicationTileStateProvider(id), listener, onError: onError);
 }
+
+/// [tile] with [update] applied to the client it holds; a native tile has
+/// none, and comes back unchanged.
+ApplicationTile _withClient(
+  ApplicationTile tile,
+  ClientSource Function(ClientSource client) update,
+) => switch (tile.source) {
+  final ClientSource client => tile.copyWith(source: update(client)),
+  NativeSource() => tile,
+};
