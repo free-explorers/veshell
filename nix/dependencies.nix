@@ -12,6 +12,6 @@
     ubuntu_session = "sha256-SGXw+Ym1tFC2jTFxJwh+K2Ep50pRN479oAs9fTDeWnI=";
   };
 
-  # Verified with rustPlatform.fetchCargoVendor (nixpkgs 774debe7a0d1).
-  cargoHash = "sha256-9hJ22JVaM1ieRViBfn9E8389ihsi8HkvthEypfH8jfU=";
+  # Verified with rustPlatform.fetchCargoVendor (nixpkgs 26f4107e47e3).
+  cargoHash = "sha256-eMUy/jsDLkxJ5IPP/LGNdh2voem14hXJyAiBgjQLHbg=";
 }
