@@ -82,6 +82,19 @@ class ApplicationTileable extends Tileable {
       debugLabel: 'FloatingFocusNode ${window.properties.title}',
     );
 
+    // The native application shown over the tile, if any, has one too.
+    final hostedFocusNode = useFocusNode(
+      debugLabel: 'HostedFocusNode ${window.properties.title}',
+    );
+    final shownHosted = switch (window.displayMode) {
+      DisplayMode.game || DisplayMode.floating => null,
+      DisplayMode.maximized ||
+      DisplayMode.fullscreen => ref.watch(shownHostedTileProvider(windowId)),
+    };
+    final contentFocusNode = shownHosted == null
+        ? primaryFocusNode
+        : hostedFocusNode;
+
     // Whether this tile's workspace may hold the keyboard: when it turns true
     // again (its monitor or screen got the keyboard back), the selected tile
     // re-takes it.
@@ -103,8 +116,12 @@ class ApplicationTileable extends Tileable {
         return;
       }
 
-      if (persistentFocusNode.focusedChild != null) {
-        persistentFocusNode.focusedChild!.requestFocus();
+      final focusedChild = persistentFocusNode.focusedChild;
+      if (shownHosted != null &&
+          (focusedChild == null || focusedChild == primaryFocusNode)) {
+        hostedFocusNode.requestFocus();
+      } else if (focusedChild != null) {
+        focusedChild.requestFocus();
       } else {
         persistentFocusNode.requestFocus();
       }
@@ -120,6 +137,22 @@ class ApplicationTileable extends Tileable {
       }
       return null;
     }, [isSelected, workspaceCanFocus, window.displayMode]);
+
+    // What opens over the tile takes the keyboard, and gives it back as it
+    // goes.
+    final lastHosted = useRef<ApplicationTileId?>(null);
+    useEffect(() {
+      if (shownHosted == lastHosted.value) {
+        return null;
+      }
+      lastHosted.value = shownHosted;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && isSelected && workspaceCanFocus) {
+          contentFocusNode.requestFocus();
+        }
+      });
+      return null;
+    }, [shownHosted]);
 
     final nativeState = window.native?.state;
     final app = nativeState == null ? null : nativeApplicationOf(nativeState);
@@ -166,7 +199,7 @@ class ApplicationTileable extends Tileable {
       if (window.displayMode == DisplayMode.floating) {
         floatingFocusNode.requestFocus();
       } else if (window.displayMode != DisplayMode.game) {
-        primaryFocusNode.requestFocus();
+        contentFocusNode.requestFocus();
       }
     });
 
@@ -366,6 +399,7 @@ class ApplicationTileable extends Tileable {
         : WindowDialogArea(
             parentWindowId: windowId,
             dialogsEnabled: dialogsEnabled,
+            hostedFocusNode: hostedFocusNode,
             child: content,
           );
 
@@ -387,6 +421,7 @@ class ApplicationTileable extends Tileable {
       allDialogsVisible: window.displayMode == DisplayMode.floating,
       selectedEntry: selectedDialogEntry,
       chooserVisible: chooserVisible,
+      hostedTile: shownHosted,
     );
 
     return TilePopupOwner(
@@ -445,7 +480,7 @@ class ApplicationTileable extends Tileable {
                             persistentFocusNode.autofocus(
                               window.displayMode == DisplayMode.floating
                                   ? floatingFocusNode
-                                  : primaryFocusNode,
+                                  : contentFocusNode,
                             );
                           }
                         },

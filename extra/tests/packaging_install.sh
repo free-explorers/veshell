@@ -66,6 +66,9 @@ for prefix in /usr '/opt/veshell prefix&pipe|' '/opt/percent%quote"back\ dollar$
     grep -Fx "ExecStart=\"$service_prefix/bin/veshell\" --session" "$root/lib/systemd/user/veshell.service"
     grep -Fx "ExecStop=\"$service_prefix/bin/veshell-session-stop\"" "$root/lib/systemd/user/veshell.service"
     grep -Fx "Exec=$desktop_prefix/bin/veshell-session" "$root/share/wayland-sessions/veshell.desktop"
+    for app in veshell.browser veshell.files; do
+        grep -Fx "Exec=$desktop_prefix/bin/veshell open $app %U" "$root/share/applications/$app.desktop"
+    done
     # SDDM/plasmalogin run `exec $@` on the raw Exec field, so a quoted path
     # becomes a relative one; guard against reintroducing the quotes.
     if grep -F 'Exec="' "$root/share/wayland-sessions/veshell.desktop"; then exit 1; fi
@@ -75,7 +78,7 @@ done
 
 # The Nix alias and every final path override use the same installer.
 run package "DESTDIR=$tmp/custom" BINDIR=/custom/bin LIBDIR=/custom/lib SHAREDIR=/custom/share \
-    SESSIONDIR=/custom/sessions PORTALDIR=/custom/portals SYSTEMD_USER_DIR=/custom/units PAMDIR=/custom/pam.d
+    SESSIONDIR=/custom/sessions PORTALDIR=/custom/portals APPLICATIONSDIR=/custom/applications SYSTEMD_USER_DIR=/custom/units PAMDIR=/custom/pam.d
 test -f "$tmp/custom/custom/units/veshell.service"
 test -f "$tmp/custom/custom/pam.d/veshell"
 test -f "$tmp/custom/custom/portals/portals/veshell.portal"
@@ -163,13 +166,13 @@ if [[ "${TEST_ARCHIVES:-0}" == 1 ]]; then
     CARGO_TARGET_DIR="$tmp/archive-target" cargo deb --manifest-path "$archive/Cargo.toml" \
         --no-build --no-strip --offline --output "$tmp/payload.deb"
     dpkg-deb -x "$tmp/payload.deb" "$tmp/deb-extracted"
-    for subtree in bin lib/veshell lib/systemd/user share/veshell share/wayland-sessions share/xdg-desktop-portal; do
+    for subtree in bin lib/veshell lib/systemd/user share/veshell share/applications share/wayland-sessions share/xdg-desktop-portal; do
         diff -r "$archive/build/package-root/usr/$subtree" "$tmp/deb-extracted/usr/$subtree"
     done
     diff -r "$archive/build/package-root/etc/pam.d" "$tmp/deb-extracted/etc/pam.d"
     # DesktopNames is a session-manager extension, not an application desktop key.
     sed '/^DesktopNames=/d' "$tmp/deb-extracted/usr/share/wayland-sessions/veshell.desktop" > "$tmp/session.desktop"
-    desktop-file-validate "$tmp/session.desktop"
+    desktop-file-validate "$tmp/session.desktop" "$tmp/deb-extracted/usr/share/applications/"*.desktop
     printf '%s\n' 'Debian archive contents match the complete staged payload.'
 fi
 printf '%s\n' 'Packaging installation tests passed.'

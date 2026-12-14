@@ -274,6 +274,9 @@ pub struct State<BackendData: Backend + 'static> {
     /// Notification-owned state: the freedesktop notifications transport
     /// server and the loop-side reply table for accepted calls.
     pub notification_state: crate::notification::NotificationState,
+
+    /// What other applications open in the shell's own ones.
+    _open_requests: crate::open_request::OpenRequests,
     pub system_tray_state: crate::system_tray::SystemTrayState,
     /// View (monitor) that received the start of the current pointer gesture
     /// (button-held drag or trackpad pan/zoom scroll). Every later event of
@@ -726,6 +729,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         let portal_state = crate::portal::PortalState::new::<BackendData>(&loop_handle);
         let notification_state =
             crate::notification::NotificationState::new::<BackendData>(&loop_handle);
+        let open_requests = crate::open_request::install::<BackendData>(&loop_handle, &socket_name);
         let system_tray_state =
             crate::system_tray::SystemTrayState::new::<BackendData>(&loop_handle);
         let idle_notifier_state =
@@ -829,6 +833,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             capture_state,
             portal_state,
             notification_state,
+            _open_requests: open_requests,
             system_tray_state,
             pointer_gesture_view_id: None,
             shell_swipe_fingers: None,

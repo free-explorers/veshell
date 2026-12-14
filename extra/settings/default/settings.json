@@ -96,6 +96,10 @@
             }
         }
     },
+    "defaultApplications": {
+        "webBrowser": "veshell.browser",
+        "fileManager": "veshell.files"
+    },
     "browser": {
         "searchEngine": "duckduckgo",
         "cookies": "noThirdParty",

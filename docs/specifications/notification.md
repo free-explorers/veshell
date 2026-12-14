@@ -102,7 +102,8 @@ it. Resolution order:
 1. **Sender pid** — the Rust server replaces the untrusted `pid` argument with
    the real session-bus sender pid (`GetConnectionUnixProcessID`), mapping to a
    meta window and then to a `WindowId`. A **dialog** resolves to its parent
-   application tile by walking the meta-window parent chain.
+   application tile by walking the meta-window parent chain. A tile shown over
+   another one ([hosted](default_applications.md)) is routed as that one.
 2. **`desktop-entry` hint** — best application tile whose `properties.appId`
    matches.
 3. Otherwise the notification is **unresolved**.

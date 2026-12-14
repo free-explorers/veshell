@@ -38,7 +38,9 @@ what a tile does without it.
 - **State**: `S`, its own value class (freezed, JSON), stored under its
   `stateKey`; its initial state; the state that opens a folder, for one
   that opens folders (`stateForDirectory`: Files' *Open a terminal here*
-  finds the terminal emulator this way); and its tile's `title`.
+  finds the terminal emulator this way); what it opens for the other
+  applications (`defaultFor`, `stateForUri`: see
+  [Default applications](default_applications.md)); and its tile's `title`.
 - **Content**: `buildContent`, the application open in a `NativeTile` (its
   id, focus node, selection, and whether it is a mirror); and, for one
   whose content is a window of its own (Web), `waitsForWindow` and
@@ -137,6 +139,9 @@ what a tile does without it.
   ([Web](browser.md)). A window of the application that is no tile's
   content (a page a page opened) is tabbed in the dialog area
   (`isNativePopup`).
+- **Over another tile**: one opened for another application shows in that
+  one's dialog area, without a place in the workspace until it is extracted
+  (see [Default applications](default_applications.md)).
 - **Drawn again**: the tile's face (`TileFace`) draws an open
   application again from its state (`NativeTile.isMirror`), without input;
   one whose content lives outside the shell (a Web page) opens nothing of

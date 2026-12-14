@@ -843,6 +843,26 @@
   "browserOpenLinkInNewTab": "Open link in new tab",
   "@browserOpenLinkInNewTab": {"description": "Browser: the item of a page's context menu opening a link in a new tile next to the page"},
   "@browserReload": {"description": "Browser application: button reloading a crashed page"},
+  "defaultApplications": "Default Applications",
+  "@defaultApplications": {
+    "description": "Name of the settings group where the applications that open links and folders are chosen."
+  },
+  "defaultWebBrowser": "Web Browser",
+  "@defaultWebBrowser": {
+    "description": "Name of the setting choosing the application that opens links."
+  },
+  "defaultWebBrowserDescription": "Opens the links of other applications",
+  "@defaultWebBrowserDescription": {
+    "description": "Description of the setting choosing the application that opens links."
+  },
+  "defaultFileManager": "File Manager",
+  "@defaultFileManager": {
+    "description": "Name of the setting choosing the application that opens folders."
+  },
+  "defaultFileManagerDescription": "Opens folders, and shows the files other applications point to",
+  "@defaultFileManagerDescription": {
+    "description": "Description of the setting choosing the application that opens folders."
+  },
   "browserCookies": "Cookies",
   "@browserCookies": {"description": "Setting: which cookies the Browser's pages accept"},
   "browserCookiesDescription": "Which sites a page may keep cookies for",

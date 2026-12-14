@@ -22,6 +22,7 @@ import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
 import 'package:shell/browser_app/widget/browser_tab_navigation.dart';
 import 'package:shell/browser_app/widget/settings/cookie_policy_editor.dart';
 import 'package:shell/browser_app/widget/settings/search_engine_editor.dart';
+import 'package:shell/default_applications/model/default_application.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/native_application.dart';
 import 'package:shell/settings/model/setting_group.dart';
@@ -107,6 +108,22 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   @override
   BrowserNativeState initialState({required String home}) =>
       const BrowserNativeState();
+
+  @override
+  DefaultApplication get defaultFor => DefaultApplication.webBrowser;
+
+  /// A page of the web, or one kept as a file. Nothing else: no other
+  /// application runs a script or reads the browser's own pages this way.
+  @override
+  Future<BrowserNativeState?> stateForUri(
+    Uri uri, {
+    bool select = false,
+  }) async => switch (uri.scheme) {
+    'http' ||
+    'https' when uri.host.isNotEmpty => BrowserNativeState(url: '$uri'),
+    'file' when uri.host.isEmpty => BrowserNativeState(url: '$uri'),
+    _ => null,
+  };
 
   /// A page by its title, else its address without the scheme; a new page,
   /// and a private one, by nothing it shows: the application's name.
