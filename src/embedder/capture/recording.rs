@@ -645,6 +645,18 @@ mod tests {
         .unwrap()
     }
 
+    /// Queues a frame once there is room for it, for what the encoder makes of
+    /// frames: more than the queue holds are only all taken by [`push_frame`]
+    /// when the encoder keeps up with the test, which a busy machine prevents.
+    ///
+    /// [`push_frame`]: RecordingHandle::push_frame
+    fn queue_frame(recorder: &RecordingHandle, pixels: Vec<u8>) {
+        recorder
+            .commands
+            .send(RecordingCommand::Frame { pixels })
+            .expect("the worker must take frames until it is stopped");
+    }
+
     /// The derived bitrate must scale with both resolution and rate, be
     /// clamped at the ends, and never collapse to the encoder's
     /// resolution-independent default.
@@ -808,13 +820,10 @@ mod tests {
         let size: Size<i32, Physical> = (1494, 1021).into();
         let (events_sender, events_receiver) = channel::channel::<RecordingEvent>();
         let directory = TestDirectory::new("session");
-        let mut recorder = spawn_test_worker(&directory, size, events_sender);
+        let recorder = spawn_test_worker(&directory, size, events_sender);
         let frame = rgba_frame(size, 60);
         for _ in 0..30 {
-            assert!(
-                recorder.push_frame(frame.clone()),
-                "a 30-frame burst at real size must queue"
-            );
+            queue_frame(&recorder, frame.clone());
         }
         recorder.stop();
 
@@ -846,13 +855,10 @@ mod tests {
         let size: Size<i32, Physical> = (1494, 1020).into();
         let (events_sender, events_receiver) = channel::channel::<RecordingEvent>();
         let directory = TestDirectory::new("session");
-        let mut recorder = spawn_test_worker(&directory, size, events_sender);
+        let recorder = spawn_test_worker(&directory, size, events_sender);
         let frame = rgba_frame(size, 60);
         for _ in 0..30 {
-            assert!(
-                recorder.push_frame(frame.clone()),
-                "a 30-frame burst at real size must queue"
-            );
+            queue_frame(&recorder, frame.clone());
         }
         recorder.stop();
 
