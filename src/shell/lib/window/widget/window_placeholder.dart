@@ -88,13 +88,15 @@ class WindowPlaceholder extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final appId = window.properties.appId;
+    // What a client keeps of its launch; a native application has none.
+    final client = window.client;
     final entry = ref.watch(localizedDesktopEntryForIdProvider(appId)).value;
     final art = ref
         .watch(
           windowArtProvider(
             appId: appId,
             windowClass: window.properties.windowClass,
-            resumeContext: window.resumeContext,
+            resumeContext: client?.resumeContext,
           ),
         )
         .value;
@@ -118,10 +120,10 @@ class WindowPlaceholder extends HookConsumerWidget {
     // with, so show those instead of "Unknown".
     final placeholderTitle =
         applicationName ?? window.properties.title ?? context.l10n.unknown;
-    final savedExec = window.resumeContext?.displayCommand;
+    final savedExec = client?.resumeContext?.displayCommand;
     // A native tile reopens exactly where it was: its application fills the
     // card's slots from its state.
-    final nativeState = window.nativeState;
+    final nativeState = window.native?.state;
     final nativeSlots = nativeState == null
         ? null
         : nativeApplicationOf(nativeState).placeholder(
@@ -132,7 +134,7 @@ class WindowPlaceholder extends HookConsumerWidget {
             tileIcon: WindowIcon(window: window),
           );
     final canLaunch =
-        entry != null || window.customExec != null || savedExec != null;
+        entry != null || client?.customExec != null || savedExec != null;
 
     // Read now: a launch outlives this widget when its tile goes meanwhile.
     final startingTiles = ref.read(startingTilesProvider.notifier);
@@ -171,8 +173,8 @@ class WindowPlaceholder extends HookConsumerWidget {
     // The execution logs replace the launcher while the app is starting and
     // stay on screen after a non-zero exit, so a failed launch can be read.
     final showLaunchLogs =
-        window.pid != null &&
-        (window.isWaitingForSurface || launchFailed.value);
+        client?.pid != null &&
+        (client?.isWaitingForSurface == true || launchFailed.value);
 
     // A tile the tiled launcher started (`StartingTiles`): it requests the
     // launch as it creates the tile, and the tile shows it starting full tile
@@ -200,7 +202,9 @@ class WindowPlaceholder extends HookConsumerWidget {
     // (`StartingTiles` lets go once it has): the switcher keeps this
     // placeholder as it was built, with the launch's process.
     final starting =
-        nativeState == null && launchingOnOpen && !window.resumeTimedOut;
+        nativeState == null &&
+        launchingOnOpen &&
+        client?.resumeTimedOut != true;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -233,7 +237,7 @@ class WindowPlaceholder extends HookConsumerWidget {
                   child: Text(moreMenuLabel),
                 ),
               ),
-              if (window.resumeContext != null ||
+              if (client?.resumeContext != null ||
                   window.properties.title != null)
                 Directionality(
                   textDirection: Directionality.of(context),
@@ -279,7 +283,7 @@ class WindowPlaceholder extends HookConsumerWidget {
                   entry?.entries[DesktopEntryKey.tryExec.string] ??
                   savedExec ??
                   context.l10n.unknown,
-              customExec: window.customExec,
+              customExec: client?.customExec,
               onChanged: notifier.setCustomExec,
             );
 
@@ -306,7 +310,7 @@ class WindowPlaceholder extends HookConsumerWidget {
           title: nativeSlots?.title ?? placeholderTitle,
           actions: buildActions(),
           input: buildInput,
-          callToAction: window.resumeTimedOut
+          callToAction: client?.resumeTimedOut == true
               ? resumeActions()
               : PlaceholderCallToAction(
                   label: context.l10n.clickToStart,
@@ -320,7 +324,7 @@ class WindowPlaceholder extends HookConsumerWidget {
         // process is there.
         Widget buildStartingContent() => Stack(
           children: [
-            if (window.pid case final pid?)
+            if (client?.pid case final pid?)
               Positioned.fill(child: LogsViewer(pid: pid))
             else
               const Center(

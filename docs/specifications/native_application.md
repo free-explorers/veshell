@@ -57,19 +57,25 @@ what a tile does without it.
 
 ## Model
 
-- `ApplicationTile.nativeState` (`NativeState`, the application's own
-  state) is the tile's persisted state, `null` for a tile that shows a
-  Wayland client. A tile is native for its whole life. It is stored with
-  its application's state key (`NativeStateConverter`, under
-  `runtimeType`), which finds the application that reads it back; the state
-  of an application the shell no longer has reads as none.
-- `ApplicationTile.isNativeOpen` tells whether the native tile is open (live)
-  or shown as its placeholder. It is runtime-only, like `metaWindowId`: tiles
-  restore closed after a restart, as every other tile does.
+- What a tile holds is its `source`, a sealed `TileSource`: a
+  `ClientSource` (the custom exec, resume context, display mode and the
+  runtime state of its launch) or a `NativeSource`. A tile keeps its kind of
+  source for its whole life; `ApplicationTile.client` and
+  `ApplicationTile.native` give the one it holds.
+- `NativeSource.state` (`NativeState`, the application's own state) is the
+  tile's persisted state. It is stored with its application's state key
+  (`NativeStateConverter`, under `runtimeType`), which finds the application
+  that reads it back. The source of an application the shell no longer has
+  reads back as a client source (`TileSourceConverter`): the tile keeps its
+  place and its app id.
+- `NativeSource.isOpen` tells whether the native tile is open (live) or shown
+  as its placeholder. It is runtime-only, like `metaWindowId`: tiles restore
+  closed after a restart, as every other tile does.
 - `ApplicationTile.isOpen` is true for a tile showing a Wayland window or an
   open native application; the tab and the opening transition follow it.
-- The persisted schema is version 3 (`PersistenceStore.persistentWindow`); the
-  v2 → v3 migration marks every older tile as non-native.
+- The persisted schema is version 4 (`PersistenceStore.persistentWindow`):
+  the v2 → v3 migration marks every older tile as non-native, and v3 → v4
+  moves what the tile holds under `source` (`kind` `client` or `native`).
 
 ## Launching
 
@@ -92,7 +98,8 @@ what a tile does without it.
 
 ## Lifecycle
 
-- **Open**: `launchSelf` (a click on the placeholder) sets `isNativeOpen`.
+- **Open**: `launchSelf` (a click on the placeholder) opens the
+  `NativeSource`.
   Nothing is started, so there is no launch to track, time out or record.
 - **State**: the application writes its state through
   `ApplicationTileState.updateNativeState`, which persists it and keeps the
@@ -115,9 +122,9 @@ what a tile does without it.
   on a closed tile removes it, as for any tile.
 - **Display mode**: a native application is always maximized. Floating,
   fullscreen and game only make sense for a client, so the tile's tab, menu
-  and placeholder offer no mode (`ApplicationTile.hasDisplayModes`),
-  `setDisplayMode` ignores one, and a tile saved in another mode is restored
-  maximized.
+  and placeholder offer no mode: only a `ClientSource` has one,
+  `ApplicationTile.displayMode` is maximized for a native tile, and
+  `setDisplayMode` ignores one.
 - **Matching**: native tiles are left out of `windowsAvailableForMatching`, so
   no Wayland window is ever matched to one. A tile not restored yet is left
   out too, and the list is made again once it is. An application's own

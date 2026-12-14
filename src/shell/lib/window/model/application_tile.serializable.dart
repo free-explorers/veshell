@@ -12,28 +12,19 @@ part 'application_tile.serializable.g.dart';
 
 enum DisplayMode { maximized, fullscreen, game, floating }
 
+/// A tileable that holds an application and stays in its workspace while the
+/// application is closed (see `docs/specifications/application_tile.md`).
+///
+/// What it holds is its [source]: a Wayland client or an application the
+/// shell draws itself. The rest is the same for both: the tab, the
+/// placeholder, the window the tile displays ([metaWindowId]) and its dialogs.
 @freezed
 abstract class ApplicationTile extends Window with _$ApplicationTile {
   const factory ApplicationTile({
     required ApplicationTileId windowId,
     required WindowProperties properties,
     MetaWindowId? metaWindowId,
-    @Default(false) bool isWaitingForSurface,
-    @Default(DisplayMode.maximized) DisplayMode displayMode,
-    String? customExec,
-    int? pid,
-    ResumeContext? resumeContext,
-    @Default(false) bool resumeTimedOut,
-
-    /// The state of a tile the shell draws itself (see `NativeApplication`),
-    /// or `null` for a tile that shows a Wayland client. A native tile is
-    /// never a matching candidate: the only window it holds
-    /// ([metaWindowId]) is its application's own, put there by the shell.
-    @NativeStateConverter() NativeState? nativeState,
-
-    /// Whether a native tile is open (live) rather than shown as its
-    /// placeholder. Runtime-only: cleared on boot, like [metaWindowId].
-    @Default(false) bool isNativeOpen,
+    @TileSourceConverter() @Default(TileSource.client()) TileSource source,
   }) = _ApplicationTile;
 
   const ApplicationTile._();
@@ -41,14 +32,97 @@ abstract class ApplicationTile extends Window with _$ApplicationTile {
   factory ApplicationTile.fromJson(Map<String, dynamic> json) =>
       _$ApplicationTileFromJson(json);
 
-  /// Whether the shell draws this tile itself.
-  bool get isNative => nativeState != null;
+  /// The client the tile holds, or null for a native application.
+  ClientSource? get client => switch (source) {
+    final ClientSource client => client,
+    NativeSource() => null,
+  };
 
-  /// Whether the tile can show its window another way than maximized: a
-  /// native application is always maximized.
-  bool get hasDisplayModes => !isNative;
+  /// The native application the tile holds, or null for a client.
+  NativeSource? get native => switch (source) {
+    final NativeSource native => native,
+    ClientSource() => null,
+  };
 
-  /// Whether the tile shows a live window: a Wayland client, or a native
+  /// How the tile shows its window: a native application is always
+  /// maximized.
+  DisplayMode get displayMode => switch (source) {
+    ClientSource(:final displayMode) => displayMode,
+    NativeSource() => DisplayMode.maximized,
+  };
+
+  /// Whether the tile shows a live application: a window, or a native
   /// application that is open.
-  bool get isOpen => metaWindowId != null || isNativeOpen;
+  bool get isOpen =>
+      metaWindowId != null ||
+      switch (source) {
+        NativeSource(:final isOpen) => isOpen,
+        ClientSource() => false,
+      };
+}
+
+/// What an [ApplicationTile] holds.
+@Freezed(unionKey: 'kind')
+sealed class TileSource with _$TileSource {
+  /// A Wayland client, started from its desktop entry (or [customExec]) and
+  /// resumed from what it last ran ([resumeContext]).
+  ///
+  /// [pid], [isWaitingForSurface] and [resumeTimedOut] follow its launch and
+  /// are runtime-only: cleared on boot.
+  const factory TileSource.client({
+    String? customExec,
+    ResumeContext? resumeContext,
+    @Default(DisplayMode.maximized) DisplayMode displayMode,
+    int? pid,
+    @Default(false) bool isWaitingForSurface,
+    @Default(false) bool resumeTimedOut,
+  }) = ClientSource;
+
+  /// An application the shell draws itself (see `NativeApplication`), kept
+  /// on its exact [state] while it is closed. It is never matched against
+  /// clients: the only window it holds is its application's own, put there
+  /// by the shell.
+  ///
+  /// [isOpen] is runtime-only: cleared on boot.
+  const factory TileSource.native({
+    @_KnownNativeStateConverter() required NativeState state,
+    @Default(false) bool isOpen,
+  }) = NativeSource;
+
+  factory TileSource.fromJson(Map<String, dynamic> json) =>
+      _$TileSourceFromJson(json);
+}
+
+/// Reads a [TileSource] back. A native state whose application this shell
+/// lacks reads back as a client source: the tile keeps its place and its
+/// application id, and resumes like a client would.
+class TileSourceConverter
+    implements JsonConverter<TileSource, Map<String, dynamic>> {
+  const TileSourceConverter();
+
+  @override
+  TileSource fromJson(Map<String, dynamic> json) {
+    if (json['kind'] == 'native' &&
+        const NativeStateConverter().fromJson(json['state']) == null) {
+      return const TileSource.client();
+    }
+    return TileSource.fromJson(json);
+  }
+
+  @override
+  Map<String, dynamic> toJson(TileSource source) => source.toJson();
+}
+
+/// [NativeStateConverter] for a state [TileSourceConverter] checked first.
+class _KnownNativeStateConverter
+    implements JsonConverter<NativeState, Object?> {
+  const _KnownNativeStateConverter();
+
+  @override
+  NativeState fromJson(Object? json) =>
+      const NativeStateConverter().fromJson(json)!;
+
+  @override
+  Object? toJson(NativeState state) =>
+      const NativeStateConverter().toJson(state);
 }

@@ -89,7 +89,7 @@ ApplicationTile _window({String? title, ResumeContext? resumeContext}) =>
     ApplicationTile(
       windowId: _windowId,
       properties: WindowProperties(appId: 'brave-browser', title: title),
-      resumeContext: resumeContext,
+      source: TileSource.client(resumeContext: resumeContext),
     );
 
 void main() {

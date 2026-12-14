@@ -67,18 +67,19 @@ class TileFace extends ConsumerWidget {
         child: SizedBox.fromSize(
           size: layoutSize,
           child: metaWindowId == null
-              ? switch (window.nativeState) {
-                  final nativeState? when window.isNativeOpen => OverflowBox(
-                    alignment: Alignment.topLeft,
-                    minWidth: windowSize.width,
-                    maxWidth: windowSize.width,
-                    minHeight: windowSize.height,
-                    maxHeight: windowSize.height,
-                    child: _LiveNativeApp(
-                      windowId: window.windowId,
-                      nativeState: nativeState,
+              ? switch (window.source) {
+                  NativeSource(state: final nativeState, isOpen: true) =>
+                    OverflowBox(
+                      alignment: Alignment.topLeft,
+                      minWidth: windowSize.width,
+                      maxWidth: windowSize.width,
+                      minHeight: windowSize.height,
+                      maxHeight: windowSize.height,
+                      child: _LiveNativeApp(
+                        windowId: window.windowId,
+                        nativeState: nativeState,
+                      ),
                     ),
-                  ),
                   _ => placeholder,
                 }
               : OverflowBox(

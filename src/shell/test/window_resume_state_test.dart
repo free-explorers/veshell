@@ -169,8 +169,8 @@ void main() {
   test('version 1 windows gain an empty resume context', () {
     final window = container.read(applicationTileStateProvider(windowId));
 
-    expect(window.resumeContext, isNull);
-    expect(window.resumeTimedOut, isFalse);
+    expect(window.client!.resumeContext, isNull);
+    expect(window.client!.resumeTimedOut, isFalse);
     expect(window.properties.appId, 'foot');
     expect(window.properties.title, '~/src');
   });
@@ -196,11 +196,14 @@ void main() {
     await flushPendingWrites();
 
     final window = container.read(applicationTileStateProvider(windowId));
-    expect(window.resumeContext?.workingDirectory, '/home/user/src');
-    expect(window.resumeContext?.terminal?.shell, '/usr/bin/fish');
+    expect(window.client!.resumeContext?.workingDirectory, '/home/user/src');
+    expect(window.client!.resumeContext?.terminal?.shell, '/usr/bin/fish');
 
     final persisted = persistedData();
-    expect(persisted['resumeContext'], isA<Map<String, dynamic>>());
+    expect(
+      (persisted['source'] as Map)['resumeContext'],
+      isA<Map<String, dynamic>>(),
+    );
   });
 
   group('the command of a process another tile started', () {
@@ -217,11 +220,13 @@ void main() {
 
     List<String>? argv() => container
         .read(applicationTileStateProvider(windowId))
+        .client!
         .resumeContext
         ?.argv;
 
     bool? owns() => container
         .read(applicationTileStateProvider(windowId))
+        .client!
         .resumeContext
         ?.ownsCommand;
 
@@ -264,6 +269,7 @@ void main() {
     notifier().captureResumeContext(info);
     final first = container
         .read(applicationTileStateProvider(windowId))
+        .client!
         .resumeContext!
         .capturedAt;
 
@@ -271,6 +277,7 @@ void main() {
     notifier().captureResumeContext(info);
     final second = container
         .read(applicationTileStateProvider(windowId))
+        .client!
         .resumeContext!
         .capturedAt;
 
@@ -293,7 +300,7 @@ void main() {
     await flushPendingWrites();
 
     final window = container.read(applicationTileStateProvider(windowId));
-    expect(window.resumeContext, isNull);
+    expect(window.client!.resumeContext, isNull);
     expect(window.properties.title, isNull);
     expect(window.properties.appId, 'foot');
     expect(window.displayMode, DisplayMode.maximized);
@@ -316,13 +323,13 @@ void main() {
 
     test('keeps waiting for its window after a clean hand-off', () async {
       final process = await launch();
-      expect(window().isWaitingForSurface, isTrue);
+      expect(window().client!.isWaitingForSurface, isTrue);
 
       process.exit(0);
       await pumpEventQueue();
 
-      expect(window().isWaitingForSurface, isTrue);
-      expect(window().resumeTimedOut, isFalse);
+      expect(window().client!.isWaitingForSurface, isTrue);
+      expect(window().client!.resumeTimedOut, isFalse);
     });
 
     test('stops waiting when the launcher fails', () async {
@@ -331,7 +338,7 @@ void main() {
       process.exit(1);
       await pumpEventQueue();
 
-      expect(window().isWaitingForSurface, isFalse);
+      expect(window().client!.isWaitingForSurface, isFalse);
     });
 
     test('ignores the exit of a launch a retry replaced', () async {
@@ -342,8 +349,8 @@ void main() {
       first.exit(1);
       await pumpEventQueue();
 
-      expect(window().isWaitingForSurface, isTrue);
-      expect(window().pid, appLaunch.launched.last.pid);
+      expect(window().client!.isWaitingForSurface, isTrue);
+      expect(window().client!.pid, appLaunch.launched.last.pid);
     });
   });
 
@@ -389,12 +396,12 @@ void main() {
       final scope = Directory('${slice.path}/app-steam-app570-4242.scope')
         ..createSync();
       await Future<void>.delayed(const Duration(milliseconds: 200));
-      expect(window().isWaitingForSurface, isTrue);
+      expect(window().client!.isWaitingForSurface, isTrue);
 
       scope.deleteSync();
-      await _until(() => window().resumeTimedOut);
+      await _until(() => window().client!.resumeTimedOut);
 
-      expect(window().isWaitingForSurface, isFalse);
+      expect(window().client!.isWaitingForSurface, isFalse);
     });
 
     test('is launched as Steam, not as the game tile', () async {
@@ -411,8 +418,8 @@ void main() {
       other.deleteSync();
       await Future<void>.delayed(const Duration(milliseconds: 200));
 
-      expect(window().isWaitingForSurface, isTrue);
-      expect(window().resumeTimedOut, isFalse);
+      expect(window().client!.isWaitingForSurface, isTrue);
+      expect(window().client!.resumeTimedOut, isFalse);
     });
   });
 }

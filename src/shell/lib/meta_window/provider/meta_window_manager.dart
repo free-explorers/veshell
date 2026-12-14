@@ -228,7 +228,7 @@ class MetaWindowManager extends _$MetaWindowManager {
       final owner = ApplicationTileId(tile);
       bool isOpen;
       try {
-        isOpen = ref.readApplicationTile(owner).isNativeOpen;
+        isOpen = ref.readApplicationTile(owner).native?.isOpen ?? false;
       } on Exception {
         isOpen = false;
       }

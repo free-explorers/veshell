@@ -119,7 +119,7 @@ class ApplicationTileable extends Tileable {
       return null;
     }, [isSelected, workspaceCanFocus, window.displayMode]);
 
-    final nativeState = window.nativeState;
+    final nativeState = window.native?.state;
     final app = nativeState == null ? null : nativeApplicationOf(nativeState);
     // A native application hears of its tile being left.
     useEffect(() {
@@ -185,7 +185,7 @@ class ApplicationTileable extends Tileable {
     // captured as the shell asks it to close; a window closing on its own
     // wraps up without one. A floating tile has no card to wrap into.
     final frameKey = useMemoized(GlobalKey.new);
-    final nativeOpen = app != null && window.isNativeOpen;
+    final nativeOpen = app != null && (window.native?.isOpen ?? false);
     // A native tile closes like a window: while it is open it stands for one
     // to the closing, under an id no Wayland window can have, and wraps up
     // from the frame the shell captures as the close is requested.
@@ -296,10 +296,11 @@ class ApplicationTileable extends Tileable {
         // A native application opens at once, without waiting for a
         // surface: its tile only ever opens through its own launch. One
         // waiting for its window opens once the window comes.
-        launching:
-            window.isWaitingForSurface ||
-            window.resumeTimedOut ||
-            nativeState != null,
+        launching: switch (window.source) {
+          ClientSource(:final isWaitingForSurface, :final resumeTimedOut) =>
+            isWaitingForSurface || resumeTimedOut,
+          NativeSource() => true,
+        },
         // The launch morph draws a window that comes while it plays: the
         // tile shows it at once when the morph ends.
         opensAtOnce: launchMorph != null,
@@ -481,16 +482,14 @@ class ApplicationTileable extends Tileable {
     final window = ref.watch(applicationTileStateProvider(windowId));
     final isRunning = window.isOpen;
     final metaWindowId = window.metaWindowId;
-    final nativeState = window.nativeState;
+    final nativeState = window.native?.state;
     final app = nativeState == null ? null : nativeApplicationOf(nativeState);
     // The tab shows the live window title. `properties.title` is the tile's
     // durable identity and deliberately keeps a specific title while the
     // window still reports its generic startup title.
     // An open native application may name what it shows live.
     final liveTitle = metaWindowId == null
-        ? (app != null && window.isNativeOpen
-              ? app.liveTitle(ref, windowId)
-              : null)
+        ? (app != null && window.isOpen ? app.liveTitle(ref, windowId) : null)
         : ref.watch(
             metaWindowStateProvider(metaWindowId).select((w) => w.title),
           );
@@ -509,7 +508,7 @@ class ApplicationTileable extends Tileable {
       windowId,
       nativeState!,
       isSelected: isSelected,
-      isOpen: window.isNativeOpen,
+      isOpen: window.native?.isOpen ?? false,
       hasWindow: metaWindowId != null,
     );
     return HookBuilder(
@@ -598,7 +597,7 @@ class ApplicationTileable extends Tileable {
                         // The selected tab offers the display modes: a tile
                         // the launcher opened skipped its placeholder, where
                         // they are too.
-                        if (isSelected && window.hasDisplayModes)
+                        if (isSelected && window.client != null)
                           SizedBox(
                             width: 32,
                             child: DisplayModeMenuButton(
@@ -647,64 +646,14 @@ class ApplicationTileable extends Tileable {
   @override
   List<Widget> buildMenuChildren(BuildContext context, WidgetRef ref) {
     final window = ref.read(applicationTileStateProvider(windowId));
-    final nativeState = window.nativeState;
     return [
-      // A native application's own entries.
-      if (nativeState != null)
-        ...nativeApplicationOf(nativeState).menuItems(windowId, nativeState),
-      // A native tile runs no process of its own.
-      if (!window.isNative)
-        MenuItemButton(
-          onPressed: () {
-            final pid = ref.read(applicationTileStateProvider(windowId)).pid;
-            if (pid != null) {
-              ref
-                  .read(logsForPidProvider(pid).notifier)
-                  .openLogsDialog(context);
-            }
-          },
-          leadingIcon: const ShellIcon(MdiIcons.headCog),
-          child: Text(context.l10n.showExecutionLogs),
-        ),
-      if (window.hasDisplayModes)
-        Consumer(
-          builder: (context, subref, child) {
-            final displayMode = subref.watch(
-              applicationTileStateProvider(
-                windowId,
-              ).select((value) => value.displayMode),
-            );
-            return SubmenuButton(
-              menuChildren: displayModeMenuItems(
-                context,
-                selectedMode: displayMode,
-                onSelected: ref
-                    .read(applicationTileStateProvider(windowId).notifier)
-                    .setDisplayMode,
-              ),
-              child: Text(context.l10n.displayMode),
-            );
-          },
-        ),
-      Consumer(
-        builder: (context, subref, child) {
-          final window = subref.read(applicationTileStateProvider(windowId));
-          if (window.isNative ||
-              (window.resumeContext == null &&
-                  window.properties.title == null)) {
-            return const SizedBox.shrink();
-          }
-          return MenuItemButton(
-            onPressed: () {
-              ref
-                  .read(applicationTileStateProvider(windowId).notifier)
-                  .forgetResumeContext();
-            },
-            leadingIcon: const ShellIcon(MdiIcons.eraser),
-            child: Text(context.l10n.forgetSavedContext),
-          );
-        },
-      ),
+      ...switch (window.source) {
+        // A native application's own entries.
+        NativeSource(state: final nativeState) => nativeApplicationOf(
+          nativeState,
+        ).menuItems(windowId, nativeState),
+        ClientSource() => _clientMenuItems(context, ref),
+      },
       MenuItemButton(
         onPressed: () {
           ref
@@ -716,6 +665,61 @@ class ApplicationTileable extends Tileable {
       ),
     ];
   }
+
+  /// A client's entries: its process, how it shows its window, and what the
+  /// tile saved of it.
+  List<Widget> _clientMenuItems(BuildContext context, WidgetRef ref) => [
+    MenuItemButton(
+      onPressed: () {
+        final pid = ref
+            .read(applicationTileStateProvider(windowId))
+            .client
+            ?.pid;
+        if (pid != null) {
+          ref.read(logsForPidProvider(pid).notifier).openLogsDialog(context);
+        }
+      },
+      leadingIcon: const ShellIcon(MdiIcons.headCog),
+      child: Text(context.l10n.showExecutionLogs),
+    ),
+    Consumer(
+      builder: (context, subref, child) {
+        final displayMode = subref.watch(
+          applicationTileStateProvider(
+            windowId,
+          ).select((value) => value.displayMode),
+        );
+        return SubmenuButton(
+          menuChildren: displayModeMenuItems(
+            context,
+            selectedMode: displayMode,
+            onSelected: ref
+                .read(applicationTileStateProvider(windowId).notifier)
+                .setDisplayMode,
+          ),
+          child: Text(context.l10n.displayMode),
+        );
+      },
+    ),
+    Consumer(
+      builder: (context, subref, child) {
+        final window = subref.read(applicationTileStateProvider(windowId));
+        if (window.client?.resumeContext == null &&
+            window.properties.title == null) {
+          return const SizedBox.shrink();
+        }
+        return MenuItemButton(
+          onPressed: () {
+            ref
+                .read(applicationTileStateProvider(windowId).notifier)
+                .forgetResumeContext();
+          },
+          leadingIcon: const ShellIcon(MdiIcons.eraser),
+          child: Text(context.l10n.forgetSavedContext),
+        );
+      },
+    ),
+  ];
 }
 
 /// The id an open native tile stands for a window under while it closes; no

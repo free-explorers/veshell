@@ -20,7 +20,7 @@ class WindowIcon extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // A native application may show what its tile shows (a page's icon).
-    if (window.nativeState case final state?) {
+    if (window.source case NativeSource(:final state)) {
       if (nativeApplicationOf(
             state,
           ).icon(state, title: title ?? window.properties.title)
@@ -34,7 +34,7 @@ class WindowIcon extends ConsumerWidget {
           windowArtProvider(
             appId: appId,
             windowClass: window.properties.windowClass,
-            resumeContext: window.resumeContext,
+            resumeContext: window.client?.resumeContext,
           ),
         )
         .value;
