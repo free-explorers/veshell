@@ -198,6 +198,11 @@ pub enum MetaWindowPatch {
 #[serde(rename_all = "camelCase")]
 pub struct MetaWindow {
     pub id: String,
+    /// The tile this window is the content of, for a native application's
+    /// window (a Browser page, see `crate::browser`): the shell puts it there
+    /// without matching it.
+    #[serde(default)]
+    pub native_tile: Option<String>,
     pub app_id: Option<String>,
     /// The owning process's binary name (`/proc/<pid>/comm`), captured at
     /// creation. It is a second identity for casts whose PipeWire consumer node
@@ -586,6 +591,13 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         match patch.clone() {
             MetaWindowPatch::UpdateAppId { id, value } => {
                 if let Some(meta_window) = self.meta_window_state.meta_windows.get_mut(&id) {
+                    // A Browser page's window, and a page one opened, keep the
+                    // Browser's app id.
+                    if meta_window.native_tile.is_some()
+                        || meta_window.app_id.as_deref() == Some(crate::browser::APP_ID)
+                    {
+                        return;
+                    }
                     let app_id =
                         determine_desktop_file_app_id_from_pid(meta_window.pid).or(value.clone());
                     patch = MetaWindowPatch::UpdateAppId {

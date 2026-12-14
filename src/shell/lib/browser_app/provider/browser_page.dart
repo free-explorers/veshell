@@ -1,0 +1,299 @@
+import 'dart:async';
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/browser_app/model/browser_page.serializable.dart';
+import 'package:shell/browser_app/model/browser_state.serializable.dart';
+import 'package:shell/browser_app/provider/browser_events.dart';
+import 'package:shell/browser_app/provider/browser_top_sites.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/meta_window/provider/meta_window_state.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
+import 'package:shell/window/provider/window_manager/window_manager.dart';
+import 'package:shell/workspace/provider/window_workspace_map.dart';
+import 'package:shell/workspace/provider/workspace_state.dart';
+
+part 'browser_page.g.dart';
+
+/// The compositor's requests about the Browser's pages, each named by its
+/// tile (`src/embedder/browser/`).
+abstract final class BrowserPages {
+  static const _channel = MethodChannel('platform', JSONMethodCodec());
+
+  /// Opens [tile]'s page on [url]: its window comes to the tile.
+  /// The page's menus say [openLinkInNewTab] for WebKit's link in a new
+  /// window, which opens a new tile.
+  ///
+  /// The window opens at [size], the tile's, when it is known and finite: it
+  /// never shows at a size of its own first.
+  static Future<void> open(
+    ApplicationTileId tile,
+    String url, {
+    bool private = false,
+    Size? size,
+    String openLinkInNewTab = '',
+  }) => _channel.invokeMethod<void>('browser_open', {
+    'tileId': tile.uuid,
+    'url': url,
+    'private': private,
+    if (size != null && size.isFinite && !size.isEmpty) ...{
+      'width': size.width,
+      'height': size.height,
+    },
+    'labels': {'openLinkInNewTab': openLinkInNewTab},
+  });
+
+  static Future<void> load(ApplicationTileId tile, String url) => _channel
+      .invokeMethod<void>('browser_load', {'tileId': tile.uuid, 'url': url});
+
+  static Future<void> back(ApplicationTileId tile) => _navigate(tile, 'back');
+
+  static Future<void> forward(ApplicationTileId tile) =>
+      _navigate(tile, 'forward');
+
+  static Future<void> reload(ApplicationTileId tile) =>
+      _navigate(tile, 'reload');
+
+  static Future<void> _navigate(ApplicationTileId tile, String action) =>
+      _channel.invokeMethod<void>('browser_navigate', {
+        'tileId': tile.uuid,
+        'action': action,
+      });
+
+  /// Closes [tile]'s page: its window, web view and web process go.
+  static Future<void> close(ApplicationTileId tile) =>
+      _channel.invokeMethod<void>('browser_close', {'tileId': tile.uuid});
+
+  /// The shell's Browser settings, which the pages follow: the compositor
+  /// keeps them for the helper's next start.
+  /// [settings] as `browserPageSettingsProvider` gives them.
+  static Future<void> configure(Map<String, Object> settings) =>
+      _channel.invokeMethod<void>('browser_configure', settings);
+}
+
+/// What the page of Browser tile [windowId] reports, while the tile is shown
+/// or its page was opened unseen ([openUnseen]).
+///
+/// Its address and title are written to the tile as they change, so the
+/// tile reopens on them.
+@riverpod
+class BrowserPageState extends _$BrowserPageState {
+  /// The address last counted as a visit of its site.
+  String? _visited;
+
+  /// Held while a page opened unseen is open: nothing shows its tile, yet its
+  /// title and icon must reach it.
+  KeepAliveLink? _unseenLink;
+
+  @override
+  BrowserPage? build(ApplicationTileId windowId) {
+    // The page closed (its tile closed): it reports nothing more.
+    ref.listen(
+      applicationTileStateProvider(
+        windowId,
+      ).select((window) => window.native?.isOpen ?? false),
+      (_, isOpen) {
+        if (!isOpen) {
+          _unseenLink?.close();
+          _unseenLink = null;
+        }
+      },
+    );
+    final subscription = ref.watch(browserEventsProvider).listen((event) {
+      if (event case BrowserPageChangedMessage(
+        :final tileId,
+        :final page,
+      ) when tileId == windowId.uuid) {
+        _apply(page);
+      }
+      if (event case BrowserNewTileRequestedMessage(
+        :final tileId,
+        :final url,
+      ) when tileId == windowId.uuid) {
+        unawaited(_openNextTo(url));
+      }
+    });
+    ref.onDispose(subscription.cancel);
+    return null;
+  }
+
+  void _apply(BrowserPage page) {
+    state = page;
+    if (page.uri.isEmpty || page.uri == 'about:blank') {
+      return;
+    }
+    final notifier = ref.read(applicationTileStateProvider(windowId).notifier);
+    final previous = ref
+        .read(applicationTileStateProvider(windowId))
+        .native
+        ?.state;
+    if (previous is! BrowserNativeState) {
+      return;
+    }
+    // A private page writes nothing down: the tile keeps the address it
+    // opened on, until it closes.
+    if (previous.private) {
+      return;
+    }
+    if (!page.isLoading) {
+      _recordVisit(page);
+    }
+    // While a page loads, what it says of itself is not known yet: the
+    // previous page's stays if it is the same address (a reload).
+    final keepMeta = page.isLoading && page.uri == previous.url;
+    notifier.updateNativeState(
+      previous.copyWith(
+        url: page.uri,
+        title: page.title,
+        favicon: browserFaviconFor(page: page, previous: previous),
+        icon: browserIconFor(page: page, previous: previous),
+        siteName: keepMeta ? previous.siteName : page.siteName,
+        description: keepMeta ? previous.description : page.description,
+        excerpt: keepMeta ? previous.excerpt : page.excerpt,
+      ),
+    );
+  }
+
+  /// Counts a loaded page as a visit of its site (once per address in a
+  /// row), and learns its name and icon as they come.
+  void _recordVisit(BrowserPage page) {
+    final uri = Uri.tryParse(page.uri);
+    final isHome = uri != null && (uri.path.isEmpty || uri.path == '/');
+    // A site's name: what it says it is, else its home page's title.
+    final name = page.siteName.isNotEmpty
+        ? page.siteName
+        : (isHome ? page.title : '');
+    final sites = ref.read(browserTopSitesStateProvider.notifier);
+    if (page.uri != _visited) {
+      _visited = page.uri;
+      sites.visit(page.uri, name: name, favicon: page.favicon, icon: page.icon);
+    } else {
+      sites.learn(page.uri, name: name, favicon: page.favicon, icon: page.icon);
+    }
+  }
+
+  /// Forgets the page reported before (a new one is opening).
+  void reset() => state = null;
+
+  /// Opens the tile's page on [url] before its tile is shown, at [size] (the
+  /// tile's, if known): it loads, and its title and icon come, meanwhile.
+  void openUnseen(String url, {required bool private, Size? size}) {
+    _unseenLink ??= ref.keepAlive();
+    unawaited(
+      BrowserPages.open(
+        windowId,
+        url,
+        private: private,
+        size: size,
+        openLinkInNewTab: ref
+            .read(shellLocalizationsProvider)
+            .browserOpenLinkInNewTab,
+      ),
+    );
+  }
+
+  /// Opens [url] in a new Browser tile right after this one, in its
+  /// workspace, without taking the selection: as a browser opens a link in a
+  /// background tab, it loads at once. A private page's opens private.
+  Future<void> _openNextTo(String url) async {
+    final workspaceId = ref.read(windowWorkspaceMapProvider).get(windowId);
+    if (workspaceId == null) {
+      return;
+    }
+    final private = switch (ref
+        .read(applicationTileStateProvider(windowId))
+        .native
+        ?.state) {
+      BrowserNativeState(:final private) => private,
+      _ => false,
+    };
+    final tile = ref
+        .read(windowManagerProvider.notifier)
+        .createNativeWindow(BrowserNativeState(url: url, private: private));
+    final workspace = ref.read(workspaceStateProvider(workspaceId).notifier);
+    final before = ref.read(workspaceStateProvider(workspaceId));
+    final index = before.applicationTiles.indexOf(windowId) + 1;
+    await workspace.insertWindow(tile, index);
+    // Inserted before the selected tile, it would otherwise take its place.
+    if (index <= before.selectedIndex) {
+      workspace.setSelectedIndex(before.selectedIndex + 1);
+    }
+    // Its tile, in the same workspace, is the size of this page's window.
+    final metaWindowId = ref
+        .read(applicationTileStateProvider(windowId))
+        .metaWindowId;
+    final size = metaWindowId == null
+        ? null
+        : ref.read(metaWindowStateProvider(metaWindowId)).geometry?.size;
+    ref
+        .read(browserPageStateProvider(tile).notifier)
+        .openUnseen(url, private: private, size: size);
+  }
+}
+
+/// Where Browser tile [windowId]'s tab is, for its address entry to attach
+/// below it: the tab marks it, the entry follows it.
+@riverpod
+LayerLink browserTabLink(Ref ref, ApplicationTileId windowId) => LayerLink();
+
+/// Whether Browser tile [windowId] shows its address entry.
+@riverpod
+class BrowserAddressEntry extends _$BrowserAddressEntry {
+  @override
+  bool build(ApplicationTileId windowId) {
+    final subscription = ref.watch(browserEventsProvider).listen((event) {
+      if (event case BrowserAddressRequestedMessage(
+        :final tileId,
+      ) when tileId == windowId.uuid) {
+        state = true;
+      }
+    });
+    ref.onDispose(subscription.cancel);
+    return false;
+  }
+
+  void show() => state = true;
+
+  void hide() => state = false;
+
+  void toggle() => state = !state;
+}
+
+/// The icon kept for a tile whose page reports [page], after [previous]: the
+/// page's own, or, while it has none yet (WebKit forgets it on each load until
+/// the new one comes), the previous page's if it was on the same host, so the
+/// logo does not flicker on every link followed.
+/// The large icon the tile of [page] shows: the page's own once it came; until
+/// then, the previous page's while it stays on the same host (the large icon
+/// comes after the load).
+String browserIconFor({
+  required BrowserPage page,
+  BrowserNativeState? previous,
+}) {
+  if (page.icon.isNotEmpty || previous == null) {
+    return page.icon;
+  }
+  final host = Uri.tryParse(page.uri)?.host;
+  final previousHost = Uri.tryParse(previous.url)?.host;
+  return host != null && host.isNotEmpty && host == previousHost
+      ? previous.icon
+      : '';
+}
+
+String browserFaviconFor({
+  required BrowserPage page,
+  BrowserNativeState? previous,
+}) {
+  if (page.favicon.isNotEmpty || previous == null) {
+    return page.favicon;
+  }
+  final host = Uri.tryParse(page.uri)?.host;
+  final previousHost = Uri.tryParse(previous.url)?.host;
+  return host != null && host.isNotEmpty && host == previousHost
+      ? previous.favicon
+      : '';
+}

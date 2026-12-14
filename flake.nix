@@ -100,6 +100,7 @@
                 pkg-config cmake ninja clang git unzip xz zstd
                 wayland libinput libdisplay-info seatd libgbm libxkbcommon pixman
                 udev openssl pam pipewire gst_all_1.gstreamer gst_all_1.gst-plugins-base
+                gtk4 webkitgtk_6_0 glib-networking gsettings-desktop-schemas
                 gtk3 libpulseaudio libGL libepoxy vulkan-loader fontconfig
               ];
               env = {

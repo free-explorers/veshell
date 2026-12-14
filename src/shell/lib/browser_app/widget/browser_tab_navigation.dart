@@ -1,0 +1,58 @@
+import 'dart:async';
+
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shell/browser_app/provider/browser_page.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
+
+/// Previous, next and reload for an open page, in its selected tab, where
+/// the other tabs show their title (see `docs/specifications/browser.md`).
+class BrowserTabNavigation extends ConsumerWidget {
+  const BrowserTabNavigation({required this.windowId, super.key});
+
+  final ApplicationTileId windowId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = ref.watch(browserPageStateProvider(windowId));
+    Widget button({
+      required IconData icon,
+      required String tooltip,
+      required Future<void> Function(ApplicationTileId) action,
+      bool enabled = true,
+    }) => IconButton(
+      visualDensity: VisualDensity.compact,
+      iconSize: 18,
+      tooltip: tooltip,
+      onPressed: enabled ? () => unawaited(action(windowId)) : null,
+      icon: ShellIcon(icon, size: 18),
+    );
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        button(
+          icon: MdiIcons.arrowLeft,
+          tooltip: context.l10n.previous,
+          action: BrowserPages.back,
+          enabled: page?.canGoBack ?? false,
+        ),
+        button(
+          icon: MdiIcons.arrowRight,
+          tooltip: context.l10n.next,
+          action: BrowserPages.forward,
+          enabled: page?.canGoForward ?? false,
+        ),
+        button(
+          icon: MdiIcons.reload,
+          tooltip: context.l10n.browserReload,
+          action: BrowserPages.reload,
+          enabled: page != null && !page.hasCrashed,
+        ),
+      ],
+    );
+  }
+}

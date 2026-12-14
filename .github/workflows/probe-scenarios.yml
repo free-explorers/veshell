@@ -35,6 +35,7 @@ jobs:
             libseat-dev libinput-dev libxkbregistry-dev libgbm-dev libssl-dev \
             libpam0g-dev libstdc++-12-dev libpipewire-0.3-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libgtk-4-dev libwebkitgtk-6.0-dev \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             dbus dbus-user-session upower pipewire pipewire-pulse wireplumber \
             weston libegl-mesa0 libgl1-mesa-dri xkb-data \

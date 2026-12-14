@@ -21,6 +21,8 @@ pub enum Action {
         path: PathBuf,
         directory: PathBuf,
     },
+    /// Run the Browser's helper, for the compositor (see `crate::browser`).
+    Browser,
 }
 
 /// The parsed command line.
@@ -47,6 +49,10 @@ Options:
     /// it is the shell's, not the user's.
     const PREVIEW: &'static str = "preview";
 
+    /// The subcommand the compositor runs as the Browser's helper. Not in
+    /// [Self::USAGE] either.
+    pub const BROWSER: &'static str = "browser";
+
     /// Parses arguments after the program name.
     ///
     /// Unknown options are errors: a typo such as `--versoin` must not silently
@@ -71,6 +77,17 @@ Options:
                     path: path.into(),
                     directory: directory.into(),
                 },
+            });
+        }
+
+        if arguments.peek().is_some_and(|first| first == Self::BROWSER) {
+            arguments.next();
+            if let Some(extra) = arguments.next() {
+                return Err(format!("unexpected argument `{extra}`"));
+            }
+            return Ok(Self {
+                session,
+                action: Action::Browser,
             });
         }
 
@@ -165,6 +182,12 @@ mod tests {
         assert!(parse(&["preview", "pdf"]).is_err());
         // Only as the first argument.
         assert!(parse(&["--session", "preview", "pdf", "/a", "/b"]).is_err());
+    }
+
+    #[test]
+    fn browser_takes_nothing() {
+        assert_eq!(parse(&["browser"]).unwrap().action, Action::Browser);
+        assert!(parse(&["browser", "x"]).is_err());
     }
 
     #[test]

@@ -33,6 +33,10 @@
   pam,
   pipewire,
   gst_all_1,
+  gtk4,
+  webkitgtk_6_0,
+  glib-networking,
+  gsettings-desktop-schemas,
   fontconfig,
   makeFontsConf,
   roboto,
@@ -115,6 +119,8 @@ rustPlatform.buildRustPackage {
     pipewire
     gst_all_1.gstreamer
     gst_all_1.gst-plugins-base
+    gtk4
+    webkitgtk_6_0
   ] ++ runtimeLibraries;
 
   # Tests require a session bus and graphical/seat resources.
@@ -158,11 +164,18 @@ rustPlatform.buildRustPackage {
 
   postFixup = ''
     wrapProgram "$out/bin/veshell" \
+      --set-default VESHELL_BROWSER_HELPER "$out/libexec/veshell-browser" \
       --set-default FONTCONFIG_FILE "${fontsConf}" \
       --set VESHELL_DEFAULT_CONFIG_DIR "$out/share/veshell/settings/default" \
       --prefix PATH : ${lib.makeBinPath runtimePrograms} \
       --prefix LD_LIBRARY_PATH : "$out/lib/veshell:/run/opengl-driver/lib:${lib.makeLibraryPath runtimeLibraries}" \
       --prefix GST_PLUGIN_SYSTEM_PATH_1_0 : "${lib.makeSearchPath "lib/gstreamer-1.0" [ gst_all_1.gst-plugins-base gst_all_1.gst-plugins-good ]}"
+    # The Browser's helper (`veshell browser`, started by the compositor with
+    # its environment) also gets what WebKitGTK reads at run time (TLS,
+    # GSettings schemas); the applications the session starts do not.
+    makeWrapper "$out/bin/.veshell-wrapped" "$out/libexec/veshell-browser" \
+      --prefix GIO_EXTRA_MODULES : "${glib-networking}/lib/gio/modules" \
+      --prefix XDG_DATA_DIRS : "${gsettings-desktop-schemas}/share/gsettings-schemas/${gsettings-desktop-schemas.name}:${gtk4}/share/gsettings-schemas/${gtk4.name}"
     for program in veshell-session veshell-session-stop; do
       wrapProgram "$out/bin/$program" \
         --prefix PATH : "$out/bin:${lib.makeBinPath runtimePrograms}"

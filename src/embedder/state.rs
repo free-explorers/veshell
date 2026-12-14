@@ -202,6 +202,8 @@ pub struct State<BackendData: Backend + 'static> {
     pub media_players: crate::media_player::MediaPlayers,
     /// The native Terminal's sessions (see `crate::terminal`).
     pub terminals: crate::terminal::Terminals,
+    /// The Browser tiles' web views.
+    pub browser: crate::browser::Browser,
     pub wayland_socket_name: Option<String>,
     pub x11_surfaces: HashMap<u64, X11Surface>,
     pub x11_surface_per_wl_surface: HashMap<WlSurface, X11Surface>,
@@ -800,6 +802,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             window_previews: HashMap::new(),
             media_players: Default::default(),
             terminals: Default::default(),
+            browser: Default::default(),
             xwayland_shell_state,
             xwayland_state: None,
             x11_display: None,

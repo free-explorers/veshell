@@ -1,0 +1,749 @@
+//! The Browser's content blocker (see `docs/specifications/browser.md`):
+//! uBlock Origin Lite's network rules, kept up to date by the helper and
+//! given to WebKit as content rules.
+//!
+//! uBlock Origin Lite publishes its filter lists (EasyList, EasyPrivacy,
+//! uBlock's own) already parsed, as Chrome's declarativeNetRequest rules, one
+//! JSON file per list. The helper downloads them, only when they changed,
+//! turns them into one WebKit content rule list ([`convert`]), compiles it
+//! once, and adds it to every page. The last good lists and their compiled
+//! form stay in the user's cache, so pages are filtered at once and offline.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
+
+use gtk4::glib;
+use serde::Deserialize;
+use serde_json::{json, Value};
+use soup::prelude::*;
+
+/// The lists the pages are filtered with: uBlock Origin Lite's default ones.
+pub const LISTS: [&str; 4] = [
+    "ublock-filters",
+    "easylist",
+    "easyprivacy",
+    "ublock-badware",
+];
+
+/// Where uBlock Origin Lite publishes each list's rules.
+const LIST_URL: &str =
+    "https://raw.githubusercontent.com/uBlockOrigin/uBOL-home/main/chromium/rulesets/main";
+
+/// The compiled lists' names in WebKit's store, followed by their index.
+const FILTER_ID: &str = "veshell-content-blocker";
+
+fn filter_id(index: usize) -> String {
+    format!("{FILTER_ID}-{index}")
+}
+
+/// How often the lists are checked while the helper runs.
+const UPDATE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// The blocker of the helper's pages: every page's user content manager.
+pub struct ContentBlocker {
+    /// Shared by every page, private or not; a dialog shares its opener's.
+    pub manager: webkit6::UserContentManager,
+    store: webkit6::UserContentFilterStore,
+    /// The downloaded lists, with their `ETag`s.
+    lists: PathBuf,
+    /// How many lists are compiled in [store], in a file.
+    count: PathBuf,
+    filters: RefCell<Vec<webkit6::UserContentFilter>>,
+    enabled: Cell<bool>,
+    started: Cell<bool>,
+    /// The pages' first loads, held while the lists compiled last time load.
+    waiting: RefCell<Vec<Box<dyn FnOnce()>>>,
+    loading: Cell<bool>,
+}
+
+impl ContentBlocker {
+    pub fn new() -> Rc<Self> {
+        let directory = glib::user_cache_dir()
+            .join("veshell")
+            .join("browser")
+            .join("content-blocker");
+        let compiled = directory.join("compiled");
+        let _ = std::fs::create_dir_all(&compiled);
+        Rc::new(Self {
+            manager: webkit6::UserContentManager::new(),
+            store: webkit6::UserContentFilterStore::new(compiled.to_str().unwrap_or_default()),
+            lists: directory.join("lists"),
+            count: compiled.join("count"),
+            filters: RefCell::new(Vec::new()),
+            enabled: Cell::new(false),
+            started: Cell::new(false),
+            waiting: RefCell::new(Vec::new()),
+            loading: Cell::new(false),
+        })
+    }
+
+    /// Blocks or not (`browser.blockAds`). The lists are loaded, and checked
+    /// for updates, from the first time it blocks: nothing is downloaded
+    /// while it is off.
+    pub fn set_enabled(self: &Rc<Self>, enabled: bool) {
+        self.enabled.set(enabled);
+        self.apply();
+        if enabled && !self.started.replace(true) {
+            self.start();
+        }
+    }
+
+    /// Runs [load], a page's first load, once the lists compiled last time
+    /// filter the pages: a page opened as the helper starts is filtered too.
+    /// Nothing waits for the lists' first download.
+    pub fn when_ready(&self, load: impl FnOnce() + 'static) {
+        if self.loading.get() {
+            self.waiting.borrow_mut().push(Box::new(load));
+        } else {
+            load();
+        }
+    }
+
+    fn ready(&self) {
+        self.loading.set(false);
+        let waiting: Vec<_> = self.waiting.borrow_mut().drain(..).collect();
+        for load in waiting {
+            load();
+        }
+    }
+
+    fn apply(&self) {
+        self.manager.remove_all_filters();
+        if self.enabled.get() {
+            for filter in self.filters.borrow().iter() {
+                self.manager.add_filter(filter);
+            }
+        }
+    }
+
+    /// How many lists were compiled last time.
+    fn compiled_count(&self) -> usize {
+        std::fs::read_to_string(&self.count)
+            .ok()
+            .and_then(|count| count.trim().parse().ok())
+            .unwrap_or(0)
+    }
+
+    /// Loads the lists compiled last time, then checks the lists for updates,
+    /// now and every [`UPDATE_INTERVAL`].
+    fn start(self: &Rc<Self>) {
+        self.loading.set(self.compiled_count() > 0);
+        let blocker = self.clone();
+        glib::MainContext::default().spawn_local(async move {
+            let mut filters = Vec::new();
+            for index in 0..blocker.compiled_count() {
+                match blocker.store.load_future(&filter_id(index)).await {
+                    Ok(filter) => filters.push(filter),
+                    Err(_) => {
+                        filters.clear();
+                        break;
+                    }
+                }
+            }
+            if !filters.is_empty() {
+                *blocker.filters.borrow_mut() = filters;
+                blocker.apply();
+            }
+            blocker.ready();
+            blocker.update().await;
+        });
+        let blocker = Rc::downgrade(self);
+        glib::timeout_add_local(UPDATE_INTERVAL, move || {
+            let Some(blocker) = blocker.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            glib::MainContext::default().spawn_local(async move { blocker.update().await });
+            glib::ControlFlow::Continue
+        });
+    }
+
+    /// Downloads the lists that changed since last time, and compiles them
+    /// again if one did (or if nothing is compiled yet).
+    async fn update(self: Rc<Self>) {
+        let _ = std::fs::create_dir_all(&self.lists);
+        let session = soup::Session::new();
+        let mut changed = false;
+        for list in LISTS {
+            match self.download(&session, list).await {
+                Ok(downloaded) => changed |= downloaded,
+                Err(error) => eprintln!("veshell browser: content blocker: {list}: {error}"),
+            }
+        }
+        if !changed && !self.filters.borrow().is_empty() {
+            return;
+        }
+        let sources: Vec<String> = LISTS
+            .iter()
+            .filter_map(|list| std::fs::read_to_string(self.list_path(list)).ok())
+            .collect();
+        if sources.is_empty() {
+            return;
+        }
+        let (lists, stats) = convert(&sources);
+        let mut filters = Vec::new();
+        for (index, list) in lists.into_iter().enumerate() {
+            match self
+                .store
+                .save_future(
+                    &filter_id(index),
+                    &glib::Bytes::from_owned(list.into_bytes()),
+                )
+                .await
+            {
+                Ok(filter) => filters.push(filter),
+                Err(error) => {
+                    // The lists filtering the pages stay as they were.
+                    eprintln!("veshell browser: content blocker: {error}");
+                    return;
+                }
+            }
+        }
+        eprintln!(
+            "veshell browser: content blocker: {} rules in {} lists ({} not expressible)",
+            stats.rules,
+            filters.len(),
+            stats.skipped
+        );
+        for index in filters.len()..self.compiled_count() {
+            let _ = self.store.remove_future(&filter_id(index)).await;
+        }
+        let _ = std::fs::write(&self.count, filters.len().to_string());
+        *self.filters.borrow_mut() = filters;
+        self.apply();
+    }
+
+    fn list_path(&self, list: &str) -> PathBuf {
+        self.lists.join(format!("{list}.json"))
+    }
+
+    /// Downloads [list] unless it is unchanged (its `ETag`); answers whether
+    /// it changed.
+    async fn download(&self, session: &soup::Session, list: &str) -> Result<bool, String> {
+        let path = self.list_path(list);
+        let etag_path = path.with_extension("etag");
+        let message = soup::Message::new("GET", &format!("{LIST_URL}/{list}.json"))
+            .map_err(|error| error.to_string())?;
+        if let (Some(headers), Ok(etag), true) = (
+            message.request_headers(),
+            std::fs::read_to_string(&etag_path),
+            path.exists(),
+        ) {
+            headers.append("If-None-Match", etag.trim());
+        }
+        let body = session
+            .send_and_read_future(&message, glib::Priority::LOW)
+            .await
+            .map_err(|error| error.to_string())?;
+        match message.status_code() {
+            304 => Ok(false),
+            200 => {
+                // Only a list that parses replaces the last good one.
+                serde_json::from_slice::<Vec<Value>>(&body).map_err(|error| error.to_string())?;
+                let partial = path.with_extension("json.partial");
+                std::fs::write(&partial, &body).map_err(|error| error.to_string())?;
+                std::fs::rename(&partial, &path).map_err(|error| error.to_string())?;
+                match message
+                    .response_headers()
+                    .and_then(|headers| headers.one("ETag"))
+                {
+                    Some(etag) => std::fs::write(&etag_path, etag.as_str()),
+                    None => std::fs::remove_file(&etag_path),
+                }
+                .ok();
+                Ok(true)
+            }
+            status => Err(format!("HTTP {status}")),
+        }
+    }
+}
+
+/// What [`convert`] made of the lists.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Stats {
+    /// The WebKit rules written.
+    pub rules: usize,
+    /// The rules WebKit cannot express, left out.
+    pub skipped: usize,
+}
+
+/// A declarativeNetRequest rule, as uBlock Origin Lite writes them.
+#[derive(Deserialize)]
+struct Rule {
+    #[serde(default = "default_priority")]
+    priority: i64,
+    action: Action,
+    #[serde(default)]
+    condition: Condition,
+}
+
+fn default_priority() -> i64 {
+    1
+}
+
+#[derive(Deserialize)]
+struct Action {
+    #[serde(rename = "type")]
+    kind: String,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct Condition {
+    url_filter: Option<String>,
+    is_url_filter_case_sensitive: Option<bool>,
+    initiator_domains: Vec<String>,
+    excluded_initiator_domains: Vec<String>,
+    request_domains: Vec<String>,
+    excluded_request_domains: Vec<String>,
+    resource_types: Vec<String>,
+    excluded_resource_types: Vec<String>,
+    domain_type: Option<String>,
+    /// Any other condition (a regex, methods, headers…): the rule is left
+    /// out rather than applied more widely than it says.
+    #[serde(flatten)]
+    other: HashMap<String, Value>,
+}
+
+/// Every declarativeNetRequest resource type; a rule without types applies
+/// to all but `main_frame`.
+const RESOURCE_TYPES: [&str; 14] = [
+    "main_frame",
+    "sub_frame",
+    "stylesheet",
+    "script",
+    "image",
+    "font",
+    "object",
+    "xmlhttprequest",
+    "ping",
+    "csp_report",
+    "media",
+    "websocket",
+    "webtransport",
+    "other",
+];
+
+/// WebKit's resource type for a declarativeNetRequest one.
+fn webkit_resource_type(kind: &str) -> &'static str {
+    match kind {
+        "main_frame" | "sub_frame" => "document",
+        "stylesheet" => "style-sheet",
+        "script" => "script",
+        "image" => "image",
+        "font" => "font",
+        "media" => "media",
+        "ping" | "csp_report" => "ping",
+        _ => "raw",
+    }
+}
+
+/// The start of a URL up to a host ending in what follows (`||`).
+const HOST_ANCHOR: &str = r"^[^:]+://+([^/:]+\.)?";
+
+/// A separator (`^`): anything but a letter, a digit or `_-.%`.
+const SEPARATOR: &str = "[^a-zA-Z0-9_.%-]";
+
+/// The most rules WebKit takes in one list.
+const MAX_RULES: usize = 150_000;
+
+/// A blocking rule with at least this many request domains is a bulk one:
+/// it goes in lists of its own ([`convert`]).
+const BULK_DOMAINS: usize = 100;
+
+/// Turns uBlock Origin Lite's lists ([sources], each a JSON array of
+/// declarativeNetRequest rules) into WebKit content rule lists.
+///
+/// An allowing rule of a list overrides the blocking rules of the others, as
+/// in Chrome, but WebKit's `ignore-previous-rules` only cancels the rules
+/// before it in its own list. So the rules go in one list in the order of
+/// their priority, blocking before allowing at the same priority; except the
+/// bulk ones (tens of thousands of ad and tracker domains, one WebKit rule
+/// each), which go in lists of their own under [`MAX_RULES`], each followed
+/// by the allowing rules that override them.
+pub fn convert(sources: &[String]) -> (Vec<String>, Stats) {
+    let mut stats = Stats::default();
+    let rules: Vec<Rule> = sources
+        .iter()
+        .filter_map(|source| serde_json::from_str::<Vec<Rule>>(source).ok())
+        .flatten()
+        .collect();
+    let mut ordered: Vec<(i64, u8, Value)> = Vec::new();
+    // By priority.
+    let mut bulk: BTreeMap<i64, Vec<Value>> = BTreeMap::new();
+    for rule in &rules {
+        let Some(converted) = convert_rule(rule) else {
+            stats.skipped += 1;
+            continue;
+        };
+        let is_allowing = rule.action.kind == "allow";
+        if !is_allowing && rule.condition.request_domains.len() >= BULK_DOMAINS {
+            bulk.entry(rule.priority).or_default().extend(converted);
+        } else {
+            let rank = u8::from(is_allowing);
+            ordered.extend(
+                converted
+                    .into_iter()
+                    .map(|webkit| (rule.priority, rank, webkit)),
+            );
+        }
+    }
+    ordered.sort_by_key(|(priority, rank, _)| (*priority, *rank));
+    let mut lists = Vec::new();
+    for (priority, rules) in &bulk {
+        // The allowing rules that override these: at their priority or above.
+        let allowing: Vec<&Value> = ordered
+            .iter()
+            .filter(|(allowing, rank, _)| *rank == 1 && allowing >= priority)
+            .map(|(_, _, rule)| rule)
+            .collect();
+        let chunk = MAX_RULES.saturating_sub(allowing.len()).max(1);
+        for rules in rules.chunks(chunk) {
+            let list: Vec<&Value> = rules.iter().chain(allowing.iter().copied()).collect();
+            stats.rules += list.len();
+            lists.push(serde_json::to_string(&list).unwrap_or_default());
+        }
+    }
+    stats.rules += ordered.len();
+    let main: Vec<Value> = ordered.into_iter().map(|(_, _, rule)| rule).collect();
+    lists.insert(0, Value::Array(main).to_string());
+    (lists, stats)
+}
+
+/// [domains] in lowercase ASCII, without those under another of them (the
+/// host anchor matches subdomains); `None` if one is not ASCII.
+fn request_domains(domains: &[String]) -> Option<Vec<String>> {
+    let domains: BTreeSet<String> = domains
+        .iter()
+        .map(|domain| ascii_domain(domain))
+        .collect::<Option<_>>()?;
+    Some(
+        domains
+            .iter()
+            .filter(|domain| {
+                !domain
+                    .match_indices('.')
+                    .any(|(dot, _)| domains.contains(&domain[dot + 1..]))
+            })
+            .cloned()
+            .collect(),
+    )
+}
+
+/// [rule] as WebKit rules (more than one when WebKit needs it split), or
+/// `None` if WebKit cannot express it.
+fn convert_rule(rule: &Rule) -> Option<Vec<Value>> {
+    let condition = &rule.condition;
+    let action = match rule.action.kind.as_str() {
+        // A redirection to a harmless stand-in: blocked instead.
+        "block" | "redirect" => "block",
+        "allow" => "ignore-previous-rules",
+        "upgradeScheme" => "make-https",
+        _ => return None,
+    };
+    if !condition.other.is_empty()
+        || !condition.excluded_request_domains.is_empty()
+        || (!condition.initiator_domains.is_empty()
+            && !condition.excluded_initiator_domains.is_empty())
+    {
+        return None;
+    }
+
+    let mut url_filters = Vec::new();
+    let filter = match &condition.url_filter {
+        Some(filter) => Some(url_filter(filter)?),
+        None => None,
+    };
+    if condition.request_domains.is_empty() {
+        url_filters.push(filter.unwrap_or_else(|| ".*".to_owned()));
+    } else {
+        // A domain anchor can only begin the filter.
+        if filter
+            .as_deref()
+            .is_some_and(|filter| filter.starts_with('^'))
+        {
+            return None;
+        }
+        for domain in request_domains(&condition.request_domains)? {
+            let mut url_filter = format!("{HOST_ANCHOR}{}[:/?#]", escape(&domain));
+            if let Some(filter) = &filter {
+                url_filter.push_str(".*");
+                url_filter.push_str(filter);
+            }
+            url_filters.push(url_filter);
+        }
+    }
+
+    let mut types: BTreeSet<&str> = if condition.resource_types.is_empty() {
+        RESOURCE_TYPES[1..].iter().copied().collect()
+    } else {
+        condition
+            .resource_types
+            .iter()
+            .map(String::as_str)
+            .collect()
+    };
+    for excluded in &condition.excluded_resource_types {
+        types.remove(excluded.as_str());
+    }
+    let top_frame = types.remove("main_frame");
+    let child_frame = types.remove("sub_frame");
+    // The types other than documents, then documents, in the frames they
+    // load in when not in both.
+    let mut groups: Vec<(BTreeSet<&str>, Option<&str>)> = Vec::new();
+    let others: BTreeSet<&str> = types
+        .iter()
+        .map(|kind| webkit_resource_type(kind))
+        .collect();
+    match (top_frame, child_frame) {
+        (true, true) => {
+            let mut all = others;
+            all.insert("document");
+            groups.push((all, None));
+        }
+        (top, child) => {
+            if !others.is_empty() {
+                groups.push((others, None));
+            }
+            if top {
+                groups.push((["document"].into(), Some("top-frame")));
+            }
+            if child {
+                groups.push((["document"].into(), Some("child-frame")));
+            }
+        }
+    }
+    if groups.is_empty() {
+        return None;
+    }
+
+    let if_domain: Vec<String> = condition
+        .initiator_domains
+        .iter()
+        .filter_map(|domain| ascii_domain(domain).map(|domain| format!("*{domain}")))
+        .collect();
+    let unless_domain: Vec<String> = condition
+        .excluded_initiator_domains
+        .iter()
+        .filter_map(|domain| ascii_domain(domain).map(|domain| format!("*{domain}")))
+        .collect();
+    if !condition.initiator_domains.is_empty() && if_domain.is_empty() {
+        return None;
+    }
+
+    let mut rules = Vec::new();
+    for url_filter in &url_filters {
+        for (types, context) in &groups {
+            let mut trigger = json!({
+                "url-filter": url_filter,
+                "resource-type": types.iter().collect::<Vec<_>>(),
+            });
+            if condition.is_url_filter_case_sensitive == Some(true) {
+                trigger["url-filter-is-case-sensitive"] = json!(true);
+            }
+            if let Some(context) = context {
+                trigger["load-context"] = json!([context]);
+            }
+            match condition.domain_type.as_deref() {
+                Some("firstParty") => trigger["load-type"] = json!(["first-party"]),
+                Some("thirdParty") => trigger["load-type"] = json!(["third-party"]),
+                _ => {}
+            }
+            if !if_domain.is_empty() {
+                trigger["if-domain"] = json!(if_domain);
+            } else if !unless_domain.is_empty() {
+                trigger["unless-domain"] = json!(unless_domain);
+            }
+            rules.push(json!({ "trigger": trigger, "action": { "type": action } }));
+        }
+    }
+    Some(rules)
+}
+
+/// A declarativeNetRequest URL filter as a WebKit regular expression: `||`
+/// anchors to a host, `|` to the start or the end, `*` is anything and `^`
+/// a separator. WebKit's expressions have no alternation, so a separator
+/// does not match the end of the URL. `None` past ASCII.
+fn url_filter(filter: &str) -> Option<String> {
+    if !filter.is_ascii() {
+        return None;
+    }
+    let (start, rest) = if let Some(rest) = filter.strip_prefix("||") {
+        (HOST_ANCHOR, rest)
+    } else if let Some(rest) = filter.strip_prefix('|') {
+        ("^", rest)
+    } else {
+        ("", filter)
+    };
+    let (rest, end) = match rest.strip_suffix('|') {
+        Some(rest) => (rest, "$"),
+        None => (rest, ""),
+    };
+    let mut regex = String::from(start);
+    for character in rest.chars() {
+        match character {
+            '*' => regex.push_str(".*"),
+            '^' => regex.push_str(SEPARATOR),
+            _ => push_escaped(&mut regex, character),
+        }
+    }
+    regex.push_str(end);
+    if regex.is_empty() {
+        regex.push_str(".*");
+    }
+    Some(regex)
+}
+
+fn escape(text: &str) -> String {
+    let mut escaped = String::new();
+    for character in text.chars() {
+        push_escaped(&mut escaped, character);
+    }
+    escaped
+}
+
+fn push_escaped(regex: &mut String, character: char) {
+    if ".+?$(){}[]\\|^*".contains(character) {
+        regex.push('\\');
+    }
+    regex.push(character);
+}
+
+/// [domain] in lowercase, or `None` if it is not ASCII (WebKit takes only
+/// ASCII domains; uBlock writes them in punycode as well).
+fn ascii_domain(domain: &str) -> Option<String> {
+    domain.is_ascii().then(|| domain.to_ascii_lowercase())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rules(source: &str) -> Vec<Value> {
+        let (lists, _) = convert(&[source.to_owned()]);
+        assert_eq!(lists.len(), 1);
+        serde_json::from_str(&lists[0]).unwrap()
+    }
+
+    #[test]
+    fn a_host_anchored_filter_matches_the_host_and_its_subdomains() {
+        assert_eq!(
+            url_filter("||ads.example.com^").unwrap(),
+            r"^[^:]+://+([^/:]+\.)?ads\.example\.com[^a-zA-Z0-9_.%-]"
+        );
+    }
+
+    #[test]
+    fn wildcards_anchors_and_special_characters() {
+        assert_eq!(
+            url_filter("|https://a.b/*?x=").unwrap(),
+            r"^https://a\.b/.*\?x="
+        );
+        assert_eq!(
+            url_filter("/ad(s)/banner.js|").unwrap(),
+            r"/ad\(s\)/banner\.js$"
+        );
+        assert_eq!(url_filter("").unwrap(), ".*");
+        assert!(url_filter("/réclame/").is_none());
+    }
+
+    #[test]
+    fn a_rule_without_types_spares_the_page_itself() {
+        let rules =
+            rules(r#"[{"id":1,"action":{"type":"block"},"condition":{"urlFilter":"/ads/"}}]"#);
+        // Everything else, and documents only in frames.
+        assert_eq!(rules.len(), 2);
+        let types = rules[0]["trigger"]["resource-type"].as_array().unwrap();
+        assert!(types.contains(&json!("script")));
+        assert!(!types.contains(&json!("document")));
+        assert_eq!(rules[1]["trigger"]["resource-type"], json!(["document"]));
+        assert_eq!(rules[1]["trigger"]["load-context"], json!(["child-frame"]));
+    }
+
+    #[test]
+    fn documents_keep_the_frames_they_load_in() {
+        let rules = rules(
+            r#"[{"id":1,"action":{"type":"block"},"condition":{"urlFilter":"||a.com^","resourceTypes":["sub_frame","script"]}}]"#,
+        );
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0]["trigger"]["resource-type"], json!(["script"]));
+        assert_eq!(rules[1]["trigger"]["resource-type"], json!(["document"]));
+        assert_eq!(rules[1]["trigger"]["load-context"], json!(["child-frame"]));
+    }
+
+    #[test]
+    fn allowing_comes_after_blocking_at_the_same_priority_and_before_important() {
+        let rules = rules(
+            r#"[
+              {"id":1,"priority":40,"action":{"type":"block"},"condition":{"urlFilter":"important","resourceTypes":["script"]}},
+              {"id":2,"priority":30,"action":{"type":"allow"},"condition":{"urlFilter":"allowed","resourceTypes":["script"]}},
+              {"id":3,"priority":10,"action":{"type":"block"},"condition":{"urlFilter":"blocked","resourceTypes":["script"]}}
+            ]"#,
+        );
+        let filters: Vec<_> = rules
+            .iter()
+            .map(|rule| rule["trigger"]["url-filter"].as_str().unwrap())
+            .collect();
+        assert_eq!(filters, ["blocked", "allowed", "important"]);
+        assert_eq!(rules[1]["action"]["type"], "ignore-previous-rules");
+    }
+
+    #[test]
+    fn domains_and_parties() {
+        let rules = rules(
+            r#"[{"id":1,"action":{"type":"block"},"condition":{"requestDomains":["Tracker.net"],"initiatorDomains":["news.org"],"domainType":"thirdParty","resourceTypes":["image"]}}]"#,
+        );
+        let trigger = &rules[0]["trigger"];
+        assert_eq!(
+            trigger["url-filter"],
+            r"^[^:]+://+([^/:]+\.)?tracker\.net[:/?#]"
+        );
+        assert_eq!(trigger["if-domain"], json!(["*news.org"]));
+        assert_eq!(trigger["load-type"], json!(["third-party"]));
+    }
+
+    #[test]
+    fn subdomains_of_a_listed_domain_are_left_out() {
+        assert_eq!(
+            request_domains(&["ads.a.com".into(), "a.com".into(), "b.org".into()]).unwrap(),
+            ["a.com", "b.org"]
+        );
+    }
+
+    #[test]
+    fn bulk_domains_go_in_lists_of_their_own_followed_by_every_allowing_rule() {
+        let domains: Vec<String> = (0..BULK_DOMAINS).map(|n| format!("d{n}.com")).collect();
+        let source = json!([
+            {"id": 1, "priority": 10, "action": {"type": "block"},
+             "condition": {"requestDomains": domains, "resourceTypes": ["script"]}},
+            {"id": 2, "priority": 30, "action": {"type": "allow"},
+             "condition": {"urlFilter": "||d1.com/ok", "resourceTypes": ["script"]}},
+            // Below the blocks' priority: it overrides none of them.
+            {"id": 3, "priority": 1, "action": {"type": "allow"},
+             "condition": {"urlFilter": "||d2.com/no", "resourceTypes": ["script"]}},
+        ]);
+        let (lists, stats) = convert(&[source.to_string()]);
+        assert_eq!(lists.len(), 2);
+        let main: Vec<Value> = serde_json::from_str(&lists[0]).unwrap();
+        let bulk: Vec<Value> = serde_json::from_str(&lists[1]).unwrap();
+        assert_eq!(main.len(), 2);
+        assert_eq!(bulk.len(), BULK_DOMAINS + 1);
+        assert_eq!(bulk.last(), main.last());
+        assert_eq!(stats.rules, BULK_DOMAINS + 3);
+    }
+
+    #[test]
+    fn what_webkit_cannot_express_is_left_out() {
+        let (_, stats) = convert(&[r#"[
+          {"id":1,"action":{"type":"block"},"condition":{"regexFilter":"^https?://"}},
+          {"id":2,"action":{"type":"block"},"condition":{"urlFilter":"x","excludedRequestDomains":["a.com"]}},
+          {"id":3,"action":{"type":"modifyHeaders"},"condition":{"urlFilter":"x"}},
+          {"id":4,"action":{"type":"block"},"condition":{"urlFilter":"kept"}}
+        ]"#
+        .to_owned()]);
+        assert_eq!(stats.skipped, 3);
+        assert!(stats.rules >= 1);
+    }
+}
