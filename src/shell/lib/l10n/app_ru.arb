@@ -85,6 +85,8 @@
   "lockSessionDescription": "Заблокировать сеанс; разблокировать его паролем или отпечатком пальца",
   "toggleKeyPresses": "Показать или скрыть нажатия клавиш",
   "toggleKeyPressesDescription": "Показать или скрыть на экране нажимаемые клавиши",
+  "toggleOverview": "Показать или скрыть обзор",
+  "toggleOverviewDescription": "Ещё одно сочетание клавиш для обзора, помимо одиночного нажатия Super",
   "lockScreenPassword": "Пароль",
   "lockScreenWrongPassword": "Неверный пароль, попробуйте ещё раз",
   "lockScreenChecking": "Проверка…",

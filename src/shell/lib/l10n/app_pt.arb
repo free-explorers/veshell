@@ -85,6 +85,8 @@
   "lockSessionDescription": "Bloquear a sessão; desbloqueie com a sua senha ou impressão digital",
   "toggleKeyPresses": "Mostrar ou ocultar teclas premidas",
   "toggleKeyPressesDescription": "Mostrar ou ocultar no ecrã as teclas premidas",
+  "toggleOverview": "Mostrar ou ocultar a vista geral",
+  "toggleOverviewDescription": "Outro atalho para a vista geral, além de premir apenas Super",
   "lockScreenPassword": "Senha",
   "lockScreenWrongPassword": "Senha incorreta, tente novamente",
   "lockScreenChecking": "Verificando…",

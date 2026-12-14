@@ -85,6 +85,8 @@
   "lockSessionDescription": "鎖定工作階段；使用密碼或指紋解鎖",
   "toggleKeyPresses": "顯示或隱藏按鍵",
   "toggleKeyPressesDescription": "在螢幕上顯示或隱藏按下的按鍵",
+  "toggleOverview": "顯示或隱藏概覽",
+  "toggleOverviewDescription": "除單按 Super 外，用於開啟概覽的另一個快速鍵",
   "lockScreenPassword": "密碼",
   "lockScreenWrongPassword": "密碼錯誤，請再試一次",
   "lockScreenChecking": "正在驗證…",

@@ -146,6 +146,9 @@
                                 },
                                 "toggleKeyPresses": {
                                     "$ref": "#/$defs/hotkeyList"
+                                },
+                                "toggleOverview": {
+                                    "$ref": "#/$defs/hotkeyList"
                                 }
                             }
                         },

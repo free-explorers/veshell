@@ -85,6 +85,8 @@
   "lockSessionDescription": "সেশন লক করুন; পাসওয়ার্ড বা আঙুলের ছাপ দিয়ে আনলক করুন",
   "toggleKeyPresses": "কী চাপা দেখান বা লুকান",
   "toggleKeyPressesDescription": "স্ক্রিনে চাপা কী-গুলো দেখান বা লুকান",
+  "toggleOverview": "ওভারভিউ দেখান বা লুকান",
+  "toggleOverviewDescription": "শুধু Super চাপার পাশাপাশি ওভারভিউয়ের জন্য আরেকটি শর্টকাট",
   "lockScreenPassword": "পাসওয়ার্ড",
   "lockScreenWrongPassword": "ভুল পাসওয়ার্ড, আবার চেষ্টা করুন",
   "lockScreenChecking": "যাচাই করা হচ্ছে…",

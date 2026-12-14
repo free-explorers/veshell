@@ -85,6 +85,8 @@
   "lockSessionDescription": "세션을 잠급니다. 비밀번호나 지문으로 잠금을 해제합니다",
   "toggleKeyPresses": "키 입력 표시 전환",
   "toggleKeyPressesDescription": "누른 키의 화면 표시를 켜거나 끕니다",
+  "toggleOverview": "개요 표시 또는 숨기기",
+  "toggleOverviewDescription": "Super 키만 누르는 것 외에 개요를 여는 또 다른 단축키",
   "lockScreenPassword": "비밀번호",
   "lockScreenWrongPassword": "비밀번호가 틀렸습니다. 다시 시도하세요",
   "lockScreenChecking": "확인 중…",

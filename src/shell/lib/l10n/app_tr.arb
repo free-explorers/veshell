@@ -85,6 +85,8 @@
   "lockSessionDescription": "Oturumu kilitleyin; parolanızla veya parmak izinizle kilidini açın",
   "toggleKeyPresses": "Tuş basışlarını göster veya gizle",
   "toggleKeyPressesDescription": "Basılan tuşları ekranda gösterin veya gizleyin",
+  "toggleOverview": "Genel bakışı göster veya gizle",
+  "toggleOverviewDescription": "Yalnızca Super tuşuna basmanın yanında genel bakış için başka bir kısayol",
   "lockScreenPassword": "Parola",
   "lockScreenWrongPassword": "Yanlış parola, tekrar deneyin",
   "lockScreenChecking": "Denetleniyor…",

@@ -407,6 +407,23 @@ class _ShortcutManager extends ShortcutManager {
       }
     }
 
+    // The overview's own hotkey: once per press, however long it is held, on
+    // the screen a lone Super would open it on.
+    if (event is KeyDownEvent || event is KeyRepeatEvent) {
+      for (final MapEntry(key: activator, value: intent) in shortcuts.entries) {
+        if (intent is! ToggleOverviewIntent ||
+            !activator.accepts(event, HardwareKeyboard.instance)) {
+          continue;
+        }
+        // A chord ending on Super must not toggle again on its release.
+        _isOverviewKeySolePressed = false;
+        if (event is KeyRepeatEvent || _sendToPointerScreen(intent)) {
+          return KeyEventResult.handled;
+        }
+        break;
+      }
+    }
+
     // A Super chord bound to a screen action acts on the screen under the
     // pointer. Plain-key bindings (Enter for `navigation.activate`) belong to
     // the focused widget and never move.

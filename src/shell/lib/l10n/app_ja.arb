@@ -85,6 +85,8 @@
   "lockSessionDescription": "セッションをロックします。パスワードまたは指紋でロックを解除します",
   "toggleKeyPresses": "キー入力の表示を切り替え",
   "toggleKeyPressesDescription": "押したキーの画面表示をオン／オフします",
+  "toggleOverview": "オーバービューの表示/非表示",
+  "toggleOverviewDescription": "Super キー単独に加えて、オーバービューを開く別のショートカット",
   "lockScreenPassword": "パスワード",
   "lockScreenWrongPassword": "パスワードが違います。もう一度お試しください",
   "lockScreenChecking": "確認中…",

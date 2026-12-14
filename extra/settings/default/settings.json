@@ -25,7 +25,8 @@
                 "decreaseBrightness": ["brightnessDown"],
                 "toggleKeyboardLayout": ["super+space"],
                 "lockSession": ["super+l"],
-                "toggleKeyPresses": ["super+k"]
+                "toggleKeyPresses": ["super+k"],
+                "toggleOverview": []
             },
             "media": {
                 "playPause": ["mediaPlayPause"],

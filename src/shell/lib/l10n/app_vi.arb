@@ -85,6 +85,8 @@
   "lockSessionDescription": "Khóa phiên; mở khóa bằng mật khẩu hoặc vân tay",
   "toggleKeyPresses": "Hiện hoặc ẩn phím đã nhấn",
   "toggleKeyPressesDescription": "Hiện hoặc ẩn trên màn hình các phím đã nhấn",
+  "toggleOverview": "Hiện hoặc ẩn tổng quan",
+  "toggleOverviewDescription": "Một phím tắt khác cho tổng quan, ngoài việc chỉ nhấn Super",
   "lockScreenPassword": "Mật khẩu",
   "lockScreenWrongPassword": "Sai mật khẩu, hãy thử lại",
   "lockScreenChecking": "Đang kiểm tra…",
