@@ -21,7 +21,7 @@ import 'package:shell/tile_grab/model/tile_drop.dart';
 import 'package:shell/tile_grab/model/tile_grab_marker.dart';
 import 'package:shell/tile_grab/provider/tile_grab_controller.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
-import 'package:shell/workspace/widget/tileable/persistent_window/persistent_window.dart';
+import 'package:shell/workspace/widget/tileable/application_tile/application_tile.dart';
 
 class WorkspaceListView extends HookConsumerWidget {
   const WorkspaceListView({super.key});
@@ -276,10 +276,10 @@ class WorkspaceListButton extends HookConsumerWidget {
       child: MetaData(
         metaData: TileWorkspaceButtonMarker(workspaceId),
         behavior: HitTestBehavior.translucent,
-        child: ShellDragTarget<PersistentWindowTileable>(
+        child: ShellDragTarget<ApplicationTileable>(
           onWillAcceptWithDetails: (details) => !ref
               .read(workspaceStateProvider(workspaceId))
-              .tileableWindowList
+              .applicationTiles
               .contains(details.data.windowId),
           onAcceptWithDetails: (details) {
             ref

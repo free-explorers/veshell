@@ -9,15 +9,15 @@ import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/l10n/l10n.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/widget/window_placeholder.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/app_drawer/app_drawer.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/app_drawer/app_grid.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/launch_morph.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/persistent_application_launcher.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_drawer.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_grid.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/application_launcher.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launch_morph.dart';
 
 class _NoLocalizedEntry extends LocalizedDesktopEntryForId {
   @override
@@ -48,21 +48,21 @@ LocalizedDesktopEntry _entry(String name) => LocalizedDesktopEntry(
 
 /// Stands in for the workspace: the launcher, until a launch creates a tile,
 /// which takes its place and plays the registered morph (as
-/// `PersistentWindowTileable` does).
+/// `ApplicationTileable` does).
 class _Host extends ConsumerWidget {
   const _Host({required this.launched});
 
-  final List<PersistentWindow> launched;
+  final List<ApplicationTile> launched;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final morphs = ref.watch(launchMorphsProvider);
     if (launched.isEmpty) {
-      return PersistentApplicationLauncher(
+      return ApplicationLauncherTileable(
         isSelected: true,
         onSelect: (entry) {
-          final window = PersistentWindow(
-            windowId: PersistentWindowId('tile-${launched.length}'),
+          final window = ApplicationTile(
+            windowId: ApplicationTileId('tile-${launched.length}'),
             properties: WindowProperties(
               appId: entry.desktopEntry.id ?? '',
               title: entry.entries[DesktopEntryKey.name.string],
@@ -97,7 +97,7 @@ class _Host extends ConsumerWidget {
 }
 
 /// Pumps the launcher with [names]; returns the tiles it creates.
-Future<List<PersistentWindow>> _pump(
+Future<List<ApplicationTile>> _pump(
   WidgetTester tester, {
   bool disableAnimations = false,
   List<String> names = const ['Alpha', 'Beta'],
@@ -108,7 +108,7 @@ Future<List<PersistentWindow>> _pump(
     ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final launched = <PersistentWindow>[];
+  final launched = <ApplicationTile>[];
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -155,7 +155,7 @@ Finder get _content => find.byWidgetPredicate(
   (w) => w is WindowPlaceholder && w.part == PlaceholderPart.cardContent,
 );
 
-LaunchMorphRequest? _request(WidgetTester tester, PersistentWindow window) =>
+LaunchMorphRequest? _request(WidgetTester tester, ApplicationTile window) =>
     ProviderScope.containerOf(
       tester.element(find.byType(_Host)),
     ).read(launchMorphsProvider)[window.windowId];
@@ -417,7 +417,7 @@ void main() {
                 onSelect: (entry, origin) async => ref
                     .read(launchMorphsProvider.notifier)
                     .start(
-                      const PersistentWindowId('tile'),
+                      const ApplicationTileId('tile'),
                       LaunchMorphRequest(
                         entry: entry,
                         origin: origin!,

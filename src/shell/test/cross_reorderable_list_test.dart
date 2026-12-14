@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/shared/widget/cross_reorderable_list.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/workspace/widget/tileable/persistent_window/persistent_window.dart';
+import 'package:shell/workspace/widget/tileable/application_tile/application_tile.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
@@ -330,16 +330,16 @@ void main() {
   });
 
   testWidgets(
-    'a window tileable can be dropped on a PersistentWindowTileable target',
+    'a window tileable can be dropped on a ApplicationTileable target',
     (tester) async {
-      PersistentWindowId? dropped;
+      ApplicationTileId? dropped;
       final windows = [
-        const PersistentWindowTileable(
-          windowId: PersistentWindowId('w1'),
+        const ApplicationTileable(
+          windowId: ApplicationTileId('w1'),
           isSelected: false,
         ),
-        const PersistentWindowTileable(
-          windowId: PersistentWindowId('w2'),
+        const ApplicationTileable(
+          windowId: ApplicationTileId('w2'),
           isSelected: false,
         ),
       ];
@@ -350,7 +350,7 @@ void main() {
               SizedBox(
                 height: 100,
                 width: 200,
-                child: DragTarget<PersistentWindowTileable>(
+                child: DragTarget<ApplicationTileable>(
                   key: const ValueKey('workspace-target'),
                   onAcceptWithDetails: (details) =>
                       dropped = details.data.windowId,
@@ -365,7 +365,7 @@ void main() {
                 child: CrossReorderableList<Tileable>(
                   dataList: windows,
                   itemBuilder: (context, data) {
-                    final tileable = data as PersistentWindowTileable;
+                    final tileable = data as ApplicationTileable;
                     return Material(
                       type: MaterialType.transparency,
                       child: InkWell(

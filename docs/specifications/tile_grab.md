@@ -2,7 +2,7 @@
 
 ## Description
 
-`Super` + primary-button drag anywhere on a [PersistentWindow](persistent_window.md)
+`Super` + primary-button drag anywhere on a [ApplicationTile](application_tile.md)
 tile holds the whole tile. While it is held, the tile can be dropped on
 another tile to reorder it, carried to another screen or monitor, or dropped
 on a workspace button in the screen panel. `Super+W/S/A/D` keeps navigating
@@ -16,7 +16,7 @@ It is the pointer counterpart of `Super+Shift+W/S/A/D` (`MoveIntent`, see
 
 | Concern | Owner |
 | --- | --- |
-| Starting a grab, claiming the press from the tile's controls and client | `TileGrabRegion` (wraps every persistent tile) |
+| Starting a grab, claiming the press from the tile's controls and client | `TileGrabRegion` (wraps every application tile) |
 | Tracking the pointer, resolving the drop target, applying the drop | `TileGrabController` (`tile_grab_controller.dart`) |
 | Drop targets | `TileRowMarker` (each workspace's row of slots, attached by `SlidingContainer`), workspace buttons, `TileGrabScreenMarker` on each screen |
 | Tiles sliding aside to open and close gaps | `TileDropSlot` (each tile slot of a workspace, launcher included), `tileDisplayIndex` |

@@ -1,4 +1,4 @@
-//! A persistent tile's last window frame: frozen for the shell's closing
+//! An application tile's last window frame: frozen for the shell's closing
 //! animation, and persisted, already frosted, for its placeholder.
 //!
 //! Nothing is copied while the window lives. The shell-requested close is
@@ -34,24 +34,24 @@ use crate::{Backend, State};
 /// Directory of the previews, under the compositor's cache directory.
 pub const PREVIEW_DIRECTORY: &str = "window_previews";
 
-/// A persistent tile's preview target: the last frame of a meta window is
+/// An application tile's preview target: the last frame of a meta window is
 /// written to [path] when that window goes away.
 #[derive(Debug, Clone)]
 pub struct WindowPreview {
-    /// The persistent tile the preview belongs to, used to reject a stale
+    /// The application tile the preview belongs to, used to reject a stale
     /// clear from a tile that no longer displays the window.
-    pub persistent_window_id: String,
+    pub application_tile_id: String,
     pub path: PathBuf,
     /// The frame was already written when the shell asked the window to close:
     /// what the client paints afterwards belongs to its teardown.
     pub persisted: bool,
 }
 
-/// Where [persistent_window_id]'s preview lives under [cache_directory].
-pub fn preview_path(cache_directory: &Path, persistent_window_id: &str) -> PathBuf {
+/// Where [application_tile_id]'s preview lives under [cache_directory].
+pub fn preview_path(cache_directory: &Path, application_tile_id: &str) -> PathBuf {
     cache_directory
         .join(PREVIEW_DIRECTORY)
-        .join(format!("{persistent_window_id}.png"))
+        .join(format!("{application_tile_id}.png"))
 }
 
 // Element set for the preview renders (a macro invocation: no rustdoc).

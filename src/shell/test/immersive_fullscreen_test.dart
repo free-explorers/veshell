@@ -17,7 +17,7 @@ import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/shortcut_manager/provider/hotkeys_activator.dart';
 import 'package:shell/wayland/model/wl_surface.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/widget/immersive_fullscreen.dart';
 import 'package:shell/window/widget/window.dart';
 

@@ -17,7 +17,7 @@ import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/shared/util/paint_placement.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 export 'package:shell/shared/util/paint_placement.dart'
@@ -570,12 +570,11 @@ class VeshellProbe {
         id: container.read(workspaceStateProvider(id)),
     };
     final windowIds = [
-      for (final workspace in workspaces.values)
-        ...workspace.tileableWindowList,
+      for (final workspace in workspaces.values) ...workspace.applicationTiles,
     ];
     final metaWindowIds = [
       for (final id in windowIds)
-        ?container.read(persistentWindowStateProvider(id)).metaWindowId,
+        ?container.read(applicationTileStateProvider(id)).metaWindowId,
     ];
     Object? json(Object? value) => jsonDecode(jsonEncode(value));
     final snapshot = <String, Object?>{
@@ -587,7 +586,7 @@ class VeshellProbe {
       }),
       'windows': json({
         for (final id in windowIds)
-          id.uuid: container.read(persistentWindowStateProvider(id)).toJson(),
+          id.uuid: container.read(applicationTileStateProvider(id)).toJson(),
       }),
       'metaWindows': json({
         for (final metaWindowId in metaWindowIds)

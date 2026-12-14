@@ -15,9 +15,9 @@ import 'package:shell/shared/model/persistence_schema.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/shared/util/file.dart';
 import 'package:shell/systemd/provider/session_guard.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/process_command_owners.dart';
 
 /// A launched process whose exit the test decides.
@@ -93,13 +93,13 @@ Future<void> _until(bool Function() condition) async {
 }
 
 void main() {
-  const windowId = PersistentWindowId('abc');
+  const windowId = ApplicationTileId('abc');
   late _FakeAppLaunch appLaunch;
   Directory? appSlice;
 
   late Directory directory;
   late ProviderContainer container;
-  late ProviderSubscription<PersistentWindow> windowSubscription;
+  late ProviderSubscription<ApplicationTile> windowSubscription;
 
   setUp(() async {
     directory = Directory.systemTemp.createTempSync('veshell_resume_state_');
@@ -139,7 +139,7 @@ void main() {
     await container.read(persistentStorageStateProvider.future);
     container.listen(sessionGuardProvider, (_, _) {});
     windowSubscription = container.listen(
-      persistentWindowStateProvider(windowId),
+      applicationTileStateProvider(windowId),
       (_, _) {},
     );
   });
@@ -152,8 +152,8 @@ void main() {
     }
   });
 
-  PersistentWindowState notifier() =>
-      container.read(persistentWindowStateProvider(windowId).notifier);
+  ApplicationTileState notifier() =>
+      container.read(applicationTileStateProvider(windowId).notifier);
 
   Map<String, dynamic> persistedData() {
     final raw =
@@ -167,7 +167,7 @@ void main() {
   }
 
   test('version 1 windows gain an empty resume context', () {
-    final window = container.read(persistentWindowStateProvider(windowId));
+    final window = container.read(applicationTileStateProvider(windowId));
 
     expect(window.resumeContext, isNull);
     expect(window.resumeTimedOut, isFalse);
@@ -195,7 +195,7 @@ void main() {
     notifier().captureResumeContext(info);
     await flushPendingWrites();
 
-    final window = container.read(persistentWindowStateProvider(windowId));
+    final window = container.read(applicationTileStateProvider(windowId));
     expect(window.resumeContext?.workingDirectory, '/home/user/src');
     expect(window.resumeContext?.terminal?.shell, '/usr/bin/fish');
 
@@ -213,15 +213,15 @@ void main() {
 
     void claimForAnotherTile() => container
         .read(processCommandOwnersProvider.notifier)
-        .claim(12, const PersistentWindowId('other'), '1');
+        .claim(12, const ApplicationTileId('other'), '1');
 
     List<String>? argv() => container
-        .read(persistentWindowStateProvider(windowId))
+        .read(applicationTileStateProvider(windowId))
         .resumeContext
         ?.argv;
 
     bool? owns() => container
-        .read(persistentWindowStateProvider(windowId))
+        .read(applicationTileStateProvider(windowId))
         .resumeContext
         ?.ownsCommand;
 
@@ -263,14 +263,14 @@ void main() {
 
     notifier().captureResumeContext(info);
     final first = container
-        .read(persistentWindowStateProvider(windowId))
+        .read(applicationTileStateProvider(windowId))
         .resumeContext!
         .capturedAt;
 
     await Future<void>.delayed(const Duration(milliseconds: 5));
     notifier().captureResumeContext(info);
     final second = container
-        .read(persistentWindowStateProvider(windowId))
+        .read(applicationTileStateProvider(windowId))
         .resumeContext!
         .capturedAt;
 
@@ -292,7 +292,7 @@ void main() {
     notifier().forgetResumeContext();
     await flushPendingWrites();
 
-    final window = container.read(persistentWindowStateProvider(windowId));
+    final window = container.read(applicationTileStateProvider(windowId));
     expect(window.resumeContext, isNull);
     expect(window.properties.title, isNull);
     expect(window.properties.appId, 'foot');
@@ -311,8 +311,8 @@ void main() {
       return appLaunch.launched.last;
     }
 
-    PersistentWindow window() =>
-        container.read(persistentWindowStateProvider(windowId));
+    ApplicationTile window() =>
+        container.read(applicationTileStateProvider(windowId));
 
     test('keeps waiting for its window after a clean hand-off', () async {
       final process = await launch();
@@ -353,17 +353,17 @@ void main() {
     setUp(() {
       slice = Directory.systemTemp.createTempSync('veshell_app_slice_');
       appSlice = slice;
-      PersistentWindowState.scopeEndGrace = Duration.zero;
+      ApplicationTileState.scopeEndGrace = Duration.zero;
     });
 
     tearDown(() {
-      PersistentWindowState.scopeEndGrace = const Duration(seconds: 5);
+      ApplicationTileState.scopeEndGrace = const Duration(seconds: 5);
       appSlice = null;
       slice.deleteSync(recursive: true);
     });
 
-    PersistentWindow window() =>
-        container.read(persistentWindowStateProvider(windowId));
+    ApplicationTile window() =>
+        container.read(applicationTileStateProvider(windowId));
 
     Future<_FakeProcess> launchGame() async {
       notifier().captureResumeContext(

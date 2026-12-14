@@ -23,7 +23,7 @@ abstract class MetaWindow with _$MetaWindow {
     required bool gameModeActivated,
     required double scaleRatio,
 
-    /// The tile (a [PersistentWindowId]'s uuid) this window is the content
+    /// The tile (a [ApplicationTileId]'s uuid) this window is the content
     /// of, for a native application's window (a Browser page): it goes there
     /// without matching.
     String? nativeTile,

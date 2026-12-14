@@ -2,14 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
 
 const _metaWindowId = 'meta-sweethome';
-const _tile = PersistentWindowId('tile-sweethome');
+const _tile = ApplicationTileId('tile-sweethome');
 
 class _FixedMetaWindowState extends MetaWindowState {
   _FixedMetaWindowState(this._window);
@@ -19,12 +19,12 @@ class _FixedMetaWindowState extends MetaWindowState {
   MetaWindow build(String id) => _window;
 }
 
-class _FixedPersistentWindowState extends PersistentWindowState {
-  _FixedPersistentWindowState(this._window);
-  final PersistentWindow _window;
+class _FixedApplicationTileState extends ApplicationTileState {
+  _FixedApplicationTileState(this._window);
+  final ApplicationTile _window;
 
   @override
-  PersistentWindow build(PersistentWindowId windowId) => _window;
+  ApplicationTile build(ApplicationTileId windowId) => _window;
 }
 
 MetaWindow _window({required bool isFixedSized}) => MetaWindow(
@@ -40,8 +40,8 @@ MetaWindow _window({required bool isFixedSized}) => MetaWindow(
   isFixedSized: isFixedSized,
 );
 
-PersistentWindow _tileWindow({required String? displayedMetaWindowId}) =>
-    PersistentWindow(
+ApplicationTile _tileWindow({required String? displayedMetaWindowId}) =>
+    ApplicationTile(
       windowId: _tile,
       properties: const WindowProperties(appId: 'sweethome3d', title: 'win0'),
       metaWindowId: displayedMetaWindowId,
@@ -58,8 +58,8 @@ ProviderContainer _container({
           _window(isFixedSized: metaWindowIsFixedSized),
         ),
       ),
-      persistentWindowStateProvider(_tile).overrideWith(
-        () => _FixedPersistentWindowState(
+      applicationTileStateProvider(_tile).overrideWith(
+        () => _FixedApplicationTileState(
           _tileWindow(displayedMetaWindowId: displayedMetaWindowId),
         ),
       ),

@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/app_drawer/app_drawer.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/persistent_application_launcher.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_drawer.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/application_launcher.dart';
 
 void main() {
   List<LocalizedDesktopEntry> appEntries() => [
@@ -24,7 +24,7 @@ void main() {
 
     /// Builds the launcher's callback on every rebuild, as its workspace
     /// does: a new closure each time.
-    PersistentWindowId Function(LocalizedDesktopEntry entry) Function()?
+    ApplicationTileId Function(LocalizedDesktopEntry entry) Function()?
     onSelectOnBuild,
   }) async {
     final container = ProviderContainer(
@@ -47,13 +47,12 @@ void main() {
           home: Scaffold(
             body: ValueListenableBuilder<bool>(
               valueListenable: selected,
-              builder: (context, isSelected, _) =>
-                  PersistentApplicationLauncher(
-                    isSelected: isSelected,
-                    onSelect:
-                        onSelectOnBuild?.call() ??
-                        (_) => const PersistentWindowId('test'),
-                  ),
+              builder: (context, isSelected, _) => ApplicationLauncherTileable(
+                isSelected: isSelected,
+                onSelect:
+                    onSelectOnBuild?.call() ??
+                    (_) => const ApplicationTileId('test'),
+              ),
             ),
           ),
         ),
@@ -94,7 +93,7 @@ void main() {
         final builtWith = tag;
         return (entry) {
           launched.add(builtWith);
-          return const PersistentWindowId('test');
+          return const ApplicationTileId('test');
         };
       },
     );

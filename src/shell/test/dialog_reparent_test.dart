@@ -8,8 +8,8 @@ import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 
-const _oldParent = PersistentWindowId('tile-old');
-const _newParent = PersistentWindowId('tile-new');
+const _oldParent = ApplicationTileId('tile-old');
+const _newParent = ApplicationTileId('tile-new');
 const _dialog = DialogWindowId('dialog');
 const _metaWindow = 'meta-window';
 

@@ -4,17 +4,17 @@ import 'package:shell/application/provider/app_launch.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/systemd/provider/session_guard.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/title_reassociation.dart';
 import 'package:shell/window/provider/window_manager/windows_available_for_matching.dart';
 
 const _wrongWindow = 'meta-wrong';
 const _otherWindow = 'meta-other';
-const _clickedTile = PersistentWindowId('tile-clicked');
-const _otherTile = PersistentWindowId('tile-other');
+const _clickedTile = ApplicationTileId('tile-clicked');
+const _otherTile = ApplicationTileId('tile-other');
 
 /// Records launches without driving `systemd`.
 class _FakeAppLaunch extends AppLaunch {
@@ -41,13 +41,13 @@ class _MutableMetaWindowState extends MetaWindowState {
 
 /// A tile whose build does not touch the persistent store; the test seeds the
 /// mixin through [initialize].
-class _TestPersistentWindowState extends PersistentWindowState {
-  _TestPersistentWindowState(this.initial);
+class _TestApplicationTileState extends ApplicationTileState {
+  _TestApplicationTileState(this.initial);
 
-  final PersistentWindow initial;
+  final ApplicationTile initial;
 
   @override
-  PersistentWindow build(PersistentWindowId windowId) => initial;
+  ApplicationTile build(ApplicationTileId windowId) => initial;
 }
 
 MetaWindow _window(String id, String title) => MetaWindow(
@@ -62,7 +62,7 @@ MetaWindow _window(String id, String title) => MetaWindow(
   title: title,
 );
 
-PersistentWindow _tile(PersistentWindowId id, String title) => PersistentWindow(
+ApplicationTile _tile(ApplicationTileId id, String title) => ApplicationTile(
   windowId: id,
   properties: WindowProperties(appId: 'code-oss', title: title),
 );
@@ -75,10 +75,10 @@ void main() {
     final otherWindow = _MutableMetaWindowState(
       _window(_otherWindow, 'Code - OSS'),
     );
-    final clickedTile = _TestPersistentWindowState(
+    final clickedTile = _TestApplicationTileState(
       _tile(_clickedTile, 'zsh - veshell - Code - OSS'),
     );
-    final otherTile = _TestPersistentWindowState(
+    final otherTile = _TestApplicationTileState(
       _tile(_otherTile, 'main.dart - tribu - Code - OSS'),
     );
     final container = ProviderContainer(
@@ -93,10 +93,10 @@ void main() {
           _clickedTile,
           _otherTile,
         ]),
-        persistentWindowStateProvider(
+        applicationTileStateProvider(
           _clickedTile,
         ).overrideWith(() => clickedTile),
-        persistentWindowStateProvider(_otherTile).overrideWith(() => otherTile),
+        applicationTileStateProvider(_otherTile).overrideWith(() => otherTile),
       ],
     );
     addTearDown(container.dispose);
@@ -107,7 +107,7 @@ void main() {
     // report the generic startup title (the shell keeps the specific stored
     // titles).
     container
-        .read(persistentWindowStateProvider(_clickedTile).notifier)
+        .read(applicationTileStateProvider(_clickedTile).notifier)
         .initialize(
           _tile(
             _clickedTile,
@@ -115,7 +115,7 @@ void main() {
           ).copyWith(metaWindowId: _wrongWindow),
         );
     container
-        .read(persistentWindowStateProvider(_otherTile).notifier)
+        .read(applicationTileStateProvider(_otherTile).notifier)
         .initialize(
           _tile(
             _otherTile,
@@ -123,11 +123,11 @@ void main() {
           ).copyWith(metaWindowId: _otherWindow),
         );
     expect(
-      container.read(persistentWindowStateProvider(_clickedTile)).metaWindowId,
+      container.read(applicationTileStateProvider(_clickedTile)).metaWindowId,
       _wrongWindow,
     );
     expect(
-      container.read(persistentWindowStateProvider(_otherTile)).metaWindowId,
+      container.read(applicationTileStateProvider(_otherTile)).metaWindowId,
       _otherWindow,
     );
 
@@ -145,11 +145,11 @@ void main() {
     // the now empty tile in the same frame. Neither tile ever displays a
     // placeholder, so no closing/opening transition plays between them.
     expect(
-      container.read(persistentWindowStateProvider(_otherTile)).metaWindowId,
+      container.read(applicationTileStateProvider(_otherTile)).metaWindowId,
       _wrongWindow,
     );
     expect(
-      container.read(persistentWindowStateProvider(_clickedTile)).metaWindowId,
+      container.read(applicationTileStateProvider(_clickedTile)).metaWindowId,
       _otherWindow,
     );
   });

@@ -6,7 +6,7 @@ import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/screen_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 part 'screen_label.g.dart';
@@ -28,13 +28,13 @@ Future<String> screenLabel(Ref ref, ScreenId screenId) {
     final categoryName =
         (workspaceState.forcedCategory ?? workspaceState.category)
             ?.localizedName(l10n);
-    if (categoryName != null || workspaceState.tileableWindowList.isEmpty) {
+    if (categoryName != null || workspaceState.applicationTiles.isEmpty) {
       workspaceNames.add(Future.value(categoryName));
       continue;
     }
     final appId = ref.watch(
-      persistentWindowStateProvider(
-        workspaceState.tileableWindowList.first,
+      applicationTileStateProvider(
+        workspaceState.applicationTiles.first,
       ).select((value) => value.properties.appId),
     );
     workspaceNames.add(

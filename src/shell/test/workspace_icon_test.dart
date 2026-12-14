@@ -1,5 +1,5 @@
-import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -15,10 +15,10 @@ import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/screen/provider/workspace_display_mode.dart';
 import 'package:shell/screen/widget/workspace_icon.dart';
 import 'package:shell/screen/widget/workspace_list.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
@@ -44,9 +44,9 @@ class _FixedScreenState extends ScreenState {
   );
 }
 
-class _FixedWindowState extends PersistentWindowState {
+class _FixedWindowState extends ApplicationTileState {
   @override
-  PersistentWindow build(PersistentWindowId windowId) => PersistentWindow(
+  ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
     windowId: windowId,
     properties: WindowProperties(appId: _appIdOfWindow[windowId.uuid]!),
   );
@@ -76,8 +76,8 @@ Workspace _workspaceOf(
   WorkspaceCategory? forcedCategory,
 }) => Workspace(
   workspaceId: _workspace,
-  tileableWindowList: [
-    for (var i = 0; i < windowCount; i++) PersistentWindowId('w$i'),
+  applicationTiles: [
+    for (var i = 0; i < windowCount; i++) ApplicationTileId('w$i'),
   ].lock,
   selectedIndex: 0,
   visibleLength: 1,
@@ -96,7 +96,7 @@ Future<_FakeWorkspaceState> _pumpButton(
       overrides: [
         screenStateProvider(_screen).overrideWith(_FixedScreenState.new),
         workspaceStateProvider(_workspace).overrideWith(() => state),
-        persistentWindowStateProvider.overrideWith2((_) => _FixedWindowState()),
+        applicationTileStateProvider.overrideWith2((_) => _FixedWindowState()),
         localizedDesktopEntryForIdProvider.overrideWith2(
           (_) => _NoLocalizedEntry(),
         ),
@@ -189,9 +189,9 @@ void main() {
     testWidgets('hybrid: a single application shows its icon', (tester) async {
       // w0 and w2 are both the editor.
       final workspace = _workspaceOf(1).copyWith(
-        tileableWindowList: const [
-          PersistentWindowId('w0'),
-          PersistentWindowId('w2'),
+        applicationTiles: const [
+          ApplicationTileId('w0'),
+          ApplicationTileId('w2'),
         ].lock,
       );
       await _pumpButton(tester, workspace, WorkspaceDisplayMode.hybrid);

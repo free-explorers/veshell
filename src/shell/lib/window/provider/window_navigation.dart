@@ -11,28 +11,28 @@ import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/dialog_window.dart';
 import 'package:shell/window/model/ephemeral_window.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/window/provider/selected_dialog_for_window.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 /// Brings the shell window [windowId] into view.
 ///
-/// A persistent tile is revealed by selecting its workspace and tile on the
+/// An application tile is revealed by selecting its workspace and tile on the
 /// screen that owns it (hiding the overview, which would otherwise cover the
 /// workspace). An ephemeral window is revealed by opening the overview on its
 /// screen to that window. The owning meta window is activated on the
 /// compositor so it also receives keyboard focus.
 void bringWindowIntoView(Ref ref, WindowId windowId) {
   switch (windowId) {
-    case PersistentWindowId():
+    case ApplicationTileId():
       _revealPersistent(ref, windowId);
     case EphemeralWindowId():
       _revealEphemeral(ref, windowId);
@@ -59,7 +59,7 @@ void _revealDialog(Ref ref, DialogWindowId windowId) {
   bringWindowIntoView(ref, dialog.parentWindowId);
 }
 
-void _revealPersistent(Ref ref, PersistentWindowId windowId) {
+void _revealPersistent(Ref ref, ApplicationTileId windowId) {
   final workspaceId = _workspaceForWindow(ref, windowId);
   final screenId = workspaceId == null
       ? null
@@ -68,7 +68,7 @@ void _revealPersistent(Ref ref, PersistentWindowId windowId) {
     // The tile is not placed on any screen: nothing to navigate, but a live
     // meta window can still be activated.
     navigationLog.warning(
-      'No screen/workspace found for persistent window $windowId '
+      'No screen/workspace found for application tile $windowId '
       '(workspace=$workspaceId); activating only',
     );
     _activate(ref, windowId);
@@ -76,7 +76,7 @@ void _revealPersistent(Ref ref, PersistentWindowId windowId) {
   }
 
   navigationLog.info(
-    'Revealing persistent window $windowId: screen $screenId, '
+    'Revealing application tile $windowId: screen $screenId, '
     'workspace $workspaceId',
   );
   ref.read(focusedScreenProvider.notifier).setFocusedScreen(screenId);
@@ -92,7 +92,7 @@ void _revealPersistent(Ref ref, PersistentWindowId windowId) {
   }
 
   final workspace = ref.read(workspaceStateProvider(workspaceId));
-  if (workspace.tileableWindowList.contains(windowId)) {
+  if (workspace.applicationTiles.contains(windowId)) {
     ref
         .read(workspaceStateProvider(workspaceId).notifier)
         .selectWindow(windowId);
@@ -107,7 +107,7 @@ void _revealPersistent(Ref ref, PersistentWindowId windowId) {
 
 /// The workspace holding [windowId]: from the map when present, otherwise by
 /// scanning the layout (the map can lag behind a restored or just-placed tile).
-WorkspaceId? _workspaceForWindow(Ref ref, PersistentWindowId windowId) {
+WorkspaceId? _workspaceForWindow(Ref ref, ApplicationTileId windowId) {
   final mapped = ref.read(windowWorkspaceMapProvider)[windowId];
   if (mapped != null) {
     return mapped;
@@ -116,7 +116,7 @@ WorkspaceId? _workspaceForWindow(Ref ref, PersistentWindowId windowId) {
     final screen = ref.read(screenStateProvider(screenId));
     for (final workspaceId in screen.workspaceList) {
       final workspace = ref.read(workspaceStateProvider(workspaceId));
-      if (workspace.tileableWindowList.contains(windowId)) {
+      if (workspace.applicationTiles.contains(windowId)) {
         return workspaceId;
       }
     }
@@ -157,8 +157,8 @@ ScreenId? _screenForWorkspace(Ref ref, WorkspaceId workspaceId) {
 /// displayed by [windowId], when the window is still alive.
 void _activate(Ref ref, WindowId windowId) {
   final metaWindowId = switch (windowId) {
-    PersistentWindowId() => _readOrNull<PersistentWindow>(
-      () => ref.read(persistentWindowStateProvider(windowId)),
+    ApplicationTileId() => _readOrNull<ApplicationTile>(
+      () => ref.read(applicationTileStateProvider(windowId)),
     )?.metaWindowId,
     EphemeralWindowId() => _readOrNull<EphemeralWindow>(
       () => ref.read(ephemeralWindowStateProvider(windowId)),

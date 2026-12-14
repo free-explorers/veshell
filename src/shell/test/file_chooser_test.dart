@@ -80,7 +80,7 @@ void main() {
   });
 
   test('a request resolves to its owning window container', () {
-    const owner = WindowId.persistent('tile-1');
+    const owner = WindowId.applicationTile('tile-1');
     final request = _saveRequest().copyWith(metaWindowId: 'mw-1');
     final container = ProviderContainer(
       overrides: [
@@ -98,7 +98,7 @@ void main() {
     expect(container.read(fileChooserForWindowProvider(owner)), request);
     expect(
       container.read(
-        fileChooserForWindowProvider(const WindowId.persistent('other')),
+        fileChooserForWindowProvider(const WindowId.applicationTile('other')),
       ),
       isNull,
     );

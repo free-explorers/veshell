@@ -11,6 +11,10 @@ const persistenceEnvelopeKey = r'$veshell';
 
 /// A family of persisted files that share a schema and a migration chain.
 enum PersistenceStore {
+  // The names are written in every file's envelope: renaming one quarantines
+  // the files already written under it.
+
+  /// The application tiles, under `persistent_window_<uuid>`.
   persistentWindow,
   workspace,
   screen,
@@ -233,10 +237,8 @@ _persistenceMigrations = {
       // the current shape for every store, so the first migration only marks
       // the data as versioned.
       0: (data) => data,
-      if (store == PersistenceStore.persistentWindow)
-        1: _persistentWindowV1ToV2,
-      if (store == PersistenceStore.persistentWindow)
-        2: _persistentWindowV2ToV3,
+      if (store == PersistenceStore.persistentWindow) 1: _applicationTileV1ToV2,
+      if (store == PersistenceStore.persistentWindow) 2: _applicationTileV2ToV3,
     },
 };
 
@@ -244,7 +246,7 @@ _persistenceMigrations = {
 ///
 /// Persisted windows are migrated before the freezed decoder runs, so a field
 /// added here is never silently discarded because the decoder threw first.
-Map<String, dynamic> _persistentWindowV1ToV2(Map<String, dynamic> data) => {
+Map<String, dynamic> _applicationTileV1ToV2(Map<String, dynamic> data) => {
   ...data,
   'resumeContext': data['resumeContext'],
   'resumeTimedOut': data['resumeTimedOut'] ?? false,
@@ -252,7 +254,7 @@ Map<String, dynamic> _persistentWindowV1ToV2(Map<String, dynamic> data) => {
 
 /// Adds the native-tile fields: every tile written before them shows a
 /// Wayland client.
-Map<String, dynamic> _persistentWindowV2ToV3(Map<String, dynamic> data) => {
+Map<String, dynamic> _applicationTileV2ToV3(Map<String, dynamic> data) => {
   ...data,
   'nativeState': data['nativeState'],
   'isNativeOpen': data['isNativeOpen'] ?? false,

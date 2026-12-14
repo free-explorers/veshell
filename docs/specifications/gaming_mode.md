@@ -8,7 +8,7 @@ input is forwarded straight to the client. It removes the shell's compositing
 and input latency for games while keeping the tile in the layout.
 
 A tile enters gaming mode when its `displayMode` is `game`
-([PersistentWindow](persistent_window.md)). It is the only display mode the
+([ApplicationTile](application_tile.md)). It is the only display mode the
 compositor does not know about: the shell maps `game` to a `fullscreen` xdg
 configure.
 
@@ -55,7 +55,7 @@ configure.
 - `game_mode_activated` and `meta_window_in_gaming_mode` name the same window;
   removing that window clears both.
 - A paused game tile never holds the keyboard: switching the tile to `game`
-  keeps the shell's own focus scope focused (`PersistentWindow`), so global
+  keeps the shell's own focus scope focused (`ApplicationTile`), so global
   hotkeys still resolve and navigation works. Only `game_mode_activated` routes
   key events to the client.
 - While activated the compositor keeps the pointer and keyboard focus it set

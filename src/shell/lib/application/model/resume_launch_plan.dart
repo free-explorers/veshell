@@ -33,7 +33,7 @@ class ResumeLaunchPlan {
   final Set<String>? carriedOutBy;
 }
 
-/// Builds the launch configuration for a persistent tile.
+/// Builds the launch configuration for an application tile.
 ///
 /// Order of resolution:
 ///

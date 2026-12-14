@@ -100,7 +100,7 @@ class EphemeralWindowState extends _$EphemeralWindowState
     // closure is the application replacing its own window — a password safe
     // closing its unlock window before opening its main window — and the tile
     // must stay behind as the launch owner so the replacement surface is
-    // attributed back to it instead of becoming a new persistent tile.
+    // attributed back to it instead of becoming a new application tile.
     final closeRequested = ref
         .read(metaWindowStateProvider(metaWindowId).notifier)
         .closeRequested;
@@ -131,7 +131,7 @@ class EphemeralWindowState extends _$EphemeralWindowState
   /// A tile that is still waiting for a surface owns no native window, so
   /// [WindowProviderMixin.closeWindow] would have nothing to close and the tile
   /// would stay stuck on screen. Remove it directly in that case, matching
-  /// `PersistentWindowState`.
+  /// `ApplicationTileState`.
   @override
   void closeWindow({bool forceRemove = false}) {
     if (state.metaWindowId == null) {

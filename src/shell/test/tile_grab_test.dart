@@ -20,19 +20,19 @@ import 'package:shell/tile_grab/provider/tile_grab_controller.dart';
 import 'package:shell/tile_grab/widget/tile_drop_slot.dart';
 import 'package:shell/tile_grab/widget/tile_grab_preview.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/widget/window_placeholder.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/current_workspace_id.dart';
 
-IList<PersistentWindowId> _windows(List<String> ids) =>
-    ids.map(PersistentWindowId.new).toIList();
+IList<ApplicationTileId> _windows(List<String> ids) =>
+    ids.map(ApplicationTileId.new).toIList();
 
-List<String> _ids(IList<PersistentWindowId> windows) =>
+List<String> _ids(IList<ApplicationTileId> windows) =>
     windows.map((w) => w.uuid).toList();
 
 /// A second independently laid-out Flutter view using the test engine's
@@ -50,9 +50,9 @@ class _SecondView extends TestFlutterView {
 }
 
 /// A window that is not displayed: the held tile shows its placeholder.
-class _FakeWindowState extends PersistentWindowState {
+class _FakeWindowState extends ApplicationTileState {
   @override
-  PersistentWindow build(PersistentWindowId windowId) => PersistentWindow(
+  ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
     windowId: windowId,
     properties: WindowProperties(appId: 'app', title: windowId.uuid),
   );
@@ -76,7 +76,7 @@ class _FakeScreenState extends ScreenState {
 class _FakeWorkspaceState extends WorkspaceState {
   _FakeWorkspaceState(this._workspace, this.inserted);
   final Workspace _workspace;
-  final List<(WorkspaceId, PersistentWindowId, int)> inserted;
+  final List<(WorkspaceId, ApplicationTileId, int)> inserted;
 
   @override
   Workspace build(WorkspaceId workspaceId) {
@@ -87,7 +87,7 @@ class _FakeWorkspaceState extends WorkspaceState {
 
   @override
   Future<void> insertWindow(
-    PersistentWindowId windowId,
+    ApplicationTileId windowId,
     int index, {
     bool selectWindow = false,
   }) async {
@@ -150,7 +150,7 @@ Widget _workspaceRow({
             final (windowList, visible) = ref.watch(
               workspaceStateProvider(
                 workspaceId,
-              ).select((w) => (w.tileableWindowList, w.visibleLength)),
+              ).select((w) => (w.applicationTiles, w.visibleLength)),
             );
             return MetaData(
               metaData: TileRowMarker(
@@ -219,7 +219,7 @@ void main() {
 
     TileDropPlan plan(TileDropTarget target, {WorkspaceId source = 'ws'}) =>
         planTileDrop(
-          windowId: const PersistentWindowId('a'),
+          windowId: const ApplicationTileId('a'),
           sourceWorkspaceId: source,
           target: target,
           destinationWindowList: windows,
@@ -256,7 +256,7 @@ void main() {
 
     test('transfers to another workspace at the target index', () {
       final result = planTileDrop(
-        windowId: const PersistentWindowId('x'),
+        windowId: const ApplicationTileId('x'),
         sourceWorkspaceId: 'other',
         target: const TileDropTarget.slot(workspaceId: 'ws', index: 1),
         destinationWindowList: windows,
@@ -269,7 +269,7 @@ void main() {
     test('a workspace button appends to that workspace', () {
       final result =
           planTileDrop(
-                windowId: const PersistentWindowId('x'),
+                windowId: const ApplicationTileId('x'),
                 sourceWorkspaceId: 'other',
                 target: const TileDropTarget.workspace(workspaceId: 'ws'),
                 destinationWindowList: windows,
@@ -289,7 +289,7 @@ void main() {
           workspaceId: 'ws',
           windowList: windows,
           index: index,
-          heldWindowId: PersistentWindowId(held),
+          heldWindowId: ApplicationTileId(held),
           target: target,
           opensGap: true,
         ),
@@ -327,7 +327,7 @@ void main() {
               workspaceId: 'ws',
               windowList: windows,
               index: index,
-              heldWindowId: const PersistentWindowId('a'),
+              heldWindowId: const ApplicationTileId('a'),
               target: const TileDropTarget.slot(workspaceId: 'ws', index: 2),
               opensGap: false,
             ),
@@ -350,7 +350,7 @@ void main() {
   group('tileFlightLayoutSize', () {
     const grab = TileGrab(
       pointer: 1,
-      windowId: PersistentWindowId('a'),
+      windowId: ApplicationTileId('a'),
       sourceWorkspaceId: 'ws',
       sourceScreenId: 'screen',
       originRect: Rect.fromLTWH(0, 0, 1200, 800),
@@ -384,7 +384,7 @@ void main() {
   });
 
   group('Super + drag', () {
-    late List<(WorkspaceId, PersistentWindowId, int)> inserted;
+    late List<(WorkspaceId, ApplicationTileId, int)> inserted;
     late ProviderContainer container;
 
     Future<void> pumpScreens(
@@ -402,14 +402,14 @@ void main() {
           ).overrideWith(_NoDesktopEntry.new),
           iconFileFromQueryProvider.overrideWith((ref, query) async => null),
           for (final id in [...windows, ...?otherWindows])
-            persistentWindowStateProvider(
-              PersistentWindowId(id),
+            applicationTileStateProvider(
+              ApplicationTileId(id),
             ).overrideWith(_FakeWindowState.new),
           workspaceStateProvider('ws').overrideWith(
             () => _FakeWorkspaceState(
               Workspace(
                 workspaceId: 'ws',
-                tileableWindowList: _windows(windows),
+                applicationTiles: _windows(windows),
                 selectedIndex: 0,
                 visibleLength: visible ?? windows.length,
               ),
@@ -420,7 +420,7 @@ void main() {
             () => _FakeWorkspaceState(
               Workspace(
                 workspaceId: 'ws-2',
-                tileableWindowList: _windows(otherWindows ?? const []),
+                applicationTiles: _windows(otherWindows ?? const []),
                 selectedIndex: 0,
                 visibleLength: otherVisible ?? otherWindows?.length ?? 1,
               ),
@@ -490,7 +490,7 @@ void main() {
     }
 
     List<String> order([WorkspaceId workspaceId = 'ws']) => _ids(
-      container.read(workspaceStateProvider(workspaceId)).tileableWindowList,
+      container.read(workspaceStateProvider(workspaceId)).applicationTiles,
     );
 
     Future<TestGesture> superPress(WidgetTester tester, Offset position) async {
@@ -707,7 +707,7 @@ void main() {
 
       await gesture.up();
       await _settle(tester);
-      expect(inserted, [('ws-2', const PersistentWindowId('b'), 0)]);
+      expect(inserted, [('ws-2', const ApplicationTileId('b'), 0)]);
       expect(container.read(tileGrabControllerProvider), isNull);
     });
 
@@ -752,7 +752,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.getCenter(find.text('x')).dx, xCenter.dx + _tileWidth);
       await _settle(tester);
-      expect(inserted, [('ws-2', const PersistentWindowId('a'), 0)]);
+      expect(inserted, [('ws-2', const ApplicationTileId('a'), 0)]);
     });
 
     testWidgets('a workspace showing a single tile reorders with the bar', (

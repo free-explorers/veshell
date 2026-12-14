@@ -26,7 +26,7 @@ class TileGrabRegion extends HookConsumerWidget {
     super.key,
   });
 
-  final PersistentWindowId windowId;
+  final ApplicationTileId windowId;
 
   /// A disabled region lets Super-presses through (a game tile owns them).
   final bool enabled;

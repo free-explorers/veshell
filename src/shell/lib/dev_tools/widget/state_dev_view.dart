@@ -11,7 +11,7 @@ import 'package:shell/monitor/provider/monitor_configuration_state.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 class StateDevView extends HookConsumerWidget {
@@ -175,17 +175,17 @@ class WorkspaceStateViewer extends HookConsumerWidget {
         ExpandableDataRow(
           isExpanded: true,
           property:
-              'tileableWindowList [${workspaceState.tileableWindowList.length}]',
+              'applicationTiles [${workspaceState.applicationTiles.length}]',
           builder: (context) => DataContainer(
-            children: workspaceState.tileableWindowList
+            children: workspaceState.applicationTiles
                 .map(
                   (e) => ExpandableDataRow(
                     isExpanded:
-                        workspaceState.tileableWindowList.indexOf(e) ==
+                        workspaceState.applicationTiles.indexOf(e) ==
                         workspaceState.selectedIndex,
                     property: e.toString(),
                     builder: (context) =>
-                        PersistentWindowStateViewer(windowId: e),
+                        ApplicationTileStateViewer(windowId: e),
                   ),
                 )
                 .toList(),
@@ -196,13 +196,13 @@ class WorkspaceStateViewer extends HookConsumerWidget {
   }
 }
 
-class PersistentWindowStateViewer extends HookConsumerWidget {
-  const PersistentWindowStateViewer({required this.windowId, super.key});
-  final PersistentWindowId windowId;
+class ApplicationTileStateViewer extends HookConsumerWidget {
+  const ApplicationTileStateViewer({required this.windowId, super.key});
+  final ApplicationTileId windowId;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final persistentWindowState = ref.watch(
-      persistentWindowStateProvider(windowId),
+    final applicationTileState = ref.watch(
+      applicationTileStateProvider(windowId),
     );
     return DataContainer(
       children: [
@@ -211,35 +211,35 @@ class PersistentWindowStateViewer extends HookConsumerWidget {
           builder: (context) => DataContainer(
             children: [
               DataRow(
-                value: persistentWindowState.properties.title,
+                value: applicationTileState.properties.title,
                 property: 'title',
               ),
               DataRow(
-                value: persistentWindowState.properties.appId,
+                value: applicationTileState.properties.appId,
                 property: 'appId',
               ),
               DataRow(
-                value: persistentWindowState.properties.windowClass,
+                value: applicationTileState.properties.windowClass,
                 property: 'windowClass',
               ),
               DataRow(
-                value: persistentWindowState.properties.startupId,
+                value: applicationTileState.properties.startupId,
                 property: 'startupId',
               ),
               DataRow(
-                value: persistentWindowState.properties.pid.toString(),
+                value: applicationTileState.properties.pid.toString(),
                 property: 'pid',
               ),
             ],
           ),
         ),
-        if (persistentWindowState.metaWindowId == null)
+        if (applicationTileState.metaWindowId == null)
           const DataRow(value: null, property: 'metaWindowId')
         else
           ExpandableDataRow(
-            property: 'metaWindow ${persistentWindowState.metaWindowId}',
+            property: 'metaWindow ${applicationTileState.metaWindowId}',
             builder: (context) => MetaWindowStateViewer(
-              metaWindowId: persistentWindowState.metaWindowId!,
+              metaWindowId: applicationTileState.metaWindowId!,
             ),
           ),
       ],

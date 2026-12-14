@@ -195,7 +195,7 @@ pub struct State<BackendData: Backend + 'static> {
     /// them (`release_texture`) or [RETAINED_TEXTURE_LIFETIME] has passed.
     pub retained_texture_ids: HashSet<i64>,
     /// Where to write the last frame of a displayed window, keyed by the meta
-    /// window id. Set by the shell for persistent tiles (see
+    /// window id. Set by the shell for application tiles (see
     /// `capture::window_preview`); consumed when the window is removed.
     pub window_previews: HashMap<String, crate::capture::window_preview::WindowPreview>,
     pub wayland_socket_name: Option<String>,

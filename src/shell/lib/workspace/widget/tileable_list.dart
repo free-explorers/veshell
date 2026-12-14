@@ -8,12 +8,12 @@ import 'package:shell/shared/widget/cross_reorderable_list.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/current_workspace_id.dart';
 import 'package:shell/workspace/widget/tab_squeeze.dart';
-import 'package:shell/workspace/widget/tileable/persistent_window/persistent_window.dart';
+import 'package:shell/workspace/widget/tileable/application_tile/application_tile.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 
 /// The durable identity of a panel item: a window keeps its key across
 /// reorders, and the launcher slot is a singleton.
-Object _panelKey(Tileable tileable) => tileable is PersistentWindowTileable
+Object _panelKey(Tileable tileable) => tileable is ApplicationTileable
     ? tileable.windowId
     : const ValueKey('application-launcher');
 
@@ -42,7 +42,7 @@ class _TileableTabs extends HookConsumerWidget {
     final workspaceState = ref.watch(workspaceStateProvider(workspaceId));
     final animationController = useAnimationController(
       duration: const Duration(milliseconds: 200),
-      upperBound: workspaceState.tileableWindowList.length.toDouble(),
+      upperBound: workspaceState.applicationTiles.length.toDouble(),
       initialValue: workspaceState.selectedIndex.toDouble(),
       keys: [tileableList.length],
     );
@@ -93,7 +93,7 @@ class _TileableTabs extends HookConsumerWidget {
         builder: (context) {
           final menuController = useMemoized(MenuController.new);
           final panelWidget = tileable.buildPanelWidget(context, ref);
-          final tileableWidget = tileable is PersistentWindowTileable
+          final tileableWidget = tileable is ApplicationTileable
               ? NotificationArea(
                   channel: windowNotificationChannel(tileable.windowId),
                   anchor: NotificationAnchor.below,
@@ -153,7 +153,7 @@ class _TileableTabs extends HookConsumerWidget {
         physics: const NeverScrollableScrollPhysics(),
         // Every tab is built, so any of them can be revealed.
         scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
-        itemKey: (tileable) => tileable is PersistentWindowTileable
+        itemKey: (tileable) => tileable is ApplicationTileable
             ? ValueKey(tileable.windowId)
             : const ValueKey('application-launcher'),
         onDropInProgress: (dropInProgress) =>
@@ -205,9 +205,9 @@ class _TileableTabs extends HookConsumerWidget {
         onListChanged: (updatedTileableList) {
           if (updatedTileableList.length > tileableList.length) {
             final addedTileableList = updatedTileableList
-                .whereType<PersistentWindowTileable>()
+                .whereType<ApplicationTileable>()
                 .where(
-                  (element) => !workspaceState.tileableWindowList.contains(
+                  (element) => !workspaceState.applicationTiles.contains(
                     element.windowId,
                   ),
                 )
@@ -230,7 +230,7 @@ class _TileableTabs extends HookConsumerWidget {
                 .read(workspaceStateProvider(workspaceId).notifier)
                 .reorderWindowList(
                   updatedTileableList
-                      .whereType<PersistentWindowTileable>()
+                      .whereType<ApplicationTileable>()
                       .map((e) => e.windowId)
                       .toIList(),
                 );

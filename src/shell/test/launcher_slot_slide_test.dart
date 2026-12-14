@@ -21,14 +21,14 @@ class _Workspace extends WorkspaceState {
     ref.keepAlive();
     return Workspace(
       workspaceId: workspaceId,
-      tileableWindowList: const IListConst([]),
+      applicationTiles: const IListConst([]),
       selectedIndex: 0,
       visibleLength: 1,
     );
   }
 
   void setWindows(List<String> ids) => state = state.copyWith(
-    tileableWindowList: [for (final id in ids) PersistentWindowId(id)].lock,
+    applicationTiles: [for (final id in ids) ApplicationTileId(id)].lock,
   );
 }
 
@@ -37,9 +37,9 @@ class _Workspace extends WorkspaceState {
 Widget _row() => Consumer(
   builder: (context, ref, _) {
     final windows = ref.watch(
-      workspaceStateProvider('ws').select((w) => w.tileableWindowList),
+      workspaceStateProvider('ws').select((w) => w.applicationTiles),
     );
-    Widget slot(int index, PersistentWindowId? windowId, String label) =>
+    Widget slot(int index, ApplicationTileId? windowId, String label) =>
         SizedBox(
           key: ValueKey(windowId ?? 'launcher'),
           width: _tileWidth,
@@ -81,11 +81,11 @@ class _PagedRow extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final workspace = ref.watch(workspaceStateProvider('ws'));
-    final windowList = workspace.tileableWindowList;
-    final previous = useRef<IList<PersistentWindowId>?>(null);
+    final windowList = workspace.applicationTiles;
+    final previous = useRef<IList<ApplicationTileId>?>(null);
     final previousList = previous.value;
     previous.value = windowList;
-    double? startsAt(PersistentWindowId windowId) {
+    double? startsAt(ApplicationTileId windowId) {
       final index = previousList?.indexOf(windowId) ?? -1;
       return index < 0 ? null : index.toDouble();
     }

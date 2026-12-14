@@ -13,7 +13,7 @@ abstract class TileGrab with _$TileGrab {
   const factory TileGrab({
     /// The pointer holding the tile.
     required int pointer,
-    required PersistentWindowId windowId,
+    required ApplicationTileId windowId,
     required WorkspaceId sourceWorkspaceId,
     required ScreenId sourceScreenId,
 

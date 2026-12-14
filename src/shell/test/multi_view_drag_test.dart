@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/shared/widget/cross_reorderable_list.dart';
 import 'package:shell/shared/widget/multi_view_drag.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/workspace/widget/tileable/persistent_window/persistent_window.dart';
+import 'package:shell/workspace/widget/tileable/application_tile/application_tile.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 
 /// A second independently laid-out Flutter view using the test engine's
@@ -34,7 +34,7 @@ void main() {
       ..devicePixelRatio = 1
       ..physicalSize = const Size(800, 600);
     addTearDown(tester.view.reset);
-    PersistentWindowId? dropped;
+    ApplicationTileId? dropped;
     await tester.pumpWidget(
       ViewCollection(
         views: [
@@ -50,21 +50,21 @@ void main() {
                       // WorkspaceWidget recreates these widgets when monitor focus
                       // changes. Their window ids, not widget instances, are keys.
                       dataList: [
-                        PersistentWindowTileable(
-                          windowId: const PersistentWindowId('w1'),
+                        ApplicationTileable(
+                          windowId: const ApplicationTileId('w1'),
                           isSelected: value == 0,
                         ),
-                        PersistentWindowTileable(
-                          windowId: const PersistentWindowId('w2'),
+                        ApplicationTileable(
+                          windowId: const ApplicationTileId('w2'),
                           isSelected: value != 0,
                         ),
                       ],
                       itemKey: (data) =>
-                          ValueKey((data as PersistentWindowTileable).windowId),
+                          ValueKey((data as ApplicationTileable).windowId),
                       itemBuilder: (_, data) => SizedBox(
                         height: 100,
                         child: Text(
-                          (data as PersistentWindowTileable).windowId.uuid,
+                          (data as ApplicationTileable).windowId.uuid,
                         ),
                       ),
                     ),
@@ -79,7 +79,7 @@ void main() {
               home: Scaffold(
                 body: ShellDragView(
                   origin: const Offset(800, 0),
-                  child: ShellDragTarget<PersistentWindowTileable>(
+                  child: ShellDragTarget<ApplicationTileable>(
                     onAcceptWithDetails: (details) =>
                         dropped = details.data.windowId,
                     builder: (_, candidates, rejected) =>
@@ -105,7 +105,7 @@ void main() {
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(dropped, const PersistentWindowId('w1'));
+    expect(dropped, const ApplicationTileId('w1'));
   });
 
   for (final (origin, scale, cancel, targetKind) in [

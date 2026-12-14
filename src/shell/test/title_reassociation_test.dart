@@ -4,20 +4,20 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/matching_info.serializable.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
 import 'package:shell/window/provider/window_manager/matching_utils.dart';
 import 'package:shell/window/provider/window_manager/title_reassociation.dart';
 import 'package:shell/window/provider/window_manager/windows_available_for_matching.dart';
 
 const _meta = 'meta-code';
-const _rightTile = PersistentWindowId('tile-right');
-const _wrongTile = PersistentWindowId('tile-wrong');
-const _otherTile = PersistentWindowId('tile-other');
+const _rightTile = ApplicationTileId('tile-right');
+const _wrongTile = ApplicationTileId('tile-wrong');
+const _otherTile = ApplicationTileId('tile-other');
 final ISet<WindowId> _burst = {_wrongTile, _rightTile}.toISet();
 
 class _FixedMetaWindowState extends MetaWindowState {
@@ -36,13 +36,13 @@ class _FixedWindowMap extends MetaWindowWindowMap {
   IMap<MetaWindowId, WindowId> build() => _entries.toIMap();
 }
 
-class _FakePersistentWindowState extends PersistentWindowState {
-  _FakePersistentWindowState(this._window);
-  final PersistentWindow _window;
+class _FakeApplicationTileState extends ApplicationTileState {
+  _FakeApplicationTileState(this._window);
+  final ApplicationTile _window;
   final moves = <(MetaWindowId, WindowId)>[];
 
   @override
-  PersistentWindow build(PersistentWindowId windowId) => _window;
+  ApplicationTile build(ApplicationTileId windowId) => _window;
 
   @override
   MatchingInfo getMatchingInfo() =>
@@ -59,7 +59,7 @@ class _FakePersistentWindowState extends PersistentWindowState {
   }
 }
 
-PersistentWindow _tile(PersistentWindowId id, String title) => PersistentWindow(
+ApplicationTile _tile(ApplicationTileId id, String title) => ApplicationTile(
   windowId: id,
   properties: WindowProperties(appId: 'code-oss', title: title),
   metaWindowId: 'meta-$id',
@@ -72,13 +72,13 @@ void main() {
     required String rightTileTitle,
     String otherTileTitle = 'unrelated - Code - OSS',
   }) {
-    final otherTile = _FakePersistentWindowState(
+    final otherTile = _FakeApplicationTileState(
       _tile(_otherTile, otherTileTitle),
     );
-    final wrongTile = _FakePersistentWindowState(
+    final wrongTile = _FakeApplicationTileState(
       _tile(_wrongTile, wrongTileTitle),
     );
-    final rightTile = _FakePersistentWindowState(
+    final rightTile = _FakeApplicationTileState(
       _tile(_rightTile, rightTileTitle),
     );
     final container = ProviderContainer(
@@ -106,9 +106,9 @@ void main() {
           _rightTile,
           _otherTile,
         ]),
-        persistentWindowStateProvider(_wrongTile).overrideWith(() => wrongTile),
-        persistentWindowStateProvider(_rightTile).overrideWith(() => rightTile),
-        persistentWindowStateProvider(_otherTile).overrideWith(() => otherTile),
+        applicationTileStateProvider(_wrongTile).overrideWith(() => wrongTile),
+        applicationTileStateProvider(_rightTile).overrideWith(() => rightTile),
+        applicationTileStateProvider(_otherTile).overrideWith(() => otherTile),
       ],
     );
     addTearDown(container.dispose);
@@ -125,8 +125,8 @@ void main() {
 
     expect(engine.reassociateMetaWindow(_meta, burstTiles: _burst), isTrue);
     final wrongTile =
-        c.read(persistentWindowStateProvider(_wrongTile).notifier)
-            as _FakePersistentWindowState;
+        c.read(applicationTileStateProvider(_wrongTile).notifier)
+            as _FakeApplicationTileState;
     expect(wrongTile.moves, [(_meta, _rightTile)]);
   });
 
@@ -140,8 +140,8 @@ void main() {
 
     expect(engine.reassociateMetaWindow(_meta, burstTiles: _burst), isFalse);
     final wrongTile =
-        c.read(persistentWindowStateProvider(_wrongTile).notifier)
-            as _FakePersistentWindowState;
+        c.read(applicationTileStateProvider(_wrongTile).notifier)
+            as _FakeApplicationTileState;
     expect(wrongTile.moves, isEmpty);
   });
 

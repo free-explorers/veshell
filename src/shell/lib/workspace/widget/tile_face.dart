@@ -8,11 +8,11 @@ import 'package:shell/native_app/native_application.dart';
 import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
 import 'package:shell/wayland/widget/surface_visibility.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/widget/window_placeholder.dart';
 
-/// The content of a [PersistentWindow] tile as it is shown in its slot: the
+/// The content of a [ApplicationTile] tile as it is shown in its slot: the
 /// placeholder, the window's live buffer, or an open native application.
 ///
 /// A copy for display only: the placeholder must neither take focus nor
@@ -30,7 +30,7 @@ class TileFace extends ConsumerWidget {
     super.key,
   });
 
-  final PersistentWindow window;
+  final ApplicationTile window;
 
   /// The size the content is laid out at, before it is fitted to the slot.
   final Size layoutSize;
@@ -103,7 +103,7 @@ class TileFace extends ConsumerWidget {
 class _LiveNativeApp extends HookWidget {
   const _LiveNativeApp({required this.windowId, required this.nativeState});
 
-  final PersistentWindowId windowId;
+  final ApplicationTileId windowId;
   final NativeState nativeState;
 
   @override

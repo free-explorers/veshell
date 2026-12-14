@@ -10,12 +10,12 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/current_workspace_id.dart';
-import 'package:shell/workspace/widget/tileable/persistent_window/persistent_window.dart';
+import 'package:shell/workspace/widget/tileable/application_tile/application_tile.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 import 'package:shell/workspace/widget/tileable_list.dart';
 
-class _WindowTab extends PersistentWindowTileable {
-  const _WindowTab(PersistentWindowId id)
+class _WindowTab extends ApplicationTileable {
+  const _WindowTab(ApplicationTileId id)
     : super(windowId: id, isSelected: false);
 
   @override
@@ -42,26 +42,26 @@ class _LauncherTab extends Tileable {
 
 class _PendingWorkspace extends WorkspaceState {
   final pending = Completer<void>();
-  final inserted = <PersistentWindowId>[];
+  final inserted = <ApplicationTileId>[];
 
   @override
   Workspace build(WorkspaceId workspaceId) => Workspace(
     workspaceId: workspaceId,
-    tileableWindowList: const IListConst([]),
+    applicationTiles: const IListConst([]),
     selectedIndex: 0,
     visibleLength: 1,
   );
 
   @override
   Future<void> insertWindow(
-    PersistentWindowId windowId,
+    ApplicationTileId windowId,
     int index, {
     bool selectWindow = false,
   }) async {
     inserted.add(windowId);
     await pending.future;
     state = state.copyWith(
-      tileableWindowList: state.tileableWindowList.insert(index, windowId),
+      applicationTiles: state.applicationTiles.insert(index, windowId),
     );
   }
 }
@@ -71,7 +71,7 @@ void main() {
     tester,
   ) async {
     final workspace = _PendingWorkspace();
-    const window = PersistentWindowId('w1');
+    const window = ApplicationTileId('w1');
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -86,7 +86,7 @@ void main() {
                 const SizedBox(
                   width: 200,
                   child: Center(
-                    child: Draggable<PersistentWindowTileable>(
+                    child: Draggable<ApplicationTileable>(
                       data: _WindowTab(window),
                       feedback: SizedBox(width: 120, height: 48),
                       child: Text('source'),
@@ -107,7 +107,7 @@ void main() {
                             );
                             return TileableListView(
                               tileableList: [
-                                ...state.tileableWindowList.map(_WindowTab.new),
+                                ...state.applicationTiles.map(_WindowTab.new),
                                 const _LauncherTab(),
                               ],
                             );

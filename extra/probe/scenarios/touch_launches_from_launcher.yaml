@@ -6,8 +6,8 @@ size: 1280x800
 steps:
   - wait_for: {find: text=Beta, visible: true}
   - touch: text=Beta
-  - wait_for: {find: type=PersistentWindowTileable, count: 1}
+  - wait_for: {find: type=ApplicationTileable, count: 1}
 expect:
-  - find: type=PersistentWindowTileable
+  - find: type=ApplicationTileable
     count: 1
     visible: true

@@ -15,7 +15,7 @@ abstract class Notification with _$Notification {
 
     /// The window resolved from the D-Bus sender pid (or appId fallback) when
     /// the notification was received. Dialog windows are resolved to their
-    /// parent persistent tile; ephemeral windows are kept as-is so overview
+    /// parent application tile; ephemeral windows are kept as-is so overview
     /// visibility can be checked.
     WindowId? targetWindowId,
 

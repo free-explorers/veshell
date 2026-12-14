@@ -2,9 +2,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 
 class WindowListDevView extends HookConsumerWidget {
@@ -18,8 +18,8 @@ class WindowListDevView extends HookConsumerWidget {
       itemBuilder: (context, index) {
         final windowId = windowList[index];
         final state = switch (windowId) {
-          PersistentWindowId() => ref.read(
-            persistentWindowStateProvider(windowId),
+          ApplicationTileId() => ref.read(
+            applicationTileStateProvider(windowId),
           ),
           EphemeralWindowId() => ref.read(
             ephemeralWindowStateProvider(windowId),
@@ -55,7 +55,7 @@ class WindowListDevView extends HookConsumerWidget {
                 aspectRatio: 16 / 9,
                 child: FittedBox(
                   child: switch (windowId) {
-                    PersistentWindowId() => PersistentWindowTileable(
+                    ApplicationTileId() => ApplicationTileable(
                         windowId: windowId,
                         isSelected: false,
                       ),

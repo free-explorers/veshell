@@ -54,7 +54,7 @@ class ScreenState extends _$ScreenState {
       final lastWorkspace = ref.read(
         workspaceStateProvider(workspaceList.last),
       );
-      if (lastWorkspace.tileableWindowList.isNotEmpty) {
+      if (lastWorkspace.applicationTiles.isNotEmpty) {
         workspaceList = workspaceList.add(const Uuid().v4());
       }
       selectedIndex = selectedIndex.clamp(0, workspaceList.length - 1);
@@ -123,7 +123,7 @@ class ScreenState extends _$ScreenState {
 
       // If the last workspace got a new window open in it
       // we create a new blank workspace
-      if (isLast && workspace.tileableWindowList.isNotEmpty) {
+      if (isLast && workspace.applicationTiles.isNotEmpty) {
         createNewWorkspace();
       }
 
@@ -131,7 +131,7 @@ class ScreenState extends _$ScreenState {
       // and the last empty workspace is not focused
       // remove the last empty workspace
       if (isBeforeLast &&
-          workspace.tileableWindowList.isEmpty &&
+          workspace.applicationTiles.isEmpty &&
           state.selectedIndex != state.workspaceList.length - 1) {
         // Just delay the remove call to ensure that
         // a window is not being transfered
@@ -140,7 +140,7 @@ class ScreenState extends _$ScreenState {
           Future.delayed(Duration.zero, () {
             if (ref
                 .read(workspaceStateProvider(workspaceIdToCheck))
-                .tileableWindowList
+                .applicationTiles
                 .isEmpty) {
               removeWorkspace(workspaceIdToCheck);
               unawaited(
@@ -205,7 +205,7 @@ class ScreenState extends _$ScreenState {
       workspaceStateProvider(previousWorkspaceId),
     );
     if (previousWorkspaceId != state.workspaceList.last &&
-        previousWorkspaceState.tileableWindowList.isEmpty &&
+        previousWorkspaceState.applicationTiles.isEmpty &&
         state.workspaceList.length > 1) {
       state = state.copyWith(
         workspaceList: state.workspaceList.remove(previousWorkspaceId),
@@ -275,13 +275,12 @@ class ScreenState extends _$ScreenState {
     final targetWorkspaceId = state.workspaceList[targetIndex];
     final source = ref.read(workspaceStateProvider(sourceWorkspaceId));
     final selectedIndex = source.selectedIndex;
-    // The slot at `tileableWindowList.length` is the application launcher, not
+    // The slot at `applicationTiles.length` is the application launcher, not
     // a reorderable window.
-    if (selectedIndex < 0 ||
-        selectedIndex >= source.tileableWindowList.length) {
+    if (selectedIndex < 0 || selectedIndex >= source.applicationTiles.length) {
       return;
     }
-    final windowId = source.tileableWindowList[selectedIndex];
+    final windowId = source.applicationTiles[selectedIndex];
     unawaited(
       ref
           .read(workspaceStateProvider(targetWorkspaceId).notifier)

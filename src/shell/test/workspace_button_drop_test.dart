@@ -10,17 +10,17 @@ import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/screen/provider/workspace_display_mode.dart';
 import 'package:shell/screen/widget/workspace_list.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
-import 'package:shell/workspace/widget/tileable/persistent_window/persistent_window.dart';
+import 'package:shell/workspace/widget/tileable/application_tile/application_tile.dart';
 
 const _screen = 'screen-1';
 const _workspace = 'ws-1';
-const _window = PersistentWindowId('w1');
+const _window = ApplicationTileId('w1');
 
 class _FixedScreenState extends ScreenState {
   _FixedScreenState(this._screen);
@@ -30,9 +30,9 @@ class _FixedScreenState extends ScreenState {
   Screen build(ScreenId screenId) => _screen;
 }
 
-class _FixedWindowState extends PersistentWindowState {
+class _FixedWindowState extends ApplicationTileState {
   @override
-  PersistentWindow build(PersistentWindowId windowId) => PersistentWindow(
+  ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
     windowId: windowId,
     properties: const WindowProperties(appId: 'test'),
   );
@@ -43,14 +43,14 @@ class _FixedWindowState extends PersistentWindowState {
 class _RecordingWorkspaceState extends WorkspaceState {
   _RecordingWorkspaceState(this._workspace);
   final Workspace _workspace;
-  final addedWindows = <PersistentWindowId>[];
+  final addedWindows = <ApplicationTileId>[];
 
   @override
   Workspace build(WorkspaceId workspaceId) => _workspace;
 
   @override
   Future<void> addWindow(
-    PersistentWindowId windowId, {
+    ApplicationTileId windowId, {
     bool selectWindow = false,
   }) async {
     addedWindows.add(windowId);
@@ -65,7 +65,7 @@ void main() {
       final workspace = _RecordingWorkspaceState(
         Workspace(
           workspaceId: _workspace,
-          tileableWindowList: IList<PersistentWindowId>(
+          applicationTiles: IList<ApplicationTileId>(
             alreadyHere ? [_window] : [],
           ),
           category: WorkspaceCategory.System,
@@ -86,7 +86,7 @@ void main() {
               ),
             ),
             workspaceStateProvider(_workspace).overrideWith(() => workspace),
-            persistentWindowStateProvider(
+            applicationTileStateProvider(
               _window,
             ).overrideWith(_FixedWindowState.new),
             currentWorkspaceDisplayModeProvider.overrideWithValue(
@@ -115,8 +115,8 @@ void main() {
                   ),
                   Expanded(
                     child: Center(
-                      child: Draggable<PersistentWindowTileable>(
-                        data: PersistentWindowTileable(
+                      child: Draggable<ApplicationTileable>(
+                        data: ApplicationTileable(
                           windowId: _window,
                           isSelected: false,
                         ),

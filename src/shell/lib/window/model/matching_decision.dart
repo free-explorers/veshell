@@ -155,6 +155,6 @@ class MatchingDecision {
 /// tie-break key style.
 String windowIdKey(WindowId windowId) => switch (windowId) {
   DialogWindowId(:final uuid) => 'd:$uuid',
-  PersistentWindowId(:final uuid) => 'p:$uuid',
+  ApplicationTileId(:final uuid) => 'p:$uuid',
   EphemeralWindowId(:final uuid) => 'e:$uuid',
 };

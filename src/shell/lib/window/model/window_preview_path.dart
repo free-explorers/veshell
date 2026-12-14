@@ -23,13 +23,13 @@ Directory resolveWindowPreviewDirectory() {
 ///
 /// The compositor writes the file (see the `window_preview` platform request),
 /// already frosted; the shell only reads it and removes it with the tile.
-String windowPreviewPath(PersistentWindowId windowId, Directory directory) =>
+String windowPreviewPath(ApplicationTileId windowId, Directory directory) =>
     path.join(directory.path, '${windowId.uuid}.png');
 
 /// Where the preview sat in its tile, for the placeholder to draw it at the
 /// window's own size instead of stretching it over the whole tile.
 String windowPreviewLayoutPath(
-  PersistentWindowId windowId,
+  ApplicationTileId windowId,
   Directory directory,
 ) => path.join(directory.path, '${windowId.uuid}.layout');
 
@@ -46,7 +46,7 @@ class WindowPreviewLayout {
 
 /// Reads the layout persisted for [windowId], if any.
 WindowPreviewLayout? readWindowPreviewLayout(
-  PersistentWindowId windowId,
+  ApplicationTileId windowId,
   Directory directory,
 ) {
   final file = File(windowPreviewLayoutPath(windowId, directory));
@@ -72,7 +72,7 @@ WindowPreviewLayout? readWindowPreviewLayout(
 
 /// Persists the layout ([size], [fullBleed]) with the preview.
 Future<void> writeWindowPreviewLayout(
-  PersistentWindowId windowId,
+  ApplicationTileId windowId,
   Directory directory, {
   required Size size,
   required bool fullBleed,

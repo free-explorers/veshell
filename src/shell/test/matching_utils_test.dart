@@ -14,7 +14,7 @@ class _FakeWindow extends Window {
   const _FakeWindow();
 
   @override
-  WindowId get windowId => const WindowId.persistent('tile');
+  WindowId get windowId => const WindowId.applicationTile('tile');
 
   @override
   WindowProperties get properties => const WindowProperties(appId: 'firefox');

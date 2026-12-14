@@ -731,7 +731,7 @@ class FileChooserHost extends ConsumerWidget {
     final owner = metaWindowId == null
         ? null
         : ref.watch(metaWindowWindowMapProvider)[metaWindowId];
-    if (owner is PersistentWindowId || owner is EphemeralWindowId) {
+    if (owner is ApplicationTileId || owner is EphemeralWindowId) {
       return const SizedBox.shrink();
     }
     // The monitor fallback sits beside the Navigator, so it lacks the

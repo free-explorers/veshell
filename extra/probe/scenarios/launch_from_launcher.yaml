@@ -14,7 +14,7 @@ steps:
       for: 240
       frames: 5
       key: Enter
-      track: [type=PersistentWindowTileable]
+      track: [type=ApplicationTileable]
   - screenshot: tile
 expect:
   # The search narrowed the grid to Beta.
@@ -22,11 +22,11 @@ expect:
     count: 0
   # Enter opened exactly one tile, shown on every frame of its opening, in
   # place.
-  - find: type=PersistentWindowTileable
+  - find: type=ApplicationTileable
     count: 1
   - animation: 0
     frames: all
-    find: type=PersistentWindowTileable
+    find: type=ApplicationTileable
     visible: true
     unchanged: [left, top]
   # The application starts at once: its card shows what it prints.

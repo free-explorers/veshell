@@ -6,10 +6,10 @@ import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/available_screen_list.dart';
 import 'package:shell/screen/provider/open_application_count.dart';
 import 'package:shell/screen/provider/screen_state.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
@@ -44,8 +44,8 @@ class _FixedWorkspaceState extends WorkspaceState {
   @override
   Workspace build(WorkspaceId workspaceId) => Workspace(
     workspaceId: workspaceId,
-    tileableWindowList: _tilesOfWorkspace[workspaceId]!.keys
-        .map(PersistentWindowId.new)
+    applicationTiles: _tilesOfWorkspace[workspaceId]!.keys
+        .map(ApplicationTileId.new)
         .toIList(),
     selectedIndex: 0,
     visibleLength: 1,
@@ -60,9 +60,9 @@ class _OpenState implements NativeState {
   Map<String, dynamic> toJson() => const {};
 }
 
-class _FixedWindowState extends PersistentWindowState {
+class _FixedWindowState extends ApplicationTileState {
   @override
-  PersistentWindow build(PersistentWindowId windowId) => PersistentWindow(
+  ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
     windowId: windowId,
     properties: const WindowProperties(appId: 'app'),
     metaWindowId: _isRunning(windowId.uuid) ? 'meta-${windowId.uuid}' : null,
@@ -91,8 +91,8 @@ ProviderContainer _container() {
         ).overrideWith(_FixedWorkspaceState.new),
       for (final tiles in _tilesOfWorkspace.values)
         for (final uuid in tiles.keys)
-          persistentWindowStateProvider(
-            PersistentWindowId(uuid),
+          applicationTileStateProvider(
+            ApplicationTileId(uuid),
           ).overrideWith(_FixedWindowState.new),
     ],
   );

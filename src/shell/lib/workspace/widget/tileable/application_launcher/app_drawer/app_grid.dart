@@ -5,7 +5,7 @@ import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer.dart';
 import 'package:shell/application/widget/app_icon.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/launch_morph.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launch_morph.dart';
 
 /// Desktop entry selected callback
 typedef DesktopEntrySelectedCallback =

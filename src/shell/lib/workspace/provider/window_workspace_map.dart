@@ -18,7 +18,7 @@ class WindowWorkspaceMap extends _$WindowWorkspaceMap {
     for (final screenId in screenList) {
       for (final workspaceId in ref.readScreen(screenId).workspaceList) {
         for (final windowId
-            in ref.readWorkspace(workspaceId).tileableWindowList) {
+            in ref.readWorkspace(workspaceId).applicationTiles) {
           state = state.add(windowId, workspaceId);
         }
       }

@@ -339,7 +339,7 @@ void main() {
     late List<int> released;
     late List<(Size, bool)> closedLayouts;
     final frameKey = GlobalKey();
-    const tile = PersistentWindowId('tile');
+    const tile = ApplicationTileId('tile');
 
     setUp(() {
       container = ProviderContainer();

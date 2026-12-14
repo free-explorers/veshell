@@ -9,7 +9,7 @@ import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/provider/window_art.dart';
 
 /// What every placeholder's card holds, whatever the application (see
-/// `docs/specifications/persistent_window.md`, "Placeholder card"):
+/// `docs/specifications/application_tile.md`, "Placeholder card"):
 ///
 /// - top right, the [actions] on the tile: its display mode, a menu, a
 ///   switch;

@@ -2,7 +2,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/native_app/native_applications.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/provider/window_art.dart';
 
 /// The icon of the application [window] shows, from every source
@@ -11,7 +11,7 @@ import 'package:shell/window/provider/window_art.dart';
 class WindowIcon extends ConsumerWidget {
   const WindowIcon({required this.window, this.title, super.key});
 
-  final PersistentWindow window;
+  final ApplicationTile window;
 
   /// The name drawn by the letter fallback when the application has no
   /// desktop entry; the window's title otherwise.

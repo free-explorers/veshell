@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:defer_pointer/defer_pointer.dart';
-
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +9,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/file_chooser/model/file_chooser_request/file_chooser_request.serializable.dart';
 import 'package:shell/file_chooser/provider/file_chooser_for_window.dart';
 import 'package:shell/file_chooser/widget/file_chooser_dialog.dart';
@@ -17,7 +17,6 @@ import 'package:shell/file_explorer/model/file_entry.dart';
 import 'package:shell/file_explorer/model/file_explorer_settings.dart';
 import 'package:shell/file_explorer/provider/directory_listing.dart';
 import 'package:shell/file_explorer/provider/file_explorer_settings.dart';
-import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_popup.serializable.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
@@ -48,9 +47,9 @@ import 'package:shell/wayland/model/wl_surface.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
 import 'package:shell/wayland/widget/surface.dart';
 import 'package:shell/wayland/widget/surface/view_input_listener.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/dialog_window.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
@@ -64,7 +63,7 @@ import 'package:shell/window/widget/window_dialogs.dart';
 
 import 'support/finders.dart';
 
-const _parent = PersistentWindowId('parent');
+const _parent = ApplicationTileId('parent');
 const _dialogA = DialogWindowId('a');
 const _dialogB = DialogWindowId('b');
 const _floatingMetaWindowId = 'meta-b';

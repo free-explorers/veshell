@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/workspace/widget/tile_face.dart';
-import 'package:shell/workspace/widget/tileable/persistent_application_launcher/launch_morph.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launch_morph.dart';
 
 class _NoLocalizedEntry extends LocalizedDesktopEntryForId {
   @override
@@ -19,13 +19,13 @@ class _NoLocalizedEntry extends LocalizedDesktopEntryForId {
 
 const _size = Size(800, 600);
 
-const _windowId = PersistentWindowId('starting');
+const _windowId = ApplicationTileId('starting');
 
 /// The morph of a launch that starts at once, over the tile [window] gives;
 /// returns its request and whether it is done.
 Future<(LaunchMorphRequest, bool Function())> _pump(
   WidgetTester tester,
-  ValueNotifier<PersistentWindow> window,
+  ValueNotifier<ApplicationTile> window,
 ) async {
   tester.view
     ..physicalSize = _size
@@ -83,8 +83,8 @@ Future<(LaunchMorphRequest, bool Function())> _pump(
   return (request, () => done);
 }
 
-ValueNotifier<PersistentWindow> _window() => ValueNotifier(
-  const PersistentWindow(
+ValueNotifier<ApplicationTile> _window() => ValueNotifier(
+  const ApplicationTile(
     windowId: _windowId,
     properties: WindowProperties(appId: 'alpha', title: 'Alpha'),
   ),

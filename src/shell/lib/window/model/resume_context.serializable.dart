@@ -5,7 +5,7 @@ import 'package:shell/application/model/steam_game.dart';
 part 'resume_context.serializable.freezed.dart';
 part 'resume_context.serializable.g.dart';
 
-/// The saved launch context of a persistent tile.
+/// The saved launch context of an application tile.
 ///
 /// This is deliberately separate from the tile's `properties`: properties
 /// describe the native window currently displayed and are overwritten whenever

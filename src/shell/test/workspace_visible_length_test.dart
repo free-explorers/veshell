@@ -9,7 +9,7 @@ class _TwoVisibleTiles extends WorkspaceState {
   @override
   Workspace build(WorkspaceId workspaceId) => Workspace(
     workspaceId: workspaceId,
-    tileableWindowList: const IListConst([]),
+    applicationTiles: const IListConst([]),
     selectedIndex: 0,
     visibleLength: 2,
   );

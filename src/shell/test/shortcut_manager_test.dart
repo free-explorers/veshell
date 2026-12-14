@@ -54,7 +54,7 @@ class _FakeTileGrab extends TileGrabController {
 
   void hold() => state = const TileGrab(
     pointer: 1,
-    windowId: PersistentWindowId('w'),
+    windowId: ApplicationTileId('w'),
     sourceWorkspaceId: 'ws',
     sourceScreenId: 'screen',
     originRect: Rect.fromLTWH(0, 0, 100, 100),

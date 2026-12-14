@@ -60,7 +60,7 @@ class TileGrabController extends _$TileGrabController {
   void start({
     required ShellDragSource source,
     required PointerDownEvent event,
-    required PersistentWindowId windowId,
+    required ApplicationTileId windowId,
     required WorkspaceId workspaceId,
     required ScreenId screenId,
     required Rect tileRect,
@@ -230,7 +230,7 @@ class TileGrabController extends _$TileGrabController {
             // under the pointer picks the edge it is inserted at.
             final windowList = ref
                 .read(workspaceStateProvider(row.workspaceId))
-                .tileableWindowList;
+                .applicationTiles;
             slot = position.floor().clamp(0, windowList.length);
             final after =
                 slot < windowList.length && position - position.floor() > 0.5;
@@ -286,7 +286,7 @@ class TileGrabController extends _$TileGrabController {
   }
 
   int _flowLength(TileGrab grab, WorkspaceId workspaceId) => tileFlowLength(
-    ref.read(workspaceStateProvider(workspaceId)).tileableWindowList,
+    ref.read(workspaceStateProvider(workspaceId)).applicationTiles,
     grab.windowId,
   );
 
@@ -305,7 +305,7 @@ class TileGrabController extends _$TileGrabController {
     target: target,
     destinationWindowList: ref
         .read(workspaceStateProvider(target.workspaceId))
-        .tileableWindowList,
+        .applicationTiles,
   );
 
   void _drop() {

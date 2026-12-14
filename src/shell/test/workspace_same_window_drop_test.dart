@@ -9,9 +9,9 @@ class _Workspace extends WorkspaceState {
   @override
   Workspace build(WorkspaceId workspaceId) => Workspace(
     workspaceId: workspaceId,
-    tileableWindowList: const IListConst([
-      PersistentWindowId('a'),
-      PersistentWindowId('b'),
+    applicationTiles: const IListConst([
+      ApplicationTileId('a'),
+      ApplicationTileId('b'),
     ]),
     selectedIndex: 1,
     visibleLength: 1,
@@ -27,7 +27,7 @@ void main() {
     final before = container.read(workspaceStateProvider('ws'));
     await container
         .read(workspaceStateProvider('ws').notifier)
-        .addWindow(const PersistentWindowId('a'));
+        .addWindow(const ApplicationTileId('a'));
     expect(container.read(workspaceStateProvider('ws')), before);
   });
 }

@@ -34,7 +34,7 @@ class TileDropNoop extends TileDropPlan {
 /// The tile moves within its own workspace, whose new order is [windowList].
 class TileDropReorder extends TileDropPlan {
   const TileDropReorder(this.windowList);
-  final IList<PersistentWindowId> windowList;
+  final IList<ApplicationTileId> windowList;
 }
 
 /// The tile moves to [workspaceId], inserted at [index].
@@ -47,15 +47,15 @@ class TileDropTransfer extends TileDropPlan {
 /// The number of slots the tiles of [windowList] take besides
 /// [heldWindowId]: the held tile leaves the flow of its own workspace.
 int tileFlowLength(
-  IList<PersistentWindowId> windowList,
-  PersistentWindowId heldWindowId,
+  IList<ApplicationTileId> windowList,
+  ApplicationTileId heldWindowId,
 ) => windowList.length - (windowList.contains(heldWindowId) ? 1 : 0);
 
 /// The index [target] puts the held tile at in [windowList].
 int _landingIndex(
   TileDropTarget target,
-  IList<PersistentWindowId> windowList,
-  PersistentWindowId heldWindowId,
+  IList<ApplicationTileId> windowList,
+  ApplicationTileId heldWindowId,
 ) {
   final flowLength = tileFlowLength(windowList, heldWindowId);
   return switch (target) {
@@ -70,10 +70,10 @@ int _landingIndex(
 /// The tile is inserted at the target index and the others shift; tiles are
 /// never swapped.
 TileDropPlan planTileDrop({
-  required PersistentWindowId windowId,
+  required ApplicationTileId windowId,
   required WorkspaceId sourceWorkspaceId,
   required TileDropTarget target,
-  required IList<PersistentWindowId> destinationWindowList,
+  required IList<ApplicationTileId> destinationWindowList,
 }) {
   final index = _landingIndex(target, destinationWindowList, windowId);
   final from = destinationWindowList.indexOf(windowId);
@@ -105,8 +105,8 @@ bool tileRowOpensGap(int visibleLength, {required bool settling}) =>
 /// when [target] does not land in that workspace.
 int? tileGapIndex({
   required WorkspaceId workspaceId,
-  required IList<PersistentWindowId> windowList,
-  required PersistentWindowId? heldWindowId,
+  required IList<ApplicationTileId> windowList,
+  required ApplicationTileId? heldWindowId,
   required TileDropTarget? target,
 }) => heldWindowId == null || target?.workspaceId != workspaceId
     ? null
@@ -124,9 +124,9 @@ int? tileGapIndex({
 /// every tile put.
 int tileDisplayIndex({
   required WorkspaceId workspaceId,
-  required IList<PersistentWindowId> windowList,
+  required IList<ApplicationTileId> windowList,
   required int index,
-  required PersistentWindowId? heldWindowId,
+  required ApplicationTileId? heldWindowId,
   required TileDropTarget? target,
   required bool opensGap,
 }) {

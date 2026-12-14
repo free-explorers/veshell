@@ -11,7 +11,7 @@ import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/wayland/model/wl_surface.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/widget/immersive_fullscreen.dart';
 
 class WindowWidget extends HookConsumerWidget {
@@ -49,7 +49,7 @@ class WindowWidget extends HookConsumerWidget {
 
   /// Whether a client that went fullscreen inside this maximized tile covers
   /// the whole monitor once the input has been idle (see
-  /// `useImmersiveFullscreen`). Only a persistent tile opts in.
+  /// `useImmersiveFullscreen`). Only an application tile opts in.
   final bool immersiveFullscreen;
 
   @override

@@ -35,14 +35,14 @@ class _RecordingWorkspaceState extends WorkspaceState {
   _RecordingWorkspaceState({required this.workspace, required this.calls});
 
   final Workspace workspace;
-  final List<(PersistentWindowId, int, bool)> calls;
+  final List<(ApplicationTileId, int, bool)> calls;
 
   @override
   Workspace build(WorkspaceId workspaceId) => workspace;
 
   @override
   Future<void> insertWindow(
-    PersistentWindowId windowId,
+    ApplicationTileId windowId,
     int index, {
     bool selectWindow = false,
   }) async {
@@ -67,7 +67,7 @@ Screen _screenWith(List<String> workspaces, {int selectedIndex = 0}) => Screen(
 Workspace _workspaceWith(List<String> windows, {int selectedIndex = 0}) =>
     Workspace(
       workspaceId: _workspace,
-      tileableWindowList: windows.map(PersistentWindowId.new).toList().lock,
+      applicationTiles: windows.map(ApplicationTileId.new).toList().lock,
       selectedIndex: selectedIndex,
       visibleLength: 1,
     );
@@ -197,7 +197,7 @@ void main() {
 
       notifier().moveSelectedWindowLeft();
 
-      expect(current().tileableWindowList.map((e) => e.uuid).toList(), [
+      expect(current().applicationTiles.map((e) => e.uuid).toList(), [
         't2',
         't1',
         't3',
@@ -210,7 +210,7 @@ void main() {
 
       notifier().moveSelectedWindowRight();
 
-      expect(current().tileableWindowList.map((e) => e.uuid).toList(), [
+      expect(current().applicationTiles.map((e) => e.uuid).toList(), [
         't1',
         't3',
         't2',
@@ -223,7 +223,7 @@ void main() {
 
       notifier().moveSelectedWindowLeft();
 
-      expect(current().tileableWindowList.map((e) => e.uuid).toList(), [
+      expect(current().applicationTiles.map((e) => e.uuid).toList(), [
         't1',
         't2',
       ]);
@@ -235,7 +235,7 @@ void main() {
 
       notifier().moveSelectedWindowRight();
 
-      expect(current().tileableWindowList.map((e) => e.uuid).toList(), [
+      expect(current().applicationTiles.map((e) => e.uuid).toList(), [
         't1',
         't2',
       ]);
@@ -243,14 +243,14 @@ void main() {
     });
 
     test('does not reorder the application launcher', () {
-      // The launcher is the virtual slot at index `tileableWindowList.length`.
+      // The launcher is the virtual slot at index `applicationTiles.length`.
       setUpWorkspace(['t1', 't2'], selectedIndex: 2);
 
       notifier()
         ..moveSelectedWindowLeft()
         ..moveSelectedWindowRight();
 
-      expect(current().tileableWindowList.map((e) => e.uuid).toList(), [
+      expect(current().applicationTiles.map((e) => e.uuid).toList(), [
         't1',
         't2',
       ]);
@@ -259,7 +259,7 @@ void main() {
   });
 
   group('moving a tileable between workspaces', () {
-    late List<(PersistentWindowId, int, bool)> calls;
+    late List<(ApplicationTileId, int, bool)> calls;
 
     ProviderContainer setUpScreen({
       required int selectedWorkspace,
@@ -317,7 +317,7 @@ void main() {
       notifier(container).moveSelectedTileableToWorkspace(1);
 
       // Placed right after ws-b's selected tile and selected there.
-      expect(calls, [(const PersistentWindowId('t2'), 1, true)]);
+      expect(calls, [(const ApplicationTileId('t2'), 1, true)]);
       // The screen navigates to the destination so the tile is followed.
       expect(selectedWorkspace(container), 1);
     });
@@ -328,7 +328,7 @@ void main() {
 
       notifier(container).moveSelectedTileableToWorkspace(-1);
 
-      expect(calls, [(const PersistentWindowId('b1'), 1, true)]);
+      expect(calls, [(const ApplicationTileId('b1'), 1, true)]);
       expect(selectedWorkspace(container), 0);
     });
 
@@ -362,7 +362,7 @@ void main() {
       int selectedIndex = 0,
     }) => Workspace(
       workspaceId: id,
-      tileableWindowList: windows.map(PersistentWindowId.new).toList().lock,
+      applicationTiles: windows.map(ApplicationTileId.new).toList().lock,
       selectedIndex: selectedIndex,
       visibleLength: 1,
       forcedCategory: WorkspaceCategory.Utility,
@@ -383,7 +383,7 @@ void main() {
           windowWorkspaceMapProvider.overrideWith(
             () => _FakeWindowWorkspaceMap({
               for (final w in workspaces)
-                for (final windowId in w.tileableWindowList)
+                for (final windowId in w.applicationTiles)
                   windowId: w.workspaceId,
             }),
           ),
@@ -400,7 +400,7 @@ void main() {
     Workspace current(String id) => container.read(workspaceStateProvider(id));
 
     List<String> windows(String id) =>
-        current(id).tileableWindowList.map((w) => w.uuid).toList();
+        current(id).applicationTiles.map((w) => w.uuid).toList();
 
     Future<void> moveDown() async {
       container
@@ -480,7 +480,7 @@ void main() {
       // Another tile of ws-b closes before the carried one moves on.
       await container
           .read(workspaceStateProvider('ws-b').notifier)
-          .removeWindow(const PersistentWindowId('b2'));
+          .removeWindow(const ApplicationTileId('b2'));
       await moveDown();
 
       expect(windows('ws-b'), ['b1']);

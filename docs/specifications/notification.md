@@ -98,8 +98,8 @@ it. Resolution order:
 1. **Sender pid** — the Rust server replaces the untrusted `pid` argument with
    the real session-bus sender pid (`GetConnectionUnixProcessID`), mapping to a
    meta window and then to a `WindowId`. A **dialog** resolves to its parent
-   persistent tile by walking the meta-window parent chain.
-2. **`desktop-entry` hint** — best persistent tile whose `properties.appId`
+   application tile by walking the meta-window parent chain.
+2. **`desktop-entry` hint** — best application tile whose `properties.appId`
    matches.
 3. Otherwise the notification is **unresolved**.
 
@@ -107,16 +107,16 @@ Given a target window, the route is:
 
 | Situation | Target | Surface |
 |---|---|---|
-| persistent tile in another workspace | `WorkspaceNotificationTarget` | popup next to that workspace button + unread dot on the button |
-| persistent tile in the focused workspace, tile hidden | `TileNotificationTarget` | popup below that tileable panel button |
-| persistent tile displayed | `DisplayedNotificationTarget` | persisted list only (marked read) |
+| application tile in another workspace | `WorkspaceNotificationTarget` | popup next to that workspace button + unread dot on the button |
+| application tile in the focused workspace, tile hidden | `TileNotificationTarget` | popup below that tileable panel button |
+| application tile displayed | `DisplayedNotificationTarget` | persisted list only (marked read) |
 | ephemeral window shown in the open overview | `EphemeralDisplayedNotificationTarget` | hidden (overview visible) |
 | system notification / no target | `UnresolvedNotificationTarget` | default popup on the focused screen |
 
 "Focused workspace" is the selected workspace of `focusedScreenProvider`. A tile
 is *displayed* when it belongs to the focused workspace and its index falls in
 the visible range of the workspace's sliding container. That container also
-holds the persistent application launcher appended after the windows, so
+holds the application launcher appended after the windows, so
 selecting the launcher scrolls the last window out of view and the notification
 pops below its panel button instead of counting as displayed. An ephemeral window
 is displayed while its screen's overview is open.
@@ -196,7 +196,7 @@ Clicking the body of a notification—when it has no `default` action—brings t
 window that sent it into view (`window_navigation.dart`). The notification is
 closed (reason 2) and marked read as part of the navigation.
 
-- A **persistent tile** focuses its screen, hides the overview (which would
+- A **application tile** focuses its screen, hides the overview (which would
   otherwise cover the workspace), then selects its workspace and tile.
 - An **ephemeral window** focuses its screen and opens the overview to that
   specific window (`Overview.show(windowId)`).

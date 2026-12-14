@@ -80,14 +80,14 @@ abstract class NativeApplication<S extends NativeState> {
   // ---------------------------------------------------------------------------
 
   /// The application, open in [tile] on [state]. It reads and writes its
-  /// state through the tile (`PersistentWindowState.updateNativeState`).
+  /// state through the tile (`ApplicationTileState.updateNativeState`).
   Widget buildContent(NativeTile tile, S state);
 
   /// Whether the open tile waits for a window of the application's own (a
   /// Web page's), which then shows in its place. Meanwhile the tile keeps
   /// what it showed: the application's content, or its placeholder (while
   /// the content is built unseen, to open the window).
-  bool waitsForWindow(WidgetRef ref, PersistentWindowId windowId, S state) =>
+  bool waitsForWindow(WidgetRef ref, ApplicationTileId windowId, S state) =>
       false;
 
   /// The application's [window] (see [waitsForWindow]), with what the shell
@@ -107,7 +107,7 @@ abstract class NativeApplication<S extends NativeState> {
   NativePlaceholder placeholder(
     BuildContext context,
     WidgetRef ref,
-    PersistentWindowId windowId,
+    ApplicationTileId windowId,
     S state, {
     required Widget tileIcon,
   });
@@ -118,18 +118,18 @@ abstract class NativeApplication<S extends NativeState> {
 
   /// What the open tile's tab reads, live (what a Terminal runs); null for its
   /// [title].
-  String? liveTitle(WidgetRef ref, PersistentWindowId windowId) => null;
+  String? liveTitle(WidgetRef ref, ApplicationTileId windowId) => null;
 
   /// The long work the tab's icon is ringed with (a copy, a page loading);
   /// null while there is none.
-  TabProgress? progress(WidgetRef ref, PersistentWindowId windowId) => null;
+  TabProgress? progress(WidgetRef ref, ApplicationTileId windowId) => null;
 
   /// What the application adds to the tab of its tile [windowId], which
   /// [isSelected] or not, [isOpen] (rather than its placeholder) or not, and
   /// showing the application's own window ([hasWindow]) or not.
   NativeTab tab(
     WidgetRef ref,
-    PersistentWindowId windowId,
+    ApplicationTileId windowId,
     S state, {
     required bool isSelected,
     required bool isOpen,
@@ -141,10 +141,10 @@ abstract class NativeApplication<S extends NativeState> {
   Widget? overlay(NativeTile tile, S state) => null;
 
   /// The application's entries in its tile's menu.
-  List<Widget> menuItems(PersistentWindowId windowId, S state) => const [];
+  List<Widget> menuItems(ApplicationTileId windowId, S state) => const [];
 
   /// The tile is no longer the selected one.
-  void onDeselected(WidgetRef ref, PersistentWindowId windowId) {}
+  void onDeselected(WidgetRef ref, ApplicationTileId windowId) {}
 
   // ---------------------------------------------------------------------------
   // Lifecycle
@@ -156,22 +156,22 @@ abstract class NativeApplication<S extends NativeState> {
 
   /// Whether the open tile may close now. An application that asks first (a
   /// Terminal running a program) shows its question, and closes the tile
-  /// itself once answered (`PersistentWindowState.confirmNativeClose`).
-  Future<bool> confirmClose(Ref ref, PersistentWindowId windowId) async => true;
+  /// itself once answered (`ApplicationTileState.confirmNativeClose`).
+  Future<bool> confirmClose(Ref ref, ApplicationTileId windowId) async => true;
 
   /// The open tile closes, back to its placeholder or removed: what the
   /// application runs for it ends.
-  void onClose(Ref ref, PersistentWindowId windowId, S state) {}
+  void onClose(Ref ref, ApplicationTileId windowId, S state) {}
 
   /// What the tile keeps of [state] once closed.
   S stateAfterClose(S state) => state;
 
   /// The tile is removed: what the application kept for it goes too.
-  void onRemove(Ref ref, PersistentWindowId windowId) {}
+  void onRemove(Ref ref, ApplicationTileId windowId) {}
 
   /// A window of the application came for the tile [owner], which is gone or
   /// closed: the application closes it.
-  void closeOrphanWindow(PersistentWindowId owner) {}
+  void closeOrphanWindow(ApplicationTileId owner) {}
 }
 
 /// A native application's tile, as its application draws or decorates it.
@@ -185,7 +185,7 @@ class NativeTile {
     this.isMirror = false,
   });
 
-  final PersistentWindowId windowId;
+  final ApplicationTileId windowId;
 
   /// The tile's primary focus node: the application takes the keyboard
   /// through it when the tile is selected.

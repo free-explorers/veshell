@@ -47,7 +47,7 @@ class ScreenManager extends _$ScreenManager {
     final screen = ref.readScreen(screenId);
     if (screen.workspaceList.length == 1) {
       final workspace = ref.readWorkspace(screen.workspaceList.first);
-      if (workspace.tileableWindowList.isEmpty) {
+      if (workspace.applicationTiles.isEmpty) {
         removeScreen(screenId);
       }
     }

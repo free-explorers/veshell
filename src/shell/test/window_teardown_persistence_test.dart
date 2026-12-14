@@ -7,9 +7,9 @@ import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/shared/util/file.dart';
 import 'package:shell/systemd/provider/session_guard.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 
 /// A minimal displayed window used to drive the persisted-properties path.
 MetaWindow _metaWindow(String title) => MetaWindow(
@@ -25,11 +25,11 @@ MetaWindow _metaWindow(String title) => MetaWindow(
 );
 
 void main() {
-  const windowId = PersistentWindowId('abc');
+  const windowId = ApplicationTileId('abc');
 
   late Directory directory;
   late ProviderContainer container;
-  late ProviderSubscription<PersistentWindow> windowSubscription;
+  late ProviderSubscription<ApplicationTile> windowSubscription;
   late SessionGuard guard;
 
   setUp(() async {
@@ -63,7 +63,7 @@ void main() {
     guard = container.read(sessionGuardProvider.notifier);
 
     windowSubscription = container.listen(
-      persistentWindowStateProvider(windowId),
+      applicationTileStateProvider(windowId),
       (_, _) {},
     );
   });
@@ -88,7 +88,7 @@ void main() {
     'window properties update normally while the session is running',
     () async {
       final notifier = container.read(
-        persistentWindowStateProvider(windowId).notifier,
+        applicationTileStateProvider(windowId).notifier,
       );
 
       notifier.onMetaWindowDisplayedPropertiesChanged(_metaWindow('after'));
@@ -100,7 +100,7 @@ void main() {
 
   test('teardown window events do not overwrite the last state', () async {
     final notifier = container.read(
-      persistentWindowStateProvider(windowId).notifier,
+      applicationTileStateProvider(windowId).notifier,
     );
 
     await guard.beginLeaving();

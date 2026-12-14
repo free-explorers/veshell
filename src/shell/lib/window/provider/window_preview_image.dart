@@ -33,7 +33,7 @@ class WindowPreview {
 @riverpod
 Future<WindowPreview?> windowPreviewImage(
   Ref ref,
-  PersistentWindowId windowId,
+  ApplicationTileId windowId,
 ) async {
   final directory = ref.watch(windowPreviewDirectoryProvider);
   final file = File(windowPreviewPath(windowId, directory));

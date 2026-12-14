@@ -4,7 +4,7 @@
 
 an EphemeralWindow is an application window that is meant for a short lived session like a quick search or accessing system settings.
 
-It is runtime-only: `WindowManager` persists only `PersistentWindowId`, so
+It is runtime-only: `WindowManager` persists only `ApplicationTileId`, so
 ephemeral windows do not survive a shell restart. It is created by an
 [EphemeralApplicationLauncher](ephemeral_application_launcher.md) and rendered
 by `EphemeralWindowWidget`.
@@ -33,7 +33,7 @@ by `EphemeralWindowWidget`.
   main window), the tile stays alive as the launch owner: it falls back to the
   waiting placeholder, and the replacement surface is attributed back to it
   (through ordinary matching or launch provenance) instead of becoming a new
-  persistent tile. The tile keeps waiting for as long as its tracked launch
+  application tile. The tile keeps waiting for as long as its tracked launch
   runs; when that launch exits with no window left, the tile removes itself.
 - **Closed** — closing the native window through the shell (title-bar close,
   tab close, close hotkey) removes the window. Closing while no native window

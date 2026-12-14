@@ -1,7 +1,7 @@
 # Matching Algorithm
 
 ## Goal
-Having persistent windows is a key feature of Veshell. It allows users to have a consistent experience across reboots and app restarts.
+Having application tiles is a key feature of Veshell. It allows users to have a consistent experience across reboots and app restarts.
 To do so we need to be able to assign a new application session to an already existing window placeholder.
 
 ## Considered Scenarios
@@ -19,7 +19,7 @@ Signals, in order of reliability / fallback:
 3. Application identity — desktop-entry-resolved `appId` matching an existing placeholder.
 4. Window title — matches the placeholder's stored title.
 5. Process grouping — same `pid` or `app-*.scope` cgroup.
-6. Fallback — no matching placeholder: create a new persistent window in the
+6. Fallback — no matching placeholder: create a new application tile in the
    selected workspace of the focused screen. While that screen's
    [Overview](overview.md) is open, the user is working there instead: the
    window opens in it as an ephemeral window, appended to its content and
@@ -30,7 +30,7 @@ Signals, in order of reliability / fallback:
 
 ### Sequential Windows: Application that when launched create multiple windows sequentially
 For applications that have a splash screen or a loading screen. The application starts and creates a new Wayland or XWayland window, then it creates another window.
-Here we don't want to create two different Persistent window but instead display them sequentially in the same Persistent window.
+Here we don't want to create two different Application tile but instead display them sequentially in the same Application tile.
 The difficulty here is that the lifetime of each windows can overlap.
 
 Signals, in order of reliability / fallback:
@@ -51,7 +51,7 @@ fixed-size still settles with that surface as its own window. See
 
 ### Parallel Windows: Application that when launched create multiple windows in parallel to restore a session
 Applications that create several windows when launched to restore previously opened windows. Typically for browsers or IDEs or documents viewers.
-In this case however we want to restore each surfaces in its own Persistent window.
+In this case however we want to restore each surfaces in its own Application tile.
 Child and dialog surfaces encountered during the burst are routed first by [Dialog / Child Window](#dialog--child-window) and never claim a tile.
 
 Signals, in order of reliability / fallback:
@@ -76,7 +76,7 @@ Signals, in order of reliability / fallback:
 7. Fallback — attach as a dialog to the best-matching tile rather than a standalone tile.
 
 ## Signals available
-In order to help us match the surfaces and the persistent windows use the following datas.
+In order to help us match the surfaces and the application tiles use the following datas.
 
 None of these signals is authoritative on its own, and every one may be absent, late, or misleading depending on the application and the toolkit it uses.
 
@@ -169,7 +169,7 @@ None of these signals is authoritative on its own, and every one may be absent, 
 - **Current window ↔ tile map** — high reliability.
   - Notes: existing associations, used to detect and avoid double assignment.
 
-All of these are observed on the live surfaces and, where meaningful, mirrored on the persistent tile so that a new session can be matched against the previous one. Only durable identity should be stored on the tile; transient display data must not overwrite it.
+All of these are observed on the live surfaces and, where meaningful, mirrored on the application tile so that a new session can be matched against the previous one. Only durable identity should be stored on the tile; transient display data must not overwrite it.
 
 ## Matching Algorithm
 
@@ -183,7 +183,7 @@ All of these are observed on the live surfaces and, where meaningful, mirrored o
 - **Order independence.** The mapping order of a burst is not stable and must
   not influence the result; exact ties are broken by a fixed, reproducible key.
 - **No automatic placeholders.** Extra windows never create a
-  `PersistentWindow`. Placeholders are created only by explicit user action
+  `ApplicationTile`. Placeholders are created only by explicit user action
   (app launcher, or manual conversion of a toplevel/dialog). A leftover window
   spreads to an empty same-app sibling, or becomes a dialog when none is free.
 - **One displayed surface per tile.** A tile may own several native windows
@@ -445,7 +445,7 @@ Extraction matches the window against the **empty** persistent placeholders of
 its application using the ordinary identity cost (`appId` gate, then stored
 title, class, startup id) and picks the best, with the stable tie-break. The
 tile the window is extracted from is excluded, so the window cannot simply
-re-absorb there. Only when no empty placeholder matches is a new persistent tile
+re-absorb there. Only when no empty placeholder matches is a new application tile
 created, placed on the focused screen's active workspace. Occupied tiles are
 never candidates: extraction adds a displayed surface, it does not merge into
 another tile's window set. As everywhere else, placeholders stay user-created —

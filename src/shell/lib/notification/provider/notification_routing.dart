@@ -16,8 +16,8 @@ import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
@@ -38,29 +38,29 @@ WorkspaceId? focusedWorkspaceId(Ref ref) {
   return screen.workspaceList[screen.selectedIndex];
 }
 
-/// The persistent window tiles currently displayed on the focused screen.
+/// The application tile tiles currently displayed on the focused screen.
 ///
 /// A tile is displayed when it belongs to the focused workspace and its index
 /// falls in the visible range of the workspace's sliding container.
 @Riverpod(keepAlive: true)
-ISet<PersistentWindowId> displayedWindowIds(Ref ref) {
+ISet<ApplicationTileId> displayedWindowIds(Ref ref) {
   final workspaceId = ref.watch(focusedWorkspaceIdProvider);
   if (workspaceId == null) {
-    return <PersistentWindowId>{}.lock;
+    return <ApplicationTileId>{}.lock;
   }
   final workspace = ref.watchWorkspace(workspaceId);
   return visibleWindowIds(
-    windows: workspace.tileableWindowList,
+    windows: workspace.applicationTiles,
     selectedIndex: workspace.selectedIndex,
     visibleLength: workspace.visibleLength,
   );
 }
 
-/// The persistent window tiles displayed on any monitor, not only the
+/// The application tile tiles displayed on any monitor, not only the
 /// focused screen: each shown screen's workspace, in its visible range.
 @Riverpod(keepAlive: true)
-ISet<PersistentWindowId> windowIdsInView(Ref ref) {
-  final inView = <PersistentWindowId>{};
+ISet<ApplicationTileId> windowIdsInView(Ref ref) {
+  final inView = <ApplicationTileId>{};
   for (final monitor in ref.watch(connectedMonitorListProvider)) {
     final configuration = ref.watch(
       monitorConfigurationStateProvider(monitor.name),
@@ -75,7 +75,7 @@ ISet<PersistentWindowId> windowIdsInView(Ref ref) {
       );
       inView.addAll(
         visibleWindowIds(
-          windows: workspace.tileableWindowList,
+          windows: workspace.applicationTiles,
           selectedIndex: workspace.selectedIndex,
           visibleLength: workspace.visibleLength,
         ),
@@ -85,7 +85,7 @@ ISet<PersistentWindowId> windowIdsInView(Ref ref) {
   return inView.lock;
 }
 
-/// The persistent windows inside a workspace's sliding container that fall in
+/// The application tiles inside a workspace's sliding container that fall in
 /// the visible range for [selectedIndex] and [visibleLength].
 ///
 /// The container holds the windows **plus the application launcher** appended
@@ -94,13 +94,13 @@ ISet<PersistentWindowId> windowIdsInView(Ref ref) {
 /// the last window "displayed" in that case, hiding notifications the user
 /// cannot actually see. The launcher slot has no window, so the visible range
 /// is intersected with the windows.
-ISet<PersistentWindowId> visibleWindowIds({
-  required IList<PersistentWindowId> windows,
+ISet<ApplicationTileId> visibleWindowIds({
+  required IList<ApplicationTileId> windows,
   required int selectedIndex,
   required int visibleLength,
 }) {
   if (windows.isEmpty) {
-    return <PersistentWindowId>{}.lock;
+    return <ApplicationTileId>{}.lock;
   }
   final visible = visibleLength < 1 ? 1 : visibleLength;
   // The application launcher is one extra tileable after the windows.
@@ -112,7 +112,7 @@ ISet<PersistentWindowId> visibleWindowIds({
   // count so the range stays inside `windows`.
   final lastWindow = end < windows.length ? end : windows.length;
   if (start >= lastWindow) {
-    return <PersistentWindowId>{}.lock;
+    return <ApplicationTileId>{}.lock;
   }
   return windows.sublist(start, lastWindow).toISet();
 }
@@ -207,7 +207,7 @@ NotificationTarget routeForWindow(
   WindowId? windowId, {
   required IMap<WindowId, WorkspaceId> windowWorkspaceMap,
   required WorkspaceId? focusedWorkspaceId,
-  required ISet<PersistentWindowId> displayedWindowIds,
+  required ISet<ApplicationTileId> displayedWindowIds,
   required ISet<EphemeralWindowId> displayedEphemeralWindowIds,
 }) {
   if (windowId is EphemeralWindowId) {
@@ -216,7 +216,7 @@ NotificationTarget routeForWindow(
         ? EphemeralDisplayedNotificationTarget(ephemeralWindowId: windowId)
         : const UnresolvedNotificationTarget();
   }
-  if (windowId is! PersistentWindowId) {
+  if (windowId is! ApplicationTileId) {
     return const UnresolvedNotificationTarget();
   }
   final workspaceId = windowWorkspaceMap[windowId];
@@ -240,7 +240,7 @@ NotificationTarget routeForWindow(
 ///
 /// The generated D-Bus server already replaces the untrusted `pid` argument
 /// with the real session-bus sender pid, which maps to a meta window and then
-/// to a shell window. A dialog resolves to its parent persistent tile. An
+/// to a shell window. A dialog resolves to its parent application tile. An
 /// ephemeral window is returned as-is. Only when the pid cannot be mapped at
 /// all does the desktop-entry hint provide candidate tiles.
 WindowId? resolveNotificationTargetWindow(
@@ -261,16 +261,16 @@ WindowId? resolveNotificationTargetWindow(
   if (appId == null) {
     return null;
   }
-  return _bestPersistentWindowForAppId(ref, appId);
+  return _bestApplicationTileForAppId(ref, appId);
 }
 
-/// The best persistent tile for [appId], or `null`.
+/// The best application tile for [appId], or `null`.
 ///
 /// Exposed as a click-time fallback: a notification whose target could not be
 /// resolved at reception (for example, its window map was not ready yet) can
 /// still be matched by the app id stored on the notification.
-PersistentWindowId? persistentWindowForAppId(Ref ref, String appId) =>
-    _bestPersistentWindowForAppId(ref, appId);
+ApplicationTileId? applicationTileForAppId(Ref ref, String appId) =>
+    _bestApplicationTileForAppId(ref, appId);
 
 /// The shell window owning [metaWindowId], or `null` when it is not matched
 /// (yet).
@@ -280,14 +280,14 @@ PersistentWindowId? persistentWindowForAppId(Ref ref, String appId) =>
 WindowId? resolveShellWindowForMetaWindow(Ref ref, MetaWindowId metaWindowId) =>
     _resolveFromMetaWindow(ref, metaWindowId);
 
-/// Walks up the meta-window parent chain until it reaches a persistent tile or
+/// Walks up the meta-window parent chain until it reaches an application tile or
 /// an ephemeral window. Returns `null` when the chain has no shell window.
 WindowId? _resolveFromMetaWindow(Ref ref, MetaWindowId metaWindowId) {
   var current = metaWindowId;
   final visited = <MetaWindowId>{};
   while (visited.add(current)) {
     final windowId = ref.read(metaWindowWindowMapProvider)[current];
-    if (windowId is PersistentWindowId || windowId is EphemeralWindowId) {
+    if (windowId is ApplicationTileId || windowId is EphemeralWindowId) {
       return windowId;
     }
     if (windowId is DialogWindowId) {
@@ -310,7 +310,7 @@ WindowId? _resolveFromMetaWindow(Ref ref, MetaWindowId metaWindowId) {
   return null;
 }
 
-/// The persistent tile or ephemeral window that owns [dialogId], following
+/// The application tile or ephemeral window that owns [dialogId], following
 /// nested dialogs, or `null` when the chain is not initialized.
 WindowId? _dialogOwner(Ref ref, DialogWindowId dialogId) {
   WindowId current = dialogId;
@@ -322,7 +322,7 @@ WindowId? _dialogOwner(Ref ref, DialogWindowId dialogId) {
       return null;
     }
   }
-  return current is PersistentWindowId || current is EphemeralWindowId
+  return current is ApplicationTileId || current is EphemeralWindowId
       ? current
       : null;
 }
@@ -341,15 +341,15 @@ MetaWindowId? _metaWindowParent(Ref ref, MetaWindowId metaWindowId) {
 /// considered displayed and does not pop. Otherwise a tile in the focused
 /// workspace (below its panel button) is preferred over one in another
 /// workspace (next to its workspace button).
-PersistentWindowId? _bestPersistentWindowForAppId(Ref ref, String appId) {
-  final candidates = <PersistentWindowId>[];
+ApplicationTileId? _bestApplicationTileForAppId(Ref ref, String appId) {
+  final candidates = <ApplicationTileId>[];
   for (final screenId in ref.read(screenManagerProvider).screenIds) {
     final screen = ref.read(screenStateProvider(screenId));
     for (final workspaceId in screen.workspaceList) {
       final workspace = ref.read(workspaceStateProvider(workspaceId));
-      for (final windowId in workspace.tileableWindowList) {
+      for (final windowId in workspace.applicationTiles) {
         try {
-          final window = ref.read(persistentWindowStateProvider(windowId));
+          final window = ref.read(applicationTileStateProvider(windowId));
           if (window.properties.appId == appId) {
             candidates.add(windowId);
           }

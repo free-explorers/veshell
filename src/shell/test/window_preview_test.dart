@@ -10,14 +10,14 @@ import 'package:shell/platform/model/request/platform_request.dart';
 import 'package:shell/platform/model/request/window_preview/window_preview.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/systemd/provider/session_guard.dart';
-import 'package:shell/window/model/persistent_window.serializable.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
-import 'package:shell/window/provider/persistent_window_state.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_preview_image.dart';
 
-const _tile = PersistentWindowId('tile-preview');
+const _tile = ApplicationTileId('tile-preview');
 const _metaWindow = 'meta-preview';
 
 class _FakePlatformManager extends PlatformManager {
@@ -39,13 +39,13 @@ class _FixedMetaWindowState extends MetaWindowState {
   MetaWindow build(String id) => window;
 }
 
-class _TestPersistentWindowState extends PersistentWindowState {
-  _TestPersistentWindowState(this.initial);
+class _TestApplicationTileState extends ApplicationTileState {
+  _TestApplicationTileState(this.initial);
 
-  final PersistentWindow initial;
+  final ApplicationTile initial;
 
   @override
-  PersistentWindow build(PersistentWindowId windowId) => initial;
+  ApplicationTile build(ApplicationTileId windowId) => initial;
 }
 
 MetaWindow _window() => const MetaWindow(
@@ -60,7 +60,7 @@ MetaWindow _window() => const MetaWindow(
   title: 'Preview',
 );
 
-PersistentWindow _tileWindow() => const PersistentWindow(
+ApplicationTile _tileWindow() => const ApplicationTile(
   windowId: _tile,
   properties: WindowProperties(appId: 'code-oss', title: 'Preview'),
 );
@@ -141,7 +141,7 @@ void main() {
 
   test('a displayed window binds and clears its tile preview', () {
     final platform = _FakePlatformManager();
-    final tile = _TestPersistentWindowState(_tileWindow());
+    final tile = _TestApplicationTileState(_tileWindow());
     final container = ProviderContainer(
       overrides: [
         platformManagerProvider.overrideWith(() => platform),
@@ -151,14 +151,14 @@ void main() {
         metaWindowStateProvider(
           _metaWindow,
         ).overrideWith(() => _FixedMetaWindowState(_window())),
-        persistentWindowStateProvider(_tile).overrideWith(() => tile),
+        applicationTileStateProvider(_tile).overrideWith(() => tile),
       ],
     );
     addTearDown(container.dispose);
     container.listen(sessionGuardProvider, (_, _) {});
 
     final notifier = container.read(
-      persistentWindowStateProvider(_tile).notifier,
+      applicationTileStateProvider(_tile).notifier,
     )..initialize(_tileWindow().copyWith(metaWindowId: _metaWindow));
 
     final previews = platform.requests
@@ -167,7 +167,7 @@ void main() {
     expect(previews, hasLength(1));
     final attached = previews.single.message! as WindowPreviewMessage;
     expect(attached.metaWindowId, _metaWindow);
-    expect(attached.persistentWindowId, _tile.uuid);
+    expect(attached.applicationTileId, _tile.uuid);
     expect(attached.attach, isTrue);
 
     notifier.onCurrentlyDisplayedMetaWindowChanged(null);
@@ -176,7 +176,7 @@ void main() {
         platform.requests.whereType<WindowPreviewRequest>().last.message!
             as WindowPreviewMessage;
     expect(cleared.metaWindowId, _metaWindow);
-    expect(cleared.persistentWindowId, _tile.uuid);
+    expect(cleared.applicationTileId, _tile.uuid);
     expect(cleared.attach, isFalse);
   });
 }

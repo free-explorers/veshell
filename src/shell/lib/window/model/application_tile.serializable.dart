@@ -7,15 +7,15 @@ import 'package:shell/window/model/window_base.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 
-part 'persistent_window.serializable.freezed.dart';
-part 'persistent_window.serializable.g.dart';
+part 'application_tile.serializable.freezed.dart';
+part 'application_tile.serializable.g.dart';
 
 enum DisplayMode { maximized, fullscreen, game, floating }
 
 @freezed
-abstract class PersistentWindow extends Window with _$PersistentWindow {
-  const factory PersistentWindow({
-    required PersistentWindowId windowId,
+abstract class ApplicationTile extends Window with _$ApplicationTile {
+  const factory ApplicationTile({
+    required ApplicationTileId windowId,
     required WindowProperties properties,
     MetaWindowId? metaWindowId,
     @Default(false) bool isWaitingForSurface,
@@ -34,12 +34,12 @@ abstract class PersistentWindow extends Window with _$PersistentWindow {
     /// Whether a native tile is open (live) rather than shown as its
     /// placeholder. Runtime-only: cleared on boot, like [metaWindowId].
     @Default(false) bool isNativeOpen,
-  }) = _PersistentWindow;
+  }) = _ApplicationTile;
 
-  const PersistentWindow._();
+  const ApplicationTile._();
 
-  factory PersistentWindow.fromJson(Map<String, dynamic> json) =>
-      _$PersistentWindowFromJson(json);
+  factory ApplicationTile.fromJson(Map<String, dynamic> json) =>
+      _$ApplicationTileFromJson(json);
 
   /// Whether the shell draws this tile itself.
   bool get isNative => nativeState != null;

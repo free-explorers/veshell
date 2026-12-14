@@ -16,7 +16,7 @@ const _defaultProtocolVersion = '2025-06-18';
 const _target = {
   'type': {
     'type': 'string',
-    'description': 'Widget type, e.g. "PersistentApplicationLauncher".',
+    'description': 'Widget type, e.g. "ApplicationLauncherTileable".',
   },
   'key': {
     'type': 'string',
