@@ -1,0 +1,36 @@
+# A long press on a link of a page opens its menu, the second time too, and
+# never follows it: only a touch does.
+name: A long press on a link only opens its menu
+fixture: two-apps
+size: 1280x800
+via: compositor
+steps:
+  - type: Web
+  - wait_for: {find: text=Web, visible: true}
+  - key: Enter
+  - wait_for: {find: text=Search or enter an address, visible: true}
+  - type: 'data:text/html,<a href="about:blank" target="_blank">link</a>'
+    via: flutter
+  - key: Enter
+  - wait_for: {find: type=BrowserTabNavigation, count: 1}
+  # The page takes touches once it is up.
+  - wait: 6000
+  # The first touch of the instance advertises the capability to the page.
+  - touch: {x: 700, y: 600}
+  - wait: 500
+  - touch: {x: 68, y: 67, holdMs: 1500}
+  - wait_for: {find: text=Save link, visible: true}
+  - key: Escape
+  - wait_for: {find: text=Save link, count: 0}
+  - touch: {x: 68, y: 67, holdMs: 1500}
+  - wait_for: {find: text=Save link, visible: true}
+  - wait: 1000
+  # What the link opens would show over the page, under a tab.
+  - wait_for: {find: type=PanelTab, count: 0, timeout: 100}
+  - key: Escape
+  - wait_for: {find: text=Save link, count: 0}
+  - touch: {x: 68, y: 67}
+  - wait_for: {find: type=PanelTab, count: 1}
+expect:
+  - find: type=PanelTab
+    count: 1
