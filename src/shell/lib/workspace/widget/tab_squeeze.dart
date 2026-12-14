@@ -8,12 +8,40 @@ import 'package:material_ui/material_ui.dart';
 /// The narrowest a tab is squeezed.
 const minSqueezedTabWidth = 180.0;
 
-/// The width tabs of [widths] are limited to so that they fit in [available].
+/// The widths of a tab: the one it has on its own ([natural]), and the least
+/// its content fits in ([minimum], the buttons of a selected page).
+typedef TabWidths = ({double natural, double minimum});
+
+/// The width [tabs] are limited to so that they fit in [available].
 ///
 /// The widest tabs give up their room first, down to [minSqueezedTabWidth];
-/// infinite when they all fit at their own width.
-double squeezedTabWidth(Iterable<double> widths, double available) {
-  final sorted = widths.toList()..sort();
+/// infinite when they all fit at their own width. A tab whose minimum is
+/// wider than the limit keeps its minimum, and the others make up for it.
+double squeezedTabWidth(Iterable<TabWidths> tabs, double available) {
+  var limit = double.infinity;
+  var room = available;
+  var squeezed = tabs.toList();
+  while (squeezed.isNotEmpty) {
+    limit = math.min(
+      limit,
+      _sharedWidth([for (final tab in squeezed) tab.natural], room),
+    );
+    final shared = <TabWidths>[];
+    for (final tab in squeezed) {
+      if (tab.minimum > limit) {
+        room -= tab.minimum;
+      } else {
+        shared.add(tab);
+      }
+    }
+    if (shared.length == squeezed.length) break;
+    squeezed = shared;
+  }
+  return limit;
+}
+
+double _sharedWidth(List<double> widths, double available) {
+  final sorted = widths..sort();
   var room = available;
   for (final (index, width) in sorted.indexed) {
     final share = room / (sorted.length - index);
@@ -25,6 +53,10 @@ double squeezedTabWidth(Iterable<double> widths, double available) {
   }
   return double.infinity;
 }
+
+/// The width of a tab limited to [limit].
+double _limitedWidth(TabWidths tab, double limit) =>
+    math.min(tab.natural, math.max(tab.minimum, limit));
 
 /// The widths of a row of tabs, and the scroll that keeps the selected one in
 /// view.
@@ -52,8 +84,8 @@ class TabRowLayout {
   /// Ticks while the widths change.
   Listenable get animation => _controller;
 
-  /// The width each tab has on its own.
-  final _naturalWidths = <Object, double>{};
+  /// The widths each tab asks for.
+  final _tabWidths = <Object, TabWidths>{};
 
   /// The widths of the tabs dragged over the row without being part of it:
   /// one dropped here starts from its width.
@@ -98,20 +130,20 @@ class TabRowLayout {
     _controller.dispose();
   }
 
-  void _measured(Object key, double naturalWidth) {
-    if (_naturalWidths[key] == naturalWidth) return;
-    _naturalWidths[key] = naturalWidth;
+  void _measured(Object key, TabWidths widths) {
+    if (_tabWidths[key] == widths) return;
+    _tabWidths[key] = widths;
     if (_keys.contains(key)) _scheduleUpdate();
   }
 
   /// The width tab [key] is shown at, and the one it is going to.
-  ({double width, double target}) _widthsOf(Object key, double naturalWidth) {
+  ({double width, double target}) _widthsOf(Object key, TabWidths widths) {
     final target = _to[key];
     if (target != null) {
       final from = _from[key] ?? target;
       return (width: lerpDouble(from, target, _progress)!, target: target);
     }
-    final limited = math.min(naturalWidth, _maxWidth);
+    final limited = _limitedWidth(widths, _maxWidth);
     if (_keys.contains(key) && _laidOutWidth != null) {
       // Just added: the room is made from the next frame on.
       return (width: _visitorWidths[key] ?? 0, target: limited);
@@ -134,25 +166,24 @@ class TabRowLayout {
   void _update() {
     final keys = _keys;
     // A tab not laid out yet reports its width, which updates again.
-    if (!scrollController.hasClients ||
-        !keys.every(_naturalWidths.containsKey)) {
+    if (!scrollController.hasClients || !keys.every(_tabWidths.containsKey)) {
       return;
     }
     final maxWidth = squeezedTabWidth([
-      for (final key in keys) _naturalWidths[key]!,
+      for (final key in keys) _tabWidths[key]!,
     ], _width);
     final from = {
-      for (final key in keys) key: _widthsOf(key, _naturalWidths[key]!).width,
+      for (final key in keys) key: _widthsOf(key, _tabWidths[key]!).width,
     };
     final to = {
-      for (final key in keys) key: math.min(_naturalWidths[key]!, maxWidth),
+      for (final key in keys) key: _limitedWidth(_tabWidths[key]!, maxWidth),
     };
     final position = scrollController.position;
     final scrollTo = _revealingScroll(position.pixels, to);
     final resized = _laidOutWidth != _width;
     _laidOutWidth = _width;
     _maxWidth = maxWidth;
-    _naturalWidths.removeWhere((key, _) => !keys.contains(key));
+    _tabWidths.removeWhere((key, _) => !keys.contains(key));
     keys.forEach(_visitorWidths.remove);
     if (!resized && mapEquals(to, _to) && scrollTo == _scrollTo) return;
 
@@ -271,9 +302,12 @@ class _RenderSqueezableTab extends RenderProxyBox {
   @override
   void performLayout() {
     final child = this.child!;
-    final naturalWidth = child.getMaxIntrinsicWidth(constraints.maxHeight);
-    _layout._measured(_tabKey, naturalWidth);
-    final (:width, :target) = _layout._widthsOf(_tabKey, naturalWidth);
+    final widths = (
+      natural: child.getMaxIntrinsicWidth(constraints.maxHeight),
+      minimum: child.getMinIntrinsicWidth(constraints.maxHeight),
+    );
+    _layout._measured(_tabKey, widths);
+    final (:width, :target) = _layout._widthsOf(_tabKey, widths);
     // A tab growing out of nothing is uncovered rather than squeezed to
     // nothing, which its content does not fit in.
     final childWidth = math.max(width, math.min(target, minSqueezedTabWidth));

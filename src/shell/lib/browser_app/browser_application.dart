@@ -217,7 +217,8 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   );
 
   /// The selected tab of an open page navigates it instead of naming it, and
-  /// its icon opens the address entry, attached below the tab.
+  /// its icon opens the address entry, attached below the tab. A page's
+  /// tab is as wide as its buttons need, whatever it shows.
   @override
   NativeTab tab(
     WidgetRef ref,
@@ -235,6 +236,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
         ? BrowserTabNavigation(windowId: windowId)
         : null,
     wrap: (tab) => BrowserTabAnchor(windowId: windowId, child: tab),
+    labelWidth: state.url.isEmpty ? null : BrowserTabNavigation.width,
   );
 
   /// The address entry, below the tab.

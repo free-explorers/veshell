@@ -15,6 +15,11 @@ class BrowserTabNavigation extends ConsumerWidget {
 
   final ApplicationTileId windowId;
 
+  static const double _buttonWidth = 40;
+
+  /// The width of the three buttons.
+  static const double width = 3 * _buttonWidth;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final page = ref.watch(browserPageStateProvider(windowId));
@@ -23,12 +28,15 @@ class BrowserTabNavigation extends ConsumerWidget {
       required String tooltip,
       required Future<void> Function(ApplicationTileId) action,
       bool enabled = true,
-    }) => IconButton(
-      visualDensity: VisualDensity.compact,
-      iconSize: 18,
-      tooltip: tooltip,
-      onPressed: enabled ? () => unawaited(action(windowId)) : null,
-      icon: ShellIcon(icon, size: 18),
+    }) => SizedBox(
+      width: _buttonWidth,
+      child: IconButton(
+        visualDensity: VisualDensity.compact,
+        iconSize: 18,
+        tooltip: tooltip,
+        onPressed: enabled ? () => unawaited(action(windowId)) : null,
+        icon: ShellIcon(icon, size: 18),
+      ),
     );
 
     return Row(

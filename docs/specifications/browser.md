@@ -262,6 +262,11 @@ end of the bookmarks; on a page already kept it is *Remove bookmark*. A new
 page has neither.
 
 ## Keys
+Selecting a tab does not resize it: a page's tab is as wide as its buttons
+need, selected or not, open or closed. A longer title is cut (it shows whole on
+hover). Only a tab squeezed narrower than its buttons grows to show them while
+selected, then shrinks back.
+
 
 | Key | Action |
 | --- | --- |

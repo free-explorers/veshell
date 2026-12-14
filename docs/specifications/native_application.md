@@ -47,7 +47,7 @@ what a tile does without it.
   (`NativePlaceholder`: icon, title, actions, input).
 - **Tab**: a live title (what a Terminal runs), a progress ring (a copy, a
   page loading), and `tab` (`NativeTab`: a click on the selected tab's
-  icon, a label in place of the title, a wrapper around the tab); an
+  icon, a label in place of the title and the room it needs, a wrapper around the tab); an
   `overlay` over the selected tile; entries in the tile's menu; and
   `onDeselected`.
 - **Lifecycle**: `start` (once, with the shell), `confirmClose` (a Terminal
