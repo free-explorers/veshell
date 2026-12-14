@@ -346,7 +346,6 @@
   "noLogsYet": "Brak dzienników",
   "launchAndRecord": "Uruchom i rejestruj wszystkie zdarzenia platformy",
   "clickToStart": "Kliknij, aby uruchomić",
-  "retry": "Ponów",
   "forgetSavedContext": "Zapomnij zapisany kontekst",
   "resumeFailed": "Aplikacja nie otworzyła okna",
   "closeLogs": "Zamknij dzienniki",
@@ -648,5 +647,14 @@
   "deletingItems": "Usuwanie elementów: {count}",
   "deletedItems": "Usunięto elementów: {count}",
   "terminal": "Terminal",
-  "openTerminalHere": "Otwórz tutaj terminal"
+  "openTerminalHere": "Otwórz tutaj terminal",
+  "terminalAppKeywords": "terminal;konsola;powłoka;wiersz poleceń;shell;",
+  "terminalSessionRestored": "Sesja przywrócona — {date}",
+  "terminalProcessRunning": "{process} nadal działa",
+  "terminalCloseEndsIt": "Zamknięcie terminala go zakończy.",
+  "terminalCloseAnyway": "Zamknij mimo to",
+  "terminalFind": "Znajdź",
+  "terminalNoMatch": "Brak wyników",
+  "openLink": "Otwórz link",
+  "copyLink": "Kopiuj link"
 }

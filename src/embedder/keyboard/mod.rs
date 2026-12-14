@@ -845,6 +845,16 @@ fn apply_flutter_answer<BackendData: Backend + 'static>(
         return;
     }
 
+    // A native Terminal has the keyboard: what the shell left is typed into
+    // it, repeats included (the shell repeats keys for it, as for itself).
+    if data.terminals.is_focused() {
+        data.super_key_forwarding.clear();
+        if !handled {
+            crate::terminal::key(data, &event);
+        }
+        return;
+    }
+
     // Auto-repeat exists only to feed the Flutter shell, which (unlike Wayland
     // clients) does not repeat keys on its own. Wayland hands repetition to the
     // client through `wl_keyboard.repeat_info`, so forwarding these synthesized

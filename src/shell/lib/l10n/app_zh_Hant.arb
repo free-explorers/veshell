@@ -346,7 +346,6 @@
   "noLogsYet": "尚無記錄",
   "launchAndRecord": "啟動並記錄所有平台事件",
   "clickToStart": "點擊以啟動",
-  "retry": "重試",
   "forgetSavedContext": "忘記已儲存的內容",
   "resumeFailed": "應用程式未開啟視窗",
   "closeLogs": "關閉記錄",
@@ -648,5 +647,14 @@
   "deletingItems": "正在刪除 {count} 個項目",
   "deletedItems": "已刪除 {count} 個項目",
   "terminal": "終端機",
-  "openTerminalHere": "在此開啟終端機"
+  "openTerminalHere": "在此開啟終端機",
+  "terminalAppKeywords": "終端機;主控台;shell;命令列;提示字元;",
+  "terminalSessionRestored": "工作階段已還原 — {date}",
+  "terminalProcessRunning": "{process} 仍在執行",
+  "terminalCloseEndsIt": "關閉終端機將結束它。",
+  "terminalCloseAnyway": "仍要關閉",
+  "terminalFind": "尋找",
+  "terminalNoMatch": "沒有符合項目",
+  "openLink": "開啟連結",
+  "copyLink": "複製連結"
 }

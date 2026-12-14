@@ -648,5 +648,14 @@
   "deletingItems": "{count} आइटम हटाए जा रहे हैं",
   "deletedItems": "{count} आइटम हटाए गए",
   "terminal": "टर्मिनल",
-  "openTerminalHere": "यहाँ टर्मिनल खोलें"
+  "openTerminalHere": "यहाँ टर्मिनल खोलें",
+  "terminalAppKeywords": "टर्मिनल;कंसोल;शेल;कमांड लाइन;प्रॉम्प्ट;",
+  "terminalSessionRestored": "सत्र पुनर्स्थापित — {date}",
+  "terminalProcessRunning": "{process} अभी भी चल रहा है",
+  "terminalCloseEndsIt": "टर्मिनल बंद करने से यह समाप्त हो जाएगा।",
+  "terminalCloseAnyway": "फिर भी बंद करें",
+  "terminalFind": "खोजें",
+  "terminalNoMatch": "कोई मिलान नहीं",
+  "openLink": "लिंक खोलें",
+  "copyLink": "लिंक कॉपी करें"
 }

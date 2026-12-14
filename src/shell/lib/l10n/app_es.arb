@@ -346,7 +346,6 @@
   "noLogsYet": "Aún no hay registros",
   "launchAndRecord": "Iniciar y registrar todos los eventos de la plataforma",
   "clickToStart": "Haz clic para iniciar",
-  "retry": "Reintentar",
   "forgetSavedContext": "Olvidar el contexto guardado",
   "resumeFailed": "La aplicación no abrió ninguna ventana",
   "closeLogs": "Cerrar registros",
@@ -648,5 +647,14 @@
   "deletingItems": "{count, plural, =1{Eliminando 1 elemento} other{Eliminando {count} elementos}}",
   "deletedItems": "{count, plural, =1{1 elemento eliminado} other{{count} elementos eliminados}}",
   "terminal": "Terminal",
-  "openTerminalHere": "Abrir un terminal aquí"
+  "openTerminalHere": "Abrir un terminal aquí",
+  "terminalAppKeywords": "terminal;consola;shell;línea de comandos;intérprete;",
+  "terminalSessionRestored": "Sesión restaurada — {date}",
+  "terminalProcessRunning": "{process} sigue en ejecución",
+  "terminalCloseEndsIt": "Cerrar el terminal lo detiene.",
+  "terminalCloseAnyway": "Cerrar de todos modos",
+  "terminalFind": "Buscar",
+  "terminalNoMatch": "Sin coincidencias",
+  "openLink": "Abrir enlace",
+  "copyLink": "Copiar enlace"
 }

@@ -1416,6 +1416,9 @@ pub fn run_drm_backend(real_session: bool) {
         }
     }
 
+    // The terminals reopen on what they show now.
+    crate::terminal::save_all(&mut state);
+
     // Teardown, from here, can block (the neutral tables below wait for any
     // flip, `Drop`s join threads); bound it so it cannot leave the process
     // holding DRM master and the seat.

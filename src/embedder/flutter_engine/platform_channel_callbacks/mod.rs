@@ -45,6 +45,7 @@ mod surface_visibility;
 pub mod switch_keyboard_layout;
 mod system_tray_activation_token;
 mod system_tray_ready;
+mod terminal;
 mod touch_down;
 mod window_preview;
 
@@ -186,6 +187,9 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
                     result,
                     data,
                 )
+            }
+            method if method.starts_with("terminal_") => {
+                self::terminal::terminal(method_call, result, data)
             }
             _ => result.error(
                 "method_not_found".to_string(),

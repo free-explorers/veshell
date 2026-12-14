@@ -54,6 +54,7 @@ mod settings;
 mod state;
 mod surface_pacing;
 mod system_tray;
+mod terminal;
 mod termination;
 mod texture_swap_chain;
 mod touch;

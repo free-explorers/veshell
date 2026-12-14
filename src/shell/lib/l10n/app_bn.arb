@@ -346,7 +346,6 @@
   "noLogsYet": "এখনও কোনো লগ নেই",
   "launchAndRecord": "চালু করুন ও প্ল্যাটফর্মের সব ঘটনা রেকর্ড করুন",
   "clickToStart": "চালু করতে ক্লিক করুন",
-  "retry": "আবার চেষ্টা করুন",
   "forgetSavedContext": "সংরক্ষিত প্রসঙ্গ ভুলে যান",
   "resumeFailed": "অ্যাপটি কোনো উইন্ডো খোলেনি",
   "closeLogs": "লগ বন্ধ করুন",
@@ -648,5 +647,14 @@
   "deletingItems": "{count}টি আইটেম মোছা হচ্ছে",
   "deletedItems": "{count}টি আইটেম মোছা হয়েছে",
   "terminal": "টার্মিনাল",
-  "openTerminalHere": "এখানে টার্মিনাল খুলুন"
+  "openTerminalHere": "এখানে টার্মিনাল খুলুন",
+  "terminalAppKeywords": "টার্মিনাল;কনসোল;শেল;কমান্ড লাইন;প্রম্পট;",
+  "terminalSessionRestored": "সেশন পুনরুদ্ধার হয়েছে — {date}",
+  "terminalProcessRunning": "{process} এখনও চলছে",
+  "terminalCloseEndsIt": "টার্মিনাল বন্ধ করলে এটি শেষ হবে।",
+  "terminalCloseAnyway": "তবুও বন্ধ করুন",
+  "terminalFind": "খুঁজুন",
+  "terminalNoMatch": "কোনো মিল নেই",
+  "openLink": "লিংক খুলুন",
+  "copyLink": "লিংক কপি করুন"
 }

@@ -346,7 +346,6 @@
   "noLogsYet": "Журналов пока нет",
   "launchAndRecord": "Запустить и записывать все события платформы",
   "clickToStart": "Нажмите, чтобы запустить",
-  "retry": "Повторить",
   "forgetSavedContext": "Забыть сохранённый контекст",
   "resumeFailed": "Приложение не открыло окно",
   "closeLogs": "Закрыть журналы",
@@ -648,5 +647,14 @@
   "deletingItems": "Удаление объектов: {count}",
   "deletedItems": "Удалено объектов: {count}",
   "terminal": "Терминал",
-  "openTerminalHere": "Открыть терминал здесь"
+  "openTerminalHere": "Открыть терминал здесь",
+  "terminalAppKeywords": "терминал;консоль;оболочка;командная строка;shell;",
+  "terminalSessionRestored": "Сеанс восстановлен — {date}",
+  "terminalProcessRunning": "{process} всё ещё выполняется",
+  "terminalCloseEndsIt": "Закрытие терминала завершит его.",
+  "terminalCloseAnyway": "Всё равно закрыть",
+  "terminalFind": "Найти",
+  "terminalNoMatch": "Нет совпадений",
+  "openLink": "Открыть ссылку",
+  "copyLink": "Копировать ссылку"
 }

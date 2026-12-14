@@ -346,7 +346,6 @@
   "noLogsYet": "لا توجد سجلات بعد",
   "launchAndRecord": "تشغيل وتسجيل جميع أحداث المنصة",
   "clickToStart": "انقر للتشغيل",
-  "retry": "إعادة المحاولة",
   "forgetSavedContext": "نسيان السياق المحفوظ",
   "resumeFailed": "لم يفتح التطبيق أي نافذة",
   "closeLogs": "إغلاق السجلات",
@@ -648,5 +647,14 @@
   "deletingItems": "جارٍ حذف العناصر: {count}",
   "deletedItems": "العناصر المحذوفة: {count}",
   "terminal": "الطرفية",
-  "openTerminalHere": "افتح طرفية هنا"
+  "openTerminalHere": "افتح طرفية هنا",
+  "terminalAppKeywords": "طرفية;وحدة تحكم;صدفة;سطر الأوامر;موجه;",
+  "terminalSessionRestored": "استُعيدت الجلسة — {date}",
+  "terminalProcessRunning": "{process} لا يزال قيد التشغيل",
+  "terminalCloseEndsIt": "إغلاق الطرفية ينهيها.",
+  "terminalCloseAnyway": "أغلق على أي حال",
+  "terminalFind": "بحث",
+  "terminalNoMatch": "لا تطابق",
+  "openLink": "افتح الرابط",
+  "copyLink": "انسخ الرابط"
 }

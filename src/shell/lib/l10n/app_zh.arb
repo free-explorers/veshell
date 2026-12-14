@@ -346,7 +346,6 @@
   "noLogsYet": "暂无日志",
   "launchAndRecord": "启动并记录所有平台事件",
   "clickToStart": "点击启动",
-  "retry": "重试",
   "forgetSavedContext": "忘记已保存的上下文",
   "resumeFailed": "应用未打开窗口",
   "closeLogs": "关闭日志",
@@ -648,5 +647,14 @@
   "deletingItems": "正在删除 {count} 项",
   "deletedItems": "已删除 {count} 项",
   "terminal": "终端",
-  "openTerminalHere": "在此打开终端"
+  "openTerminalHere": "在此打开终端",
+  "terminalAppKeywords": "终端;控制台;shell;命令行;提示符;",
+  "terminalSessionRestored": "会话已恢复 — {date}",
+  "terminalProcessRunning": "{process} 仍在运行",
+  "terminalCloseEndsIt": "关闭终端将结束它。",
+  "terminalCloseAnyway": "仍然关闭",
+  "terminalFind": "查找",
+  "terminalNoMatch": "无匹配",
+  "openLink": "打开链接",
+  "copyLink": "复制链接"
 }

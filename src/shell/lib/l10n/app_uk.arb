@@ -647,5 +647,14 @@
   "deletingItems": "Видалення об’єктів: {count}",
   "deletedItems": "Видалено об’єктів: {count}",
   "terminal": "Термінал",
-  "openTerminalHere": "Відкрити термінал тут"
+  "openTerminalHere": "Відкрити термінал тут",
+  "terminalAppKeywords": "термінал;консоль;оболонка;командний рядок;shell;",
+  "terminalSessionRestored": "Сеанс відновлено — {date}",
+  "terminalProcessRunning": "{process} усе ще працює",
+  "terminalCloseEndsIt": "Закриття термінала завершить його.",
+  "terminalCloseAnyway": "Однаково закрити",
+  "terminalFind": "Знайти",
+  "terminalNoMatch": "Немає збігів",
+  "openLink": "Відкрити посилання",
+  "copyLink": "Копіювати посилання"
 }

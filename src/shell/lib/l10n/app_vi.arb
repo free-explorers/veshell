@@ -346,7 +346,6 @@
   "noLogsYet": "Chưa có nhật ký",
   "launchAndRecord": "Khởi chạy và ghi lại mọi sự kiện nền tảng",
   "clickToStart": "Nhấp để khởi chạy",
-  "retry": "Thử lại",
   "forgetSavedContext": "Quên ngữ cảnh đã lưu",
   "resumeFailed": "Ứng dụng không mở cửa sổ nào",
   "closeLogs": "Đóng nhật ký",
@@ -648,5 +647,14 @@
   "deletingItems": "Đang xóa {count} mục",
   "deletedItems": "Đã xóa {count} mục",
   "terminal": "Terminal",
-  "openTerminalHere": "Mở terminal tại đây"
+  "openTerminalHere": "Mở terminal tại đây",
+  "terminalAppKeywords": "terminal;bảng điều khiển;shell;dòng lệnh;dấu nhắc;",
+  "terminalSessionRestored": "Đã khôi phục phiên — {date}",
+  "terminalProcessRunning": "{process} vẫn đang chạy",
+  "terminalCloseEndsIt": "Đóng terminal sẽ kết thúc nó.",
+  "terminalCloseAnyway": "Vẫn đóng",
+  "terminalFind": "Tìm",
+  "terminalNoMatch": "Không có kết quả",
+  "openLink": "Mở liên kết",
+  "copyLink": "Sao chép liên kết"
 }

@@ -648,5 +648,14 @@
   "deletingItems": "{count, plural, =1{1 Element wird gelöscht} other{{count} Elemente werden gelöscht}}",
   "deletedItems": "{count, plural, =1{1 Element gelöscht} other{{count} Elemente gelöscht}}",
   "terminal": "Terminal",
-  "openTerminalHere": "Hier ein Terminal öffnen"
+  "openTerminalHere": "Hier ein Terminal öffnen",
+  "terminalAppKeywords": "Terminal;Konsole;Shell;Kommandozeile;Eingabeaufforderung;",
+  "terminalSessionRestored": "Sitzung wiederhergestellt — {date}",
+  "terminalProcessRunning": "{process} läuft noch",
+  "terminalCloseEndsIt": "Das Schließen des Terminals beendet es.",
+  "terminalCloseAnyway": "Trotzdem schließen",
+  "terminalFind": "Suchen",
+  "terminalNoMatch": "Kein Treffer",
+  "openLink": "Link öffnen",
+  "copyLink": "Link kopieren"
 }
