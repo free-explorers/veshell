@@ -171,11 +171,12 @@ to prohibit Cargo network access. Custom Rust profiles require
 `PREFIX` and directory overrides describe the final installation.
 `DESTDIR` is used only while copying. The installer includes native shell/plugin
 libraries, the embedder engine, AOT code or debug kernel, assets, settings,
-session scripts, portal descriptors, and generated systemd user units.
+session scripts, portal descriptors, the desktop files of Web and Files, and
+generated systemd user units.
 The unused Flutter GTK runner library is excluded.
 
 Overrides include `BINDIR`, `LIBDIR` (the private Veshell library directory),
-`SHAREDIR`, `SESSIONDIR`, `PORTALDIR`, and `SYSTEMD_USER_DIR`, as well as `BIN`,
+`SHAREDIR`, `SESSIONDIR`, `APPLICATIONSDIR`, `PORTALDIR`, and `SYSTEMD_USER_DIR`, as well as `BIN`,
 `ENGINE_LIB`, `APP_LIB`, `SHELL_LIB_DIR`, and `DATA_DIR`. `CARGO_TARGET_DIR` and
 `TARGET` control Rust output discovery. Unknown architectures need explicit
 supported target/artifact configuration rather than silently selecting arm64.

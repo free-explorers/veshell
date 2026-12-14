@@ -14,6 +14,8 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
+import 'package:shell/window/provider/hosted_tiles.dart';
+import 'package:shell/window/provider/selected_dialog_for_window.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
@@ -114,12 +116,16 @@ class BrowserPageState extends _$BrowserPageState {
   /// The address last counted as a visit of its site.
   String? _visited;
 
-  /// Held while a page opened unseen is open: nothing shows its tile, yet its
-  /// title and icon must reach it.
+  /// Held while a page opened unseen, or over another tile, is open: nothing
+  /// may show its tab, yet its title and icon must reach it.
   KeepAliveLink? _unseenLink;
 
   @override
   BrowserPage? build(ApplicationTileId windowId) {
+    // Its tab leaves the screen with the tile it is shown over.
+    if (ref.read(hostedTilesProvider.notifier).hostOf(windowId) != null) {
+      _unseenLink = ref.keepAlive();
+    }
     // The page closed (its tile closed): it reports nothing more.
     ref.listen(
       applicationTileStateProvider(
@@ -228,9 +234,13 @@ class BrowserPageState extends _$BrowserPageState {
   /// Opens [url] in a new Browser tile right after this one, in its
   /// workspace, without taking the selection: as a browser opens a link in a
   /// background tab, it loads at once. A private page's opens private.
+  ///
+  /// Shown over another tile, the page opens it there too, in the next tab.
   Future<void> _openNextTo(String url) async {
+    final hostedTiles = ref.read(hostedTilesProvider.notifier);
+    final host = hostedTiles.hostOf(windowId);
     final workspaceId = ref.read(windowWorkspaceMapProvider).get(windowId);
-    if (workspaceId == null) {
+    if (workspaceId == null && host == null) {
       return;
     }
     final private = switch (ref
@@ -240,16 +250,23 @@ class BrowserPageState extends _$BrowserPageState {
       BrowserNativeState(:final private) => private,
       _ => false,
     };
-    final tile = ref
-        .read(windowManagerProvider.notifier)
-        .createNativeWindow(BrowserNativeState(url: url, private: private));
-    final workspace = ref.read(workspaceStateProvider(workspaceId).notifier);
-    final before = ref.read(workspaceStateProvider(workspaceId));
-    final index = before.applicationTiles.indexOf(windowId) + 1;
-    await workspace.insertWindow(tile, index);
-    // Inserted before the selected tile, it would otherwise take its place.
-    if (index <= before.selectedIndex) {
-      workspace.setSelectedIndex(before.selectedIndex + 1);
+    final nativeState = BrowserNativeState(url: url, private: private);
+    final ApplicationTileId tile;
+    if (workspaceId == null) {
+      keepDialogAreaSelection(ref, host!);
+      tile = hostedTiles.open(nativeState, host: host);
+    } else {
+      tile = ref
+          .read(windowManagerProvider.notifier)
+          .createNativeWindow(nativeState);
+      final workspace = ref.read(workspaceStateProvider(workspaceId).notifier);
+      final before = ref.read(workspaceStateProvider(workspaceId));
+      final index = before.applicationTiles.indexOf(windowId) + 1;
+      await workspace.insertWindow(tile, index);
+      // Inserted before the selected tile, it would otherwise take its place.
+      if (index <= before.selectedIndex) {
+        workspace.setSelectedIndex(before.selectedIndex + 1);
+      }
     }
     // Its tile, in the same workspace, is the size of this page's window.
     final metaWindowId = ref

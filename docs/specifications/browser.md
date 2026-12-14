@@ -301,7 +301,8 @@ refused, when its page leaves, closes or crashes (`ask_withdrawn`).
 - **Context menu**: WebKit's entries in the shell's menu, words and icons,
   at the point pressed. Inspecting, spelling and input methods are left
   out. What is copied is set once the page has the keyboard back: only the
-  client with the keyboard may.
+  client with the keyboard may. A long press opens it too, and never follows
+  the link pressed (`MENU_SCRIPT`: WebKit clicks it as the next one starts).
 - **Lists** (`<select>`): the options under their field, at least as wide, the
   chosen one in view, checked, and with the keyboard; a group's name above
   its options.
@@ -391,7 +392,8 @@ private if the page is. The new page has no opener (`window.opener` is
 null). It loads at once, at the size of the page that opened it (its tile
 is in the same workspace), though nothing shows it: its title, icon and
 what it says of itself reach its tile before it is selected
-(`BrowserPageState.openUnseen`).
+(`BrowserPageState.openUnseen`). From a page shown
+[over another tile](default_applications.md), it opens in the next tab there.
 
 ## Dialogs
 

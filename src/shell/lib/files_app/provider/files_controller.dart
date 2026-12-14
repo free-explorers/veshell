@@ -26,8 +26,11 @@ import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/udisks.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volumes.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
+import 'package:shell/window/provider/hosted_tiles.dart';
+import 'package:shell/window/provider/selected_dialog_for_window.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
@@ -539,7 +542,18 @@ class FilesController extends ChangeNotifier {
         .read(windowWorkspaceMapProvider)
         .get(windowId);
     final state = terminal?.stateForDirectory(path);
-    if (workspaceId == null || state == null) {
+    if (state == null) {
+      return;
+    }
+    if (workspaceId == null) {
+      // Shown over another tile: in the next tab.
+      final hostedTiles = container.read(hostedTilesProvider.notifier);
+      if (hostedTiles.hostOf(windowId) case final host?) {
+        final tile = hostedTiles.open(state, host: host);
+        container
+            .read(selectedDialogForWindowProvider(host).notifier)
+            .select(HostedTileEntry(tile));
+      }
       return;
     }
     final tile = container

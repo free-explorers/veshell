@@ -22,10 +22,25 @@ use super::ipc::{Answer, Ask, Event, FileFilter, FilePattern, MenuEntry, SelectO
 /// The script world of the Browser's own, in every page.
 pub const WORLD: &str = "veshell";
 
-/// Remembers what the context menu was opened on, for its media entries.
-pub const MENU_TARGET_SCRIPT: &str = r#"addEventListener('contextmenu', (event) => {
-  globalThis.menuMedia = event.composedPath().find((node) => node instanceof HTMLMediaElement);
-}, true)"#;
+/// Remembers what the context menu was opened on, for its media entries, and
+/// drops the click of the next long press: WebKit opens a long press's menu
+/// with a press it never releases, and releases it as the next one starts,
+/// which clicks what the first was on. Only a click without a press of its own
+/// is dropped; one from the keyboard or a script counts none (`detail`).
+pub const MENU_SCRIPT: &str = r#"{
+  let menuOpened = false;
+  addEventListener('contextmenu', (event) => {
+    globalThis.menuMedia = event.composedPath().find((node) => node instanceof HTMLMediaElement);
+    menuOpened = true;
+  }, true);
+  addEventListener('mousedown', () => { menuOpened = false; }, true);
+  addEventListener('click', (event) => {
+    if (menuOpened && event.isTrusted && event.detail > 0) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+}"#;
 
 /// How long the page's window takes to have the keyboard back from the
 /// shell's menu: only the client with the keyboard may set the clipboard.

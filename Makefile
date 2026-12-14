@@ -5,6 +5,7 @@ LIBDIR ?= $(PREFIX)/lib/veshell
 SHAREDIR ?= $(PREFIX)/share/veshell
 SESSIONDIR ?= $(PREFIX)/share/wayland-sessions
 PORTALDIR ?= $(PREFIX)/share/xdg-desktop-portal
+APPLICATIONSDIR ?= $(PREFIX)/share/applications
 SYSTEMD_USER_DIR ?= $(PREFIX)/lib/systemd/user
 # Linux-PAM only reads service files from fixed system directories, never from
 # an install prefix, so this does not follow PREFIX.
@@ -46,6 +47,7 @@ INSTALL_ENGINE ?= 1
 SERVICE_TEMPLATE ?= $(ASSETS_DIR)/veshell.service.in
 SERVICE_OUTPUT ?= build/veshell.service
 STAGING_DIR ?= build/package-root
+SHELL_APPLICATIONS = veshell.browser veshell.files
 
 quote = '$(subst ','"'"',$(1))'
 
@@ -101,6 +103,15 @@ install: check-config
 	@bindir=$$(printf '%s' $(call quote,$(BINDIR)) | sed 's/[\\"$$`]/\\&/g; s/\\/\\\\/g; s/%/%%/g'); \
 	bindir=$$(printf '%s' "$$bindir" | sed 's/[\\&|]/\\&/g'); \
 	sed "s|^Exec=veshell-session$$|Exec=$$bindir/veshell-session|" $(call quote,$(ASSETS_DIR)/veshell.desktop) > $(call quote,$(DESTDIR)$(SESSIONDIR)/veshell.desktop)
+	# The shell's applications, which the others open links and folders in.
+	# Unquoted as well: xdg-open takes the first word of Exec as it is.
+	install -d -m755 $(call quote,$(DESTDIR)$(APPLICATIONSDIR))
+	@bindir=$$(printf '%s' $(call quote,$(BINDIR)) | sed 's/[\\"$$`]/\\&/g; s/\\/\\\\/g; s/%/%%/g'); \
+	bindir=$$(printf '%s' "$$bindir" | sed 's/[\\&|]/\\&/g'); \
+	for app in $(SHELL_APPLICATIONS); do \
+		sed "s|^Exec=veshell |Exec=$$bindir/veshell |" $(call quote,$(ASSETS_DIR))/$$app.desktop > $(call quote,$(DESTDIR)$(APPLICATIONSDIR))/$$app.desktop && \
+		chmod 644 $(call quote,$(DESTDIR)$(APPLICATIONSDIR))/$$app.desktop || exit 1; \
+	done
 	install -Dm644 $(call quote,$(ASSETS_DIR)/veshell-portals.conf) $(call quote,$(DESTDIR)$(PORTALDIR)/veshell-portals.conf)
 	install -Dm644 $(call quote,$(ASSETS_DIR)/veshell.portal) $(call quote,$(DESTDIR)$(PORTALDIR)/portals/veshell.portal)
 	install -Dm644 $(call quote,$(SERVICE_OUTPUT)) $(call quote,$(DESTDIR)$(SYSTEMD_USER_DIR)/veshell.service)
@@ -122,7 +133,7 @@ install: check-config
 	cp -a $(call quote,$(SETTINGS_DIR))/. $(call quote,$(DESTDIR)$(SHAREDIR)/settings)/
 
 install-local: build
-	sudo $(MAKE) install $(foreach var,PREFIX BINDIR LIBDIR SHAREDIR SESSIONDIR PORTALDIR SYSTEMD_USER_DIR PAMDIR DESTDIR PROFILE FLUTTER_MODE ARCH ARCH_DIR BIN ENGINE_LIB APP_LIB SHELL_LIB_DIR DATA_DIR ASSETS_DIR SETTINGS_DIR SERVICE_TEMPLATE SERVICE_OUTPUT INSTALL_ENGINE,$(var)=$(call quote,$($(var))))
+	sudo $(MAKE) install $(foreach var,PREFIX BINDIR LIBDIR SHAREDIR SESSIONDIR PORTALDIR APPLICATIONSDIR SYSTEMD_USER_DIR PAMDIR DESTDIR PROFILE FLUTTER_MODE ARCH ARCH_DIR BIN ENGINE_LIB APP_LIB SHELL_LIB_DIR DATA_DIR ASSETS_DIR SETTINGS_DIR SERVICE_TEMPLATE SERVICE_OUTPUT INSTALL_ENGINE,$(var)=$(call quote,$($(var))))
 
 # Never erase an arbitrary directory or silently package stale files.
 stage:
@@ -145,6 +156,7 @@ rpm: stage
 uninstall:
 	rm -f $(call quote,$(DESTDIR)$(BINDIR)/veshell) $(call quote,$(DESTDIR)$(BINDIR)/veshell-session) $(call quote,$(DESTDIR)$(BINDIR)/veshell-session-stop)
 	rm -f $(call quote,$(DESTDIR)$(SESSIONDIR)/veshell.desktop) $(call quote,$(DESTDIR)$(PORTALDIR)/veshell-portals.conf) $(call quote,$(DESTDIR)$(PORTALDIR)/portals/veshell.portal)
+	rm -f $(foreach app,$(SHELL_APPLICATIONS),$(call quote,$(DESTDIR)$(APPLICATIONSDIR)/$(app).desktop))
 	rm -f $(call quote,$(DESTDIR)$(SYSTEMD_USER_DIR)/veshell.service) $(call quote,$(DESTDIR)$(SYSTEMD_USER_DIR)/veshell-shutdown.target)
 	rm -f $(call quote,$(DESTDIR)$(PAMDIR)/veshell) $(call quote,$(DESTDIR)$(PAMDIR)/veshell-fingerprint)
 	rm -f $(call quote,$(DESTDIR)$(LIBDIR))/*.so $(call quote,$(DESTDIR)$(LIBDIR))/*.so.*

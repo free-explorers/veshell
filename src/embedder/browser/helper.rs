@@ -559,8 +559,8 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
     }
     let blocker = helper.blocker.page(block_ads);
     blocker.manager.add_script(&webkit6::UserScript::for_world(
-        asks::MENU_TARGET_SCRIPT,
-        webkit6::UserContentInjectedFrames::TopFrame,
+        asks::MENU_SCRIPT,
+        webkit6::UserContentInjectedFrames::AllFrames,
         webkit6::UserScriptInjectionTime::Start,
         asks::WORLD,
         &[],

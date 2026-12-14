@@ -23,6 +23,9 @@ pub enum Action {
     },
     /// Run the Browser's helper, for the compositor (see `crate::browser`).
     Browser,
+    /// Open links or files in one of the shell's applications, in the
+    /// running session (see `crate::open_request`).
+    Open { app: String, targets: Vec<String> },
 }
 
 /// The parsed command line.
@@ -38,6 +41,11 @@ impl Cli {
     /// Usage text shown by `--help` and after an argument error.
     pub const USAGE: &'static str = "\
 Usage: veshell [OPTIONS]
+       veshell open APPLICATION [URI]...
+
+Commands:
+  open            Open links or folders in an application of the running
+                  session: veshell.browser or veshell.files
 
 Options:
       --session   Start as a real session, using the DRM backend
@@ -52,6 +60,9 @@ Options:
     /// The subcommand the compositor runs as the Browser's helper. Not in
     /// [Self::USAGE] either.
     pub const BROWSER: &'static str = "browser";
+
+    /// The subcommand the desktop files of the shell's applications run.
+    const OPEN: &'static str = "open";
 
     /// Parses arguments after the program name.
     ///
@@ -88,6 +99,21 @@ Options:
             return Ok(Self {
                 session,
                 action: Action::Browser,
+            });
+        }
+
+        if arguments.peek().is_some_and(|first| first == Self::OPEN) {
+            arguments.next();
+            let app = arguments
+                .next()
+                .filter(|app| !app.starts_with('-'))
+                .ok_or("open expects an application")?;
+            return Ok(Self {
+                session,
+                action: Action::Open {
+                    app,
+                    targets: arguments.collect(),
+                },
             });
         }
 
@@ -165,6 +191,21 @@ mod tests {
             })
         );
         assert_eq!(parse(&["-h"]).unwrap().action, Action::Help);
+    }
+
+    #[test]
+    fn open_takes_an_application_and_addresses() {
+        assert_eq!(
+            parse(&["open", "veshell.browser", "https://a.example/", "-x"])
+                .unwrap()
+                .action,
+            Action::Open {
+                app: "veshell.browser".to_owned(),
+                targets: vec!["https://a.example/".to_owned(), "-x".to_owned()],
+            }
+        );
+        assert!(parse(&["open"]).is_err());
+        assert!(parse(&["open", "--session"]).is_err());
     }
 
     #[test]

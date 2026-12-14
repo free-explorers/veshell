@@ -4,6 +4,7 @@ import 'package:shell/notification/model/notification_target.dart';
 import 'package:shell/notification/provider/notification_channel.dart';
 import 'package:shell/notification/provider/notification_routing.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 void main() {
@@ -23,12 +24,14 @@ void main() {
     WorkspaceId? focusedWorkspaceId = workspace1,
     Set<ApplicationTileId> displayed = const {},
     Set<EphemeralWindowId> displayedEphemeral = const {},
+    List<HostedTile> hostedTiles = const [],
   }) => routeForWindow(
     windowId,
     windowWorkspaceMap: mapOf(workspaces),
     focusedWorkspaceId: focusedWorkspaceId,
     displayedWindowIds: displayed.lock,
     displayedEphemeralWindowIds: displayedEphemeral.lock,
+    hostedTiles: hostedTiles.lock,
   );
 
   group('routeForWindow', () {
@@ -38,6 +41,17 @@ void main() {
 
     test('window without workspace is unresolved', () {
       expect(route(windowA), isA<UnresolvedNotificationTarget>());
+    });
+
+    test('a tile shown over another one is where that one is', () {
+      final target = route(
+        windowA,
+        workspaces: {windowB: workspace1},
+        displayed: {windowB},
+        hostedTiles: const [HostedTile(tile: windowA, host: windowB)],
+      );
+
+      expect(target, isA<DisplayedNotificationTarget>());
     });
 
     test('window in another workspace targets that workspace', () {
