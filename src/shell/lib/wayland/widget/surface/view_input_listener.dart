@@ -22,6 +22,7 @@ import 'package:shell/shared/provider/mouse_button_tracker.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
 import 'package:shell/wayland/model/wl_surface.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
+import 'package:shell/wayland/widget/surface/surface_origin_scope.dart';
 
 /// Handles all input events for a given window or popup, and redirects them to the platform which will then be
 /// forwarded to the appropriate surface.
@@ -72,6 +73,8 @@ class ViewInputListener extends HookConsumerWidget {
     final monitorLocation =
         ref.watch(monitorByNameProvider(monitorName))?.location ?? Offset.zero;
 
+    final reportsOrigin = SurfaceOriginScope.reportsOf(context);
+
     final globalKey = useMemoized(GlobalKey.new);
     final isHovered = useRef(false);
     // Presses that start a tile grab belong to the shell: the client never
@@ -97,6 +100,9 @@ class ViewInputListener extends HookConsumerWidget {
     // layout that actually moved the widget. This keeps the client's hover
     // coordinates in step with the pixels it is highlighting.
     useEffect(() {
+      if (!reportsOrigin) {
+        return null;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) {
           return;

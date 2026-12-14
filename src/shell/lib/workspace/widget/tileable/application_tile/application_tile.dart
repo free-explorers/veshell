@@ -31,6 +31,7 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
+import 'package:shell/window/provider/immersive_windows.dart';
 import 'package:shell/window/provider/selected_dialog_for_window.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/window/provider/window_close_requests.dart';
@@ -375,6 +376,7 @@ class ApplicationTileable extends Tileable {
     // once when it ends: the morph has grown into it.
     final idleLink = useMemoized(LayerLink.new);
 
+    final immersiveWindows = ref.watch(immersiveWindowsProvider);
     final dialogWindowIds = ref.watch(dialogSetForWindowProvider(windowId));
     final popupMetaWindowIds = visiblePopupMetaWindowIds(
       ref: ref,
@@ -458,7 +460,13 @@ class ApplicationTileable extends Tileable {
                   ),
                 ),
                 Positioned.fill(
-                  child: TilePopupHost(metaWindowIds: popupMetaWindowIds),
+                  child: TilePopupHost(
+                    metaWindowIds: [
+                      // Out of its tile, a window shows its popups itself.
+                      for (final id in popupMetaWindowIds)
+                        if (!immersiveWindows.contains(id)) id,
+                    ],
+                  ),
                 ),
                 if (closing != null)
                   Positioned.fill(
