@@ -708,6 +708,7 @@
   "browserSignIn": "تسجيل الدخول",
   "browserSignInRefused": "رُفض اسم المستخدم أو كلمة المرور.",
   "browserUserName": "اسم المستخدم",
+  "browserSavePage": "حفظ الصفحة",
   "browserSaveLink": "حفظ الرابط",
   "browserOpenImage": "فتح الصورة في علامة تبويب جديدة",
   "browserCopyImage": "نسخ الصورة",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "حفظ الوسائط",
   "browserToggleSound": "تشغيل الصوت أو إيقافه",
   "browserToggleControls": "إظهار عناصر التحكم أو إخفاؤها",
-  "browserPasteAsPlainText": "لصق كنص عادي"
+  "browserPasteAsPlainText": "لصق كنص عادي",
+  "browserDownloads": "التنزيلات",
+  "browserDownloadProgress": "{received} من {total}",
+  "browserDownloadFinished": "اكتمل التنزيل",
+  "browserDownloadFailed": "فشل التنزيل",
+  "browserDownloadMissing": "محذوف أو منقول",
+  "browserShowInFolder": "إظهار في المجلد"
 }

@@ -708,6 +708,7 @@
   "browserSignIn": "登录",
   "browserSignInRefused": "用户名或密码被拒绝。",
   "browserUserName": "用户名",
+  "browserSavePage": "保存网页",
   "browserSaveLink": "保存链接",
   "browserOpenImage": "在新标签页中打开图片",
   "browserCopyImage": "复制图片",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "保存媒体",
   "browserToggleSound": "打开或关闭声音",
   "browserToggleControls": "显示或隐藏控件",
-  "browserPasteAsPlainText": "粘贴为纯文本"
+  "browserPasteAsPlainText": "粘贴为纯文本",
+  "browserDownloads": "下载",
+  "browserDownloadProgress": "{received} / {total}",
+  "browserDownloadFinished": "下载完成",
+  "browserDownloadFailed": "下载失败",
+  "browserDownloadMissing": "已删除或移动",
+  "browserShowInFolder": "在文件夹中显示"
 }

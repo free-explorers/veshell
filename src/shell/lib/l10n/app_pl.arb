@@ -708,6 +708,7 @@
   "browserSignIn": "Zaloguj się",
   "browserSignInRefused": "Nazwa użytkownika lub hasło zostały odrzucone.",
   "browserUserName": "Nazwa użytkownika",
+  "browserSavePage": "Zapisz stronę",
   "browserSaveLink": "Zapisz odnośnik",
   "browserOpenImage": "Otwórz obraz w nowej karcie",
   "browserCopyImage": "Kopiuj obraz",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "Zapisz multimedia",
   "browserToggleSound": "Włącz lub wyłącz dźwięk",
   "browserToggleControls": "Pokaż lub ukryj elementy sterujące",
-  "browserPasteAsPlainText": "Wklej jako zwykły tekst"
+  "browserPasteAsPlainText": "Wklej jako zwykły tekst",
+  "browserDownloads": "Pobrane",
+  "browserDownloadProgress": "{received} z {total}",
+  "browserDownloadFinished": "Pobieranie zakończone",
+  "browserDownloadFailed": "Pobieranie nie powiodło się",
+  "browserDownloadMissing": "Usunięto lub przeniesiono",
+  "browserShowInFolder": "Pokaż w folderze"
 }

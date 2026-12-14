@@ -708,6 +708,7 @@
   "browserSignIn": "Войти",
   "browserSignInRefused": "Имя пользователя или пароль отклонены.",
   "browserUserName": "Имя пользователя",
+  "browserSavePage": "Сохранить страницу",
   "browserSaveLink": "Сохранить ссылку",
   "browserOpenImage": "Открыть изображение в новой вкладке",
   "browserCopyImage": "Копировать изображение",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "Сохранить медиа",
   "browserToggleSound": "Включить или выключить звук",
   "browserToggleControls": "Показать или скрыть элементы управления",
-  "browserPasteAsPlainText": "Вставить как обычный текст"
+  "browserPasteAsPlainText": "Вставить как обычный текст",
+  "browserDownloads": "Загрузки",
+  "browserDownloadProgress": "{received} из {total}",
+  "browserDownloadFinished": "Загрузка завершена",
+  "browserDownloadFailed": "Ошибка загрузки",
+  "browserDownloadMissing": "Удалён или перемещён",
+  "browserShowInFolder": "Показать в папке"
 }

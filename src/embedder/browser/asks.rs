@@ -16,6 +16,7 @@ use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use webkit6::prelude::*;
 
+use super::downloads;
 use super::helper::Helper;
 use super::ipc::{Answer, Ask, Event, FileFilter, FilePattern, MenuEntry, SelectOption};
 
@@ -430,6 +431,13 @@ fn menu_entries(menu: &webkit6::ContextMenu) -> Vec<MenuEntry> {
                 action: action.to_owned(),
                 enabled: item.gaction().is_none_or(|action| action.is_enabled()),
             });
+            // WebKit has no entry for it: after those of the page itself.
+            if action == "reload" {
+                entries.push(MenuEntry {
+                    action: "savePage".to_owned(),
+                    enabled: true,
+                });
+            }
         }
     }
     if entries.last().is_some_and(MenuEntry::is_separator) {
@@ -505,6 +513,7 @@ fn run_menu_entry(helper: &Rc<Helper>, tile: &str, target: MenuTarget, action: &
         "forward" => view.go_forward(),
         "stop" => view.stop_loading(),
         "reload" => view.reload(),
+        "savePage" => downloads::save_page(helper, tile, &view),
         "cut" => edit(&view, "Cut"),
         "copy" => edit(&view, "Copy"),
         "paste" => edit(&view, "Paste"),

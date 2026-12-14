@@ -708,6 +708,7 @@
   "browserSignIn": "Đăng nhập",
   "browserSignInRefused": "Tên người dùng hoặc mật khẩu bị từ chối.",
   "browserUserName": "Tên người dùng",
+  "browserSavePage": "Lưu trang",
   "browserSaveLink": "Lưu liên kết",
   "browserOpenImage": "Mở hình ảnh trong thẻ mới",
   "browserCopyImage": "Sao chép hình ảnh",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "Lưu nội dung đa phương tiện",
   "browserToggleSound": "Bật hoặc tắt âm thanh",
   "browserToggleControls": "Hiện hoặc ẩn các nút điều khiển",
-  "browserPasteAsPlainText": "Dán dưới dạng văn bản thuần túy"
+  "browserPasteAsPlainText": "Dán dưới dạng văn bản thuần túy",
+  "browserDownloads": "Tải xuống",
+  "browserDownloadProgress": "{received} trên {total}",
+  "browserDownloadFinished": "Đã tải xuống xong",
+  "browserDownloadFailed": "Tải xuống thất bại",
+  "browserDownloadMissing": "Đã xóa hoặc di chuyển",
+  "browserShowInFolder": "Hiện trong thư mục"
 }

@@ -204,6 +204,22 @@ pub fn browser_notification<BackendData: Backend + 'static>(
     answer(result, browser::notification(data, id, opened));
 }
 
+/// `{id}`: the user cancels a download.
+pub fn browser_cancel_download<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    result: Box<dyn MethodResult<serde_json::Value>>,
+    data: &mut State<BackendData>,
+) {
+    #[derive(Deserialize)]
+    struct Payload {
+        id: String,
+    }
+    let Some(Payload { id }) = arguments(&method_call) else {
+        return invalid(result, "browser_cancel_download");
+    };
+    answer(result, browser::cancel_download(data, id));
+}
+
 /// `{tileId}`: removes the tile's back and forward history.
 pub fn browser_forget<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,

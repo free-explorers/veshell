@@ -709,6 +709,7 @@
   "browserSignIn": "साइन इन करें",
   "browserSignInRefused": "उपयोगकर्ता नाम या पासवर्ड अस्वीकार कर दिया गया।",
   "browserUserName": "उपयोगकर्ता नाम",
+  "browserSavePage": "पेज सहेजें",
   "browserSaveLink": "लिंक सहेजें",
   "browserOpenImage": "नए टैब में चित्र खोलें",
   "browserCopyImage": "चित्र कॉपी करें",
@@ -719,5 +720,11 @@
   "browserSaveMedia": "मीडिया सहेजें",
   "browserToggleSound": "ध्वनि चालू या बंद करें",
   "browserToggleControls": "नियंत्रण दिखाएँ या छिपाएँ",
-  "browserPasteAsPlainText": "सादे पाठ के रूप में चिपकाएँ"
+  "browserPasteAsPlainText": "सादे पाठ के रूप में चिपकाएँ",
+  "browserDownloads": "डाउनलोड",
+  "browserDownloadProgress": "{total} में से {received}",
+  "browserDownloadFinished": "डाउनलोड पूरा हुआ",
+  "browserDownloadFailed": "डाउनलोड विफल रहा",
+  "browserDownloadMissing": "हटाया या ले जाया गया",
+  "browserShowInFolder": "फ़ोल्डर में दिखाएँ"
 }

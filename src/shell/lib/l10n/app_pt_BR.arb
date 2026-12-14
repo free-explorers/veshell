@@ -708,6 +708,7 @@
   "browserSignIn": "Entrar",
   "browserSignInRefused": "O nome de usuário ou a senha foi recusado.",
   "browserUserName": "Nome de usuário",
+  "browserSavePage": "Salvar página",
   "browserSaveLink": "Salvar link",
   "browserOpenImage": "Abrir imagem em nova aba",
   "browserCopyImage": "Copiar imagem",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "Salvar mídia",
   "browserToggleSound": "Ativar ou desativar o som",
   "browserToggleControls": "Mostrar ou ocultar os controles",
-  "browserPasteAsPlainText": "Colar como texto simples"
+  "browserPasteAsPlainText": "Colar como texto simples",
+  "browserDownloads": "Downloads",
+  "browserDownloadProgress": "{received} de {total}",
+  "browserDownloadFinished": "Download concluído",
+  "browserDownloadFailed": "Falha no download",
+  "browserDownloadMissing": "Excluído ou movido",
+  "browserShowInFolder": "Mostrar na pasta"
 }

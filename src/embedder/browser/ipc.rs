@@ -54,6 +54,10 @@ pub enum Request {
         id: u64,
         opened: bool,
     },
+    /// Cancels a download ([`Event::Download`]).
+    CancelDownload {
+        id: String,
+    },
     /// Removes the tile's back and forward history.
     Forget {
         tile: String,
@@ -123,6 +127,8 @@ pub enum Navigation {
     Forward,
     Reload,
     Stop,
+    /// Saves the page in the user's downloads ([`Event::Download`]).
+    Save,
 }
 
 /// What the helper reports.
@@ -173,11 +179,41 @@ pub enum Event {
         title: String,
         body: String,
     },
+    /// A download of the page started, went on, or ended.
+    Download {
+        tile: String,
+        download: DownloadState,
+    },
     /// The page closed its notification [id].
     NotificationClosed {
         tile: String,
         id: u64,
     },
+}
+
+/// A file a page downloads.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DownloadState {
+    /// Its own, whichever helper reports it.
+    pub id: String,
+    /// Where it is saved: an empty file until it finished.
+    pub path: String,
+    /// The bytes received so far.
+    pub received: u64,
+    /// Those to receive; 0 while the server does not say.
+    pub total: u64,
+    pub status: DownloadStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DownloadStatus {
+    Running,
+    Finished,
+    /// Also when the helper stopped under it.
+    Failed,
+    /// By the user.
+    Cancelled,
 }
 
 /// What a page asks the user.
@@ -413,6 +449,26 @@ mod tests {
             line,
             r#"{"type":"new_tile_requested","tile":"t","url":"https://a.org"}"#
         );
+    }
+
+    #[test]
+    fn a_download_is_a_tagged_line() {
+        let event = Event::Download {
+            tile: "t".into(),
+            download: DownloadState {
+                id: "d".into(),
+                path: "/a.pdf".into(),
+                received: 1,
+                total: 2,
+                status: DownloadStatus::Running,
+            },
+        };
+        let line = serde_json::to_string(&event).unwrap();
+        assert_eq!(
+            line,
+            r#"{"type":"download","tile":"t","download":{"id":"d","path":"/a.pdf","received":1,"total":2,"status":"running"}}"#
+        );
+        assert_eq!(serde_json::from_str::<Event>(&line).unwrap(), event);
     }
 
     #[test]

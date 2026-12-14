@@ -708,6 +708,7 @@
   "browserSignIn": "সাইন ইন করুন",
   "browserSignInRefused": "ব্যবহারকারীর নাম বা পাসওয়ার্ড প্রত্যাখ্যান করা হয়েছে।",
   "browserUserName": "ব্যবহারকারীর নাম",
+  "browserSavePage": "পৃষ্ঠা সংরক্ষণ করুন",
   "browserSaveLink": "লিঙ্ক সংরক্ষণ করুন",
   "browserOpenImage": "নতুন ট্যাবে ছবি খুলুন",
   "browserCopyImage": "ছবি কপি করুন",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "মিডিয়া সংরক্ষণ করুন",
   "browserToggleSound": "শব্দ চালু বা বন্ধ করুন",
   "browserToggleControls": "নিয়ন্ত্রণ দেখান বা লুকান",
-  "browserPasteAsPlainText": "সাধারণ পাঠ্য হিসেবে পেস্ট করুন"
+  "browserPasteAsPlainText": "সাধারণ পাঠ্য হিসেবে পেস্ট করুন",
+  "browserDownloads": "ডাউনলোড",
+  "browserDownloadProgress": "{total} এর মধ্যে {received}",
+  "browserDownloadFinished": "ডাউনলোড সম্পূর্ণ",
+  "browserDownloadFailed": "ডাউনলোড ব্যর্থ",
+  "browserDownloadMissing": "মুছে ফেলা বা সরানো হয়েছে",
+  "browserShowInFolder": "ফোল্ডারে দেখান"
 }

@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/file_explorer/model/directory_path.dart';
+import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/shared/util/logger.dart';
 
 part 'file_opener.g.dart';
@@ -17,15 +19,46 @@ class FileOpener extends _$FileOpener {
   void build() {}
 
   /// Opens [path] with the default handler; returns whether a launcher started.
-  Future<bool> openFile(DirectoryPath path) =>
-      openFileWithDefaultHandler(path, startProcess: _startDetached);
+  ///
+  /// The window the handler opens shows over the tile of [from], the window
+  /// the user opens it from, when given.
+  Future<bool> openFile(DirectoryPath path, {MetaWindowId? from}) async {
+    final token = from == null ? null : await _openingToken(from);
+    return openFileWithDefaultHandler(
+      path,
+      startProcess: (executable, arguments) => _startDetached(
+        executable,
+        arguments,
+        environment: token == null ? null : openingEnvironment(token),
+      ),
+    );
+  }
+
+  /// The activation token that says what is started with it opens from
+  /// [metaWindowId]; null when there is none, which is no reason not to open.
+  Future<String?> _openingToken(MetaWindowId metaWindowId) async {
+    try {
+      return await const MethodChannel(
+        'platform',
+        JSONMethodCodec(),
+      ).invokeMethod<String>('opening_token', {'metaWindowId': metaWindowId});
+    } on PlatformException catch (error) {
+      fileExplorerLog.warning('No opening token: $error');
+      return null;
+    }
+  }
 
   /// Starts a launcher detached from the shell and does not wait for it.
-  Future<bool> _startDetached(String executable, List<String> arguments) async {
+  Future<bool> _startDetached(
+    String executable,
+    List<String> arguments, {
+    Map<String, String>? environment,
+  }) async {
     try {
       await Process.start(
         executable,
         arguments,
+        environment: environment,
         mode: ProcessStartMode.detached,
       );
       return true;
@@ -35,6 +68,12 @@ class FileOpener extends _$FileOpener {
     }
   }
 }
+
+/// What tells an application the activation [token] it is started with.
+Map<String, String> openingEnvironment(String token) => {
+  'XDG_ACTIVATION_TOKEN': token,
+  'DESKTOP_STARTUP_ID': token,
+};
 
 /// Opens [path] with `xdg-open`, falling back to `gio open` when `xdg-open` is
 /// not installed.

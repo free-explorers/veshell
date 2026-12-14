@@ -709,6 +709,7 @@
   "browserSignIn": "Anmelden",
   "browserSignInRefused": "Benutzername oder Passwort wurde abgelehnt.",
   "browserUserName": "Benutzername",
+  "browserSavePage": "Seite speichern",
   "browserSaveLink": "Link speichern",
   "browserOpenImage": "Bild in neuem Tab öffnen",
   "browserCopyImage": "Bild kopieren",
@@ -719,5 +720,11 @@
   "browserSaveMedia": "Medium speichern",
   "browserToggleSound": "Ton ein- oder ausschalten",
   "browserToggleControls": "Steuerelemente ein- oder ausblenden",
-  "browserPasteAsPlainText": "Als reinen Text einfügen"
+  "browserPasteAsPlainText": "Als reinen Text einfügen",
+  "browserDownloads": "Downloads",
+  "browserDownloadProgress": "{received} von {total}",
+  "browserDownloadFinished": "Download abgeschlossen",
+  "browserDownloadFailed": "Download fehlgeschlagen",
+  "browserDownloadMissing": "Gelöscht oder verschoben",
+  "browserShowInFolder": "Im Ordner anzeigen"
 }

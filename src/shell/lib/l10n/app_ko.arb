@@ -708,6 +708,7 @@
   "browserSignIn": "로그인",
   "browserSignInRefused": "사용자 이름 또는 비밀번호가 거부되었습니다.",
   "browserUserName": "사용자 이름",
+  "browserSavePage": "페이지 저장",
   "browserSaveLink": "링크 저장",
   "browserOpenImage": "새 탭에서 이미지 열기",
   "browserCopyImage": "이미지 복사",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "미디어 저장",
   "browserToggleSound": "소리 켜기 또는 끄기",
   "browserToggleControls": "컨트롤 표시 또는 숨기기",
-  "browserPasteAsPlainText": "일반 텍스트로 붙여넣기"
+  "browserPasteAsPlainText": "일반 텍스트로 붙여넣기",
+  "browserDownloads": "다운로드",
+  "browserDownloadProgress": "{received} / {total}",
+  "browserDownloadFinished": "다운로드 완료",
+  "browserDownloadFailed": "다운로드 실패",
+  "browserDownloadMissing": "삭제되었거나 이동됨",
+  "browserShowInFolder": "폴더에서 보기"
 }

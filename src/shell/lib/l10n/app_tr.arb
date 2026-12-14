@@ -708,6 +708,7 @@
   "browserSignIn": "Oturum aç",
   "browserSignInRefused": "Kullanıcı adı veya parola reddedildi.",
   "browserUserName": "Kullanıcı adı",
+  "browserSavePage": "Sayfayı kaydet",
   "browserSaveLink": "Bağlantıyı kaydet",
   "browserOpenImage": "Resmi yeni sekmede aç",
   "browserCopyImage": "Resmi kopyala",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "Medyayı kaydet",
   "browserToggleSound": "Sesi aç veya kapat",
   "browserToggleControls": "Denetimleri göster veya gizle",
-  "browserPasteAsPlainText": "Düz metin olarak yapıştır"
+  "browserPasteAsPlainText": "Düz metin olarak yapıştır",
+  "browserDownloads": "İndirilenler",
+  "browserDownloadProgress": "{received} / {total}",
+  "browserDownloadFinished": "İndirme tamamlandı",
+  "browserDownloadFailed": "İndirme başarısız",
+  "browserDownloadMissing": "Silinmiş veya taşınmış",
+  "browserShowInFolder": "Klasörde göster"
 }

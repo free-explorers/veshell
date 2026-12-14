@@ -63,6 +63,9 @@ abstract final class BrowserPages {
   static Future<void> reload(ApplicationTileId tile) =>
       _navigate(tile, 'reload');
 
+  /// Saves what the page shows in the user's downloads.
+  static Future<void> save(ApplicationTileId tile) => _navigate(tile, 'save');
+
   static Future<void> _navigate(ApplicationTileId tile, String action) =>
       _channel.invokeMethod<void>('browser_navigate', {
         'tileId': tile.uuid,
@@ -93,6 +96,10 @@ abstract final class BrowserPages {
   /// The user [opened] a page's notification [id], or closed it.
   static Future<void> notification(int id, {required bool opened}) => _channel
       .invokeMethod<void>('browser_notification', {'id': id, 'opened': opened});
+
+  /// Cancels the download [id].
+  static Future<void> cancelDownload(String id) =>
+      _channel.invokeMethod<void>('browser_cancel_download', {'id': id});
 
   /// Forgets what is kept of [tile]'s page while it is closed: the pages it
   /// goes back and forward to.

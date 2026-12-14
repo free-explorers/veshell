@@ -708,6 +708,7 @@
   "browserSignIn": "Se connecter",
   "browserSignInRefused": "Le nom d’utilisateur ou le mot de passe a été refusé.",
   "browserUserName": "Nom d’utilisateur",
+  "browserSavePage": "Enregistrer la page",
   "browserSaveLink": "Enregistrer le lien",
   "browserOpenImage": "Ouvrir l’image dans un nouvel onglet",
   "browserCopyImage": "Copier l’image",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "Enregistrer le média",
   "browserToggleSound": "Activer ou couper le son",
   "browserToggleControls": "Afficher ou masquer les commandes",
-  "browserPasteAsPlainText": "Coller sans mise en forme"
+  "browserPasteAsPlainText": "Coller sans mise en forme",
+  "browserDownloads": "Téléchargements",
+  "browserDownloadProgress": "{received} sur {total}",
+  "browserDownloadFinished": "Téléchargement terminé",
+  "browserDownloadFailed": "Échec du téléchargement",
+  "browserDownloadMissing": "Supprimé ou déplacé",
+  "browserShowInFolder": "Afficher dans le dossier"
 }

@@ -814,6 +814,18 @@ pub mod xdg {
                 return;
             }
 
+            // A file the user opened from another window, in an application
+            // that had its window already: that window shows it, and is what
+            // the user asked for.
+            let opening = self.take_opening_token(token.as_str());
+            if let (Some(opening), Some(id)) = (&opening, &activated_meta_window_id) {
+                if opening.mapped.contains(id) {
+                    self.xdg_activation_state.remove_token(&token);
+                    honor_user_activation(self, &surface, Some(id.clone()), "opened file");
+                    return;
+                }
+            }
+
             // Only the opener the requesting client actually declared. The
             // previous fallback to the keyboard-focused surface made
             // `activatedBy` mean "whatever was focused" for programmatic
@@ -885,8 +897,11 @@ pub mod xdg {
                 );
                 // Activating a window that already exists is an attention
                 // request: surface it as a notification instead of focusing
-                // the window behind the user's back.
-                self.notify_window_attention_requested(&activated_meta_window_id);
+                // the window behind the user's back. Not a window the user's
+                // opening a file has just brought.
+                if opening.is_none() {
+                    self.notify_window_attention_requested(&activated_meta_window_id);
+                }
             } else {
                 // The activated surface has no meta window yet; remember the
                 // relation so `new_meta_window_for_toplevel` applies it at

@@ -708,6 +708,7 @@
   "browserSignIn": "Masuk",
   "browserSignInRefused": "Nama pengguna atau kata sandi ditolak.",
   "browserUserName": "Nama pengguna",
+  "browserSavePage": "Simpan halaman",
   "browserSaveLink": "Simpan tautan",
   "browserOpenImage": "Buka gambar di tab baru",
   "browserCopyImage": "Salin gambar",
@@ -718,5 +719,11 @@
   "browserSaveMedia": "Simpan media",
   "browserToggleSound": "Nyalakan atau matikan suara",
   "browserToggleControls": "Tampilkan atau sembunyikan kontrol",
-  "browserPasteAsPlainText": "Tempel sebagai teks biasa"
+  "browserPasteAsPlainText": "Tempel sebagai teks biasa",
+  "browserDownloads": "Unduhan",
+  "browserDownloadProgress": "{received} dari {total}",
+  "browserDownloadFinished": "Unduhan selesai",
+  "browserDownloadFailed": "Unduhan gagal",
+  "browserDownloadMissing": "Dihapus atau dipindahkan",
+  "browserShowInFolder": "Tampilkan di folder"
 }

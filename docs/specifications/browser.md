@@ -351,8 +351,49 @@ A page asking for files to send opens the shell's own file chooser
 area of its tile, with the types the page takes. One chooser is open at a
 time: another page asking meanwhile gets no file.
 
+## Downloads
+
 What a page downloads goes to the user's downloads, numbered when its name is
-taken (`report (2).pdf`).
+taken (`report (2).pdf`): a link that says so, *Save* in the context menu, and
+whatever a page goes to that WebKit cannot show or that the server sends as an
+attachment. A dialog opened for a download alone closes.
+
+*Save page* saves the page shown the same way, from the page's context menu,
+the tab's menu or `Ctrl+S` (the page's own first, should it use it): a web page
+as one `.mhtml` file holding all it shows, named by its title; an image or a
+PDF as it is.
+
+The selected tab then has a button before its close button, as does the
+selected tab of a page shown
+[over another tile](default_applications.md) (`NativeTab.action`): a download
+icon ringed with the progress of what is under way, struck out when the last
+one failed. It opens the list of what the tile downloaded, the newest first,
+with each file's size or progress:
+
+- under way: × cancels it, which removes it and its file;
+- finished: a click opens the file in its default application, whose window
+  shows [over the page](matching_algorithm.md#dialog-routing), or comes into
+  view where it is when the application shows the file in one it had; a saved
+  page opens in Web, in a tile of its own. The folder
+  button shows it in the [file manager](default_applications.md), over the
+  page when that is Files. One deleted or moved since says so;
+- failed: it says so, a connection closed before the end of the file included
+  (WebKit takes it for the end).
+
+*Clear all* empties the list but for what is under way; the button goes with
+the last entry. The list (`BrowserDownloads`) lasts as long as the shell, the
+20 latest ended ones kept; a private page's goes as it closes.
+
+A download goes on when its page or its tile closes, and with the last private
+page. One that ends while its tile is in view says so below the tab for a few
+seconds (`BrowserEndedDownloadNotice`), selected or not, with the same actions
+as its entry in the list; the button turns into a check meanwhile. One that
+ends out of view is notified, without the
+file's name for a private page. One under way when the helper stops has
+failed.
+
+The helper reports each with `download_changed`, at most four times a second
+while it goes on (`src/embedder/browser/downloads.rs`).
 
 ## Back and forward
 
@@ -371,6 +412,7 @@ page keeps none.
 | `Ctrl+L`, `F6` | Address entry |
 | `Alt+Left`, `Alt+Right`, mouse back and forward | Back, forward |
 | `F5`, `Ctrl+R` | Reload |
+| `Ctrl+S` | Save the page |
 
 The page's window has the keyboard like any client: the helper takes these
 keys before the page does and reports the address entry's
@@ -443,7 +485,7 @@ inheriting it.
 ## Still to build
 
 - The context menu and the lists of a tile's dialogs, drawn by the shell.
-- The downloads shown by the shell, with their progress.
+- Asking where to save a download; resuming one that failed.
 - A URL typed in the overview search opens a Browser tile.
 - The shell's fonts followed by the pages.
 - Cleaning the cached icons no tile, site or bookmark refers to.

@@ -159,3 +159,45 @@ abstract class BrowserNotificationClosedMessage
     Map<String, dynamic> json,
   ) => _$BrowserNotificationClosedMessageFromJson(json);
 }
+
+/// What became of a [BrowserDownload].
+enum BrowserDownloadStatus { running, finished, failed, cancelled }
+
+/// A file a page downloads: see `DownloadState` in
+/// `src/embedder/browser/ipc.rs`.
+@freezed
+abstract class BrowserDownload with _$BrowserDownload {
+  const factory BrowserDownload({
+    required String id,
+
+    /// Where it is saved: an empty file until it finished.
+    required String path,
+
+    /// The bytes received so far.
+    required int received,
+
+    /// Those to receive; 0 while the server does not say.
+    required int total,
+    required BrowserDownloadStatus status,
+  }) = _BrowserDownload;
+  const BrowserDownload._();
+
+  factory BrowserDownload.fromJson(Map<String, dynamic> json) =>
+      _$BrowserDownloadFromJson(json);
+
+  bool get isRunning => status == BrowserDownloadStatus.running;
+}
+
+/// A download of a page started, went on, or ended: `download_changed`.
+@freezed
+abstract class BrowserDownloadChangedMessage
+    with _$BrowserDownloadChangedMessage
+    implements BrowserEvent {
+  factory BrowserDownloadChangedMessage({
+    required String tileId,
+    required BrowserDownload download,
+  }) = _BrowserDownloadChangedMessage;
+
+  factory BrowserDownloadChangedMessage.fromJson(Map<String, dynamic> json) =>
+      _$BrowserDownloadChangedMessageFromJson(json);
+}

@@ -246,6 +246,7 @@ class BrowserAskMenu extends HookConsumerWidget {
       'forward' => (l10n.next, MdiIcons.arrowRight),
       'stop' => (l10n.stop, MdiIcons.close),
       'reload' => (l10n.browserReload, MdiIcons.reload),
+      'savePage' => (l10n.browserSavePage, MdiIcons.contentSaveOutline),
       'cut' => (material.cutButtonLabel, MdiIcons.contentCut),
       'copy' => (material.copyButtonLabel, MdiIcons.contentCopy),
       'paste' => (material.pasteButtonLabel, MdiIcons.contentPaste),
