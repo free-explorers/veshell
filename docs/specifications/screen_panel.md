@@ -32,6 +32,11 @@ setting:
   icon is drawn at full size and shows only the part of itself that falls in
   its share, with a thin gap between shares.
 
+A native application's tile may show an icon of its own (a Web page's favicon,
+`NativeApplication.icon`): the button then shows it in place of the
+application's, and counts the tiles by it (`iconKey`). `hybrid` still goes by
+applications: a workspace of Web pages alone shows their icons.
+
 An empty workspace shows `+`.
 
 A workspace can have a fixed category: right-click (or long-press) its button,

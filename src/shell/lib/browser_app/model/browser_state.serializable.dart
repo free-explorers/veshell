@@ -12,6 +12,10 @@ part 'browser_state.serializable.g.dart';
 ///
 /// A [private] page keeps none of it: only the address it opens on, until
 /// it closes.
+///
+/// [blockAds] is whether this tile's pages block ads, while the setting
+/// (`browser.blockAds`) is on.
+///
 /// An empty [url] is a new page: the Web application's own screen, where an
 /// address is typed.
 @freezed
@@ -23,6 +27,7 @@ abstract class BrowserNativeState
     @Default('') String title,
     @Default('') String favicon,
     @Default(false) bool private,
+    @Default(true) bool blockAds,
     @Default('') String siteName,
     @Default('') String description,
     @Default('') String excerpt,

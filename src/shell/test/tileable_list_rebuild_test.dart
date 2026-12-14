@@ -57,7 +57,26 @@ class _WideTab extends _WindowTab {
 
   @override
   Widget buildPanelWidget(BuildContext context, WidgetRef ref) =>
-      SizedBox(key: ValueKey(windowId.uuid), width: 300);
+      // 300 px wide on its own, squeezed down to 100.
+      Wrap(
+        key: ValueKey(windowId.uuid),
+        children: const [
+          SizedBox(width: 100),
+          SizedBox(width: 100),
+          SizedBox(width: 100),
+        ],
+      );
+}
+
+/// A tab whose content does not fit in less than 224 px.
+class _ControlsTab extends _WindowTab {
+  const _ControlsTab(super.id);
+
+  @override
+  Widget buildPanelWidget(BuildContext context, WidgetRef ref) => Wrap(
+    key: ValueKey(windowId.uuid),
+    children: const [SizedBox(width: 224), SizedBox(width: 76)],
+  );
 }
 
 class _LauncherTab extends Tileable {
@@ -160,6 +179,31 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byKey(const ValueKey('w1'))).width, 300);
+  });
+
+  testWidgets('a squeezed tab grows for its controls, then shrinks back', (
+    tester,
+  ) async {
+    Widget row({required bool controls}) => _wrap([
+      if (controls)
+        const _ControlsTab(ApplicationTileId('w1'))
+      else
+        const _WideTab(ApplicationTileId('w1')),
+      for (final id in ['w2', 'w3']) _WideTab(ApplicationTileId(id)),
+    ]);
+    double widthOf(String id) => tester.getSize(find.byKey(ValueKey(id))).width;
+
+    await tester.pumpWidget(row(controls: false));
+    await tester.pumpAndSettle();
+    expect([widthOf('w1'), widthOf('w2'), widthOf('w3')], [200, 200, 200]);
+
+    await tester.pumpWidget(row(controls: true));
+    await tester.pumpAndSettle();
+    expect([widthOf('w1'), widthOf('w2'), widthOf('w3')], [224, 188, 188]);
+
+    await tester.pumpWidget(row(controls: false));
+    await tester.pumpAndSettle();
+    expect([widthOf('w1'), widthOf('w2'), widthOf('w3')], [200, 200, 200]);
   });
 
   testWidgets('a row that fits never overflows while a tab is added', (

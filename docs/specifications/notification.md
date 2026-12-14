@@ -78,6 +78,10 @@ Every accepted notification is stored in `NotificationManager` (persisted key
   attention request instead of a D-Bus `Notify`. Synthetic entries are
   transient and never persisted (see *Window attention*).
 
+A tile may send one too (`NotificationManager.addFromTile`: a Web page's): it is
+routed, shown and kept as a client's, but no signal goes to D-Bus; the tile is
+told when it is opened or dismissed.
+
 The list is rendered by the Helm `NotificationPanel` in the overview, under a
 "Notifications" title. The panel's clear-all action wipes the whole list: every
 entry is closed (reason 2) and removed from the history, live popups included.
