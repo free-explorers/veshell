@@ -110,21 +110,36 @@ KeePassXC running without its browser integration is told how to turn it on.
 
 ## Matching an address
 
-To build: `matching.rs`, shared by the providers that read a vault themselves
-(`bitwarden`, `keepass`). KeePassXC and `bw` match by themselves.
+`src/embedder/vault/matching.rs`, shared by the providers that read a vault
+themselves (`bitwarden`, `keepass`). KeePassXC and `bw` match by themselves.
 
-- An address's registrable domain comes from the public suffix list
-  (`gist.github.com` is of `github.com`; `example.co.uk` is not of `co.uk`).
+- An address's registrable domain comes from the public suffix list, its
+  private part included (`gist.github.com` is of `github.com`, `example.co.uk`
+  is not of `co.uk`, `user.github.io` is its own).
 - Each manager's rules are followed as it states them, so that an entry
   matches the same sites as in its own clients:
-  - Bitwarden: by base domain, host, start, exact address, regular expression
-    or never, per address; the account's default; its equivalent domains.
-  - KeePass, as KeePassXC reads it: the entry's URL and its additional ones
-    (`KP2A_URL…`), its scheme, subdomains and port.
+  - Bitwarden (`LoginUriView.matchesUri`): by base domain, host, start, exact
+    address, regular expression or never, per address; the account's
+    default; its equivalent domains; `script.google.com` not reached by
+    `google.com`. A unicode name and its punycode are one.
+  - KeePass, as KeePassXC reads it (`BrowserService::handleURL`): the entry's
+    URL, any of its subdomains; its additional URLs (`KP2A_URL…`), where `*`
+    is a wildcard and quotes ask for the exact address; a port named; the
+    scheme (an entry without one is `https`, as KeePassXC's default); `www.`
+    left out when its group asks. The best matches are listed first
+    (`sortPriority`).
 - The tests take the cases of Bitwarden's and KeePassXC's own matching tests.
-- A target is an origin, never a page's path: an address with a path (start,
-  exact) matches only through its origin's rule. Such entries are rare; the
-  contract would carry the path if they were not.
+- A target is an origin, never a page's path: the rules comparing whole
+  addresses (start, exact, regular expression, quotes, a wildcard's path)
+  see the origin's root page, `https://example.org/`. An entry for a deeper
+  page is found by a search instead. Such entries are rare; the contract
+  would carry the path if they were not.
+- Where Veshell is stricter: an address of another scheme
+  (`androidapp://…`) has no domain or host, so it matches no site; a
+  wildcard host alone (`https://*`) matches nothing; regular expressions are
+  Rust's (linear time), one their syntax refuses matches nothing.
+- An application (`app://<id>`) matches an address that is the same,
+  ignoring the case.
 
 ## KeePassXC
 
@@ -351,7 +366,7 @@ whether to show the badge (`showBadge`), *Lock with the session*
    client (done).
 2. The compositor starting the providers, and Web: detection, badge, list and
    filling (done).
-3. Matching the addresses.
+3. Matching the addresses (done).
 4. Bitwarden through its SDK, signed in from the settings.
 5. KeePass files.
 6. The shortcut and the list in the other applications, with key presses.
