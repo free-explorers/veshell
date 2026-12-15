@@ -16,11 +16,13 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use webkit6::prelude::*;
+use zeroize::Zeroizing;
 
 use super::asks::{self, Asks};
 use super::content_blocker::{ContentBlocker, PageBlocker};
 use super::downloads::{self, Downloads};
 use super::ipc::{self, CookiePolicy, Event, Labels, Navigation, PageState, Request, Settings};
+use super::logins::{self, LoginOrigin};
 use super::page_icon::{IconLink, PageIcons};
 use super::sessions;
 
@@ -36,6 +38,7 @@ struct Page {
     drawn: Rc<std::cell::Cell<bool>>,
     favicon: Rc<RefCell<String>>,
     meta: Rc<RefCell<PageMeta>>,
+    login: LoginOrigin,
 }
 
 /// What a loaded page says of itself (see [`PageState`]).
@@ -181,7 +184,7 @@ fn listen(helper: &Rc<Helper>, mut socket: UnixStream) {
     let _ = socket.set_nonblocking(true);
     let fd = socket.as_raw_fd();
     let helper = helper.clone();
-    let mut pending = Vec::new();
+    let mut pending = Zeroizing::new(Vec::new());
     glib::unix_fd_add_local(
         fd,
         glib::IOCondition::IN | glib::IOCondition::HUP | glib::IOCondition::ERR,
@@ -207,10 +210,13 @@ fn listen(helper: &Rc<Helper>, mut socket: UnixStream) {
                 }
             }
             while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
-                let line: Vec<u8> = pending.drain(..=end).collect();
+                let line: Zeroizing<Vec<u8>> = Zeroizing::new(pending.drain(..=end).collect());
                 match serde_json::from_slice::<Request>(&line) {
                     Ok(request) => handle(&helper, request),
-                    Err(error) => eprintln!("veshell browser: bad request: {error}"),
+                    // Without the error's text: it may quote a login.
+                    Err(error) => {
+                        eprintln!("veshell browser: bad request: {:?}", error.classify())
+                    }
                 }
             }
             glib::ControlFlow::Continue
@@ -266,6 +272,29 @@ fn handle(helper: &Rc<Helper>, request: Request) {
             }
         }
         Request::CancelDownload { id } => helper.downloads.cancel(&id),
+        Request::FillLogin {
+            id,
+            tile,
+            origin,
+            user_name,
+            password,
+        } => {
+            let view = helper
+                .pages
+                .borrow()
+                .get(&tile)
+                .map(|page| page.view.clone());
+            let weak = Rc::downgrade(helper);
+            let done = move |filled| {
+                if let Some(helper) = weak.upgrade() {
+                    helper.send(&Event::LoginFilled { id, filled });
+                }
+            };
+            match view {
+                Some(view) => logins::fill(&view, &origin, &user_name, password.as_ref(), done),
+                None => done(false),
+            }
+        }
         Request::Forget { tile } => sessions::forget(&tile),
         Request::Close { tile } => {
             helper.leave(&tile);
@@ -514,6 +543,7 @@ impl Helper {
             icon: meta.icon,
             is_playing_audio: view.is_playing_audio(),
             player: media_player_name().to_owned(),
+            login_origin: page.login.borrow().clone(),
         };
         drop(pages);
         self.send(&Event::Page {
@@ -539,6 +569,7 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
         &[],
         &[],
     ));
+    logins::add_script(&blocker.manager);
     let view = if private {
         webkit6::WebView::builder()
             .network_session(&helper.private_session())
@@ -576,6 +607,7 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
     let has_crashed = Rc::new(RefCell::new(false));
     let favicon = Rc::new(RefCell::new(String::new()));
     let meta = Rc::new(RefCell::new(PageMeta::default()));
+    let login = LoginOrigin::default();
 
     let weak = Rc::downgrade(helper);
     let report = {
@@ -630,6 +662,7 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
     if !private {
         connect_page_meta(&view, &meta, &helper.icons, &report);
     }
+    logins::connect(&blocker.manager, &view, &login, &report);
     view.connect_favicon_notify({
         let report = report.clone();
         let favicon = favicon.clone();
@@ -731,6 +764,7 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
             drawn,
             favicon,
             meta,
+            login,
         },
     );
 }

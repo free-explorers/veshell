@@ -1,7 +1,7 @@
 # Password managers
 
-> Tracked in issue #391. Built so far: the [contract](#provider-contract) and
-> its providers (`src/embedder/vault/`), which the compositor does not start yet.
+> Tracked in issue #391. Built so far: the providers, and Web. The other
+> applications come next: see the [steps](#steps).
 
 ## Description
 
@@ -74,8 +74,8 @@ Veshell's own providers are `veshell vault-provider NAME`: `keepassxc`,
   only), or an application, `app://<application id>`. Any other is refused.
 - Several providers may be active; the list names each account's vault then.
 - A provider handles secrets: only the ones the user turned on in the settings
-  are started. KeePassXC and Bitwarden ship with Veshell. Another program can
-  be added by its path.
+  are started, at their first use (`manager.rs`). KeePassXC and Bitwarden ship
+  with Veshell. To build: another program, added by its path.
 - A fake provider serves the tests and the probe's isolated instances.
 
 ## KeePassXC
@@ -116,10 +116,8 @@ and self-hosted ones; `bw` requires HTTPS. The user signs in once with
 - The vault is synchronized when it is unlocked and as `bw` stops, when nobody
   waits for it.
 - An entry that asks for the master password again gives only its user name.
-- To build: to tell that a login is available without starting `bw`, the provider keeps
-  in memory the titles, user names and addresses of the vault, without
-  secrets. This only decides whether to show the badge: the accounts offered
-  are always the ones `bw` matches.
+- Telling that a login is available makes `bw` look for it: a page with a
+  login starts it again when it was stopped.
 
 `rbw`, an unofficial client, was considered and set aside: its last change is
 a year old, and it fails to create entries on current Vaultwarden servers.
@@ -130,7 +128,7 @@ a year old, and it fails to create entries on current Vaultwarden servers.
 - While the session is locked, the compositor refuses every request but
   `status` and `lock`. The vault itself stays open, so unlocking the session is
   enough to use it again.
-- *Lock the vault with the session* (off by default) locks it too, and drops
+- *Lock with the session* (off by default) locks it too, and drops
   the session key. Without it, the key stays in memory through the lock screen
   and suspend.
 - A vault is never opened by surprise: the master password is asked only after
@@ -148,16 +146,22 @@ keyboard, and nothing is ever filled before the user acts.
 | --- | --- |
 | Accounts found | A key, with their number |
 | Vault locked, or a provider whose `find` may ask something | A neutral key |
-| No account, no vault, or *Never here* | None |
+| No account, no usable vault, or *Never on this site* | None |
 
-*Never here* is kept by site or application, and undone in the settings. None is
-kept from a private page.
+*Never on this site* is kept by site or application, and undone in the
+settings. It is not offered on a private page. The tab's menu still opens the
+accounts (*Fill the login*).
 
 ### In Web
 
-A script in a script world of its own, apart from the one that reads the
-page's metadata, finds the login fields, those added after the load included.
-The badge is in the tile's tab; the page cannot see it.
+A script in a script world of its own (`browser/logins.rs`), apart from the one
+that reads the page's metadata, finds the login fields, those added after the
+load included. The badge is in the tile's tab; the page cannot see it.
+
+A login is a visible password field with the text field before it, or the user
+name's alone where the page says it is one (`autocomplete=username`), for the
+sites asking for it first. Fields to choose a new password in are not one. A
+field inside a web component is found once it has the focus.
 
 ### In the other applications
 
@@ -179,13 +183,13 @@ application, and gives access to the whole content of their windows.
 
 ## Account list
 
-The shortcut (`Super+P` by default) or the
-badge opens it: for a page, below its tab as the address entry is; for another
+The badge opens it, and later the shortcut (`Super+P` by default): for a page, below its tab as the address entry is; for another
 application, next to the field, or over the window.
 
 - The accounts of the site or application come first, then the search.
-- Enter fills the selected account. Other actions give the user name, the
-  password or the one-time code alone.
+- A locked vault is opened there.
+- The arrows select, Enter fills. To build: the user name, the password or the
+  one-time code alone.
 - An account chosen by search for an application is remembered: the shell
   keeps the application's id with the account's id and provider, no secret.
   Veshell writes nothing in the vault for it, but reads the `app://` addresses
@@ -203,11 +207,11 @@ The helper fills the fields, without submitting the form.
   before filling: a navigation in between cancels it.
 - HTTPS only, and `localhost`.
 - The page's main frame only, at first. Frames of another origin come later,
-  with their origin shown.
+  with their origin shown. Nor the windows a page opens (`window.open`) yet.
 - The script has no request to read a password: it only receives the one
   chosen.
-- The authentication a server asks for (HTTP Basic, Digest) offers the
-  accounts of its origin.
+- To build: the authentication a server asks for (HTTP Basic, Digest) offers
+  the accounts of its origin.
 
 Once filled, a password can be read by the page, as in any browser.
 
@@ -236,14 +240,16 @@ polkit dialog.
 
 ## Settings
 
-Settings › Password managers: the providers with their state, *Lock the vault
-with the session*, whether to show the badge, the associated applications, and
-the sites and applications set to *Never here*.
+Settings › Password managers (`passwordManagers`): the providers with their
+state (`providers`), whether to show the badge (`showBadge`), *Lock with the
+session* (`lockWithSession`), and the sites set to *Never on this site*
+(`ignoredSites`). To build: the associated applications.
 
 ## Steps
 
 1. The contract, the fake provider, KeePassXC and Bitwarden (done).
-2. The compositor starting the providers, and Web: detection, badge, list and filling.
+2. The compositor starting the providers, and Web: detection, badge, list and
+   filling (done).
 3. The shortcut and the list in the other applications, with key presses.
 4. `text-input`: detection, badge next to the field, insertion.
 5. One-time codes, then saving and generating passwords.

@@ -54,6 +54,8 @@ import 'package:shell/shared/util/json_converter/color.dart';
 import 'package:shell/shared/util/json_converter/logical_key_set.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/status_bar/model/status_bar_style.dart';
+import 'package:shell/vault/widget/settings/vault_ignored_sites_editor.dart';
+import 'package:shell/vault/widget/settings/vault_providers_editor.dart';
 
 part 'settings_properties.g.dart';
 
@@ -736,6 +738,47 @@ class SettingsProperties extends _$SettingsProperties {
         },
       ),
       for (final app in nativeApplications) app.stateKey: ?app.settings(l10n),
+      'passwordManagers': SettingGroup(
+        name: l10n.passwordManagers,
+        description: null,
+        icon: MdiIcons.keyVariant,
+        children: {
+          'providers': SettingProperty<List<String>>(
+            name: l10n.vaultProviders,
+            description: l10n.vaultProvidersDescription,
+            buildSearchResult: (context, path, property) =>
+                ExpandableSearchResult<List<String>>(
+                  path: path,
+                  property: property,
+                  buildValue: (context, value, {required isExpanded}) =>
+                      const VaultProvidersValue(),
+                  buildEditor: (context, {required isExpanded}) =>
+                      VaultProvidersEditor(path: path, property: property),
+                ),
+          ),
+          'showBadge': SettingProperty<bool>(
+            name: l10n.vaultShowBadge,
+            description: l10n.vaultShowBadgeDescription,
+          ),
+          'lockWithSession': SettingProperty<bool>(
+            name: l10n.vaultLockWithSession,
+            description: l10n.vaultLockWithSessionDescription,
+          ),
+          'ignoredSites': SettingProperty<List<String>>(
+            name: l10n.vaultIgnoredSites,
+            description: l10n.vaultIgnoredSitesDescription,
+            buildSearchResult: (context, path, property) =>
+                ExpandableSearchResult<List<String>>(
+                  path: path,
+                  property: property,
+                  buildValue: (context, value, {required isExpanded}) =>
+                      const VaultIgnoredSitesValue(),
+                  buildEditor: (context, {required isExpanded}) =>
+                      VaultIgnoredSitesEditor(path: path, property: property),
+                ),
+          ),
+        },
+      ),
       'files': SettingGroup(
         name: l10n.files,
         description: null,

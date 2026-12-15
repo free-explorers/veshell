@@ -39,6 +39,10 @@ abstract class BrowserPage with _$BrowserPage {
     /// What the names of the pages' media players start with on the session
     /// bus, after `org.mpris.MediaPlayer2.`.
     @Default('') String player,
+
+    /// The site (`https://example.org`) whose page shows a login to fill;
+    /// empty otherwise.
+    @Default('') String loginOrigin,
   }) = _BrowserPage;
 
   factory BrowserPage.fromJson(Map<String, dynamic> json) =>

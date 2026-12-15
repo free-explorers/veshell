@@ -3,11 +3,10 @@ import 'package:shell/polkit/model/authentication_agent.dart';
 import 'package:shell/polkit/model/org.freedesktop.PolicyKit1.AuthenticationAgent.dart';
 import 'package:shell/shared/provider/dbus_client.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/shared/util/no_retry.dart';
 import 'package:shell/systemd/provider/session.dart';
 
 part 'authentication_agent.g.dart';
-
-Duration? noRetry(int retryCount, Object error) => null;
 
 @Riverpod(keepAlive: true, retry: noRetry)
 class PolkitAuthenticationAgentState extends _$PolkitAuthenticationAgentState {

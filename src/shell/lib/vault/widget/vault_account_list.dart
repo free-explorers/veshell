@@ -1,0 +1,386 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/vault/model/vault.serializable.dart';
+import 'package:shell/vault/model/vault_provider.dart';
+import 'package:shell/vault/provider/vault_accounts.dart';
+import 'package:shell/vault/provider/vault_settings.dart';
+import 'package:shell/vault/provider/vaults.dart';
+import 'package:shell/vault/widget/vault_unlock_field.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
+
+/// The accounts of the user's password managers for [site], whose login tile
+/// [tile]'s page shows, then those matching what is typed: the arrows select
+/// one, Enter or a click fills the page with it, Escape closes ([onClose]).
+/// A locked vault is opened here.
+class VaultAccountList extends HookConsumerWidget {
+  const VaultAccountList({
+    required this.tile,
+    required this.site,
+    required this.onClose,
+    this.onIgnore,
+    super.key,
+  });
+
+  final ApplicationTileId tile;
+  final String site;
+  final VoidCallback onClose;
+
+  /// No longer announces the logins of [site]; not offered when null.
+  final VoidCallback? onIgnore;
+
+  static const double width = 400;
+  static const double _maxHeight = 360;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final providers = ref.watch(enabledVaultsProvider);
+    final vaults = ref.watch(vaultsProvider);
+    final search = useTextEditingController();
+    final searchFocus = useFocusNode();
+    final panelFocus = useFocusNode();
+    final text = useListenableSelector(search, () => search.text.trim());
+    final selected = useState(0);
+    final filling = useState<(String, String)?>(null);
+    final message = useState<String?>(null);
+
+    // One not running may have been started since.
+    useEffect(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) {
+          return;
+        }
+        for (final provider in providers) {
+          if (ref.read(vaultsProvider)[provider]?.status
+              case VaultStatus.ready || VaultStatus.locked) {
+            continue;
+          }
+          unawaited(
+            ref
+                .read(vaultsProvider.notifier)
+                .refresh(provider)
+                .then<void>((_) {}, onError: (_) {}),
+          );
+        }
+      });
+      return null;
+    }, const []);
+    useEffect(() {
+      selected.value = 0;
+      return null;
+    }, [text]);
+
+    final isAnyReady = providers.any(
+      (provider) => vaults[provider]?.status == VaultStatus.ready,
+    );
+    // Asked for rather than `autofocus`, which leaves the keyboard to the page
+    // that has it. A field of a locked vault takes it after the panel.
+    useEffect(() {
+      (isAnyReady ? searchFocus : panelFocus).requestFocus();
+      return null;
+    }, [isAnyReady]);
+    final accounts = {
+      for (final provider in providers)
+        if (vaults[provider]?.status == VaultStatus.ready)
+          provider: _accounts(
+            ref,
+            provider,
+            text,
+            canSearch: vaults[provider]?.capabilities?.search ?? false,
+          ),
+    };
+    // In the order they are shown in, for the keyboard.
+    final choices = [
+      for (final MapEntry(key: provider, value: found) in accounts.entries)
+        for (final account in found.value ?? const <VaultAccount>[])
+          (provider, account),
+    ];
+    final current = choices.isEmpty
+        ? -1
+        : selected.value.clamp(0, choices.length - 1);
+
+    Future<void> fill(String provider, VaultAccount account) async {
+      if (filling.value != null) {
+        return;
+      }
+      filling.value = (provider, account.id);
+      message.value = null;
+      try {
+        await VaultRequests.fillPage(
+          provider,
+          tile,
+          account: account.id,
+          origin: site,
+        );
+        if (context.mounted) {
+          filling.value = null;
+          onClose();
+        }
+      } on PlatformException catch (error) {
+        if (context.mounted) {
+          filling.value = null;
+          message.value = _errorLabel(
+            l10n,
+            provider,
+            VaultError.byCode(error.code),
+          );
+        }
+      }
+    }
+
+    void move(int by) {
+      if (choices.isNotEmpty) {
+        selected.value = (current + by) % choices.length;
+      }
+    }
+
+    var index = 0;
+    Widget section(String provider) {
+      final vault = vaults[provider];
+      final found = accounts[provider];
+      final name = vaultName(provider);
+      if (vault == null || (found != null && found.isLoading)) {
+        return const Padding(
+          padding: EdgeInsets.all(16),
+          child: LinearProgressIndicator(),
+        );
+      }
+      if (vault.status == VaultStatus.locked) {
+        return VaultUnlockField(
+          provider: provider,
+          unlock: vault.capabilities?.unlock ?? VaultUnlock.manager,
+          autofocus: !isAnyReady,
+        );
+      }
+      if (found == null) {
+        return ListTile(
+          leading: const ShellIcon(MdiIcons.keyAlertOutline),
+          title: Text(vaultStatusLabel(l10n, provider, vault.status)),
+          subtitle: switch (vaultSetup(l10n, provider)) {
+            final setup? => Text(setup),
+            null => null,
+          },
+        );
+      }
+      if (found.hasError) {
+        final error = found.error;
+        return ListTile(
+          leading: const ShellIcon(MdiIcons.keyAlertOutline),
+          title: Text(
+            _errorLabel(
+              l10n,
+              provider,
+              error is PlatformException
+                  ? VaultError.byCode(error.code)
+                  : VaultError.failed,
+            ),
+          ),
+        );
+      }
+      final matches = found.value ?? const <VaultAccount>[];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (providers.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text(
+                name,
+                style: Theme.of(
+                  context,
+                ).textTheme.labelMedium?.copyWith(color: colors.primary),
+              ),
+            ),
+          if (matches.isEmpty)
+            ListTile(
+              title: Text(
+                text.isEmpty
+                    ? l10n.vaultNoAccount(vaultSiteLabel(site))
+                    : l10n.vaultNoMatch,
+              ),
+            ),
+          for (final account in matches)
+            _AccountRow(
+              key: ValueKey((provider, account.id)),
+              account: account,
+              isSelected: index++ == current,
+              isBusy: filling.value == (provider, account.id),
+              onTap: () => unawaited(fill(provider, account)),
+            ),
+        ],
+      );
+    }
+
+    return Material(
+      elevation: 3,
+      color: colors.surfaceContainer,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(4),
+      // Enter is the fields': see `BrowserAddressField`.
+      child: Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.enter):
+              DoNothingAndStopPropagationTextIntent(),
+          SingleActivator(LogicalKeyboardKey.numpadEnter):
+              DoNothingAndStopPropagationTextIntent(),
+        },
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): onClose,
+            const SingleActivator(LogicalKeyboardKey.arrowDown): () => move(1),
+            const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
+          },
+          // Escape closes it without a field to type in, too.
+          child: Focus(
+            focusNode: panelFocus,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isAnyReady)
+                  TextField(
+                    key: const ValueKey('search'),
+                    controller: search,
+                    focusNode: searchFocus,
+                    autocorrect: false,
+                    onEditingComplete: () {},
+                    onSubmitted: (_) {
+                      if (current >= 0) {
+                        final (provider, account) = choices[current];
+                        unawaited(fill(provider, account));
+                      }
+                    },
+                    decoration: InputDecoration(
+                      hintText: l10n.search,
+                      prefixIcon: const ShellIcon(MdiIcons.magnify),
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: _maxHeight),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final provider in providers) section(provider),
+                      ],
+                    ),
+                  ),
+                ),
+                if (message.value case final message?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: Text(message, style: TextStyle(color: colors.error)),
+                  ),
+                if (onIgnore != null) ...[
+                  const Divider(height: 1),
+                  MenuItemButton(
+                    leadingIcon: const ShellIcon(MdiIcons.keyRemove),
+                    requestFocusOnHover: false,
+                    onPressed: onIgnore,
+                    child: Text(l10n.vaultIgnoreSite),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// What [provider] has for the page, or for [text]: searched by the
+  /// manager when it can, else among the page's.
+  AsyncValue<List<VaultAccount>> _accounts(
+    WidgetRef ref,
+    String provider,
+    String text, {
+    required bool canSearch,
+  }) {
+    if (text.isNotEmpty && canSearch) {
+      return ref.watch(vaultSearchProvider(provider, text));
+    }
+    final accounts = ref.watch(vaultPageAccountsProvider(provider, tile));
+    final needle = text.toLowerCase();
+    return needle.isEmpty
+        ? accounts
+        : accounts.whenData(
+            (accounts) => [
+              for (final account in accounts)
+                if (account.title.toLowerCase().contains(needle) ||
+                    account.userName.toLowerCase().contains(needle))
+                  account,
+            ],
+          );
+  }
+}
+
+/// [site] without its scheme, as the user knows it.
+String vaultSiteLabel(String site) {
+  final start = site.indexOf('://');
+  return site.substring(math.max(0, start < 0 ? 0 : start + 3));
+}
+
+String _errorLabel(AppLocalizations l10n, String provider, VaultError error) {
+  final name = vaultName(provider);
+  return switch (error) {
+    VaultError.denied => l10n.vaultDenied(name),
+    VaultError.protected => l10n.vaultProtected(name),
+    VaultError.pageChanged => l10n.vaultPageChanged,
+    VaultError.locked => l10n.vaultLocked(name),
+    VaultError.wrongPassword ||
+    VaultError.failed => l10n.vaultUnavailable(name),
+  };
+}
+
+class _AccountRow extends StatelessWidget {
+  const _AccountRow({
+    required this.account,
+    required this.isSelected,
+    required this.isBusy,
+    required this.onTap,
+    super.key,
+  });
+
+  final VaultAccount account;
+  final bool isSelected;
+  final bool isBusy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final userName = account.userName.isEmpty
+        ? context.l10n.vaultNoUserName
+        : account.userName;
+    return ListTile(
+      selected: isSelected,
+      selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+      leading: const ShellIcon(MdiIcons.accountKeyOutline),
+      title: Text(userName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        account.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: isBusy
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : null,
+      onTap: onTap,
+    );
+  }
+}

@@ -7,6 +7,7 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
+import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/browser_asks_layer.dart';
@@ -168,13 +169,18 @@ class _BrowserOverlays extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final page = ref.watch(browserPageStateProvider(windowId));
-    // The address entry, under the tile's tab ([BrowserTabAddressEntry]),
-    // gives the page the keyboard back as it closes.
-    ref.listen(browserAddressEntryProvider(windowId), (previous, next) {
+    // The address entry and the accounts, under the tile's tab
+    // ([BrowserTabAddressEntry], [BrowserTabLogins]), give the page the
+    // keyboard back as they close.
+    void focusPage(bool? previous, bool next) {
       if ((previous ?? false) && !next) {
         focusNode.requestFocus();
       }
-    });
+    }
+
+    ref
+      ..listen(browserAddressEntryProvider(windowId), focusPage)
+      ..listen(browserLoginListProvider(windowId), focusPage);
 
     return Stack(
       fit: StackFit.expand,

@@ -49,6 +49,7 @@ mod system_tray_activation_token;
 mod system_tray_ready;
 mod terminal;
 mod touch_down;
+mod vault;
 mod window_preview;
 
 use self::activate_window::activate_window;
@@ -118,6 +119,13 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "browser_forget" => self::browser::browser_forget(method_call, result, data),
             "browser_close" => self::browser::browser_close(method_call, result, data),
             "browser_configure" => self::browser::browser_configure(method_call, result, data),
+            "vault_configure" => self::vault::vault_configure(method_call, result, data),
+            "vault_status" => self::vault::vault_status(method_call, result, data),
+            "vault_unlock" => self::vault::vault_unlock(method_call, result, data),
+            "vault_lock" => self::vault::vault_lock(method_call, result, data),
+            "vault_page_accounts" => self::vault::vault_page_accounts(method_call, result, data),
+            "vault_search" => self::vault::vault_search(method_call, result, data),
+            "vault_fill_page" => self::vault::vault_fill_page(method_call, result, data),
             "surface_visibility" => {
                 self::surface_visibility::surface_visibility(method_call, result, data)
             }

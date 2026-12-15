@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::vault::contract::Secret;
+
 /// The environment variable naming the helper's end of the socket.
 pub const SOCKET_FD_ENV: &str = "VESHELL_BROWSER_SOCKET";
 
@@ -57,6 +59,16 @@ pub enum Request {
     /// Cancels a download ([`Event::Download`]).
     CancelDownload {
         id: String,
+    },
+    /// Fills the login the page shows ([`PageState::login_origin`]), if it is
+    /// still on [origin]: answered by [`Event::LoginFilled`].
+    FillLogin {
+        id: u64,
+        tile: String,
+        origin: String,
+        user_name: Secret,
+        /// Nothing when the vault keeps it to itself.
+        password: Option<Secret>,
     },
     /// Removes the tile's back and forward history.
     Forget {
@@ -187,6 +199,11 @@ pub enum Event {
     Download {
         tile: String,
         download: DownloadState,
+    },
+    /// Whether the page was given the login of [`Request::FillLogin`].
+    LoginFilled {
+        id: u64,
+        filled: bool,
     },
     /// The page closed its notification [id].
     NotificationClosed {
@@ -370,6 +387,9 @@ pub struct PageState {
     /// What the names of the pages' media players start with on the session
     /// bus, after `org.mpris.MediaPlayer2.`.
     pub player: String,
+    /// The site (`https://example.org`) whose page shows a login to fill;
+    /// empty otherwise.
+    pub login_origin: String,
 }
 
 #[cfg(test)]
@@ -444,6 +464,21 @@ mod tests {
         let settings: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(settings.cookies, CookiePolicy::NoThirdParty);
         assert!(settings.block_ads);
+    }
+
+    #[test]
+    fn debug_never_shows_a_login() {
+        let request = Request::FillLogin {
+            id: 1,
+            tile: "t".into(),
+            origin: "https://a.org".into(),
+            user_name: Secret::new("alice"),
+            password: Some(Secret::new("hunter2")),
+        };
+        let shown = format!("{request:?}");
+        assert!(!shown.contains("hunter2") && !shown.contains("alice"));
+        let line = serde_json::to_string(&request).unwrap();
+        assert_eq!(serde_json::from_str::<Request>(&line).unwrap(), request);
     }
 
     #[test]

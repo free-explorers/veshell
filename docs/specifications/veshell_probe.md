@@ -232,6 +232,8 @@ expect:
   - golden: tile
 ```
 
+- **Settings**: `settings` holds the shell's settings (`settings.json`) that
+  differ from the default ones.
 - **Steps**: `tap`, `touch`, `client` (a command: a Wayland client started in
   the instance, its protocol recorded), `key`, `type`, `wait` (ms), `wait_for` (a `find`
   condition, polled until it holds), `settle` (until the shell is idle),

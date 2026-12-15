@@ -1,0 +1,16 @@
+<!doctype html>
+<title>Login</title>
+<form>
+  <input name="search" type="search">
+  <input name="user">
+  <input name="password" type="password">
+</form>
+<script>
+  // Tells the scenario, through the server's log, what the page was given, and
+  // whether it sees anything of what gave it.
+  const tell = (what) => fetch(`told-${what}`);
+  const form = document.forms[0];
+  form.addEventListener('change', ({ target }) => tell(`${target.name}-${target.value}`));
+  form.addEventListener('submit', () => tell('submitted'));
+  tell(`sees-${typeof globalThis.fillLogin}-${typeof globalThis.webkit}`);
+</script>

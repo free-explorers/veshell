@@ -215,6 +215,8 @@ pub struct State<BackendData: Backend + 'static> {
     pub terminals: crate::terminal::Terminals,
     /// The Browser tiles' web views.
     pub browser: crate::browser::Browser,
+    /// The password managers (see `crate::vault`).
+    pub vaults: crate::vault::manager::Vaults,
     pub wayland_socket_name: Option<String>,
     pub x11_surfaces: HashMap<u64, X11Surface>,
     pub x11_surface_per_wl_surface: HashMap<WlSurface, X11Surface>,
@@ -822,6 +824,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             media_players: Default::default(),
             terminals: Default::default(),
             browser: Default::default(),
+            vaults: Default::default(),
             xwayland_shell_state,
             xwayland_state: None,
             x11_display: None,

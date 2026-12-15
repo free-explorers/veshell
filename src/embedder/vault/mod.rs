@@ -7,6 +7,7 @@ pub mod contract;
 pub mod fake;
 pub mod http;
 pub mod keepassxc;
+pub mod manager;
 pub mod provider;
 
 /// Runs the provider [name] until its standard input closes; answers the

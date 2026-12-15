@@ -1,0 +1,36 @@
+# A page showing a login has a key in its tab; the vault is opened from there,
+# and the account chosen fills the page, which sees nothing of it. The vault is
+# the fake provider's, opened with `master`.
+name: Web fills a page's login from a password manager
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings: {passwordManagers: {providers: [fake]}}
+steps:
+  # Not a client of the instance: what the page says is in its log.
+  - client: python3 -m http.server 18731 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - type: Web
+  - wait_for: {find: text=Web, visible: true}
+  - key: Enter
+  - wait_for: {find: text=Search or enter an address, visible: true}
+  - type: 'http://localhost:18731/login.html'
+    via: flutter
+  - key: Enter
+  # Locked: a key without a number.
+  - wait_for: {find: type=BrowserLoginButton, visible: true, timeout: 20000}
+  - tap: type=BrowserLoginButton
+  - wait_for: {find: type=VaultUnlockField, visible: true}
+  - type: wrong
+  - key: Enter
+  - wait_for: {find: text=Wrong password, visible: true}
+  - type: master
+  - key: Enter
+  - wait_for: {find: text=bob, visible: true}
+  - key: Enter
+  - wait_for: {find: type=VaultAccountList, count: 0}
+  - wait: 1000
+expect:
+  - client:
+      - told-sees-undefined-undefined
+      - told-user-bob
+      - told-password-bob-password

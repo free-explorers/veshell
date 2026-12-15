@@ -107,6 +107,12 @@
         "askDownloadLocation": false,
         "bookmarks": []
     },
+    "passwordManagers": {
+        "providers": [],
+        "showBadge": true,
+        "lockWithSession": false,
+        "ignoredSites": []
+    },
     "files": {
         "showHidden": false,
         "sortBy": "name",
