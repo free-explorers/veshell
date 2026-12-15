@@ -7,6 +7,8 @@
 
 use std::time::Duration;
 
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
 use bitwarden_crypto::Kdf;
 use serde_json::{json, Value};
 use zeroize::Zeroizing;
@@ -17,6 +19,14 @@ use crate::vault::contract::Secret;
 const CLIENT_ID: &str = "desktop";
 /// A Linux desktop, in Bitwarden's `DeviceType`.
 const DEVICE_TYPE: &str = "8";
+
+/// The client named to the server, as its own SDK names it.
+const CLIENT_NAME: &str = "desktop";
+
+/// The release of Bitwarden's clients of the `bitwarden-crypto` used here:
+/// the server serves the encryption a client of it reads. It moves with the
+/// crate.
+const CLIENT_VERSION: &str = "2026.9.0";
 /// The device's name, in the account's list of devices.
 pub const DEVICE_NAME: &str = "Veshell";
 
@@ -28,6 +38,10 @@ const MAX_BODY: usize = 256 * 1024 * 1024;
 /// What the server answered for new device verification, in Bitwarden's
 /// clients.
 const NEW_DEVICE_VERIFICATION: &str = "new device verification required";
+
+/// The identity server's description of a wrong e-mail address or master
+/// password.
+const WRONG_CREDENTIALS: &str = "invalid_username_or_password";
 
 /// Where an account lives.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,7 +82,10 @@ impl Server {
 pub enum ApiError {
     #[error("the server cannot be reached")]
     Network,
-    /// The server refused what was given (a password, a code): its error.
+    /// The server knows no such e-mail address and master password.
+    #[error("wrong e-mail address or master password")]
+    WrongCredentials,
+    /// The server refused what was given (a code, a request): its error.
     #[error("refused: {0}")]
     Refused(String),
     /// The session ended (signed out elsewhere, or too old).
@@ -181,7 +198,11 @@ impl Api {
             None => {}
         }
         let url = format!("{}/connect/token", self.server.identity);
-        let request = self.form(url, &fields);
+        // As Bitwarden's clients: the e-mail again, which the server compares
+        // with the user name.
+        let request = self
+            .form(url, &fields)
+            .header("Auth-Email", URL_SAFE_NO_PAD.encode(email));
         let (status, answer) = self.send(request)?;
         if status == 200 {
             return tokens(&answer);
@@ -202,9 +223,21 @@ impl Api {
             if message.eq_ignore_ascii_case(NEW_DEVICE_VERIFICATION) {
                 return Ok(Grant::NewDevice);
             }
-            return Err(ApiError::Refused(
-                text(&answer, "error").unwrap_or_default(),
-            ));
+            if text(&answer, "error_description").as_deref() == Some(WRONG_CREDENTIALS) {
+                return Err(ApiError::WrongCredentials);
+            }
+            // What the server said, for the log: no secret is in it.
+            let reason = [
+                text(&answer, "error"),
+                text(&answer, "error_description"),
+                Some(message),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(": ");
+            return Err(ApiError::Refused(reason));
         }
         Err(ApiError::Server(status))
     }
@@ -258,7 +291,7 @@ impl Api {
             .body(body.to_string());
         match self.send(request)?.0 {
             200 | 204 => Ok(()),
-            400 => Err(ApiError::Refused(String::new())),
+            400 => Err(ApiError::WrongCredentials),
             status => Err(ApiError::Server(status)),
         }
     }
@@ -286,6 +319,9 @@ impl Api {
         request
             .header("Accept", "application/json")
             .header("Device-Type", DEVICE_TYPE)
+            .header("Device-Identifier", &self.device)
+            .header("Bitwarden-Client-Name", CLIENT_NAME)
+            .header("Bitwarden-Client-Version", CLIENT_VERSION)
             .send()
             .map_err(|_| ApiError::Network)
     }

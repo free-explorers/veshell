@@ -186,7 +186,10 @@ are not needed.
 - The server only takes the clients it knows: Veshell signs in as a desktop
   client (`desktop`, a Linux desktop), on a device of its own named Veshell,
   whose identifier stays from one sign in to the next
-  (`veshell/vaults/bitwarden-device`).
+  (`veshell/vaults/bitwarden-device`). It gives the release of Bitwarden's
+  clients of the `bitwarden-crypto` it uses (`Bitwarden-Client-Version`,
+  required): the server serves the encryption that release reads, so the two
+  move together.
 - Bitwarden does not promise this interface to other clients. It changes
   slowly, its old clients having to go on working, but a new requirement
   (as the new device's verification was in 2025) stops signing in until

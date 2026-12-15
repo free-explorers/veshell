@@ -444,8 +444,16 @@ fn provider_method(provider: u8) -> Option<Method> {
 fn api_error(error: ApiError) -> Error {
     match error {
         ApiError::Network => Error::Unavailable,
-        ApiError::Refused(_) => Error::WrongPassword,
-        ApiError::Unauthorized | ApiError::Server(_) | ApiError::Unreadable => Error::Failed,
+        ApiError::WrongCredentials => Error::WrongPassword,
+        ApiError::Refused(reason) => {
+            eprintln!("veshell vault-provider bitwarden: the server refused: {reason}");
+            Error::Failed
+        }
+        ApiError::Unauthorized => Error::Failed,
+        ApiError::Server(_) | ApiError::Unreadable => {
+            eprintln!("veshell vault-provider bitwarden: {error}");
+            Error::Failed
+        }
     }
 }
 
@@ -539,7 +547,10 @@ impl Provider for Bitwarden {
                 return Ok(SignIn::SecondStep { methods });
             }
             Ok(Grant::NewDevice) => return Ok(SignIn::NewDeviceCode),
-            Err(ApiError::Refused(_)) if second.is_some() => return Err(Error::WrongCode),
+            Err(ApiError::Refused(reason)) if second.is_some() => {
+                eprintln!("veshell vault-provider bitwarden: the code was refused: {reason}");
+                return Err(Error::WrongCode);
+            }
             Err(error) => return Err(api_error(error)),
         };
         let user_key = tokens.key.ok_or(Error::Failed)?;

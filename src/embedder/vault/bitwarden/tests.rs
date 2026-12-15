@@ -65,7 +65,7 @@ impl Remote for Server {
     ) -> Result<Grant, ApiError> {
         let mut account = self.0.lock().unwrap();
         if hash.expose() != account.hash {
-            return Err(ApiError::Refused("invalid_grant".into()));
+            return Err(ApiError::WrongCredentials);
         }
         if account.second_step {
             match second {
@@ -74,14 +74,22 @@ impl Remote for Server {
                     provider: 0,
                     code: "424242",
                 }) => {}
-                Some(_) => return Err(ApiError::Refused("invalid_grant".into())),
+                Some(_) => {
+                    return Err(ApiError::Refused(
+                        "invalid_grant: two-step token is invalid".into(),
+                    ))
+                }
             }
         }
         if account.new_device {
             match second {
                 None => return Ok(Grant::NewDevice),
                 Some(Second::NewDevice("777777")) => {}
-                Some(_) => return Err(ApiError::Refused("invalid_grant".into())),
+                Some(_) => {
+                    return Err(ApiError::Refused(
+                        "invalid_grant: two-step token is invalid".into(),
+                    ))
+                }
             }
         }
         Ok(Grant::Tokens(Self::tokens(&mut account)))
@@ -106,7 +114,7 @@ impl Remote for Server {
     fn send_email_code(&self, _email: &str, hash: &Secret) -> Result<(), ApiError> {
         let mut account = self.0.lock().unwrap();
         if hash.expose() != account.hash {
-            return Err(ApiError::Refused(String::new()));
+            return Err(ApiError::WrongCredentials);
         }
         account.emails_sent += 1;
         Ok(())
