@@ -228,6 +228,9 @@ Behaviour:
   monitor used was reassigned to another connected monitor while it was away,
   `MonitorManager` drops it from the reconnecting monitor's configuration (the
   single reconcile point, driven by the `connectedMonitorListProvider` diff).
+  Screens deleted from the screen menu while it was away are dropped the same
+  way: the menu only updates the layouts of connected monitors, and a deleted
+  screen left in the configuration would show blank, outside the screen list.
   The reconnecting monitor then restores only the screens nobody else claimed
   and gets a fresh screen if nothing is left.
 - **An emptied monitor stays empty while connected.** Deleting every screen of
