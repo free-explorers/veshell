@@ -5,7 +5,6 @@
 pub mod bitwarden;
 pub mod contract;
 pub mod fake;
-pub mod http;
 pub mod keepassxc;
 pub mod manager;
 pub mod matching;
@@ -16,7 +15,7 @@ pub mod provider;
 pub fn run(name: &str) -> i32 {
     let result = match name {
         "keepassxc" => provider::run(keepassxc::KeePassXc::new),
-        "bitwarden" => provider::run(|_| bitwarden::Bitwarden::new()),
+        "bitwarden" => provider::run(bitwarden::Bitwarden::new),
         "fake" => provider::run(|_| fake::Fake::default()),
         _ => {
             eprintln!("veshell: unknown password manager `{name}`");

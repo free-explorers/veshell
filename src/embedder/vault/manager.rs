@@ -20,7 +20,7 @@ use zeroize::Zeroizing;
 
 use super::contract::{
     is_target, Answer, Capabilities, Error, Field, Message, Operation, Outcome, Request, Secret,
-    Status, VERSION,
+    SignIn, Status, VERSION,
 };
 use crate::backend::Backend;
 use crate::browser;
@@ -459,7 +459,12 @@ fn handle<BackendData: Backend + 'static>(
                 return;
             };
             match &outcome {
-                Outcome::Ok(Answer::Status(status)) => set_status(state, provider, *status),
+                Outcome::Ok(Answer::Status(status))
+                | Outcome::Ok(Answer::SignIn(SignIn::Done { status })) => {
+                    set_status(state, provider, *status)
+                }
+                // Halfway through signing in, nothing changed yet.
+                Outcome::Ok(Answer::SignIn(_)) => {}
                 // Accounts are only answered by an open vault.
                 Outcome::Ok(_) => set_status(state, provider, Status::Ready),
                 Outcome::Error(Error::Locked) => set_status(state, provider, Status::Locked),
@@ -485,6 +490,9 @@ fn answered<BackendData: Backend + 'static>(
                 .get(provider)
                 .and_then(|running| running.capabilities);
             reply.success(Some(description(Some(status), capabilities)));
+        }
+        (Then::Shell(mut reply), Outcome::Ok(Answer::SignIn(sign_in))) => {
+            reply.success(serde_json::to_value(sign_in).ok());
         }
         (Then::Shell(mut reply), Outcome::Ok(Answer::Accounts(accounts))) => {
             reply.success(Some(Value::Array(

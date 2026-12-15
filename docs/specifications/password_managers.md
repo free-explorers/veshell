@@ -1,8 +1,7 @@
 # Password managers
 
 > Tracked in issue #391. Built so far: the providers of KeePassXC and of
-> Bitwarden's command line client, and Web. Next: speaking Bitwarden and KeePass
-> natively. See the
+> Bitwarden, spoken natively, and Web. Next: KeePass files. See the
 > [steps](#steps).
 
 ## Description
@@ -63,18 +62,16 @@ Veshell's own providers are `veshell vault-provider NAME`:
 
 | Provider | Reaches | Installed for it |
 | --- | --- | --- |
-| `bitwarden` | Bitwarden's servers and self-hosted ones, through Bitwarden's SDK (to build) | Nothing |
+| `bitwarden` | Bitwarden's servers and self-hosted ones, spoken to natively | Nothing |
 | `keepass` | A KeePass database file (`.kdbx`) (to build) | Nothing |
 | `keepassxc` | KeePassXC while it runs, through its browser integration | KeePassXC |
-| `bitwarden-cli` | Bitwarden through its command line client, `bw` (today's `bitwarden`) | `bw` |
 | `fake` | A vault in memory, for the tests and the probe | Nothing |
-
-`bitwarden-cli` is the fallback until `bitwarden` has proven itself, then goes.
 
 | Operation | Answer | Required |
 | --- | --- | --- |
 | `status` | `not_installed`, `not_running`, `not_signed_in`, `locked` or `ready` | yes |
-| `sign_in` | Signs in to an account: server, e-mail, master password, then the second step's code when one is asked (to build) | no |
+| `sign_in` | Signs in to an account: server, e-mail, master password, then the second step's code or the new device's when one is asked | no |
+| `sign_out` | Forgets the account and the vault kept of it | no |
 | `unlock` | Opens the vault: the manager asks by itself, or takes the master password | yes |
 | `find(target)` | The accounts of a site or an application: id, title, user name | yes |
 | `get(id, field)` | The user name, password or one-time code, as it is about to be used | yes |
@@ -111,7 +108,7 @@ KeePassXC running without its browser integration is told how to turn it on.
 ## Matching an address
 
 `src/embedder/vault/matching.rs`, shared by the providers that read a vault
-themselves (`bitwarden`, `keepass`). KeePassXC and `bw` match by themselves.
+themselves (`bitwarden`, `keepass`). KeePassXC matches by itself.
 
 - An address's registrable domain comes from the public suffix list, its
   private part included (`gist.github.com` is of `github.com`, `example.co.uk`
@@ -163,60 +160,64 @@ user's data (`veshell/vaults/keepassxc.json`), readable by this user alone.
 
 ## Bitwarden
 
-To build: through Bitwarden's SDK (`bitwarden/sdk-internal`, its Rust crates,
-GPL 3.0 or Bitwarden's license; Veshell takes the GPL), pinned to a commit as
-Smithay is. Nothing is installed: Node and `bw` are not needed.
+Spoken to natively (`src/embedder/vault/bitwarden/`): Veshell signs in to
+the account and reads the vault itself. Nothing is installed: Node and `bw`
+are not needed.
 
+- The network is Veshell's: the few requests of Bitwarden's own clients
+  (prelogin, the identity server's tokens, their refresh, the vault's
+  synchronization, the e-mail of a second step), as their code makes them.
+  They are the same for Bitwarden's servers and self-hosted ones, Vaultwarden
+  included.
+- The cryptography is Bitwarden's, `bitwarden-crypto` (GPL 3.0 or
+  Bitwarden's license; Veshell takes the GPL), from crates.io: the master
+  key, the user key it wraps, the private key, the organizations' keys,
+  each entry's own key, and the entries sealed whole (Bitwarden's "blob"
+  entries) as well as field by field. Its new versions bring Bitwarden's new
+  kinds of keys.
+- The rest of Bitwarden's SDK is not used: its sign in names every device a
+  Chrome browser of one identifier shared by all, and takes neither a new
+  device's verification nor, in its newer form, a second step. Its other
+  crates are not published current.
 - The user signs in from the settings: server (bitwarden.com, bitwarden.eu or
-  self-hosted), e-mail, master password, then the code of the second step
-  (authenticator, e-mail; the others as the SDK allows). A new device's
-  verification by e-mail is a code too.
-- Veshell names itself to the server as a client of its own, never as one of
-  Bitwarden's.
-- As Bitwarden's own clients do, the vault is kept on disk encrypted
-  (`veshell/vaults/bitwarden/`, readable by the user alone), to open fast and
-  offline. It is synchronized at unlocking, then every few minutes while
-  unlocked, and on demand from the list.
-- The user key lives in the provider's memory while unlocked, never in an
-  environment or a file.
-- Addresses are matched by Veshell ([Matching an address](#matching-an-address)).
-- The SDK says its interface is not public and changes without warning. In
-  practice, Bitwarden's own Rust command line client, in the same repository,
-  needed about ten changes of a few lines over the last year. Unlocking and
-  listing the vault are not yet exercised by it: they are by Bitwarden's web
-  and mobile clients.
+  self-hosted, in HTTPS), e-mail, master password, then the second step's
+  code (an authenticator's, an e-mail's, a YubiKey's; Duo and security keys
+  are not taken) or the code of a new device's verification, sent by e-mail.
+- The server only takes the clients it knows: Veshell signs in as a desktop
+  client (`desktop`, a Linux desktop), on a device of its own named Veshell,
+  whose identifier stays from one sign in to the next
+  (`veshell/vaults/bitwarden-device`).
+- Bitwarden does not promise this interface to other clients. It changes
+  slowly, its old clients having to go on working, but a new requirement
+  (as the new device's verification was in 2025) stops signing in until
+  Veshell follows.
+- The account's file (`veshell/vaults/bitwarden.json`, readable by the user
+  alone) keeps, as Bitwarden's own clients do, the vault as the server gives
+  it, encrypted, to open fast and offline; with the key derivation, the user
+  key wrapped by the master key, and the session's refresh token encrypted by
+  the user key. Nothing in it is usable without the master password.
+- The user key lives in the provider's memory while unlocked, in Bitwarden's
+  key store, never in an environment or a file; so does the access token.
+- The vault is synchronized aside at unlocking, then every five minutes while
+  unlocked. A session ended on the server (signed out of all devices, the
+  device removed) signs out here too.
+- Addresses are matched by Veshell ([Matching an address](#matching-an-address)),
+  with the account's equivalent domains and Bitwarden's it did not exclude,
+  each address by its own way, else by base domain.
+- Deleted and archived entries are not offered. An entry that asks for the
+  master password again gives only its user name.
+- To build: one-time codes; synchronizing on demand from the list; the
+  organizations of a provider (a managed service's); a key derivation
+  changed on another device.
 
-### Through its command line client
+Set aside:
 
-`bitwarden-cli`, until the provider above has proven itself.
-
-Through `bw serve`, of Bitwarden's official command line client, run on an
-inherited socket (`--hostname fd+connected://<fd>`) rather than on its default
-port, which any local program could query. It works with Bitwarden's servers
-and self-hosted ones; `bw` requires HTTPS. The user signs in once with
-`bw login`.
-
-- It matches the addresses, `app://` ones included, and has a free search.
-- Unlocking gives a session key. The provider keeps it in memory, stops `bw`
-  when idle (it holds about 200 MB) and starts it again with the key (about a
-  third of a second): the master password is asked once per session. `bw` only
-  takes the key from its environment, which the user's other programs can read
-  while it runs: this does not protect from a malicious program of the same
-  user.
-- The vault is synchronized when it is unlocked and as `bw` stops, when nobody
-  waits for it.
-- An entry that asks for the master password again gives only its user name.
-- Telling that a login is available makes `bw` look for it: a page with a
-  login starts it again when it was stopped.
-
-- `bw` is the user's to install. Arch's package requires Node's previous LTS
-  and conflicts with the current Node; Bitwarden's standalone build
-  (`bw-oss-linux`, with its own Node) does not.
-
-`rbw`, an unofficial client, was set aside: its last change is a year old, and
-it fails to create entries on current Vaultwarden servers. Its forks (`rbw-ng`
-among them) are weeks old and kept by one person each. Bitwarden is rewriting
-its command line client in Rust; once released, it could replace `bw` here.
+- Bitwarden's command line client, `bw serve`, the first provider: about
+  200 MB of Node while it runs, to install separately, and a session key only
+  taken from its environment, which the user's other programs can read.
+- `rbw`, an unofficial client: its last change is a year old, and it fails to
+  create entries on current Vaultwarden servers. Its forks (`rbw-ng` among
+  them) are weeks old and kept by one person each.
 
 ## KeePass
 
@@ -362,12 +363,11 @@ whether to show the badge (`showBadge`), *Lock with the session*
 
 ## Steps
 
-1. The contract, the fake provider, KeePassXC and Bitwarden's command line
-   client (done).
+1. The contract, the fake provider and KeePassXC (done).
 2. The compositor starting the providers, and Web: detection, badge, list and
    filling (done).
 3. Matching the addresses (done).
-4. Bitwarden through its SDK, signed in from the settings.
+4. Bitwarden spoken natively (its provider done), signed in from the settings.
 5. KeePass files.
 6. The shortcut and the list in the other applications, with key presses.
 7. `text-input`: detection, badge next to the field, insertion.
@@ -382,8 +382,8 @@ whether to show the badge (`showBadge`), *Lock with the session*
 ## To be verified
 
 - KeePassXC: its association and access dialogs, and unlocking on demand.
-- Bitwarden: its own servers accepting a client of Veshell's name; the second
-  steps beyond authenticator and e-mail (security key, Duo); a new device's
-  verification; following the changes made on another device.
+- Bitwarden: signing in to a real account (the second steps, a new device's
+  verification), against its servers and Vaultwarden; following the changes
+  made on another device.
 - KeePass: hardware keys (challenge-response).
 - Which applications report their password fields.

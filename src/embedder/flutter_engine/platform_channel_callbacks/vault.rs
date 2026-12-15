@@ -8,7 +8,7 @@ use serde::Deserialize;
 use crate::backend::Backend;
 use crate::flutter_engine::platform_channels::method_call::MethodCall;
 use crate::state::State;
-use crate::vault::contract::{Operation, Secret};
+use crate::vault::contract::{Operation, Secret, SignInStep};
 use crate::vault::manager::{self, Reply, Settings};
 
 #[derive(Deserialize)]
@@ -76,6 +76,47 @@ pub fn vault_unlock<BackendData: Backend + 'static>(
     }
     if let Some((Payload { provider, password }, reply)) = arguments(&method_call, reply) {
         manager::request(data, &provider, Operation::Unlock { password }, reply);
+    }
+}
+
+/// `{provider, server, email, password, step?}`: signs in to an account;
+/// answers where it stands, `{next: done|second_step|email_sent|
+/// new_device_code, status?, methods?}`. [step] is the contract's
+/// (`{kind: send_email}`, `{kind: code, method, code}`,
+/// `{kind: new_device_code, code}`).
+pub fn vault_sign_in<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    #[derive(Deserialize)]
+    struct Payload {
+        provider: String,
+        server: String,
+        email: String,
+        password: Secret,
+        #[serde(default)]
+        step: Option<SignInStep>,
+    }
+    if let Some((payload, reply)) = arguments::<Payload>(&method_call, reply) {
+        let operation = Operation::SignIn {
+            server: payload.server,
+            email: payload.email,
+            password: payload.password,
+            step: payload.step,
+        };
+        manager::request(data, &payload.provider, operation, reply);
+    }
+}
+
+/// `{provider}`: forgets the account; answers as [`vault_status`].
+pub fn vault_sign_out<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    if let Some((Vault { provider }, reply)) = arguments(&method_call, reply) {
+        manager::request(data, &provider, Operation::SignOut, reply);
     }
 }
 

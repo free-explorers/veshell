@@ -9,7 +9,7 @@ use zeroize::Zeroizing;
 
 use super::contract::{
     is_target, Account, Answer, Capabilities, Error, Field, Message, Operation, Outcome, Request,
-    Secret, Status, VERSION,
+    Secret, SignIn, SignInStep, Status, VERSION,
 };
 
 /// One password manager. Calls may block (on the manager, or on the user
@@ -26,6 +26,20 @@ pub trait Provider {
     }
 
     fn search(&mut self, _text: &str) -> Result<Vec<Account>, Error> {
+        Err(Error::Unsupported)
+    }
+
+    fn sign_in(
+        &mut self,
+        _server: &str,
+        _email: &str,
+        _password: Secret,
+        _step: Option<SignInStep>,
+    ) -> Result<SignIn, Error> {
+        Err(Error::Unsupported)
+    }
+
+    fn sign_out(&mut self) -> Result<(), Error> {
         Err(Error::Unsupported)
     }
 
@@ -46,6 +60,8 @@ pub enum Wake {
     Line(Zeroizing<Vec<u8>>),
     /// The manager said its vault's status changed.
     Status(Status),
+    /// Work done aside (a synchronization) waits for [`Provider::tick`].
+    Tick,
     Closed,
 }
 
@@ -138,7 +154,7 @@ pub fn serve<P: Provider>(
                 provider.status_changed(status);
                 send(&mut output, &Message::Status { status })?;
             }
-            Err(RecvTimeoutError::Timeout) => provider.tick(),
+            Ok(Wake::Tick) | Err(RecvTimeoutError::Timeout) => provider.tick(),
             Ok(Wake::Closed) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
         }
     }
@@ -156,6 +172,18 @@ fn request_id(line: &[u8]) -> Option<u64> {
 fn answer(provider: &mut impl Provider, operation: Operation) -> Result<Answer, Error> {
     match operation {
         Operation::Status => Ok(Answer::Status(provider.status())),
+        Operation::SignIn {
+            server,
+            email,
+            password,
+            step,
+        } => provider
+            .sign_in(&server, &email, password, step)
+            .map(Answer::SignIn),
+        Operation::SignOut => {
+            provider.sign_out()?;
+            Ok(Answer::Status(provider.status()))
+        }
         Operation::Unlock { password } => provider.unlock(password).map(Answer::Status),
         Operation::Lock => {
             provider.lock()?;

@@ -135,6 +135,13 @@ zeroize = { version = "1.9.2", features = ["serde"] }
 psl = "2.1.279"
 url = "2.5.8"
 regex = "1.13.1"
+# Bitwarden spoken natively (src/embedder/vault/bitwarden): its own
+# cryptography (keys, ciphers' encryption). It brings reqwest and rustls
+# along, which reach its servers too, blocking, with the system's
+# certificates.
+bitwarden-crypto = "4.0.0"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "blocking", "json", "form"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring"] }
 # The native Terminal (see src/embedder/terminal): pty, VT parsing, grid
 # state and damage tracking.
 alacritty_terminal = "0.26.0"
@@ -215,6 +222,24 @@ opt-level = 3
 [profile.dev.package."sevenz-rust2"]
 opt-level = 3
 [profile.dev.package.zip]
+opt-level = 3
+
+# The password managers' key derivations (PBKDF2, Argon2id) and RSA,
+# optimized in debug builds too: unoptimized, opening a Bitwarden vault takes
+# seconds instead of a fraction of one.
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.rsa]
+opt-level = 3
+[profile.dev.package.crypto-bigint]
 opt-level = 3
 
 [build-dependencies]

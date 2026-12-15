@@ -45,6 +45,20 @@ pub struct Request {
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Operation {
     Status,
+    /// Signs in to an account, when [`Capabilities::sign_in`] says so: each
+    /// call starts again from the [password], with the [step] the previous
+    /// answer asked for, if any.
+    SignIn {
+        /// The account's server: `https://vault.bitwarden.com`,
+        /// `https://vault.bitwarden.eu` or a self-hosted one's address.
+        server: String,
+        email: String,
+        password: Secret,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<SignInStep>,
+    },
+    /// Forgets the account signed in to, and the vault kept of it.
+    SignOut,
     /// Opens the vault: with the master password when
     /// [`Capabilities::unlock`] says so, else the manager asks by itself.
     /// Answers the status at once; a later one comes as [`Message::Status`].
@@ -67,6 +81,45 @@ pub enum Operation {
         account: String,
         field: Field,
     },
+}
+
+/// What signing in needs next, as [`SignIn`] asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum SignInStep {
+    /// Asks for the second step's code to be sent by e-mail.
+    SendEmail,
+    /// The second step's code.
+    Code { method: Method, code: Secret },
+    /// The code the server sent by e-mail to verify a new device.
+    NewDeviceCode { code: Secret },
+}
+
+/// A way to give the second step's code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Method {
+    /// An authenticator application's code.
+    Authenticator,
+    /// A code sent by e-mail.
+    Email,
+    /// The code a YubiKey types.
+    #[serde(rename = "yubikey")]
+    YubiKey,
+}
+
+/// Where signing in stands.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "next", rename_all = "snake_case")]
+pub enum SignIn {
+    /// Signed in: the vault is in [status].
+    Done { status: Status },
+    /// The account asks for a second step, in one of [methods].
+    SecondStep { methods: Vec<Method> },
+    /// The code was sent by e-mail.
+    EmailSent,
+    /// The server verifies this new device: it sent a code by e-mail.
+    NewDeviceCode,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +160,7 @@ pub enum Outcome {
 #[serde(rename_all = "snake_case")]
 pub enum Answer {
     Status(Status),
+    SignIn(SignIn),
     Accounts(Vec<Account>),
     Secret(Secret),
 }
@@ -115,6 +169,9 @@ pub enum Answer {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Capabilities {
     pub unlock: UnlockWith,
+    /// Veshell signs in to the account ([`Operation::SignIn`]).
+    #[serde(default)]
+    pub sign_in: bool,
     #[serde(default)]
     pub lock: bool,
     #[serde(default)]
@@ -163,6 +220,9 @@ pub enum Error {
     Locked,
     #[error("the master password is wrong")]
     WrongPassword,
+    /// The second step's code, or a new device's, is wrong or too old.
+    #[error("the code is wrong")]
+    WrongCode,
     /// The user refused in the password manager.
     #[error("refused in the password manager")]
     Denied,
@@ -255,6 +315,41 @@ mod tests {
             password: Some(Secret::new("hunter2")),
         };
         assert!(!format!("{request:?}").contains("hunter2"));
+        let request = Operation::SignIn {
+            server: "https://vault.bitwarden.com".into(),
+            email: "alice@example.org".into(),
+            password: Secret::new("hunter2"),
+            step: Some(SignInStep::Code {
+                method: Method::Authenticator,
+                code: Secret::new("424242"),
+            }),
+        };
+        let shown = format!("{request:?}");
+        assert!(!shown.contains("hunter2") && !shown.contains("424242"));
+    }
+
+    #[test]
+    fn signing_in_is_tagged_lines() {
+        let line = r#"{"id":2,"op":"sign_in","server":"https://vault.bitwarden.eu","email":"a@b.c","password":"p","step":{"kind":"code","method":"email","code":"123456"}}"#;
+        let request: Request = serde_json::from_str(line).unwrap();
+        assert_eq!(serde_json::to_string(&request).unwrap(), line);
+        for (outcome, line) in [
+            (
+                Outcome::Ok(Answer::SignIn(SignIn::SecondStep {
+                    methods: vec![Method::Authenticator, Method::YubiKey],
+                })),
+                r#"{"type":"answer","id":1,"ok":{"sign_in":{"next":"second_step","methods":["authenticator","yubikey"]}}}"#,
+            ),
+            (
+                Outcome::Ok(Answer::SignIn(SignIn::Done {
+                    status: Status::Ready,
+                })),
+                r#"{"type":"answer","id":1,"ok":{"sign_in":{"next":"done","status":"ready"}}}"#,
+            ),
+        ] {
+            let message = Message::Answer { id: 1, outcome };
+            assert_eq!(serde_json::to_string(&message).unwrap(), line);
+        }
     }
 
     #[test]

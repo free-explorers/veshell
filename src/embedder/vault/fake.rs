@@ -62,6 +62,7 @@ impl Provider for Fake {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             unlock: UnlockWith::Password,
+            sign_in: false,
             lock: true,
             search: true,
             totp: true,

@@ -273,6 +273,7 @@ impl Provider for KeePassXc {
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             unlock: UnlockWith::Manager,
+            sign_in: false,
             lock: true,
             search: false,
             totp: true,
