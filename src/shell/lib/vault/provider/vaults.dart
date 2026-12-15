@@ -37,6 +37,29 @@ abstract final class VaultRequests {
   static Future<Vault> lock(String provider) =>
       _vault('vault_lock', {'provider': provider});
 
+  /// Signs in to an account of [server] (its web address): with [step] once
+  /// a [VaultSignIn] asked for it, each time with the master [password],
+  /// given to the provider and kept nowhere.
+  static Future<VaultSignIn> signIn(
+    String provider, {
+    required String server,
+    required String email,
+    required String password,
+    VaultSignInStep? step,
+  }) async => VaultSignIn.fromJson(
+    (await _channel.invokeMapMethod<String, dynamic>('vault_sign_in', {
+      'provider': provider,
+      'server': server,
+      'email': email,
+      'password': password,
+      'step': step?.toJson(),
+    }))!,
+  );
+
+  /// Forgets the account, and its vault here.
+  static Future<Vault> signOut(String provider) =>
+      _vault('vault_sign_out', {'provider': provider});
+
   /// The accounts of the login [tile]'s page shows; [asked] when the user
   /// did something for it.
   static Future<List<VaultAccount>> pageAccounts(
@@ -136,6 +159,31 @@ class Vaults extends _$Vaults {
 
   Future<Vault> lock(String provider) =>
       _follow(provider, VaultRequests.lock(provider));
+
+  /// A step of signing in to [provider]'s account; once done, its vault is
+  /// asked for again. Fails as [unlock].
+  Future<VaultSignIn> signIn(
+    String provider, {
+    required String server,
+    required String email,
+    required String password,
+    VaultSignInStep? step,
+  }) async {
+    final answer = await VaultRequests.signIn(
+      provider,
+      server: server,
+      email: email,
+      password: password,
+      step: step,
+    );
+    if (answer.next == VaultSignInNext.done) {
+      await refresh(provider);
+    }
+    return answer;
+  }
+
+  Future<Vault> signOut(String provider) =>
+      _follow(provider, VaultRequests.signOut(provider));
 
   Future<Vault> _follow(String provider, Future<Vault> answer) async {
     try {

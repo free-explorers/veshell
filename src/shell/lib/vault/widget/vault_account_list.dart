@@ -341,6 +341,10 @@ String _errorLabel(AppLocalizations l10n, String provider, VaultError error) {
     VaultError.pageChanged => l10n.vaultPageChanged,
     VaultError.locked => l10n.vaultLocked(name),
     VaultError.wrongPassword ||
+    VaultError.wrongCode ||
+    VaultError.unsupported ||
+    VaultError.badRequest ||
+    VaultError.unavailable ||
     VaultError.failed => l10n.vaultUnavailable(name),
   };
 }

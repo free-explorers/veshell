@@ -16,7 +16,7 @@ String vaultName(String provider) => switch (provider) {
 String? vaultSetup(AppLocalizations l10n, String provider) =>
     switch (provider) {
       'keepassxc' => l10n.vaultKeePassXcSetup,
-      'bitwarden' => l10n.vaultBitwardenSetup,
+      'bitwarden' => l10n.vaultBitwardenSignInSetup,
       _ => null,
     };
 
