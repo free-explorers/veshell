@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vaults.dart';
@@ -59,6 +61,7 @@ class VaultSignInDialog extends HookConsumerWidget {
     final method = useState<VaultMethod?>(null);
     final emailSent = useState(false);
     final isBusy = useState(false);
+    final isObscured = useState(true);
     final error = useState<VaultError?>(null);
     useListenable(Listenable.merge([address, email, password, code]));
 
@@ -203,12 +206,23 @@ class VaultSignInDialog extends HookConsumerWidget {
         TextField(
           controller: password,
           focusNode: passwordFocus,
-          obscureText: true,
+          obscureText: isObscured.value,
           enableSuggestions: false,
           autocorrect: false,
           readOnly: isBusy.value,
           onSubmitted: (_) => submit(),
-          decoration: decoration(l10n.vaultMasterPassword, errorText: message),
+          decoration: decoration(l10n.vaultMasterPassword, errorText: message)
+              .copyWith(
+                suffixIcon: IconButton(
+                  tooltip: isObscured.value
+                      ? l10n.showPassword
+                      : l10n.hidePassword,
+                  icon: ShellIcon(
+                    isObscured.value ? MdiIcons.eye : MdiIcons.eyeOff,
+                  ),
+                  onPressed: () => isObscured.value = !isObscured.value,
+                ),
+              ),
         ),
       ],
       _SecondStep(:final methods) => [

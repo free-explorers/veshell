@@ -120,6 +120,23 @@ void main() {
     );
     final password = tester.widget<TextField>(field('Master password'));
     expect(password.controller!.text, isEmpty);
+    expect(password.obscureText, isTrue);
+  });
+
+  testWidgets('the master password may be seen', (tester) async {
+    await open(tester);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(field('Master password')).obscureText,
+      isFalse,
+    );
+    await tester.tap(find.byTooltip('Hide password'));
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(field('Master password')).obscureText,
+      isTrue,
+    );
   });
 
   testWidgets('a second step by e-mail, then the vault is ready', (
