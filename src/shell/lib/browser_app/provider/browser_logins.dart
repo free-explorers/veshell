@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/browser_app/model/browser_page.serializable.dart';
+import 'package:shell/browser_app/provider/browser_events.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
@@ -106,4 +108,33 @@ class BrowserLoginList extends _$BrowserLoginList {
   void hide() => state = false;
 
   void toggle() => state = !state;
+}
+
+/// The login field of Browser tile [windowId]'s page the user clicked in, for
+/// the accounts below it ([BrowserLoginFieldMessage]); null when there is
+/// none, or once the user chose or dismissed them.
+@riverpod
+class BrowserLoginFieldState extends _$BrowserLoginFieldState {
+  @override
+  BrowserLoginField? build(ApplicationTileId windowId) {
+    final subscription = ref.watch(browserEventsProvider).listen((event) {
+      if (event case BrowserLoginFieldMessage(
+        :final tileId,
+        :final field,
+      ) when tileId == windowId.uuid) {
+        state = field;
+      }
+    });
+    ref
+      ..onDispose(subscription.cancel)
+      ..listen(browserLoginSiteProvider(windowId), (previous, next) {
+        if (previous != next) {
+          state = null;
+        }
+      });
+    return null;
+  }
+
+  /// Until the user clicks in a field again.
+  void dismiss() => state = null;
 }

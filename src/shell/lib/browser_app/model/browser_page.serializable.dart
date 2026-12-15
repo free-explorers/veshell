@@ -205,3 +205,53 @@ abstract class BrowserDownloadChangedMessage
   factory BrowserDownloadChangedMessage.fromJson(Map<String, dynamic> json) =>
       _$BrowserDownloadChangedMessageFromJson(json);
 }
+
+/// Where a page's login field is in the page's window, in its logical pixels
+/// from its corner, whatever the page's zoom or pinch (`LoginField` in
+/// `src/embedder/browser/ipc.rs`).
+@freezed
+abstract class BrowserLoginField with _$BrowserLoginField {
+  const factory BrowserLoginField({
+    required double x,
+    required double y,
+    required double width,
+    required double height,
+  }) = _BrowserLoginField;
+
+  factory BrowserLoginField.fromJson(Map<String, dynamic> json) =>
+      _$BrowserLoginFieldFromJson(json);
+}
+
+/// The login field the user clicked in, for the accounts below it, or
+/// nothing once it lost the focus, was typed in, or shows the page's own
+/// suggestions: `login_field`.
+@freezed
+abstract class BrowserLoginFieldMessage
+    with _$BrowserLoginFieldMessage
+    implements BrowserEvent {
+  factory BrowserLoginFieldMessage({
+    required String tileId,
+    BrowserLoginField? field,
+  }) = _BrowserLoginFieldMessage;
+
+  factory BrowserLoginFieldMessage.fromJson(Map<String, dynamic> json) =>
+      _$BrowserLoginFieldMessageFromJson(json);
+}
+
+/// The keys of the accounts below a login field, pressed in the field.
+enum BrowserLoginKey { down, up, enter, escape }
+
+/// A key the user pressed in the login field for the accounts below it:
+/// `login_key`.
+@freezed
+abstract class BrowserLoginKeyMessage
+    with _$BrowserLoginKeyMessage
+    implements BrowserEvent {
+  factory BrowserLoginKeyMessage({
+    required String tileId,
+    required BrowserLoginKey key,
+  }) = _BrowserLoginKeyMessage;
+
+  factory BrowserLoginKeyMessage.fromJson(Map<String, dynamic> json) =>
+      _$BrowserLoginKeyMessageFromJson(json);
+}

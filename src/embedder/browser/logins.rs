@@ -9,9 +9,11 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use gtk4::glib;
+use serde::Deserialize;
 use webkit6::prelude::*;
 
 use super::asks;
+use super::ipc::{LoginField, LoginKey};
 use crate::vault::contract::{is_target, Secret};
 
 /// The logins' script world, apart from the Browser's other one
@@ -135,6 +137,126 @@ const SCRIPT: &str = r#"{
     search();
   }, true);
 
+  // The login field the user is in, for the shell's list below it: shown on
+  // their click, or Down, never on the page's own focus; hidden as the field
+  // loses the focus, as the user types, and while the page shows suggestions
+  // of its own.
+  let field = null;
+  let fieldSaid = '';
+  let frame;
+  let listShown = false;
+  let selected = false;
+  const fieldObserver = new MutationObserver(() => followField());
+  const hasOwnList = (input) =>
+    input.getAttribute('role') === 'combobox' || input.hasAttribute('list') ||
+    input.hasAttribute('aria-autocomplete') ||
+    !['', 'false'].includes(input.getAttribute('aria-haspopup') ?? '');
+  const focusedElement = () => {
+    let element = document.activeElement;
+    while (element?.shadowRoot?.activeElement) {
+      element = element.shadowRoot.activeElement;
+    }
+    return element;
+  };
+  const isLoginField = (input) => {
+    const found = login();
+    return input instanceof HTMLInputElement && !hasOwnList(input) &&
+      (input === found?.userName || input === found?.password);
+  };
+  const sayField = () => {
+    frame = undefined;
+    let text = '';
+    if (field?.isConnected && field === focusedElement() &&
+        field.getAttribute('aria-expanded') !== 'true' && isUsable(field)) {
+      // In what the view shows of the page: a pinch zooms into part of it.
+      const view = visualViewport;
+      const rect = field.getBoundingClientRect();
+      const x = rect.left - view.offsetLeft;
+      const y = rect.top - view.offsetTop;
+      if (y + rect.height > 0 && y < view.height && x + rect.width > 0 && x < view.width) {
+        text = JSON.stringify({
+          x, y, width: rect.width, height: rect.height,
+          viewWidth: view.width, viewHeight: view.height,
+        });
+      }
+    }
+    if (text !== fieldSaid) {
+      fieldSaid = text;
+      webkit.messageHandlers.loginField.postMessage(text);
+    }
+  };
+  const followField = () => {
+    frame ??= requestAnimationFrame(sayField);
+  };
+  const showField = (input) => {
+    if (field !== input) {
+      fieldObserver.disconnect();
+      field = input;
+      fieldObserver.observe(input, { attributes: true, attributeFilter: ['aria-expanded'] });
+    }
+    followField();
+  };
+  const hideField = () => {
+    fieldObserver.disconnect();
+    field = null;
+    followField();
+  };
+  addEventListener('pointerdown', (event) => {
+    const target = event.composedPath()[0];
+    if (event.isTrusted && event.button === 0 && isLoginField(target)) {
+      // Once the field has the focus.
+      setTimeout(() => showField(target));
+    } else if (field && target !== field) {
+      hideField();
+    }
+  }, true);
+  addEventListener('keydown', (event) => {
+    const target = event.composedPath()[0];
+    if (!event.isTrusted || event.isComposing) {
+      return;
+    }
+    const key = field && target === field && listShown && {
+      ArrowDown: 'down', ArrowUp: 'up', Escape: 'escape',
+      Enter: selected ? 'enter' : undefined,
+    }[event.key];
+    if (key) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      selected = key === 'down' || key === 'up' || (key === 'enter' && selected);
+      webkit.messageHandlers.loginKey.postMessage(key);
+      if (key === 'escape' || key === 'enter') {
+        hideField();
+      }
+    } else if (event.key === 'ArrowDown' && !field && isLoginField(target)) {
+      event.preventDefault();
+      showField(target);
+    }
+  }, true);
+  addEventListener('input', (event) => {
+    if (event.isTrusted && field && event.composedPath()[0] === field) {
+      hideField();
+    }
+  }, true);
+  addEventListener('focusout', (event) => {
+    if (field && event.composedPath()[0] === field) {
+      hideField();
+    }
+  }, true);
+  addEventListener('scroll', () => field && followField(), { capture: true, passive: true });
+  addEventListener('resize', () => field && followField());
+  visualViewport.addEventListener('resize', () => field && followField());
+  visualViewport.addEventListener('scroll', () => field && followField());
+  addEventListener('pagehide', hideField);
+  // The list closing (chosen, dismissed, or replaced by the tab's) forgets
+  // the field: the next click shows it again.
+  globalThis.setLoginList = (shown) => {
+    if (listShown && !shown && field) {
+      hideField();
+    }
+    listShown = shown;
+    selected = false;
+  };
+
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
   const fill = (input, value) => {
     input.focus();
@@ -163,12 +285,22 @@ const SCRIPT: &str = r#"{
   };
 }"#;
 
+/// What the script says of the login field the user is in, each time it
+/// shows, moves, or goes: its place in the page's view, empty once gone.
+const FIELD_MESSAGE: &str = "loginField";
+
+/// What the script says of the keys the user pressed in the login field while
+/// the shell's list is shown below it.
+const KEY_MESSAGE: &str = "loginKey";
+
 /// The site of the login a page shows; empty while it shows none.
 pub type LoginOrigin = Rc<RefCell<String>>;
 
 /// Adds the script to the pages of [manager].
 pub fn add_script(manager: &webkit6::UserContentManager) {
-    manager.register_script_message_handler(MESSAGE, Some(WORLD));
+    for message in [MESSAGE, FIELD_MESSAGE, KEY_MESSAGE] {
+        manager.register_script_message_handler(message, Some(WORLD));
+    }
     manager.add_script(&webkit6::UserScript::for_world(
         SCRIPT,
         webkit6::UserContentInjectedFrames::TopFrame,
@@ -180,13 +312,47 @@ pub fn add_script(manager: &webkit6::UserContentManager) {
 }
 
 /// Keeps [login] to the site of the login [view] shows, and [report]s its
-/// changes.
+/// changes; tells [field] where the login field the user is in is, and
+/// [key] what they pressed in it for the shell's list.
 pub fn connect(
     manager: &webkit6::UserContentManager,
     view: &webkit6::WebView,
     login: &LoginOrigin,
     report: &(impl Fn() + Clone + 'static),
+    field: impl Fn(Option<LoginField>) + Clone + 'static,
+    key: impl Fn(LoginKey) + 'static,
 ) {
+    manager.connect_script_message_received(Some(FIELD_MESSAGE), {
+        let view = view.downgrade();
+        let login = login.clone();
+        let field = field.clone();
+        move |_, value| {
+            let Some(view) = view.upgrade() else {
+                return;
+            };
+            // Only for a login the page is known to show, of WebKit's site.
+            let place = Some(value.to_str().to_string())
+                .filter(|_| !login.borrow().is_empty())
+                .and_then(|text| serde_json::from_str::<PageField>(&text).ok())
+                .and_then(|place| place.in_view(view.width(), view.height()));
+            field(place);
+        }
+    });
+    manager.connect_script_message_received(Some(KEY_MESSAGE), {
+        let login = login.clone();
+        move |_, value| {
+            let pressed = match value.to_str().as_str() {
+                "down" => LoginKey::Down,
+                "up" => LoginKey::Up,
+                "enter" => LoginKey::Enter,
+                "escape" => LoginKey::Escape,
+                _ => return,
+            };
+            if !login.borrow().is_empty() {
+                key(pressed);
+            }
+        }
+    });
     manager.connect_script_message_received(Some(MESSAGE), {
         let view = view.downgrade();
         let login = login.clone();
@@ -211,11 +377,78 @@ pub fn connect(
         let login = login.clone();
         let report = report.clone();
         move |_, event| {
-            if event == webkit6::LoadEvent::Committed && !login.take().is_empty() {
-                report();
+            if event == webkit6::LoadEvent::Committed {
+                field(None);
+                if !login.take().is_empty() {
+                    report();
+                }
             }
         }
     });
+}
+
+/// Where the script says the login field is: in the page's CSS pixels, in
+/// what the view shows of the page, with its size in them.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageField {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    view_width: f64,
+    view_height: f64,
+}
+
+impl PageField {
+    /// The field in the view's own pixels, those of its window, whatever the
+    /// page's zoom or pinch: the view's [width] and [height] show the page's
+    /// `view_width` and `view_height`. Nothing when the page says nonsense.
+    fn in_view(&self, width: i32, height: i32) -> Option<LoginField> {
+        let numbers = [
+            self.x,
+            self.y,
+            self.width,
+            self.height,
+            self.view_width,
+            self.view_height,
+        ];
+        let sound = numbers
+            .iter()
+            .all(|value| value.is_finite() && value.abs() < 1e6)
+            && self.width >= 0.0
+            && self.height >= 0.0
+            && self.view_width > 0.0
+            && self.view_height > 0.0
+            && width > 0
+            && height > 0;
+        if !sound {
+            return None;
+        }
+        let scale_x = f64::from(width) / self.view_width;
+        let scale_y = f64::from(height) / self.view_height;
+        Some(LoginField {
+            x: self.x * scale_x,
+            y: self.y * scale_y,
+            width: self.width * scale_x,
+            height: self.height * scale_y,
+        })
+    }
+}
+
+/// Tells [view]'s script whether the shell's list is [shown] below the login
+/// field: only then does it take the keys the list needs.
+pub fn set_list(view: &webkit6::WebView, shown: bool) {
+    // WebKit takes no boolean argument: the source says it, being ours.
+    let source = format!("globalThis.setLoginList?.({shown});");
+    view.call_async_javascript_function(
+        &source,
+        None,
+        Some(WORLD),
+        None,
+        None::<&gtk4::gio::Cancellable>,
+        |_| {},
+    );
 }
 
 /// Fills the login [view] shows, if it is on [origin]: [done] is told whether
@@ -245,4 +478,72 @@ pub fn fill(
         None::<&gtk4::gio::Cancellable>,
         move |result| done(result.is_ok_and(|filled| filled.to_boolean())),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn page(x: f64, y: f64) -> PageField {
+        PageField {
+            x,
+            y,
+            width: 300.0,
+            height: 32.0,
+            view_width: 1000.0,
+            view_height: 500.0,
+        }
+    }
+
+    #[test]
+    fn a_field_is_placed_in_the_views_pixels() {
+        // The page as wide as the view.
+        assert_eq!(
+            page(40.0, 100.0).in_view(1000, 500),
+            Some(LoginField {
+                x: 40.0,
+                y: 100.0,
+                width: 300.0,
+                height: 32.0
+            })
+        );
+        // Zoomed or pinched in twice: the view shows half the page's pixels.
+        let zoomed = PageField {
+            view_width: 500.0,
+            view_height: 250.0,
+            ..page(40.0, 100.0)
+        };
+        assert_eq!(
+            zoomed.in_view(1000, 500),
+            Some(LoginField {
+                x: 80.0,
+                y: 200.0,
+                width: 600.0,
+                height: 64.0
+            })
+        );
+    }
+
+    #[test]
+    fn nonsense_places_nothing() {
+        assert_eq!(page(f64::NAN, 0.0).in_view(1000, 500), None);
+        assert_eq!(page(1e9, 0.0).in_view(1000, 500), None);
+        assert_eq!(
+            PageField {
+                width: -1.0,
+                ..page(0.0, 0.0)
+            }
+            .in_view(1000, 500),
+            None
+        );
+        assert_eq!(
+            PageField {
+                view_width: 0.0,
+                ..page(0.0, 0.0)
+            }
+            .in_view(1000, 500),
+            None
+        );
+        assert_eq!(page(0.0, 0.0).in_view(0, 500), None);
+    }
 }

@@ -116,6 +116,7 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "browser_cancel_download" => {
                 self::browser::browser_cancel_download(method_call, result, data)
             }
+            "browser_login_list" => self::browser::browser_login_list(method_call, result, data),
             "browser_forget" => self::browser::browser_forget(method_call, result, data),
             "browser_close" => self::browser::browser_close(method_call, result, data),
             "browser_configure" => self::browser::browser_configure(method_call, result, data),

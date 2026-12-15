@@ -70,6 +70,13 @@ pub enum Request {
         /// Nothing when the vault keeps it to itself.
         password: Option<Secret>,
     },
+    /// Whether the shell shows its list of accounts below the page's login
+    /// field ([`Event::LoginField`]): the page's script then takes the keys
+    /// it needs ([`Event::LoginKey`]).
+    LoginList {
+        tile: String,
+        shown: bool,
+    },
     /// Removes the tile's back and forward history.
     Forget {
         tile: String,
@@ -205,11 +212,43 @@ pub enum Event {
         id: u64,
         filled: bool,
     },
+    /// Where the login field the user clicked in is, for the shell's list
+    /// below it; nothing once it lost the focus, was typed in, or shows the
+    /// page's own suggestions.
+    LoginField {
+        tile: String,
+        field: Option<LoginField>,
+    },
+    /// A key the user pressed in the login field for the shell's list.
+    LoginKey {
+        tile: String,
+        key: LoginKey,
+    },
     /// The page closed its notification [id].
     NotificationClosed {
         tile: String,
         id: u64,
     },
+}
+
+/// A login field's place in its page's window, in the window's logical
+/// pixels: the shell places its list below it from the window's corner.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct LoginField {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// The keys of the shell's list below a login field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoginKey {
+    Down,
+    Up,
+    Enter,
+    Escape,
 }
 
 /// A file a page downloads.
@@ -395,6 +434,18 @@ pub struct PageState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_login_key_is_a_tagged_line() {
+        let event = Event::LoginKey {
+            tile: "t".into(),
+            key: LoginKey::Down,
+        };
+        assert_eq!(
+            serde_json::to_string(&event).unwrap(),
+            r#"{"type":"login_key","tile":"t","key":"down"}"#
+        );
+    }
 
     #[test]
     fn requests_are_tagged_lines() {

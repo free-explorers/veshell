@@ -220,6 +220,25 @@ pub fn browser_cancel_download<BackendData: Backend + 'static>(
     answer(result, browser::cancel_download(data, id));
 }
 
+/// `{tileId, shown}`: whether the shell shows its list of accounts below the
+/// login field of the tile's page.
+pub fn browser_login_list<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    result: Box<dyn MethodResult<serde_json::Value>>,
+    data: &mut State<BackendData>,
+) {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Payload {
+        tile_id: String,
+        shown: bool,
+    }
+    let Some(Payload { tile_id, shown }) = arguments(&method_call) else {
+        return invalid(result, "browser_login_list");
+    };
+    answer(result, browser::login_list(data, &tile_id, shown));
+}
+
 /// `{tileId}`: removes the tile's back and forward history.
 pub fn browser_forget<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,

@@ -285,6 +285,25 @@ pub fn fill_login<BackendData: Backend + 'static>(
     )
 }
 
+/// Whether the shell shows its list of accounts below the login field of
+/// [tile]'s page; moot once the page is gone.
+pub fn login_list<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    tile: &str,
+    shown: bool,
+) -> Result<(), String> {
+    if !state.browser.pages.contains_key(tile) {
+        return Ok(());
+    }
+    send(
+        state,
+        &Request::LoginList {
+            tile: tile.to_owned(),
+            shown,
+        },
+    )
+}
+
 /// Removes [tile]'s back and forward history. The helper does while it runs:
 /// it saves the history of a page that closes, which may be under way.
 pub fn forget<BackendData: Backend + 'static>(
@@ -549,6 +568,16 @@ fn handle_event<BackendData: Backend + 'static>(state: &mut State<BackendData>, 
             }
         }
         Event::LoginFilled { id, filled } => vaults::filled(state, id, filled),
+        Event::LoginField { tile, field } => {
+            push(
+                state,
+                "login_field",
+                json!({ "tileId": tile, "field": field }),
+            );
+        }
+        Event::LoginKey { tile, key } => {
+            push(state, "login_key", json!({ "tileId": tile, "key": key }));
+        }
         Event::NotificationClosed { tile, id } => push(
             state,
             "notification_closed",

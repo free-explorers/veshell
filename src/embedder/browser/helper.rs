@@ -295,6 +295,11 @@ fn handle(helper: &Rc<Helper>, request: Request) {
                 None => done(false),
             }
         }
+        Request::LoginList { tile, shown } => {
+            if let Some(page) = helper.pages.borrow().get(&tile) {
+                logins::set_list(&page.view, shown);
+            }
+        }
         Request::Forget { tile } => sessions::forget(&tile),
         Request::Close { tile } => {
             helper.leave(&tile);
@@ -662,7 +667,31 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
     if !private {
         connect_page_meta(&view, &meta, &helper.icons, &report);
     }
-    logins::connect(&blocker.manager, &view, &login, &report);
+    let weak = Rc::downgrade(helper);
+    let field = {
+        let tile = tile.clone();
+        move |field| {
+            if let Some(helper) = weak.upgrade() {
+                helper.send(&Event::LoginField {
+                    tile: tile.clone(),
+                    field,
+                });
+            }
+        }
+    };
+    let weak = Rc::downgrade(helper);
+    let key = {
+        let tile = tile.clone();
+        move |key| {
+            if let Some(helper) = weak.upgrade() {
+                helper.send(&Event::LoginKey {
+                    tile: tile.clone(),
+                    key,
+                });
+            }
+        }
+    };
+    logins::connect(&blocker.manager, &view, &login, &report, field, key);
     view.connect_favicon_notify({
         let report = report.clone();
         let favicon = favicon.clone();

@@ -1,0 +1,51 @@
+# A click in a page's login field shows the accounts below it, over the page,
+# which sees nothing of them: the arrows reach them rather than the page, and
+# Enter fills the page with the one selected. A field with suggestions of its
+# own keeps them. The vault is the fake provider's, opened with `master`.
+name: Web shows the accounts below a page's login field
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings: {passwordManagers: {providers: [fake]}}
+steps:
+  # Not a client of the instance: what the page says is in its log.
+  - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - type: Web
+  - wait_for: {find: text=Web, visible: true}
+  - key: Enter
+  - wait_for: {find: text=Search or enter an address, visible: true}
+  - type: 'http://localhost:18732/login_field.html'
+    via: flutter
+  - key: Enter
+  - wait_for: {find: type=BrowserLoginButton, visible: true, timeout: 20000}
+  - wait: 1000
+  # Locked: the field offers the accounts below the tab, where it opens.
+  - tap: {x: 238, y: 104}
+  - wait_for: {find: text=Fill the login, visible: true}
+  - screenshot: {compositor: true}
+  - tap: text=Fill the login
+  - wait_for: {find: type=VaultUnlockField, visible: true}
+  - type: master
+  - key: Enter
+  - wait_for: {find: text=bob, visible: true}
+  - key: Escape
+  - wait_for: {find: type=VaultAccountList, count: 0}
+  # Open: the accounts themselves.
+  - tap: {x: 238, y: 104}
+  - wait_for: {find: text=bob, visible: true}
+  - screenshot: {compositor: true}
+  - key: Arrow Down
+  - wait: 300
+  - key: Enter
+  - wait_for: {find: text=bob, count: 0}
+  - wait: 1000
+  # The page's own suggestions are left alone.
+  - tap: {x: 238, y: 464}
+  - wait: 1500
+  - screenshot: {compositor: true}
+expect:
+  - find: text=bob
+    count: 0
+  - client:
+      - told-user-bob
+      - told-password-bob-password

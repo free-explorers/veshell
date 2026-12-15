@@ -280,6 +280,28 @@ name's alone where the page says it is one (`autocomplete=username`), for the
 sites asking for it first. Fields to choose a new password in are not one. A
 field inside a web component is found once it has the focus.
 
+A click in a login field (or Down in it) shows the site's accounts below the
+field, as browsers show their suggestions (`BrowserFieldLogins`). The shell
+draws them over the page, which sees nothing of them: the script only says
+where the field is, in the page's pixels with the size of its view, and the
+shell places them from that ratio, whatever the zoom.
+
+- Only on the user's click or key (`isTrusted`): a page giving the focus to
+  its field shows nothing.
+- The keyboard stays in the field. While the accounts are shown, the script
+  takes Down, Up, Escape, and Enter once one is selected, and gives them to
+  the shell; the page does not see them. The other keys are the page's.
+- They go as the field loses the focus, is typed in, or leaves the view, as
+  one is chosen, and with Escape.
+- A field with suggestions of its own (`role=combobox`, `aria-autocomplete`,
+  `aria-haspopup`, a `list`) keeps them: the accounts are not shown there, and
+  they go once the page expands its own (`aria-expanded`). The tab's key
+  still opens them.
+- Only the accounts a vault gives without asking its user are listed. A
+  locked vault, or a manager that may ask (KeePassXC), offers *Fill the login*
+  instead, which opens the accounts below the tab.
+- Not on a site set to *Never on this site*.
+
 ### In the other applications
 
 Through `zwp_text_input_v3`, with which a client tells the compositor that the
