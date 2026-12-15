@@ -22,7 +22,7 @@ part 'monitor_manager.g.dart';
 /// This notifier is also the single reconcile point for hotplug: when a monitor
 /// reconnects, screens it used that were reassigned to another connected
 /// monitor while it was away are dropped from its configuration so the current
-/// owner keeps them.
+/// owner keeps them, and so are screens deleted while it was away.
 ///
 /// See `docs/specifications/monitor.md` (sections "State ownership" and
 /// "Disconnect and reconnect") for the full model.
@@ -66,8 +66,9 @@ class MonitorManager extends _$MonitorManager {
   /// Reconciles the shell layout of [monitorId] after it just connected.
   ///
   /// Screens another connected monitor claimed while [monitorId] was away are
-  /// dropped from its configuration (the current owner keeps them), and a
-  /// monitor left with no screens is given a fresh one. The fresh screen is
+  /// dropped from its configuration (the current owner keeps them), as are
+  /// screens deleted meanwhile, and a monitor left with no screens is given a
+  /// fresh one. The fresh screen is
   /// created here rather than in the widget so the widget's auto-create can be
   /// limited to monitors the shell has never configured; a user who empties a
   /// monitor therefore keeps it empty while it stays connected.
@@ -81,7 +82,7 @@ class MonitorManager extends _$MonitorManager {
     if (ref.read(effectiveMirrorSourceProvider(monitorId)) != null) {
       return;
     }
-    _dropReassignedScreens(monitorId, connectedIds);
+    _dropUnavailableScreens(monitorId, connectedIds);
     final configuration = ref.read(
       monitorConfigurationStateProvider(monitorId),
     );
@@ -98,16 +99,23 @@ class MonitorManager extends _$MonitorManager {
 
   /// Removes from [monitorId]'s configuration every screen another connected
   /// monitor already owns, so a reconnect never produces two owners for the
-  /// same screen.
-  void _dropReassignedScreens(
+  /// same screen, and every screen that no longer exists.
+  ///
+  /// A screen deleted from the screen menu while its monitor was unplugged is
+  /// only dropped from the connected monitors' layouts. Kept here, it would
+  /// leave the monitor showing a deleted screen: blank, absent from the screen
+  /// list, and stopping the monitor from getting a fresh one.
+  void _dropUnavailableScreens(
     MonitorId monitorId,
     ISet<MonitorId> connectedIds,
   ) {
     final configuration = ref.read(
       monitorConfigurationStateProvider(monitorId),
     );
+    final existingScreenIds = ref.read(screenManagerProvider).screenIds;
     for (final screenConfiguration in configuration.screenList) {
       final screenId = screenConfiguration.screenId;
+      final deleted = !existingScreenIds.contains(screenId);
       final ownedElsewhere = connectedIds.any(
         (otherMonitorId) =>
             otherMonitorId != monitorId &&
@@ -116,7 +124,7 @@ class MonitorManager extends _$MonitorManager {
                 .screenList
                 .any((other) => other.screenId == screenId),
       );
-      if (ownedElsewhere) {
+      if (deleted || ownedElsewhere) {
         ref
             .read(monitorConfigurationStateProvider(monitorId).notifier)
             .removeScreenConfiguration(screenId);
