@@ -124,13 +124,19 @@ application shows it, step by step in the row:
 
 - Its entries, searched, each with its user name and site, and a button
   copying its password. *+* writes a new one; the gear opens its settings.
-- An entry's page: its user name, its password hidden, its addresses and
-  notes. The user name and the password are copied by the compositor
+- An entry's page: its user name, its password hidden, its sites and
+  applications, shown as in the list below, and notes. The user name and the password are copied by the compositor
   ([Secrets](#secrets)); *Show password* gives the shell the password, at the
   user's request alone, for as long as the page is shown. *Edit*, and
   *Delete* once confirmed.
 - An entry written: title (required), user name, password (left empty, it
-  is kept), addresses one per line, notes. Generating a password fills the
+  is kept), its sites and applications, notes. The sites and applications
+  are a list (`vault_address_list.dart`): a site by its host, an application
+  (`app://<id>`, its desktop file's) by its name and icon, any other address
+  (`androidapp://…`) as written and kept; each taken out by its button. *Add
+  a site* takes an address, `https://` when typed without one, a bare word
+  refused; *Add an application* searches the installed ones as the launcher
+  does. One the entry has is not added twice. Generating a password fills the
   field at once and shows how, above it: its length (8 to 64, 20 first) and
   the kinds of characters (upper and lower case letters, digits, symbols, one
   at least), each change generating another. The characters are drawn by a

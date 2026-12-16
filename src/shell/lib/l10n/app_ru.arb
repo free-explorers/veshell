@@ -799,7 +799,7 @@
   "vaultEdit": "Изменить",
   "vaultEntryTitle": "Название",
   "vaultUserName": "Имя пользователя",
-  "vaultAddresses": "Веб-адреса, по одному в строке",
+  "vaultAddresses": "Сайты и приложения",
   "vaultNotes": "Заметки",
   "vaultGeneratePassword": "Сгенерировать пароль",
   "vaultPasswordUnchanged": "Если оставить пустым, пароль не изменится",
@@ -820,5 +820,10 @@
   "vaultSymbols": "Символы",
   "vaultAddSite": "Добавить {site} в «{title}»?",
   "vaultAddSiteDetail": "Эта учётная запись будет предлагаться на этом сайте.",
-  "notNow": "Не сейчас"
+  "notNow": "Не сейчас",
+  "vaultAddWebsite": "Добавить сайт",
+  "vaultAddApplication": "Добавить приложение",
+  "vaultSiteAddressHint": "Адрес, например example.org",
+  "vaultNotAnAddress": "Это не веб-адрес",
+  "vaultNoAddress": "Нет сайтов и приложений"
 }

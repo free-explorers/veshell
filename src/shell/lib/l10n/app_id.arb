@@ -799,7 +799,7 @@
   "vaultEdit": "Ubah",
   "vaultEntryTitle": "Judul",
   "vaultUserName": "Nama pengguna",
-  "vaultAddresses": "Alamat web, satu per baris",
+  "vaultAddresses": "Situs dan aplikasi",
   "vaultNotes": "Catatan",
   "vaultGeneratePassword": "Buat kata sandi",
   "vaultPasswordUnchanged": "Jika dibiarkan kosong, kata sandi tidak berubah",
@@ -820,5 +820,10 @@
   "vaultSymbols": "Simbol",
   "vaultAddSite": "Tambahkan {site} ke “{title}”?",
   "vaultAddSiteDetail": "Akunnya akan ditawarkan di situs ini.",
-  "notNow": "Jangan sekarang"
+  "notNow": "Jangan sekarang",
+  "vaultAddWebsite": "Tambahkan situs",
+  "vaultAddApplication": "Tambahkan aplikasi",
+  "vaultSiteAddressHint": "Alamat, misalnya example.org",
+  "vaultNotAnAddress": "Bukan alamat web",
+  "vaultNoAddress": "Tidak ada situs atau aplikasi"
 }

@@ -799,7 +799,7 @@
   "vaultEdit": "Sửa",
   "vaultEntryTitle": "Tiêu đề",
   "vaultUserName": "Tên người dùng",
-  "vaultAddresses": "Địa chỉ web, mỗi dòng một địa chỉ",
+  "vaultAddresses": "Trang web và ứng dụng",
   "vaultNotes": "Ghi chú",
   "vaultGeneratePassword": "Tạo mật khẩu",
   "vaultPasswordUnchanged": "Nếu để trống, mật khẩu giữ nguyên",
@@ -820,5 +820,10 @@
   "vaultSymbols": "Ký hiệu",
   "vaultAddSite": "Thêm {site} vào “{title}”?",
   "vaultAddSiteDetail": "Tài khoản này sẽ được đề xuất trên trang này.",
-  "notNow": "Để sau"
+  "notNow": "Để sau",
+  "vaultAddWebsite": "Thêm trang web",
+  "vaultAddApplication": "Thêm ứng dụng",
+  "vaultSiteAddressHint": "Địa chỉ, ví dụ example.org",
+  "vaultNotAnAddress": "Không phải địa chỉ web",
+  "vaultNoAddress": "Không có trang web hay ứng dụng"
 }

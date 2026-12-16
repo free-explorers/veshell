@@ -1101,8 +1101,8 @@
   "@vaultEntryTitle": {"description": "Field: the entry's name, as the vault lists it"},
   "vaultUserName": "User name",
   "@vaultUserName": {"description": "Field: the user name of the entry's login"},
-  "vaultAddresses": "Web addresses, one per line",
-  "@vaultAddresses": {"description": "Field: the web addresses the entry is for, one on each line"},
+  "vaultAddresses": "Sites and applications",
+  "@vaultAddresses": {"description": "Heading of the sites and applications an entry is for"},
   "vaultNotes": "Notes",
   "@vaultNotes": {"description": "Field: the entry's notes"},
   "vaultGeneratePassword": "Generate a password",
@@ -1144,5 +1144,15 @@
   "vaultAddSiteDetail": "Its account will be offered on this site.",
   "@vaultAddSiteDetail": {"description": "Under vaultAddSite: what adding the site does"},
   "notNow": "Not now",
-  "@notNow": {"description": "Declines an offer, for this time"}
+  "@notNow": {"description": "Declines an offer, for this time"},
+  "vaultAddWebsite": "Add a site",
+  "@vaultAddWebsite": {"description": "Button under an entry's sites and applications: add a web site to it"},
+  "vaultAddApplication": "Add an application",
+  "@vaultAddApplication": {"description": "Button under an entry's sites and applications: add an installed application to it"},
+  "vaultSiteAddressHint": "Address, such as example.org",
+  "@vaultSiteAddressHint": {"description": "Hint of the field where a site's address is typed"},
+  "vaultNotAnAddress": "Not a web address",
+  "@vaultNotAnAddress": {"description": "Error under the site address field: what was typed is not a web address"},
+  "vaultNoAddress": "No site or application",
+  "@vaultNoAddress": {"description": "An entry without any site or application"}
 }

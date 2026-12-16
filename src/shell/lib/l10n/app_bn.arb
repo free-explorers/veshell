@@ -799,7 +799,7 @@
   "vaultEdit": "সম্পাদনা",
   "vaultEntryTitle": "শিরোনাম",
   "vaultUserName": "ব্যবহারকারীর নাম",
-  "vaultAddresses": "ওয়েব ঠিকানা, প্রতি লাইনে একটি",
+  "vaultAddresses": "সাইট ও অ্যাপ",
   "vaultNotes": "নোট",
   "vaultGeneratePassword": "পাসওয়ার্ড তৈরি করুন",
   "vaultPasswordUnchanged": "খালি রাখলে পাসওয়ার্ড একই থাকে",
@@ -820,5 +820,10 @@
   "vaultSymbols": "চিহ্ন",
   "vaultAddSite": "{site} কে “{title}”-এ যোগ করবেন?",
   "vaultAddSiteDetail": "এই সাইটে এর অ্যাকাউন্টটি প্রস্তাব করা হবে।",
-  "notNow": "এখন নয়"
+  "notNow": "এখন নয়",
+  "vaultAddWebsite": "সাইট যোগ করুন",
+  "vaultAddApplication": "অ্যাপ যোগ করুন",
+  "vaultSiteAddressHint": "ঠিকানা, যেমন example.org",
+  "vaultNotAnAddress": "এটি ওয়েব ঠিকানা নয়",
+  "vaultNoAddress": "কোনো সাইট বা অ্যাপ নেই"
 }

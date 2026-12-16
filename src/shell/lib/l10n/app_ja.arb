@@ -799,7 +799,7 @@
   "vaultEdit": "編集",
   "vaultEntryTitle": "タイトル",
   "vaultUserName": "ユーザー名",
-  "vaultAddresses": "Web アドレス (1 行に 1 つ)",
+  "vaultAddresses": "サイトとアプリ",
   "vaultNotes": "メモ",
   "vaultGeneratePassword": "パスワードを生成",
   "vaultPasswordUnchanged": "空欄のままにするとパスワードは変わりません",
@@ -820,5 +820,10 @@
   "vaultSymbols": "記号",
   "vaultAddSite": "{site} を「{title}」に追加しますか？",
   "vaultAddSiteDetail": "このサイトでこのアカウントが表示されます。",
-  "notNow": "後で"
+  "notNow": "後で",
+  "vaultAddWebsite": "サイトを追加",
+  "vaultAddApplication": "アプリを追加",
+  "vaultSiteAddressHint": "アドレス (例: example.org)",
+  "vaultNotAnAddress": "Web アドレスではありません",
+  "vaultNoAddress": "サイトもアプリもありません"
 }

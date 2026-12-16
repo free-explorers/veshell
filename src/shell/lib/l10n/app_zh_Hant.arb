@@ -799,7 +799,7 @@
   "vaultEdit": "編輯",
   "vaultEntryTitle": "標題",
   "vaultUserName": "使用者名稱",
-  "vaultAddresses": "網址，每行一個",
+  "vaultAddresses": "網站和應用程式",
   "vaultNotes": "備註",
   "vaultGeneratePassword": "產生密碼",
   "vaultPasswordUnchanged": "留空則密碼保持不變",
@@ -820,5 +820,10 @@
   "vaultSymbols": "符號",
   "vaultAddSite": "將 {site} 加入「{title}」？",
   "vaultAddSiteDetail": "此網站上將提供該帳戶。",
-  "notNow": "以後再說"
+  "notNow": "以後再說",
+  "vaultAddWebsite": "新增網站",
+  "vaultAddApplication": "新增應用程式",
+  "vaultSiteAddressHint": "位址，例如 example.org",
+  "vaultNotAnAddress": "不是網址",
+  "vaultNoAddress": "沒有網站或應用程式"
 }

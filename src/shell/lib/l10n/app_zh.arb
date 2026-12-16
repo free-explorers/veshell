@@ -799,7 +799,7 @@
   "vaultEdit": "编辑",
   "vaultEntryTitle": "标题",
   "vaultUserName": "用户名",
-  "vaultAddresses": "网址，每行一个",
+  "vaultAddresses": "网站和应用",
   "vaultNotes": "备注",
   "vaultGeneratePassword": "生成密码",
   "vaultPasswordUnchanged": "留空则密码保持不变",
@@ -820,5 +820,10 @@
   "vaultSymbols": "符号",
   "vaultAddSite": "将 {site} 添加到“{title}”？",
   "vaultAddSiteDetail": "此网站上将提供该账户。",
-  "notNow": "以后再说"
+  "notNow": "以后再说",
+  "vaultAddWebsite": "添加网站",
+  "vaultAddApplication": "添加应用",
+  "vaultSiteAddressHint": "地址，例如 example.org",
+  "vaultNotAnAddress": "不是网址",
+  "vaultNoAddress": "没有网站或应用"
 }

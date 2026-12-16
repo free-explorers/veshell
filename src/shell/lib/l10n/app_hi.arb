@@ -800,7 +800,7 @@
   "vaultEdit": "संपादित करें",
   "vaultEntryTitle": "शीर्षक",
   "vaultUserName": "उपयोगकर्ता नाम",
-  "vaultAddresses": "वेब पते, प्रति पंक्ति एक",
+  "vaultAddresses": "साइटें और ऐप्स",
   "vaultNotes": "नोट्स",
   "vaultGeneratePassword": "पासवर्ड बनाएँ",
   "vaultPasswordUnchanged": "खाली छोड़ने पर पासवर्ड वही रहता है",
@@ -821,5 +821,10 @@
   "vaultSymbols": "चिह्न",
   "vaultAddSite": "{site} को “{title}” में जोड़ें?",
   "vaultAddSiteDetail": "इस साइट पर इसका खाता सुझाया जाएगा।",
-  "notNow": "अभी नहीं"
+  "notNow": "अभी नहीं",
+  "vaultAddWebsite": "साइट जोड़ें",
+  "vaultAddApplication": "ऐप जोड़ें",
+  "vaultSiteAddressHint": "पता, जैसे example.org",
+  "vaultNotAnAddress": "यह वेब पता नहीं है",
+  "vaultNoAddress": "कोई साइट या ऐप नहीं"
 }

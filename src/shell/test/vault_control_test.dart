@@ -309,11 +309,32 @@ void main() {
         tester.widget(find.widgetWithText(FilledButton, 'Save'));
     expect(save().onPressed, isNull);
     await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Nina');
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Web addresses, one per line'),
-      'https://nina.example\n\n https://nina.net ',
-    );
-    await tester.pump();
+    expect(find.text('No site or application'), findsOneWidget);
+    Future<void> addSite(String text) async {
+      await tester.ensureVisible(find.text('Add a site'));
+      await tester.tap(find.text('Add a site'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Address, such as example.org'),
+        text,
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+    }
+
+    // Typed without its scheme, it is a secure site's.
+    await addSite('nina.example');
+    await addSite('https://nina.net');
+    // A bare word, or one added already, adds nothing.
+    await addSite('nina');
+    expect(find.text('Not a web address'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    await addSite('NINA.example');
+    expect(find.text('nina.example'), findsOneWidget);
+    expect(find.text('nina.net'), findsOneWidget);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await tester.pumpAndSettle();
     expect(argumentsOf('vault_save'), [

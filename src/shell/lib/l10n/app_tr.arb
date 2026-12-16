@@ -799,7 +799,7 @@
   "vaultEdit": "Düzenle",
   "vaultEntryTitle": "Başlık",
   "vaultUserName": "Kullanıcı adı",
-  "vaultAddresses": "Web adresleri, her satıra bir tane",
+  "vaultAddresses": "Siteler ve uygulamalar",
   "vaultNotes": "Notlar",
   "vaultGeneratePassword": "Parola oluştur",
   "vaultPasswordUnchanged": "Boş bırakılırsa parola aynı kalır",
@@ -820,5 +820,10 @@
   "vaultSymbols": "Semboller",
   "vaultAddSite": "{site}, “{title}” kaydına eklensin mi?",
   "vaultAddSiteDetail": "Hesabı bu sitede önerilecek.",
-  "notNow": "Şimdi değil"
+  "notNow": "Şimdi değil",
+  "vaultAddWebsite": "Site ekle",
+  "vaultAddApplication": "Uygulama ekle",
+  "vaultSiteAddressHint": "Adres, örneğin example.org",
+  "vaultNotAnAddress": "Bir web adresi değil",
+  "vaultNoAddress": "Site veya uygulama yok"
 }

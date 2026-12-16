@@ -799,7 +799,7 @@
   "vaultEdit": "편집",
   "vaultEntryTitle": "제목",
   "vaultUserName": "사용자 이름",
-  "vaultAddresses": "웹 주소 (한 줄에 하나)",
+  "vaultAddresses": "사이트 및 앱",
   "vaultNotes": "메모",
   "vaultGeneratePassword": "비밀번호 생성",
   "vaultPasswordUnchanged": "비워 두면 비밀번호가 바뀌지 않습니다",
@@ -820,5 +820,10 @@
   "vaultSymbols": "기호",
   "vaultAddSite": "{site}을(를) “{title}”에 추가할까요?",
   "vaultAddSiteDetail": "이 사이트에서 이 계정이 제안됩니다.",
-  "notNow": "나중에"
+  "notNow": "나중에",
+  "vaultAddWebsite": "사이트 추가",
+  "vaultAddApplication": "앱 추가",
+  "vaultSiteAddressHint": "주소(예: example.org)",
+  "vaultNotAnAddress": "웹 주소가 아닙니다",
+  "vaultNoAddress": "사이트나 앱이 없습니다"
 }

@@ -428,11 +428,7 @@ class _Entry extends HookConsumerWidget {
                   ),
           ),
           for (final url in value.urls)
-            ListTile(
-              contentPadding: _rowPadding,
-              leading: const ShellIcon(MdiIcons.web),
-              title: Text(url, maxLines: 2, overflow: TextOverflow.ellipsis),
-            ),
+            VaultAddressTile(address: url, contentPadding: _rowPadding),
           if (value.notes.isNotEmpty)
             ListTile(
               contentPadding: _rowPadding,
@@ -501,7 +497,7 @@ class _EntryForm extends HookConsumerWidget {
     final title = useTextEditingController(text: entry?.title);
     final userName = useTextEditingController(text: entry?.userName);
     final password = useTextEditingController();
-    final urls = useTextEditingController(text: entry?.urls.join('\n'));
+    final urls = useState(entry?.urls ?? const <String>[]);
     final notes = useTextEditingController(text: entry?.notes);
     final isObscured = useValueNotifier(true);
     final isBusy = useState(false);
@@ -534,10 +530,7 @@ class _EntryForm extends HookConsumerWidget {
             userName: userName.text,
             // Left empty: kept as it is.
             password: password.text.isEmpty ? null : password.text,
-            urls: [
-              for (final url in urls.text.split('\n'))
-                if (url.trim().isNotEmpty) url.trim(),
-            ],
+            urls: urls.value,
             notes: notes.text,
           ),
         );
@@ -614,14 +607,10 @@ class _EntryForm extends HookConsumerWidget {
                   ),
                 ],
               ),
-              TextField(
-                controller: urls,
-                readOnly: isBusy.value,
-                autocorrect: false,
-                keyboardType: TextInputType.multiline,
-                minLines: 1,
-                maxLines: 4,
-                decoration: decoration(l10n.vaultAddresses),
+              VaultAddressEditor(
+                addresses: urls.value,
+                enabled: !isBusy.value,
+                onChanged: (addresses) => urls.value = addresses,
               ),
               TextField(
                 controller: notes,

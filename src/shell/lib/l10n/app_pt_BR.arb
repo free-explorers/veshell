@@ -799,7 +799,7 @@
   "vaultEdit": "Editar",
   "vaultEntryTitle": "Título",
   "vaultUserName": "Nome de usuário",
-  "vaultAddresses": "Endereços web, um por linha",
+  "vaultAddresses": "Sites e aplicativos",
   "vaultNotes": "Notas",
   "vaultGeneratePassword": "Gerar uma senha",
   "vaultPasswordUnchanged": "Se ficar vazia, a senha não muda",
@@ -820,5 +820,10 @@
   "vaultSymbols": "Símbolos",
   "vaultAddSite": "Adicionar {site} a “{title}”?",
   "vaultAddSiteDetail": "A conta será oferecida neste site.",
-  "notNow": "Agora não"
+  "notNow": "Agora não",
+  "vaultAddWebsite": "Adicionar um site",
+  "vaultAddApplication": "Adicionar um aplicativo",
+  "vaultSiteAddressHint": "Endereço, como example.org",
+  "vaultNotAnAddress": "Não é um endereço web",
+  "vaultNoAddress": "Nenhum site ou aplicativo"
 }

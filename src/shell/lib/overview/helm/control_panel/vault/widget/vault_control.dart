@@ -12,6 +12,9 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/widget/card_header.dart';
 import 'package:shell/shared/widget/expandable_container.dart';
 import 'package:shell/shared/widget/expandable_row.dart';
+import 'package:shell/shared/widget/form/form_actions.dart';
+import 'package:shell/shared/widget/form/password_field.dart';
+import 'package:shell/shared/widget/form/search_field.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
@@ -19,12 +22,10 @@ import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
+import 'package:shell/vault/widget/vault_address_list.dart';
 import 'package:shell/vault/widget/vault_keepass_file_chooser.dart';
 import 'package:shell/vault/widget/vault_sign_in_form.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
-import 'package:shell/shared/widget/form/form_actions.dart';
-import 'package:shell/shared/widget/form/password_field.dart';
-import 'package:shell/shared/widget/form/search_field.dart';
 
 part 'vault_entries.dart';
 

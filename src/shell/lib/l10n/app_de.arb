@@ -800,7 +800,7 @@
   "vaultEdit": "Bearbeiten",
   "vaultEntryTitle": "Titel",
   "vaultUserName": "Benutzername",
-  "vaultAddresses": "Webadressen, eine pro Zeile",
+  "vaultAddresses": "Websites und Anwendungen",
   "vaultNotes": "Notizen",
   "vaultGeneratePassword": "Passwort generieren",
   "vaultPasswordUnchanged": "Leer gelassen, bleibt das Passwort unverändert",
@@ -821,5 +821,10 @@
   "vaultSymbols": "Sonderzeichen",
   "vaultAddSite": "{site} zu „{title}“ hinzufügen?",
   "vaultAddSiteDetail": "Das Konto wird auf dieser Website angeboten.",
-  "notNow": "Nicht jetzt"
+  "notNow": "Nicht jetzt",
+  "vaultAddWebsite": "Website hinzufügen",
+  "vaultAddApplication": "Anwendung hinzufügen",
+  "vaultSiteAddressHint": "Adresse, etwa example.org",
+  "vaultNotAnAddress": "Keine Webadresse",
+  "vaultNoAddress": "Keine Website oder Anwendung"
 }

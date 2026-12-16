@@ -67,6 +67,15 @@ gives every other field its look, so a plain `TextField` with a plain
 - fields that show or hide together (a password and its confirmation) share
   one `isObscured` notifier.
 
+## Lists of values
+
+Values that each have a meaning of their own (the sites and applications of
+a password entry) are a **list of items**, never a field taking one per
+line: each row says what it is (an icon, a name rather than a code), and has
+its button taking it out; *Add* buttons under the list open the field or the
+chooser of one more, checked as it is added (`VaultAddressEditor` in
+`src/shell/lib/vault/widget/vault_address_list.dart`).
+
 ## Choices
 
 - **Switch** for a setting that is on or off and applies at once.

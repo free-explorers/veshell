@@ -799,7 +799,7 @@
   "vaultEdit": "تعديل",
   "vaultEntryTitle": "العنوان",
   "vaultUserName": "اسم المستخدم",
-  "vaultAddresses": "عناوين الويب، عنوان في كل سطر",
+  "vaultAddresses": "المواقع والتطبيقات",
   "vaultNotes": "ملاحظات",
   "vaultGeneratePassword": "إنشاء كلمة مرور",
   "vaultPasswordUnchanged": "إذا تُركت فارغة، تبقى كلمة المرور كما هي",
@@ -820,5 +820,10 @@
   "vaultSymbols": "الرموز",
   "vaultAddSite": "هل تريد إضافة {site} إلى ”{title}“؟",
   "vaultAddSiteDetail": "سيُقترح حسابه على هذا الموقع.",
-  "notNow": "ليس الآن"
+  "notNow": "ليس الآن",
+  "vaultAddWebsite": "إضافة موقع",
+  "vaultAddApplication": "إضافة تطبيق",
+  "vaultSiteAddressHint": "العنوان، مثل example.org",
+  "vaultNotAnAddress": "ليس عنوان ويب",
+  "vaultNoAddress": "لا مواقع ولا تطبيقات"
 }

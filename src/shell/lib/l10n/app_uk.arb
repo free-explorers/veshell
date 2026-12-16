@@ -799,7 +799,7 @@
   "vaultEdit": "Змінити",
   "vaultEntryTitle": "Назва",
   "vaultUserName": "Ім'я користувача",
-  "vaultAddresses": "Вебадреси, по одній у рядку",
+  "vaultAddresses": "Сайти й застосунки",
   "vaultNotes": "Нотатки",
   "vaultGeneratePassword": "Згенерувати пароль",
   "vaultPasswordUnchanged": "Якщо залишити порожнім, пароль не зміниться",
@@ -820,5 +820,10 @@
   "vaultSymbols": "Символи",
   "vaultAddSite": "Додати {site} до «{title}»?",
   "vaultAddSiteDetail": "Цей обліковий запис пропонуватиметься на цьому сайті.",
-  "notNow": "Не зараз"
+  "notNow": "Не зараз",
+  "vaultAddWebsite": "Додати сайт",
+  "vaultAddApplication": "Додати застосунок",
+  "vaultSiteAddressHint": "Адреса, наприклад example.org",
+  "vaultNotAnAddress": "Це не вебадреса",
+  "vaultNoAddress": "Немає сайтів і застосунків"
 }
