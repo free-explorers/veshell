@@ -104,6 +104,8 @@ void main() {
         vaultIgnoredSitesProvider.overrideWithValue(ignored),
         vaultShowBadgeProvider.overrideWithValue(showBadge),
         vaultLockWithSessionProvider.overrideWithValue(false),
+        vaultKeePassDatabaseProvider.overrideWithValue(null),
+        vaultKeePassKeyFileProvider.overrideWithValue(null),
         browserPageStateProvider(_tile).overrideWith(_Page.new),
       ],
     );

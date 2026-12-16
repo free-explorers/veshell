@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "此處不支援此帳戶的任何兩步驟登入方式",
   "vaultServerUnreachable": "無法連線至伺服器",
   "vaultBadServer": "不是伺服器位址",
-  "vaultBitwardenSignInSetup": "請登入您的帳戶"
+  "vaultBitwardenSignInSetup": "請登入您的帳戶",
+  "vaultKeePassSetup": "請在下方選擇其資料庫",
+  "vaultNoDatabase": "未選擇 {name} 資料庫",
+  "vaultDatabase": "資料庫",
+  "vaultKeyFile": "金鑰檔案",
+  "vaultNoKeyFile": "無：僅用主密碼即可開啟資料庫",
+  "vaultChoose": "選擇",
+  "vaultRemoveKeyFile": "移除金鑰檔案",
+  "vaultChooseDatabase": "選擇資料庫",
+  "vaultChooseKeyFile": "選擇金鑰檔案",
+  "vaultDatabases": "KeePass 資料庫"
 }

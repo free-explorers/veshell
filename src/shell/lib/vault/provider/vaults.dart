@@ -18,12 +18,17 @@ final _log = Logger('Vaults');
 abstract final class VaultRequests {
   static const _channel = MethodChannel('platform', JSONMethodCodec());
 
+  /// Turns [providers] on; the KeePass one reads [keePassDatabase], opened
+  /// with [keePassKeyFile] if any.
   static Future<void> configure({
     required List<String> providers,
     required bool lockWithSession,
+    String? keePassDatabase,
+    String? keePassKeyFile,
   }) => _channel.invokeMethod<void>('vault_configure', {
     'providers': providers,
     'lockWithSession': lockWithSession,
+    'keepass': {'database': keePassDatabase, 'keyFile': keePassKeyFile},
   });
 
   static Future<Vault> status(String provider) =>
@@ -126,25 +131,35 @@ class Vaults extends _$Vaults {
       _set(arguments['provider'] as String, Vault.fromJson(arguments));
     });
     ref.onDispose(() => channel.setMethodCallHandler(null));
-    void configure() {
-      final providers = ref.read(enabledVaultsProvider);
-      unawaited(
-        VaultRequests.configure(
-          providers: providers,
-          lockWithSession: ref.read(vaultLockWithSessionProvider),
-        ),
-      );
-    }
+    Future<void> configure() => VaultRequests.configure(
+      providers: ref.read(enabledVaultsProvider),
+      lockWithSession: ref.read(vaultLockWithSessionProvider),
+      keePassDatabase: ref.read(vaultKeePassDatabaseProvider),
+      keePassKeyFile: ref.read(vaultKeePassKeyFileProvider),
+    );
+    // Another file: the provider reading the first one stops, and the one
+    // reading the new file says how it is.
+    void keePassChanged() => unawaited(
+      configure()
+          .then((_) async {
+            if (ref.read(enabledVaultsProvider).contains('keepass')) {
+              await refresh('keepass');
+            }
+          })
+          .then<void>((_) {}, onError: (_) {}),
+    );
 
     ref
       ..listen(enabledVaultsProvider, (_, providers) {
         state = state.removeWhere(
           (provider, _) => !providers.contains(provider),
         );
-        configure();
+        unawaited(configure());
       })
-      ..listen(vaultLockWithSessionProvider, (_, _) => configure());
-    configure();
+      ..listen(vaultLockWithSessionProvider, (_, _) => unawaited(configure()))
+      ..listen(vaultKeePassDatabaseProvider, (_, _) => keePassChanged())
+      ..listen(vaultKeePassKeyFileProvider, (_, _) => keePassChanged());
+    unawaited(configure());
     return const IMapConst({});
   }
 

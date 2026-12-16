@@ -111,7 +111,11 @@
         "providers": [],
         "showBadge": true,
         "lockWithSession": false,
-        "ignoredSites": []
+        "ignoredSites": [],
+        "keepass": {
+            "database": null,
+            "keyFile": null
+        }
     },
     "files": {
         "showHidden": false,

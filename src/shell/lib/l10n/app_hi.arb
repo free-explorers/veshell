@@ -776,5 +776,15 @@
   "vaultMethodUnsupported": "इस खाते की कोई भी दो-चरणीय लॉगिन विधि यहाँ उपलब्ध नहीं है",
   "vaultServerUnreachable": "सर्वर तक नहीं पहुँचा जा सकता",
   "vaultBadServer": "यह सर्वर का पता नहीं है",
-  "vaultBitwardenSignInSetup": "अपने खाते में साइन इन करें"
+  "vaultBitwardenSignInSetup": "अपने खाते में साइन इन करें",
+  "vaultKeePassSetup": "नीचे इसका डेटाबेस चुनें",
+  "vaultNoDatabase": "कोई {name} डेटाबेस नहीं चुना गया",
+  "vaultDatabase": "डेटाबेस",
+  "vaultKeyFile": "कुंजी फ़ाइल",
+  "vaultNoKeyFile": "कोई नहीं: केवल मास्टर पासवर्ड से डेटाबेस खुलता है",
+  "vaultChoose": "चुनें",
+  "vaultRemoveKeyFile": "कुंजी फ़ाइल हटाएँ",
+  "vaultChooseDatabase": "डेटाबेस चुनें",
+  "vaultChooseKeyFile": "कुंजी फ़ाइल चुनें",
+  "vaultDatabases": "KeePass डेटाबेस"
 }

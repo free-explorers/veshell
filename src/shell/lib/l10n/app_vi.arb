@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "Không có phương thức đăng nhập hai bước nào của tài khoản này được hỗ trợ ở đây",
   "vaultServerUnreachable": "Không thể kết nối tới máy chủ",
   "vaultBadServer": "Không phải địa chỉ máy chủ",
-  "vaultBitwardenSignInSetup": "Đăng nhập vào tài khoản của bạn"
+  "vaultBitwardenSignInSetup": "Đăng nhập vào tài khoản của bạn",
+  "vaultKeePassSetup": "Chọn cơ sở dữ liệu của nó bên dưới",
+  "vaultNoDatabase": "Chưa chọn cơ sở dữ liệu {name}",
+  "vaultDatabase": "Cơ sở dữ liệu",
+  "vaultKeyFile": "Tệp khóa",
+  "vaultNoKeyFile": "Không có: chỉ mật khẩu chính là mở được cơ sở dữ liệu",
+  "vaultChoose": "Chọn",
+  "vaultRemoveKeyFile": "Bỏ tệp khóa",
+  "vaultChooseDatabase": "Chọn cơ sở dữ liệu",
+  "vaultChooseKeyFile": "Chọn tệp khóa",
+  "vaultDatabases": "Cơ sở dữ liệu KeePass"
 }

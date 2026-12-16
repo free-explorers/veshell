@@ -776,5 +776,15 @@
   "vaultMethodUnsupported": "Keine der zweistufigen Anmeldemethoden dieses Kontos wird hier angeboten",
   "vaultServerUnreachable": "Der Server ist nicht erreichbar",
   "vaultBadServer": "Keine Serveradresse",
-  "vaultBitwardenSignInSetup": "Melden Sie sich bei Ihrem Konto an"
+  "vaultBitwardenSignInSetup": "Melden Sie sich bei Ihrem Konto an",
+  "vaultKeePassSetup": "Wählen Sie unten die Datenbank",
+  "vaultNoDatabase": "Keine {name}-Datenbank gewählt",
+  "vaultDatabase": "Datenbank",
+  "vaultKeyFile": "Schlüsseldatei",
+  "vaultNoKeyFile": "Keine: Das Master-Passwort allein öffnet die Datenbank",
+  "vaultChoose": "Wählen",
+  "vaultRemoveKeyFile": "Schlüsseldatei entfernen",
+  "vaultChooseDatabase": "Datenbank wählen",
+  "vaultChooseKeyFile": "Schlüsseldatei wählen",
+  "vaultDatabases": "KeePass-Datenbanken"
 }

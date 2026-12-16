@@ -1,8 +1,8 @@
 # Password managers
 
-> Tracked in issue #391. Built so far: the providers of KeePassXC and of
-> Bitwarden, spoken natively, and Web. Next: KeePass files. See the
-> [steps](#steps).
+> Tracked in issue #391. Built so far: the providers of KeePassXC, of
+> Bitwarden, spoken natively, and of KeePass files, and Web. Next: the
+> shortcut and the list in the other applications. See the [steps](#steps).
 
 ## Description
 
@@ -63,7 +63,7 @@ Veshell's own providers are `veshell vault-provider NAME`:
 | Provider | Reaches | Installed for it |
 | --- | --- | --- |
 | `bitwarden` | Bitwarden's servers and self-hosted ones, spoken to natively | Nothing |
-| `keepass` | A KeePass database file (`.kdbx`) (to build) | Nothing |
+| `keepass` | A KeePass database file (`.kdbx`) | Nothing |
 | `keepassxc` | KeePassXC while it runs, through its browser integration | KeePassXC |
 | `fake` | A vault in memory, for the tests and the probe | Nothing |
 
@@ -101,9 +101,11 @@ did not add.
 | KeePass | Picking the database file, and its key file if it has one |
 | KeePassXC | Turning it on; KeePassXC asks to accept Veshell at the first use |
 
-What is on the system only helps (to build), without connecting to anything:
-the database KeePassXC opened last (`keepassxc.ini`) is the one proposed;
-KeePassXC running without its browser integration is told how to turn it on.
+What is on the system only helps, without connecting to anything: the
+chooser of the KeePass database opens on the one KeePassXC opened last
+(`LastActiveDatabase` in `~/.cache/keepassxc/keepassxc.ini`), never used unless
+chosen; KeePassXC running without its browser integration is told how to turn
+it on (to build).
 
 ## Matching an address
 
@@ -224,19 +226,35 @@ Set aside:
 
 ## KeePass
 
-To build: a KeePass database file, read with the `keepass` crate (KDB, KDBX 3
-and 4; MIT), without KeePassXC running.
+A KeePass database file, read with the `keepass` crate (KDB, KDBX 3 and 4;
+MIT), without KeePassXC running (`src/embedder/vault/keepass_file.rs`).
 
-- The database is the one KeePassXC opened last, else one the user picks in the
-  settings. It is opened with its master password, typed in the shell, and its
-  key file if it has one. A hardware key (challenge-response) is to be
-  verified.
+- The database is the one the user picks in the settings
+  (`passwordManagers.keepass.database`), with its key file if it has one
+  (`keyFile`), through the shell's file chooser. The compositor gives them to
+  the provider (`VESHELL_KEEPASS_DATABASE`, `VESHELL_KEEPASS_KEY_FILE`); another
+  file stops the provider, the next request starting one with it. Without a
+  database (or with one gone) the vault is *not signed in*, said *No KeePass
+  database chosen*. A hardware key (challenge-response) is to be verified.
+- It is opened with its master password, typed in the shell. A wrong password
+  or key file is `wrong_password`; a file that cannot be read, `unavailable`.
 - Read only: the entries are written by the user's KeePass application.
   Saving (step 8) goes through KeePassXC, or waits for writing to be sure.
-- The file is read again when it changes on disk (a synchronization, KeePassXC
-  saving it).
-- Its key lives in the provider's memory while unlocked. Opening takes a second
-  or two: the database's key derivation is meant to.
+- The logins are KeePassXC's browser integration's: neither in the recycle
+  bin, nor in a group hiding its entries from browsers (`BrowserHideEntries`,
+  inherited by the subgroups unless they say otherwise), nor hidden themselves
+  (`BrowserHideEntry`). Their addresses are the URL and the `KP2A_URL` fields,
+  matched with the group's `BrowserOmitWww`; a field referring to another
+  entry's (`{REF:P@I:…}`) is read from it. An entry without any address is
+  only searched. The `keepass` crate reads a custom data value that is valid
+  base64 (`true`) as binary: it is encoded back.
+- The file is checked every 2 seconds while unlocked, and read again with the
+  same key when it changed on disk (a synchronization, KeePassXC saving it);
+  the vault locks if it no longer opens with it, and is *not signed in* once
+  the file is gone.
+- Its key lives in the provider's memory while unlocked; a password is read
+  from the database when asked for, not kept in the list. Opening takes a
+  second or two: the database's key derivation is meant to.
 
 ## Locking
 
@@ -380,8 +398,8 @@ polkit dialog.
 ## Settings
 
 Settings › Password managers (`passwordManagers`): the managers added, with
-their state (`providers`); Bitwarden's sign in and KeePass's database (to
-build);
+their state (`providers`); Bitwarden's sign in and KeePass's database and key
+file (`keepass.database`, `keepass.keyFile`);
 whether to show the badge (`showBadge`), *Lock with the session*
 (`lockWithSession`), and the sites set to *Never on this site*
 (`ignoredSites`). To build: the associated applications.
@@ -392,8 +410,8 @@ whether to show the badge (`showBadge`), *Lock with the session*
 2. The compositor starting the providers, and Web: detection, badge, list and
    filling (done).
 3. Matching the addresses (done).
-4. Bitwarden spoken natively (its provider done), signed in from the settings.
-5. KeePass files.
+4. Bitwarden spoken natively, signed in from the settings (done).
+5. KeePass files (done).
 6. The shortcut and the list in the other applications, with key presses.
 7. `text-input`: detection, badge next to the field, insertion.
 8. One-time codes, then saving and generating passwords.

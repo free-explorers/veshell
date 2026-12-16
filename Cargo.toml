@@ -142,6 +142,9 @@ regex = "1.13.1"
 bitwarden-crypto = "4.0.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "blocking", "json", "form"] }
 rustls = { version = "0.23.49", default-features = false, features = ["ring"] }
+# KeePass database files read natively (src/embedder/vault/keepass_file.rs):
+# KDB, KDBX 3 and 4, read only.
+keepass = "0.18.9"
 # The native Terminal (see src/embedder/terminal): pty, VT parsing, grid
 # state and damage tracking.
 alacritty_terminal = "0.26.0"
@@ -151,6 +154,8 @@ polling = "3.8.0"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+# The tests write the KeePass databases they read.
+keepass = { version = "0.18.9", features = ["save_kdbx4"] }
 
 # The previews' decoders and renderers (src/embedder/preview), optimized in
 # debug builds too: unoptimized, a PDF page takes about 400 ms to render
@@ -224,9 +229,10 @@ opt-level = 3
 [profile.dev.package.zip]
 opt-level = 3
 
-# The password managers' key derivations (PBKDF2, Argon2id) and RSA,
-# optimized in debug builds too: unoptimized, opening a Bitwarden vault takes
-# seconds instead of a fraction of one.
+# The password managers' key derivations (PBKDF2, Argon2, KeePass's AES
+# rounds), ciphers and RSA, optimized in debug builds too: unoptimized,
+# opening a Bitwarden vault or a KeePass database takes seconds instead of a
+# fraction of one.
 [profile.dev.package.sha2]
 opt-level = 3
 [profile.dev.package.hmac]
@@ -240,6 +246,16 @@ opt-level = 3
 [profile.dev.package.rsa]
 opt-level = 3
 [profile.dev.package.crypto-bigint]
+opt-level = 3
+[profile.dev.package.aes]
+opt-level = 3
+[profile.dev.package.chacha20]
+opt-level = 3
+[profile.dev.package.salsa20]
+opt-level = 3
+[profile.dev.package.twofish]
+opt-level = 3
+[profile.dev.package.keepass]
 opt-level = 3
 
 [build-dependencies]

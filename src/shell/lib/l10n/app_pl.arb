@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "Żadna z metod logowania dwuetapowego tego konta nie jest tu dostępna",
   "vaultServerUnreachable": "Nie można połączyć się z serwerem",
   "vaultBadServer": "To nie jest adres serwera",
-  "vaultBitwardenSignInSetup": "Zaloguj się na swoje konto"
+  "vaultBitwardenSignInSetup": "Zaloguj się na swoje konto",
+  "vaultKeePassSetup": "Wybierz poniżej jego bazę danych",
+  "vaultNoDatabase": "Nie wybrano bazy danych {name}",
+  "vaultDatabase": "Baza danych",
+  "vaultKeyFile": "Plik klucza",
+  "vaultNoKeyFile": "Brak: samo hasło główne otwiera bazę danych",
+  "vaultChoose": "Wybierz",
+  "vaultRemoveKeyFile": "Usuń plik klucza",
+  "vaultChooseDatabase": "Wybierz bazę danych",
+  "vaultChooseKeyFile": "Wybierz plik klucza",
+  "vaultDatabases": "Bazy danych KeePass"
 }

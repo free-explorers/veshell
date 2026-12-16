@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "لا تتوفر هنا أي طريقة من طرق تسجيل الدخول بخطوتين لهذا الحساب",
   "vaultServerUnreachable": "تعذّر الوصول إلى الخادم",
   "vaultBadServer": "ليس عنوان خادم",
-  "vaultBitwardenSignInSetup": "سجّل الدخول إلى حسابك"
+  "vaultBitwardenSignInSetup": "سجّل الدخول إلى حسابك",
+  "vaultKeePassSetup": "اختر قاعدة بياناته أدناه",
+  "vaultNoDatabase": "لم تُختر قاعدة بيانات {name}",
+  "vaultDatabase": "قاعدة البيانات",
+  "vaultKeyFile": "ملف المفتاح",
+  "vaultNoKeyFile": "لا شيء: كلمة المرور الرئيسية وحدها تفتح قاعدة البيانات",
+  "vaultChoose": "اختيار",
+  "vaultRemoveKeyFile": "إزالة ملف المفتاح",
+  "vaultChooseDatabase": "اختر قاعدة البيانات",
+  "vaultChooseKeyFile": "اختر ملف المفتاح",
+  "vaultDatabases": "قواعد بيانات KeePass"
 }

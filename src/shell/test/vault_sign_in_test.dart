@@ -73,6 +73,8 @@ void main() {
       overrides: [
         enabledVaultsProvider.overrideWithValue(const ['bitwarden']),
         vaultLockWithSessionProvider.overrideWithValue(false),
+        vaultKeePassDatabaseProvider.overrideWithValue(null),
+        vaultKeePassKeyFileProvider.overrideWithValue(null),
       ],
     );
     addTearDown(container.dispose);

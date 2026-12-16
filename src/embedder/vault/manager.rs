@@ -8,6 +8,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::io::{ErrorKind, Read, Write};
 use std::os::fd::AsRawFd;
+use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::rc::Rc;
 
@@ -22,6 +23,7 @@ use super::contract::{
     is_target, Answer, Capabilities, Error, Field, Message, Operation, Outcome, Request, Secret,
     SignIn, Status, VERSION,
 };
+use super::keepass_file;
 use crate::backend::Backend;
 use crate::browser;
 use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
@@ -33,7 +35,7 @@ use crate::state::State;
 const CHANNEL: &str = "veshell/vault";
 
 /// Veshell's own providers.
-const PROVIDERS: [&str; 3] = ["keepassxc", "bitwarden", "fake"];
+const PROVIDERS: [&str; 4] = ["keepassxc", "keepass", "bitwarden", "fake"];
 
 /// The requests a provider may have waiting: one blocked on its user answers
 /// none, and its input must not fill up.
@@ -50,6 +52,16 @@ pub struct Settings {
     pub providers: BTreeSet<String>,
     /// Locks the vaults with the session.
     pub lock_with_session: bool,
+    /// The KeePass file the keepass provider reads.
+    pub keepass: KeePassSettings,
+}
+
+/// The KeePass database and its key file, as the user chose them.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct KeePassSettings {
+    pub database: Option<PathBuf>,
+    pub key_file: Option<PathBuf>,
 }
 
 #[derive(Default)]
@@ -127,12 +139,18 @@ pub fn configure<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     settings: Settings,
 ) {
+    // Another file: the provider reading the first one stops, its next
+    // request starting one with the new file.
+    let keepass_changed = state.vaults.settings.keepass != settings.keepass;
     state.vaults.settings = settings;
     let removed: Vec<String> = state
         .vaults
         .running
         .keys()
-        .filter(|provider| !state.vaults.settings.providers.contains(*provider))
+        .filter(|provider| {
+            !state.vaults.settings.providers.contains(*provider)
+                || (keepass_changed && *provider == "keepass")
+        })
         .cloned()
         .collect();
     for provider in removed {
@@ -292,7 +310,20 @@ fn start<BackendData: Backend + 'static>(
         return Err("it is not turned on".into());
     }
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
-    let mut child = Command::new(executable)
+    let mut command = Command::new(executable);
+    if provider == "keepass" {
+        let keepass = &state.vaults.settings.keepass;
+        for (name, path) in [
+            (keepass_file::DATABASE_ENV, &keepass.database),
+            (keepass_file::KEY_FILE_ENV, &keepass.key_file),
+        ] {
+            match path {
+                Some(path) => command.env(name, path),
+                None => command.env_remove(name),
+            };
+        }
+    }
+    let mut child = command
         .args([crate::cli::Cli::VAULT_PROVIDER, provider])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -591,6 +622,8 @@ fn notify<BackendData: Backend + 'static>(state: &mut State<BackendData>, provid
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
 
     #[test]
@@ -628,5 +661,23 @@ mod tests {
         let settings: Settings =
             serde_json::from_str(r#"{"providers":["fake"],"lockWithSession":true}"#).unwrap();
         assert!(settings.providers.contains("fake") && settings.lock_with_session);
+    }
+
+    #[test]
+    fn the_keepass_file_is_the_users_choice() {
+        let settings: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(settings.keepass, KeePassSettings::default());
+        let settings: Settings = serde_json::from_str(
+            r#"{"keepass":{"database":"/vaults/a.kdbx","keyFile":"/keys/a.keyx"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            settings.keepass.database.as_deref(),
+            Some(Path::new("/vaults/a.kdbx"))
+        );
+        assert_eq!(
+            settings.keepass.key_file.as_deref(),
+            Some(Path::new("/keys/a.keyx"))
+        );
     }
 }

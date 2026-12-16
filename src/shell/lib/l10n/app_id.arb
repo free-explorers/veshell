@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "Tidak ada metode login dua langkah akun ini yang tersedia di sini",
   "vaultServerUnreachable": "Server tidak dapat dijangkau",
   "vaultBadServer": "Bukan alamat server",
-  "vaultBitwardenSignInSetup": "Masuk ke akun Anda"
+  "vaultBitwardenSignInSetup": "Masuk ke akun Anda",
+  "vaultKeePassSetup": "Pilih basis datanya di bawah",
+  "vaultNoDatabase": "Belum ada basis data {name} yang dipilih",
+  "vaultDatabase": "Basis data",
+  "vaultKeyFile": "Berkas kunci",
+  "vaultNoKeyFile": "Tidak ada: kata sandi utama saja yang membuka basis data",
+  "vaultChoose": "Pilih",
+  "vaultRemoveKeyFile": "Hapus berkas kunci",
+  "vaultChooseDatabase": "Pilih basis data",
+  "vaultChooseKeyFile": "Pilih berkas kunci",
+  "vaultDatabases": "Basis data KeePass"
 }

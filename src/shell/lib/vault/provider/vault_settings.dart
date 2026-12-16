@@ -9,6 +9,8 @@ const vaultProvidersPath = 'passwordManagers.providers';
 const vaultShowBadgePath = 'passwordManagers.showBadge';
 const vaultLockWithSessionPath = 'passwordManagers.lockWithSession';
 const vaultIgnoredSitesPath = 'passwordManagers.ignoredSites';
+const vaultKeePassDatabasePath = 'passwordManagers.keepass.database';
+const vaultKeePassKeyFilePath = 'passwordManagers.keepass.keyFile';
 
 /// The password managers the user turned on, by their provider's name.
 @riverpod
@@ -29,6 +31,19 @@ bool vaultLockWithSession(Ref ref) =>
 @riverpod
 List<String> vaultIgnoredSites(Ref ref) =>
     _strings(ref.watch(jsonValueByPathProvider(vaultIgnoredSitesPath)));
+
+/// The KeePass database file the user chose, by its path.
+@riverpod
+String? vaultKeePassDatabase(Ref ref) =>
+    _path(ref.watch(jsonValueByPathProvider(vaultKeePassDatabasePath)));
+
+/// The key file opening the KeePass database with its master password.
+@riverpod
+String? vaultKeePassKeyFile(Ref ref) =>
+    _path(ref.watch(jsonValueByPathProvider(vaultKeePassKeyFilePath)));
+
+String? _path(Object? value) =>
+    value is String && value.isNotEmpty ? value : null;
 
 List<String> _strings(Object? value) => [
   if (value is List)
@@ -55,3 +70,8 @@ void setVaultSiteIgnored(WidgetRef ref, String site, {required bool ignored}) =>
             if (other != site) other,
           if (ignored) site,
         ]);
+
+/// Chooses the file of the KeePass setting at [path]
+/// ([vaultKeePassDatabasePath] or [vaultKeePassKeyFilePath]), or forgets it.
+void setVaultKeePassFile(WidgetRef ref, String path, String? file) =>
+    ref.read(settingsPropertiesProvider.notifier).updateProperty(path, file);

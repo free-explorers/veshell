@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "Bu hesabın iki adımlı giriş yöntemlerinden hiçbiri burada sunulmuyor",
   "vaultServerUnreachable": "Sunucuya ulaşılamıyor",
   "vaultBadServer": "Bu bir sunucu adresi değil",
-  "vaultBitwardenSignInSetup": "Hesabınızda oturum açın"
+  "vaultBitwardenSignInSetup": "Hesabınızda oturum açın",
+  "vaultKeePassSetup": "Veritabanını aşağıdan seçin",
+  "vaultNoDatabase": "{name} veritabanı seçilmedi",
+  "vaultDatabase": "Veritabanı",
+  "vaultKeyFile": "Anahtar dosyası",
+  "vaultNoKeyFile": "Yok: veritabanını yalnızca ana parola açar",
+  "vaultChoose": "Seç",
+  "vaultRemoveKeyFile": "Anahtar dosyasını kaldır",
+  "vaultChooseDatabase": "Veritabanını seçin",
+  "vaultChooseKeyFile": "Anahtar dosyasını seçin",
+  "vaultDatabases": "KeePass veritabanları"
 }

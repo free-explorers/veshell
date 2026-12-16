@@ -55,10 +55,22 @@ String fileChooserTitle(
 /// `Shift`+arrows extend a range from the last plain or `Ctrl` click.
 class FileChooserDialog extends HookConsumerWidget {
   /// constructor
-  const FileChooserDialog({required this.request, super.key});
+  const FileChooserDialog({
+    required this.request,
+    this.onApprove,
+    this.onCancel,
+    super.key,
+  });
 
   /// The request being answered.
   final FileChooserRequestMessage request;
+
+  /// Takes the chosen `file://` URIs instead of the portal, for a chooser the
+  /// shell opens for itself (a setting's file).
+  final ValueChanged<List<String>>? onApprove;
+
+  /// Closes such a chooser instead of answering the portal.
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -98,7 +110,9 @@ class FileChooserDialog extends HookConsumerWidget {
     final searchFocusNode = useFocusNode(debugLabel: 'FileChooserSearch');
 
     final notifier = ref.read(fileExplorerStateProvider(screenId).notifier);
-    final chooser = ref.read(fileChooserRequestProvider.notifier);
+    final portal = ref.read(fileChooserRequestProvider.notifier);
+    final approve = onApprove ?? portal.approve;
+    final cancel = onCancel ?? portal.cancel;
 
     // Seed the browser once per request: land on the requested folder (or
     // its fallback) without a surprise selection, prefill the save name, apply
@@ -250,12 +264,10 @@ class FileChooserDialog extends HookConsumerWidget {
       );
     }
 
-    void approveEntries(List<FileEntry> entries) => chooser.approve([
-      for (final entry in entries) _fileUri(entry.path.path),
-    ]);
+    void approveEntries(List<FileEntry> entries) =>
+        approve([for (final entry in entries) _fileUri(entry.path.path)]);
 
-    void approveFolder(DirectoryPath path) =>
-        chooser.approve([_fileUri(path.path)]);
+    void approveFolder(DirectoryPath path) => approve([_fileUri(path.path)]);
 
     void activate(int index) {
       if (index < 0 || index >= entryList.length) {
@@ -314,19 +326,19 @@ class FileChooserDialog extends HookConsumerWidget {
                   : explorer.path,
             );
           } else if (selectedEntry != null && !selectedEntry.isDirectory) {
-            chooser.approve([_fileUri(selectedEntry.path.path)]);
+            approve([_fileUri(selectedEntry.path.path)]);
           }
         case FileChooserMode.save:
           final name = nameText.value.trim();
           if (name.isEmpty) {
             return;
           }
-          chooser.approve([_fileUri(p.join(explorer.path.path, name))]);
+          approve([_fileUri(p.join(explorer.path.path, name))]);
         case FileChooserMode.saveFiles:
           if (request.files.isEmpty) {
             return;
           }
-          chooser.approve([
+          approve([
             for (final name in request.files)
               _fileUri(p.join(explorer.path.path, name)),
           ]);
@@ -431,9 +443,7 @@ class FileChooserDialog extends HookConsumerWidget {
       child: CurrentScreenId(
         screenId: screenId,
         child: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): chooser.cancel,
-          },
+          bindings: {const SingleActivator(LogicalKeyboardKey.escape): cancel},
           child: Focus(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -450,7 +460,7 @@ class FileChooserDialog extends HookConsumerWidget {
                       FileChooserMode.save ||
                       FileChooserMode.saveFiles => MdiIcons.contentSave,
                     },
-                    onClose: chooser.cancel,
+                    onClose: cancel,
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -561,7 +571,7 @@ class FileChooserDialog extends HookConsumerWidget {
                       ] else
                         const Spacer(),
                       TextButton(
-                        onPressed: chooser.cancel,
+                        onPressed: cancel,
                         child: Text(context.l10n.cancel),
                       ),
                       const SizedBox(width: 8),

@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "اس اکاؤنٹ کا کوئی دو مرحلہ لاگ ان طریقہ یہاں دستیاب نہیں",
   "vaultServerUnreachable": "سرور تک رسائی نہیں ہو سکی",
   "vaultBadServer": "یہ سرور کا پتہ نہیں ہے",
-  "vaultBitwardenSignInSetup": "اپنے اکاؤنٹ میں سائن ان کریں"
+  "vaultBitwardenSignInSetup": "اپنے اکاؤنٹ میں سائن ان کریں",
+  "vaultKeePassSetup": "نیچے اس کا ڈیٹابیس منتخب کریں",
+  "vaultNoDatabase": "کوئی {name} ڈیٹابیس منتخب نہیں کیا گیا",
+  "vaultDatabase": "ڈیٹابیس",
+  "vaultKeyFile": "کلیدی فائل",
+  "vaultNoKeyFile": "کوئی نہیں: صرف ماسٹر پاس ورڈ سے ڈیٹابیس کھلتا ہے",
+  "vaultChoose": "منتخب کریں",
+  "vaultRemoveKeyFile": "کلیدی فائل ہٹائیں",
+  "vaultChooseDatabase": "ڈیٹابیس منتخب کریں",
+  "vaultChooseKeyFile": "کلیدی فائل منتخب کریں",
+  "vaultDatabases": "KeePass ڈیٹابیسز"
 }

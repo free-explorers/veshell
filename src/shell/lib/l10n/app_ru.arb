@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "Ни один способ двухэтапного входа этой учётной записи здесь не поддерживается",
   "vaultServerUnreachable": "Сервер недоступен",
   "vaultBadServer": "Это не адрес сервера",
-  "vaultBitwardenSignInSetup": "Войдите в свою учётную запись"
+  "vaultBitwardenSignInSetup": "Войдите в свою учётную запись",
+  "vaultKeePassSetup": "Выберите его базу данных ниже",
+  "vaultNoDatabase": "База данных {name} не выбрана",
+  "vaultDatabase": "База данных",
+  "vaultKeyFile": "Файл-ключ",
+  "vaultNoKeyFile": "Нет: базу данных открывает один мастер-пароль",
+  "vaultChoose": "Выбрать",
+  "vaultRemoveKeyFile": "Убрать файл-ключ",
+  "vaultChooseDatabase": "Выберите базу данных",
+  "vaultChooseKeyFile": "Выберите файл-ключ",
+  "vaultDatabases": "Базы данных KeePass"
 }

@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "Aucune méthode de connexion en deux étapes de ce compte n’est proposée ici",
   "vaultServerUnreachable": "Le serveur est injoignable",
   "vaultBadServer": "Ce n’est pas une adresse de serveur",
-  "vaultBitwardenSignInSetup": "Connectez-vous à votre compte"
+  "vaultBitwardenSignInSetup": "Connectez-vous à votre compte",
+  "vaultKeePassSetup": "Choisissez sa base de données ci-dessous",
+  "vaultNoDatabase": "Aucune base de données {name} choisie",
+  "vaultDatabase": "Base de données",
+  "vaultKeyFile": "Fichier clé",
+  "vaultNoKeyFile": "Aucun : le mot de passe principal suffit à ouvrir la base",
+  "vaultChoose": "Choisir",
+  "vaultRemoveKeyFile": "Retirer le fichier clé",
+  "vaultChooseDatabase": "Choisir la base de données",
+  "vaultChooseKeyFile": "Choisir le fichier clé",
+  "vaultDatabases": "Bases de données KeePass"
 }

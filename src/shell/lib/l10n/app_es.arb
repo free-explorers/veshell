@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "Ninguno de los métodos de inicio de sesión en dos pasos de esta cuenta se ofrece aquí",
   "vaultServerUnreachable": "No se puede contactar con el servidor",
   "vaultBadServer": "No es una dirección de servidor",
-  "vaultBitwardenSignInSetup": "Inicie sesión en su cuenta"
+  "vaultBitwardenSignInSetup": "Inicie sesión en su cuenta",
+  "vaultKeePassSetup": "Elige su base de datos abajo",
+  "vaultNoDatabase": "Ninguna base de datos de {name} elegida",
+  "vaultDatabase": "Base de datos",
+  "vaultKeyFile": "Archivo de clave",
+  "vaultNoKeyFile": "Ninguno: la contraseña maestra basta para abrir la base de datos",
+  "vaultChoose": "Elegir",
+  "vaultRemoveKeyFile": "Quitar el archivo de clave",
+  "vaultChooseDatabase": "Elegir la base de datos",
+  "vaultChooseKeyFile": "Elegir el archivo de clave",
+  "vaultDatabases": "Bases de datos de KeePass"
 }

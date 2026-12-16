@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "এই অ্যাকাউন্টের কোনো দুই-ধাপের লগইন পদ্ধতি এখানে নেই",
   "vaultServerUnreachable": "সার্ভারে পৌঁছানো যাচ্ছে না",
   "vaultBadServer": "এটি সার্ভারের ঠিকানা নয়",
-  "vaultBitwardenSignInSetup": "আপনার অ্যাকাউন্টে সাইন ইন করুন"
+  "vaultBitwardenSignInSetup": "আপনার অ্যাকাউন্টে সাইন ইন করুন",
+  "vaultKeePassSetup": "নিচে এর ডেটাবেস বেছে নিন",
+  "vaultNoDatabase": "কোনো {name} ডেটাবেস বেছে নেওয়া হয়নি",
+  "vaultDatabase": "ডেটাবেস",
+  "vaultKeyFile": "কী ফাইল",
+  "vaultNoKeyFile": "কোনোটি নয়: শুধু মাস্টার পাসওয়ার্ডেই ডেটাবেস খোলে",
+  "vaultChoose": "বেছে নিন",
+  "vaultRemoveKeyFile": "কী ফাইল সরান",
+  "vaultChooseDatabase": "ডেটাবেস বেছে নিন",
+  "vaultChooseKeyFile": "কী ফাইল বেছে নিন",
+  "vaultDatabases": "KeePass ডেটাবেস"
 }

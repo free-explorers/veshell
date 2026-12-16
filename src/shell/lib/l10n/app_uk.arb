@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "Жоден спосіб двоетапного входу цього облікового запису тут не підтримується",
   "vaultServerUnreachable": "Сервер недоступний",
   "vaultBadServer": "Це не адреса сервера",
-  "vaultBitwardenSignInSetup": "Увійдіть до свого облікового запису"
+  "vaultBitwardenSignInSetup": "Увійдіть до свого облікового запису",
+  "vaultKeePassSetup": "Виберіть його базу даних нижче",
+  "vaultNoDatabase": "Базу даних {name} не вибрано",
+  "vaultDatabase": "База даних",
+  "vaultKeyFile": "Файл-ключ",
+  "vaultNoKeyFile": "Немає: базу даних відкриває лише головний пароль",
+  "vaultChoose": "Вибрати",
+  "vaultRemoveKeyFile": "Прибрати файл-ключ",
+  "vaultChooseDatabase": "Виберіть базу даних",
+  "vaultChooseKeyFile": "Виберіть файл-ключ",
+  "vaultDatabases": "Бази даних KeePass"
 }

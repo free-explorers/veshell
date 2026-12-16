@@ -775,5 +775,15 @@
   "vaultMethodUnsupported": "此处不支持该账户的任何两步登录方式",
   "vaultServerUnreachable": "无法连接服务器",
   "vaultBadServer": "不是服务器地址",
-  "vaultBitwardenSignInSetup": "请登录您的账户"
+  "vaultBitwardenSignInSetup": "请登录您的账户",
+  "vaultKeePassSetup": "请在下方选择其数据库",
+  "vaultNoDatabase": "未选择 {name} 数据库",
+  "vaultDatabase": "数据库",
+  "vaultKeyFile": "密钥文件",
+  "vaultNoKeyFile": "无：仅用主密码即可打开数据库",
+  "vaultChoose": "选择",
+  "vaultRemoveKeyFile": "移除密钥文件",
+  "vaultChooseDatabase": "选择数据库",
+  "vaultChooseKeyFile": "选择密钥文件",
+  "vaultDatabases": "KeePass 数据库"
 }

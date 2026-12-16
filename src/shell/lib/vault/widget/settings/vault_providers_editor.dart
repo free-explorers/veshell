@@ -12,6 +12,7 @@ import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
+import 'package:shell/vault/widget/settings/vault_keepass_files.dart';
 import 'package:shell/vault/widget/settings/vault_sign_in_dialog.dart';
 
 /// Trailing summary of the `passwordManagers.providers` property.
@@ -82,7 +83,9 @@ class VaultProvidersEditor extends HookConsumerWidget
                 setVaultEnabled(ref, provider, enabled: value),
           ),
           if (enabled.contains(provider))
-            if (vaults[provider] case final vault?
+            if (provider == 'keepass')
+              const VaultKeePassFiles()
+            else if (vaults[provider] case final vault?
                 when vault.capabilities?.signIn ?? false)
               _Account(provider: provider, status: vault.status),
         ],
@@ -99,6 +102,8 @@ class VaultProvidersEditor extends HookConsumerWidget
     final setup = vaultSetup(l10n, provider) ?? '';
     return switch (status) {
       null => setup,
+      // The database row below already says that none is chosen.
+      VaultStatus.notSignedIn when provider == 'keepass' => setup,
       VaultStatus.ready ||
       VaultStatus.locked => vaultStatusLabel(l10n, provider, status),
       _ => '${vaultStatusLabel(l10n, provider, status)}. $setup',

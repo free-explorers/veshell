@@ -231,8 +231,6 @@ pub mod bitwarden {
 /// KeePass entries, read as KeePassXC's browser integration reads them: the
 /// URL field, then the additional ones (`KP2A_URL…`, where `*` is a wildcard
 /// and quotes ask for the exact address).
-// Its provider, of KeePass files, is the next step.
-#[allow(dead_code)]
 pub mod keepass {
     use super::*;
 
