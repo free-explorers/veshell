@@ -831,5 +831,7 @@
   "vaultInterrupted": "È stato premuto un tasto: l’accesso potrebbe essere digitato solo in parte",
   "vaultBusy": "Si sta già digitando un altro accesso",
   "vaultWindowClosed": "La finestra non c’è più",
-  "vaultAddAppDetail": "Il suo account verrà proposto in questa applicazione."
+  "vaultAddAppDetail": "Il suo account verrà proposto in questa applicazione.",
+  "vaultCreateLogin": "Crea un accesso",
+  "vaultSaveAndFill": "Salva e compila"
 }

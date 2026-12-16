@@ -5,11 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
+import 'package:shell/browser_app/widget/browser_field_logins.dart';
+import 'package:shell/browser_app/widget/browser_tab_logins.dart';
+import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
+import 'package:shell/vault/provider/vaults.dart';
 import 'package:shell/vault/widget/vault_account_list.dart';
+import 'package:shell/vault/widget/vault_login_form.dart';
 import 'package:shell/vault/widget/vault_site_card.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
@@ -95,7 +100,8 @@ class _Compositor {
         if (saveError case final error?) {
           throw PlatformException(code: error);
         }
-        return arguments['entry'];
+        final entry = arguments['entry']! as Map<Object?, Object?>;
+        return {...entry, 'id': entry['id'] ?? '9', 'hasPassword': true};
       case 'vault_fill_page':
         if (fillError case final error?) {
           throw PlatformException(code: error);
@@ -314,6 +320,163 @@ void main() {
     });
   });
 
+  group('a site without an account', () {
+    late ProviderContainer providers;
+
+    Future<void> show(WidgetTester tester) async {
+      compositor.accounts = [];
+      providers = container();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: providers,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: VaultAccountList.width,
+                child: VaultAccountList(
+                  tile: _tile,
+                  site: _site,
+                  onClose: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('offers to create a login, saved then filled', (tester) async {
+      await show(tester);
+      expect(find.text('No account for example.org'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.byType(VaultLoginForm), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'example.org'), findsOneWidget);
+      // The search field it replaced had the keyboard.
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('userName')))
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
+      await tester.enterText(find.byKey(const ValueKey('userName')), 'dan');
+      await tester.tap(find.byTooltip('Generate a password'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save and fill'));
+      // Busy until the list is closed, which the test leaves to its host.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final saved = compositor.calls
+          .singleWhere((call) => call.$1 == 'vault_save')
+          .$2;
+      final entry = saved['entry']! as Map<Object?, Object?>;
+      expect(entry['title'], 'example.org');
+      expect(entry['userName'], 'dan');
+      expect(entry['urls'], [_site]);
+      expect((entry['password']! as String).length, 20);
+      final filled = compositor.calls
+          .singleWhere((call) => call.$1 == 'vault_fill_page')
+          .$2;
+      expect(filled['account'], '9');
+    });
+
+    testWidgets('needs a password to save', (tester) async {
+      await show(tester);
+      await tester.tap(find.text('Create a login'));
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(FilledButton, 'Save and fill');
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.enterText(find.byKey(const ValueKey('password')), 'p4ss');
+      await tester.pump();
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    });
+
+    testWidgets('of a vault that cannot be written offers nothing', (
+      tester,
+    ) async {
+      compositor.edit = false;
+      await show(tester);
+      expect(find.text('No account for example.org'), findsOneWidget);
+      expect(find.text('Create a login'), findsNothing);
+    });
+
+    testWidgets('below the tab show their tooltips', (tester) async {
+      compositor.accounts = [];
+      providers = container();
+      await providers.read(vaultsProvider.notifier).refresh('fake');
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: providers,
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Material(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  BrowserTabAnchor(
+                    windowId: _tile,
+                    child: SizedBox(width: 200, height: 40),
+                  ),
+                  BrowserTabLogins(windowId: _tile),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      providers.read(vaultNewLoginProvider(_tile).notifier).ask('fake');
+      providers.read(browserLoginListProvider(_tile).notifier).show();
+      await tester.pumpAndSettle();
+      expect(find.byType(VaultLoginForm), findsOneWidget);
+      await tester.longPress(find.byTooltip('Generate a password'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Generate a password'), findsOneWidget);
+    });
+
+    testWidgets('below a field opens the creation below the tab', (
+      tester,
+    ) async {
+      compositor.accounts = [];
+      providers = ProviderContainer(
+        overrides: [
+          vaultProfilesProvider.overrideWith(
+            () => _Profiles([const VaultProfile(id: 'fake', kind: 'fake')]),
+          ),
+          vaultLockWithSessionProvider.overrideWithValue(false),
+          browserPageStateProvider(_tile).overrideWith(_Page.new),
+          browserLoginFieldStateProvider(_tile).overrideWith(_Field.new),
+        ],
+      );
+      addTearDown(providers.dispose);
+      await providers.read(vaultsProvider.notifier).refresh('fake');
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: providers,
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: BrowserFieldLogins(windowId: _tile),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create a login'));
+      await tester.pumpAndSettle();
+      expect(providers.read(browserLoginListProvider(_tile)), isTrue);
+      expect(providers.read(vaultNewLoginProvider(_tile)), 'fake');
+    });
+  });
+
   group('the offer to add a site', () {
     const offer = (provider: 'fake', account: '3', title: 'Other', site: _site);
     late ProviderContainer providers;
@@ -382,6 +545,12 @@ void main() {
 }
 
 /// The vaults the user added.
+class _Field extends BrowserLoginFieldState {
+  @override
+  BrowserLoginField? build(ApplicationTileId windowId) =>
+      const BrowserLoginField(x: 10, y: 10, width: 300, height: 30);
+}
+
 class _Profiles extends VaultProfiles {
   _Profiles(this.profiles);
 

@@ -832,5 +832,7 @@
   "vaultInterrupted": "एक कुंजी दबाई गई: लॉगिन शायद आंशिक रूप से ही टाइप हुआ है",
   "vaultBusy": "एक और लॉगिन टाइप हो रहा है",
   "vaultWindowClosed": "विंडो अब नहीं है",
-  "vaultAddAppDetail": "इसका खाता इस ऐप में सुझाया जाएगा।"
+  "vaultAddAppDetail": "इसका खाता इस ऐप में सुझाया जाएगा।",
+  "vaultCreateLogin": "लॉगिन बनाएं",
+  "vaultSaveAndFill": "सहेजें और भरें"
 }

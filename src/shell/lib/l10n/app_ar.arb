@@ -831,5 +831,7 @@
   "vaultInterrupted": "ضُغط مفتاح: ربما كُتبت بيانات تسجيل الدخول جزئيًا",
   "vaultBusy": "تجري كتابة بيانات تسجيل دخول أخرى",
   "vaultWindowClosed": "لم تعد النافذة موجودة",
-  "vaultAddAppDetail": "سيُقترح حسابه في هذا التطبيق."
+  "vaultAddAppDetail": "سيُقترح حسابه في هذا التطبيق.",
+  "vaultCreateLogin": "إنشاء بيانات تسجيل دخول",
+  "vaultSaveAndFill": "حفظ وملء"
 }

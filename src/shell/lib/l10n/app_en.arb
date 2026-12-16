@@ -1166,5 +1166,9 @@
   "vaultWindowClosed": "The window is gone",
   "@vaultWindowClosed": {"description": "The window accounts were listed for is gone"},
   "vaultAddAppDetail": "Its account will be offered in this application.",
-  "@vaultAddAppDetail": {"description": "Under the offer to add an application to a vault entry"}
+  "@vaultAddAppDetail": {"description": "Under the offer to add an application to a vault entry"},
+  "vaultCreateLogin": "Create a login",
+  "@vaultCreateLogin": {"description": "Creates a new vault entry for the site or application that shows a login"},
+  "vaultSaveAndFill": "Save and fill",
+  "@vaultSaveAndFill": {"description": "Button: saves the new login in the vault, then fills it"}
 }

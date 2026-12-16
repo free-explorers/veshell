@@ -831,5 +831,7 @@
   "vaultInterrupted": "Une touche a été pressée : les identifiants sont peut-être tapés en partie",
   "vaultBusy": "D’autres identifiants sont en cours de saisie",
   "vaultWindowClosed": "La fenêtre n’est plus là",
-  "vaultAddAppDetail": "Son compte sera proposé dans cette application."
+  "vaultAddAppDetail": "Son compte sera proposé dans cette application.",
+  "vaultCreateLogin": "Créer des identifiants",
+  "vaultSaveAndFill": "Enregistrer et remplir"
 }

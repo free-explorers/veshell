@@ -832,5 +832,7 @@
   "vaultInterrupted": "Eine Taste wurde gedrückt: Die Anmeldung ist eventuell nur teilweise getippt",
   "vaultBusy": "Eine andere Anmeldung wird gerade getippt",
   "vaultWindowClosed": "Das Fenster ist nicht mehr da",
-  "vaultAddAppDetail": "Sein Konto wird in dieser Anwendung angeboten."
+  "vaultAddAppDetail": "Sein Konto wird in dieser Anwendung angeboten.",
+  "vaultCreateLogin": "Anmeldung erstellen",
+  "vaultSaveAndFill": "Speichern und ausfüllen"
 }

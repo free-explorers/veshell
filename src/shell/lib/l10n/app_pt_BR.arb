@@ -831,5 +831,7 @@
   "vaultInterrupted": "Uma tecla foi pressionada: o login pode ter sido digitado em parte",
   "vaultBusy": "Outro login está sendo digitado",
   "vaultWindowClosed": "A janela não existe mais",
-  "vaultAddAppDetail": "A conta dele será sugerida neste aplicativo."
+  "vaultAddAppDetail": "A conta dele será sugerida neste aplicativo.",
+  "vaultCreateLogin": "Criar um login",
+  "vaultSaveAndFill": "Salvar e preencher"
 }

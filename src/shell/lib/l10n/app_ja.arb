@@ -831,5 +831,7 @@
   "vaultInterrupted": "キーが押されました。ログイン情報は一部しか入力されていない可能性があります",
   "vaultBusy": "別のログイン情報を入力中です",
   "vaultWindowClosed": "ウィンドウはもうありません",
-  "vaultAddAppDetail": "このアプリでそのアカウントが提案されます。"
+  "vaultAddAppDetail": "このアプリでそのアカウントが提案されます。",
+  "vaultCreateLogin": "ログイン情報を作成",
+  "vaultSaveAndFill": "保存して入力"
 }

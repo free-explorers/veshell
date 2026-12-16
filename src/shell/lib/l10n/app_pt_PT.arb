@@ -831,5 +831,7 @@
   "vaultInterrupted": "Foi premida uma tecla: o início de sessão pode ter sido escrito em parte",
   "vaultBusy": "Outro início de sessão está a ser escrito",
   "vaultWindowClosed": "A janela já não existe",
-  "vaultAddAppDetail": "A sua conta será sugerida nesta aplicação."
+  "vaultAddAppDetail": "A sua conta será sugerida nesta aplicação.",
+  "vaultCreateLogin": "Criar um início de sessão",
+  "vaultSaveAndFill": "Guardar e preencher"
 }

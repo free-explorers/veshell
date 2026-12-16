@@ -831,5 +831,7 @@
   "vaultInterrupted": "ایک کلید دبائی گئی: لاگ اِن شاید جزوی طور پر ٹائپ ہوا ہے",
   "vaultBusy": "ایک اور لاگ اِن ٹائپ ہو رہا ہے",
   "vaultWindowClosed": "ونڈو اب موجود نہیں",
-  "vaultAddAppDetail": "اس کا اکاؤنٹ اس ایپ میں تجویز کیا جائے گا۔"
+  "vaultAddAppDetail": "اس کا اکاؤنٹ اس ایپ میں تجویز کیا جائے گا۔",
+  "vaultCreateLogin": "لاگ اِن بنائیں",
+  "vaultSaveAndFill": "محفوظ کریں اور بھریں"
 }

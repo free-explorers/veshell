@@ -42,6 +42,14 @@ final class _More extends _Choice {
   final bool locked;
 }
 
+/// Creates a login of the site in [provider]'s vault, in the accounts below
+/// the tab; in any's when null.
+final class _Create extends _Choice {
+  const _Create(this.provider);
+
+  final String? provider;
+}
+
 /// The accounts of Browser tile [windowId]'s page's site, below the login
 /// field the user clicked in (`BrowserLoginFieldState`), over the page, which
 /// sees nothing of them. The keyboard stays in the field: its script gives
@@ -82,6 +90,9 @@ class BrowserFieldLogins extends HookConsumerWidget {
     final choices = <_Choice>[];
     if (isWanted && !isTabListShown) {
       final more = <String>[];
+      // The vaults known to have no account for the site, that can have one.
+      final empty = <String>[];
+      var isLoading = false;
       for (final provider in providers) {
         switch (vaults[provider]) {
           case Vault(
@@ -94,10 +105,17 @@ class BrowserFieldLogins extends HookConsumerWidget {
             for (final account in found.value ?? const <VaultAccount>[]) {
               choices.add(_Account(provider, account));
             }
+            isLoading |= found.isLoading;
+            if (found.value case [] when vaults[provider]!.capabilities!.edit) {
+              empty.add(provider);
+            }
           case Vault(status: VaultStatus.ready || VaultStatus.locked):
             more.add(provider);
           default:
         }
+      }
+      if (choices.isEmpty && !isLoading && empty.isNotEmpty) {
+        choices.add(_Create(empty.length == 1 ? empty.single : null));
       }
       if (more.isNotEmpty) {
         choices.add(
@@ -135,6 +153,11 @@ class BrowserFieldLogins extends HookConsumerWidget {
       dismiss();
       switch (choice) {
         case _More():
+          ref.read(browserLoginListProvider(windowId).notifier).show();
+        case _Create(:final provider):
+          if (provider != null) {
+            ref.read(vaultNewLoginProvider(windowId).notifier).ask(provider);
+          }
           ref.read(browserLoginListProvider(windowId).notifier).show();
         case _Account(:final provider, :final account):
           if (isFilling.value) {
@@ -304,6 +327,11 @@ class _List extends StatelessWidget {
         },
       ),
       _More() => (MdiIcons.keyVariant, l10n.vaultFillLogin, null),
+      _Create(:final provider) => (
+        MdiIcons.accountPlusOutline,
+        l10n.vaultCreateLogin,
+        provider == null || names.length < 2 ? null : names[provider],
+      ),
     };
     // At its own height: its lines centered in it.
     return ListTile(

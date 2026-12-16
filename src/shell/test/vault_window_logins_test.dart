@@ -33,6 +33,9 @@ class _Profiles extends VaultProfiles {
 /// The compositor, with one open vault.
 class _Compositor {
   String? fillError;
+  List<Map<String, String>> accounts = [
+    {'id': '1', 'title': 'Alpha', 'userName': 'alice'},
+  ];
   final calls = <(String, Map<Object?, Object?>)>[];
 
   Iterable<String> get methods => calls.map((call) => call.$1);
@@ -57,9 +60,7 @@ class _Compositor {
           },
         };
       case 'vault_window_accounts':
-        return [
-          {'id': '1', 'title': 'Alpha', 'userName': 'alice'},
-        ];
+        return accounts;
       case 'vault_search':
         return [
           {'id': '3', 'title': 'Other', 'userName': 'carol'},
@@ -74,7 +75,8 @@ class _Compositor {
           'hasPassword': true,
         };
       case 'vault_save':
-        return arguments['entry'];
+        final entry = arguments['entry']! as Map<Object?, Object?>;
+        return {...entry, 'id': entry['id'] ?? '9', 'hasPassword': true};
       case 'vault_fill_window':
         if (fillError case final error?) {
           throw PlatformException(code: error);
@@ -202,6 +204,26 @@ void main() {
     final saved = compositor.call('vault_save')['entry']! as Map;
     expect(saved['urls'], ['app://alpha']);
     expect(find.text('Add Alpha to “Other”?'), findsNothing);
+  });
+
+  testWidgets('without an account offer to create one, typed once saved', (
+    tester,
+  ) async {
+    compositor.accounts = [];
+    await show(tester);
+    await tester.tap(find.text('Create a login'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Alpha'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('userName')), 'dan');
+    await tester.enterText(find.byKey(const ValueKey('password')), 'p4ss');
+    await tester.pump();
+    await tester.tap(find.text('Save and fill'));
+    await tester.pumpAndSettle();
+    final entry =
+        compositor.call('vault_save')['entry']! as Map<Object?, Object?>;
+    expect(entry['urls'], ['app://alpha']);
+    expect(compositor.call('vault_fill_window')['account'], '9');
+    expect(shown(), isFalse);
   });
 
   testWidgets('say why a login stopped, and take the keyboard back', (

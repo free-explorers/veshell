@@ -13,6 +13,7 @@ import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
+import 'package:shell/vault/widget/vault_login_form.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
@@ -68,6 +69,20 @@ class VaultAccountList extends HookConsumerWidget {
     final selected = useState(0);
     final filling = useState<(String, String)?>(null);
     final message = useState<String?>(null);
+    // The vault a new login is being created in.
+    final creating = useState<String?>(null);
+    final asked = ref.watch(vaultNewLoginProvider(tile));
+    useEffect(() {
+      if (asked != null) {
+        creating.value = asked;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) {
+            ref.read(vaultNewLoginProvider(tile).notifier).clear();
+          }
+        });
+      }
+      return null;
+    }, [asked]);
 
     // One not running may have been started since.
     useEffect(() {
@@ -114,17 +129,37 @@ class VaultAccountList extends HookConsumerWidget {
             canSearch: vaults[provider]?.capabilities?.search ?? false,
           ),
     };
-    // In the order they are shown in, for the keyboard.
-    final choices = [
-      for (final MapEntry(key: provider, value: found) in accounts.entries)
+    // A vault that has no account for the site offers to create one.
+    bool canCreate(String provider) =>
+        text.isEmpty &&
+        site.isNotEmpty &&
+        (vaults[provider]?.capabilities?.edit ?? false) &&
+        (accounts[provider]?.value?.isEmpty ?? false);
+    // In the order they are shown in, for the keyboard: an account, or the
+    // creation of one (null).
+    final choices = <(String, VaultAccount?)>[
+      for (final MapEntry(key: provider, value: found) in accounts.entries) ...[
         for (final account in found.value ?? const <VaultAccount>[])
           (provider, account),
+        if (canCreate(provider)) (provider, null),
+      ],
     ];
     final current = choices.isEmpty
         ? -1
         : selected.value.clamp(0, choices.length - 1);
 
-    Future<void> fill(String provider, VaultAccount account) async {
+    // Once the list is built again: its search field may come back.
+    void focusList() => WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) {
+        (isAnyReady ? searchFocus : panelFocus).requestFocus();
+      }
+    });
+
+    Future<void> fill(
+      String provider,
+      VaultAccount account, {
+      bool isNew = false,
+    }) async {
       if (filling.value != null) {
         return;
       }
@@ -134,7 +169,8 @@ class VaultAccountList extends HookConsumerWidget {
       // the user is offered to add the site to the entry.
       final capabilities = vaults[provider]?.capabilities;
       final isFound =
-          text.isNotEmpty &&
+          !isNew &&
+              text.isNotEmpty &&
               site.isNotEmpty &&
               (capabilities?.search ?? false) &&
               (capabilities?.edit ?? false)
@@ -176,10 +212,11 @@ class VaultAccountList extends HookConsumerWidget {
             vaultName(profiles[provider]),
             VaultError.byCode(error.code),
           );
-          // The window had the keyboard for its login.
-          if (window != null) {
-            (isAnyReady ? searchFocus : panelFocus).requestFocus();
-          }
+          // Created: the list shows it, to fill it again.
+          creating.value = null;
+          // The window had the keyboard for its login; the form, for a new
+          // one.
+          focusList();
         }
       }
     }
@@ -189,6 +226,16 @@ class VaultAccountList extends HookConsumerWidget {
         selected.value = (current + by) % choices.length;
       }
     }
+
+    // Only a vault that is open and can be written; the site known.
+    final creatingIn = switch (creating.value) {
+      final provider?
+          when site.isNotEmpty &&
+              vaults[provider]?.status == VaultStatus.ready &&
+              (vaults[provider]?.capabilities?.edit ?? false) =>
+        provider,
+      _ => null,
+    };
 
     var index = 0;
     Widget section(String provider) {
@@ -260,6 +307,15 @@ class VaultAccountList extends HookConsumerWidget {
               isBusy: filling.value == (provider, account.id),
               onTap: () => unawaited(fill(provider, account)),
             ),
+          if (canCreate(provider))
+            ListTile(
+              key: ValueKey((provider, 'create')),
+              selected: index++ == current,
+              selectedTileColor: colors.secondaryContainer,
+              leading: const ShellIcon(MdiIcons.accountPlusOutline),
+              title: Text(l10n.vaultCreateLogin),
+              onTap: () => creating.value = provider,
+            ),
         ],
       );
     }
@@ -280,57 +336,97 @@ class VaultAccountList extends HookConsumerWidget {
         child: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.escape): onClose,
-            const SingleActivator(LogicalKeyboardKey.arrowDown): () => move(1),
-            const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
+            if (creatingIn == null) ...{
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  move(1),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () => move(-1),
+            },
           },
           // Escape closes it without a field to type in, too.
           child: Focus(
             focusNode: panelFocus,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isAnyReady)
-                  TextField(
-                    key: const ValueKey('search'),
-                    controller: search,
-                    focusNode: searchFocus,
-                    autocorrect: false,
-                    onEditingComplete: () {},
-                    onSubmitted: (_) {
-                      if (current >= 0) {
-                        final (provider, account) = choices[current];
-                        unawaited(fill(provider, account));
-                      }
+            child: creatingIn != null
+                ? VaultLoginForm(
+                    key: ValueKey(creatingIn),
+                    provider: creatingIn,
+                    vaultName: providers.length > 1
+                        ? vaultName(profiles[creatingIn])
+                        : null,
+                    site: site,
+                    siteName: siteName ?? vaultSiteLabel(site),
+                    onCancel: () {
+                      creating.value = null;
+                      focusList();
                     },
-                    decoration: InputDecoration(
-                      hintText: l10n.search,
-                      prefixIcon: const ShellIcon(MdiIcons.magnify),
-                      // The list's header, as a menu's.
-                      filled: false,
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    onSaved: (entry) => unawaited(
+                      fill(
+                        creatingIn,
+                        VaultAccount(
+                          id: entry.id,
+                          title: entry.title,
+                          userName: entry.userName,
+                        ),
+                        isNew: true,
+                      ),
                     ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isAnyReady)
+                        TextField(
+                          key: const ValueKey('search'),
+                          controller: search,
+                          focusNode: searchFocus,
+                          autocorrect: false,
+                          onEditingComplete: () {},
+                          onSubmitted: (_) {
+                            if (current >= 0) {
+                              switch (choices[current]) {
+                                case (final provider, final account?):
+                                  unawaited(fill(provider, account));
+                                case (final provider, null):
+                                  creating.value = provider;
+                              }
+                            }
+                          },
+                          decoration: InputDecoration(
+                            hintText: l10n.search,
+                            prefixIcon: const ShellIcon(MdiIcons.magnify),
+                            // The list's header, as a menu's.
+                            filled: false,
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 14,
+                            ),
+                          ),
+                        ),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxHeight: _maxHeight,
+                        ),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (final provider in providers)
+                                section(provider),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (message.value case final message?)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                          child: Text(
+                            message,
+                            style: TextStyle(color: colors.error),
+                          ),
+                        ),
+                    ],
                   ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: _maxHeight),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final provider in providers) section(provider),
-                      ],
-                    ),
-                  ),
-                ),
-                if (message.value case final message?)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    child: Text(message, style: TextStyle(color: colors.error)),
-                  ),
-              ],
-            ),
           ),
         ),
       ),

@@ -831,5 +831,7 @@
   "vaultInterrupted": "Naciśnięto klawisz: dane logowania mogły zostać wpisane tylko częściowo",
   "vaultBusy": "Trwa już wpisywanie innych danych logowania",
   "vaultWindowClosed": "Okna już nie ma",
-  "vaultAddAppDetail": "Jego konto będzie proponowane w tej aplikacji."
+  "vaultAddAppDetail": "Jego konto będzie proponowane w tej aplikacji.",
+  "vaultCreateLogin": "Utwórz dane logowania",
+  "vaultSaveAndFill": "Zapisz i wypełnij"
 }

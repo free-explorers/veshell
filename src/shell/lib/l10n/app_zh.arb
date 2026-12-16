@@ -831,5 +831,7 @@
   "vaultInterrupted": "有按键被按下：登录信息可能只输入了一部分",
   "vaultBusy": "正在输入另一份登录信息",
   "vaultWindowClosed": "窗口已不存在",
-  "vaultAddAppDetail": "将在此应用中提供其账户。"
+  "vaultAddAppDetail": "将在此应用中提供其账户。",
+  "vaultCreateLogin": "创建登录信息",
+  "vaultSaveAndFill": "保存并填写"
 }

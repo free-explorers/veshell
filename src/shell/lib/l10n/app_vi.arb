@@ -831,5 +831,7 @@
   "vaultInterrupted": "Một phím đã được nhấn: thông tin đăng nhập có thể chỉ được gõ một phần",
   "vaultBusy": "Đang gõ một thông tin đăng nhập khác",
   "vaultWindowClosed": "Cửa sổ không còn nữa",
-  "vaultAddAppDetail": "Tài khoản của mục này sẽ được đề xuất trong ứng dụng này."
+  "vaultAddAppDetail": "Tài khoản của mục này sẽ được đề xuất trong ứng dụng này.",
+  "vaultCreateLogin": "Tạo thông tin đăng nhập",
+  "vaultSaveAndFill": "Lưu và điền"
 }

@@ -831,5 +831,7 @@
   "vaultInterrupted": "Bir tuşa basıldı: oturum bilgileri kısmen yazılmış olabilir",
   "vaultBusy": "Başka bir oturum bilgisi yazılıyor",
   "vaultWindowClosed": "Pencere artık yok",
-  "vaultAddAppDetail": "Hesabı bu uygulamada önerilecek."
+  "vaultAddAppDetail": "Hesabı bu uygulamada önerilecek.",
+  "vaultCreateLogin": "Oturum bilgisi oluştur",
+  "vaultSaveAndFill": "Kaydet ve doldur"
 }

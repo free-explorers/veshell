@@ -1,0 +1,36 @@
+# Super+P on a window whose application has no account offers to create one;
+# saved, it is typed into the window. The vault is the fake provider's, opened
+# with `master`; it has nothing for Beta (`app://probe-beta`).
+name: An application without an account gets a new one
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings: {passwordManagers: {profiles: [{id: fake, kind: fake}]}}
+steps:
+  - wait_for: {find: text=Beta, visible: true}
+  - client: foot --app-id=probe-beta cat
+  - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
+  - settle: true
+  - key: Meta+P
+  - wait_for: {find: type=VaultUnlockField, visible: true}
+  - type: master
+  - key: Enter
+  - wait_for: {find: text=Create a login, visible: true}
+  - key: Arrow Down
+  - key: Enter
+  - wait_for: {find: type=VaultLoginForm, visible: true}
+  - type: dan
+  - key: Tab
+  - type: p4ss
+  - settle: true
+  - key: Enter
+  - wait_for: {find: type=VaultAccountList, count: 0}
+  - wait: 1000
+expect:
+  - client:
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 32, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 30, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 49, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 15, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 25, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 5, 1\\)"

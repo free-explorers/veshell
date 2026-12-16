@@ -831,5 +831,7 @@
   "vaultInterrupted": "একটি কী চাপা হয়েছে: লগইন হয়তো আংশিক টাইপ হয়েছে",
   "vaultBusy": "আরেকটি লগইন টাইপ হচ্ছে",
   "vaultWindowClosed": "উইন্ডোটি আর নেই",
-  "vaultAddAppDetail": "এর অ্যাকাউন্ট এই অ্যাপে প্রস্তাব করা হবে।"
+  "vaultAddAppDetail": "এর অ্যাকাউন্ট এই অ্যাপে প্রস্তাব করা হবে।",
+  "vaultCreateLogin": "লগইন তৈরি করুন",
+  "vaultSaveAndFill": "সংরক্ষণ করে পূরণ করুন"
 }

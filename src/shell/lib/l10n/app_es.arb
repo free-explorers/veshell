@@ -831,5 +831,7 @@
   "vaultInterrupted": "Se pulsó una tecla: el inicio de sesión puede haberse escrito en parte",
   "vaultBusy": "Ya se está escribiendo otro inicio de sesión",
   "vaultWindowClosed": "La ventana ya no está",
-  "vaultAddAppDetail": "Su cuenta se ofrecerá en esta aplicación."
+  "vaultAddAppDetail": "Su cuenta se ofrecerá en esta aplicación.",
+  "vaultCreateLogin": "Crear un inicio de sesión",
+  "vaultSaveAndFill": "Guardar y rellenar"
 }

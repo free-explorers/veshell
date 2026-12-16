@@ -422,6 +422,15 @@ for a window in gaming mode, nor the shell's own applications but Web.
 - A locked vault is opened there.
 - The arrows select, Enter fills. To build: the user name, the password or the
   one-time code alone.
+- A vault that can be written and has no account for the site or the
+  application offers *Create a login*, as the list's last row (selected with
+  the arrows too), and so do the accounts below a page's field when no vault
+  has one (in the list below the tab, the vault's form opened at once). The
+  form (`VaultLoginForm`) asks a title (the site's host or the application's
+  name), a user name and a password, which may be generated as in the Helm;
+  *Save and fill* writes the entry with the site as its address, then fills
+  it as if it had been chosen. A failed filling leaves the list, the new
+  account in it.
 - An account found by search, whose entry does not name the site, offers
   once it filled the page to add the site to the entry: a card over the page
   (*Add*, *Not now*) that the page goes on under, until answered. *Add*

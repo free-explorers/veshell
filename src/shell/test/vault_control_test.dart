@@ -9,6 +9,7 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/vault/widget/vault_control.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
+import 'package:shell/vault/widget/vault_password_generator.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
 
 /// The vaults the user added: a KeePass file and a Bitwarden account.

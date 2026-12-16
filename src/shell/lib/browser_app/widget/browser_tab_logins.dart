@@ -105,10 +105,17 @@ class BrowserTabLogins extends HookConsumerWidget {
             child: TapRegion(
               groupId: _tapGroup(windowId),
               onTapOutside: (_) => hide(),
-              child: VaultAccountList(
-                tile: windowId,
-                site: site,
-                onClose: hide,
+              // Its tooltips float in an overlay of its own: one above the
+              // follower cannot place them, the follower being placed only
+              // once laid out.
+              child: Overlay.wrap(
+                alwaysSizeToContent: true,
+                clipBehavior: Clip.none,
+                child: VaultAccountList(
+                  tile: windowId,
+                  site: site,
+                  onClose: hide,
+                ),
               ),
             ),
           ),

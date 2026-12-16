@@ -34,6 +34,21 @@ Future<List<VaultAccount>> vaultWindowAccounts(
     ? VaultRequests.windowAccounts(provider, window, app: app, asked: true)
     : const [];
 
+/// The vault tile [tile]'s accounts list is asked to create a login in, by
+/// the accounts below a field that has none; null once the list took it.
+/// Kept until then: the list opens after the request.
+@Riverpod(keepAlive: true)
+class VaultNewLogin extends _$VaultNewLogin {
+  @override
+  String? build(ApplicationTileId tile) => null;
+
+  // A named method reads better at the call site than a setter.
+  // ignore: use_setters_to_change_properties
+  void ask(String provider) => state = provider;
+
+  void clear() => state = null;
+}
+
 /// Whether tile [tile] shows the accounts to type into its window.
 @riverpod
 class VaultWindowLoginList extends _$VaultWindowLoginList {
