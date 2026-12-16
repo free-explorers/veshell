@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/widget/form/password_field.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/model/vault_provider.dart';
@@ -106,24 +107,18 @@ class VaultUnlockField extends HookConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: TextField(
+                child: PasswordField(
                   controller: password,
                   focusNode: focusNode,
-                  obscureText: true,
-                  enableSuggestions: false,
-                  autocorrect: false,
                   readOnly: isBusy.value,
                   onSubmitted: (_) => submit(),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    border: const OutlineInputBorder(),
-                    labelText: l10n.vaultMasterPassword,
-                    errorText: message,
-                  ),
+                  labelText: l10n.vaultMasterPassword,
+                  errorText: message,
                 ),
               ),
               const SizedBox(width: 8),
-              button,
+              // Centred on the field, its error under it.
+              Padding(padding: const EdgeInsets.only(top: 8), child: button),
             ],
           ),
         ],

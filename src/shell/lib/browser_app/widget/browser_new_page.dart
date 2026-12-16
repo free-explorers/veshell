@@ -359,15 +359,8 @@ class _BookmarksPage extends HookConsumerWidget {
         controller: controller,
         focusNode: focusNode,
         onSubmitted: (_) => add(),
-        decoration: InputDecoration(
-          hintText: hint,
-          isDense: true,
-          filled: true,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(24),
-            borderSide: BorderSide.none,
-          ),
-        ),
+        // Compact: in a row, beside its button.
+        decoration: InputDecoration(hintText: hint, isDense: true),
       ),
     );
 

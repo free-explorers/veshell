@@ -629,6 +629,8 @@ class _TerminalSearchBar extends HookWidget {
                     focusNode: focus,
                     decoration: InputDecoration(
                       hintText: l10n.terminalFind,
+                      // Set in the find bar.
+                      filled: false,
                       border: InputBorder.none,
                       isDense: true,
                     ),

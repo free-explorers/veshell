@@ -22,6 +22,9 @@ import 'package:shell/vault/provider/vaults.dart';
 import 'package:shell/vault/widget/vault_keepass_file_chooser.dart';
 import 'package:shell/vault/widget/vault_sign_in_form.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
+import 'package:shell/shared/widget/form/form_actions.dart';
+import 'package:shell/shared/widget/form/password_field.dart';
+import 'package:shell/shared/widget/form/search_field.dart';
 
 part 'vault_entries.dart';
 
@@ -280,7 +283,8 @@ class _NewKeePassForm extends HookConsumerWidget {
     final password = useTextEditingController();
     final confirmation = useTextEditingController();
     final passwordFocus = useFocusNode();
-    final isObscured = useState(true);
+    // The two fields show or hide together.
+    final isObscured = useValueNotifier(true);
     final isBusy = useState(false);
     final error = useState<String?>(null);
     useListenable(Listenable.merge([password, confirmation]));
@@ -343,15 +347,6 @@ class _NewKeePassForm extends HookConsumerWidget {
       }
     }
 
-    InputDecoration decoration(String label, {String? errorText}) =>
-        InputDecoration(
-          isDense: true,
-          border: const OutlineInputBorder(),
-          labelText: label,
-          errorText: errorText,
-          errorMaxLines: 3,
-        );
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -373,54 +368,30 @@ class _NewKeePassForm extends HookConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 12,
             children: [
-              TextField(
+              PasswordField(
                 controller: password,
                 focusNode: passwordFocus,
                 autofocus: true,
-                obscureText: isObscured.value,
-                enableSuggestions: false,
-                autocorrect: false,
+                isObscured: isObscured,
                 readOnly: isBusy.value,
-                decoration: decoration(l10n.vaultMasterPassword).copyWith(
-                  suffixIcon: IconButton(
-                    tooltip: isObscured.value
-                        ? l10n.showPassword
-                        : l10n.hidePassword,
-                    icon: ShellIcon(
-                      isObscured.value ? MdiIcons.eye : MdiIcons.eyeOff,
-                    ),
-                    onPressed: () => isObscured.value = !isObscured.value,
-                  ),
-                ),
+                labelText: l10n.vaultMasterPassword,
               ),
-              TextField(
+              PasswordField(
                 controller: confirmation,
-                obscureText: isObscured.value,
-                enableSuggestions: false,
-                autocorrect: false,
+                isObscured: isObscured,
                 readOnly: isBusy.value,
                 onSubmitted: (_) => create(),
-                decoration: decoration(
-                  l10n.vaultConfirmPassword,
-                  errorText: differ ? l10n.vaultPasswordsDiffer : error.value,
-                ),
+                labelText: l10n.vaultConfirmPassword,
+                errorText: differ ? l10n.vaultPasswordsDiffer : error.value,
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                spacing: 8,
-                children: [
+              FormActions(
+                label: l10n.vaultCreate,
+                onPressed: canCreate() ? create : null,
+                isBusy: isBusy.value,
+                secondary: [
                   TextButton(
                     onPressed: isBusy.value ? null : onBack,
                     child: Text(l10n.back),
-                  ),
-                  FilledButton(
-                    onPressed: isBusy.value || !canCreate() ? null : create,
-                    child: isBusy.value
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(l10n.vaultCreate),
                   ),
                 ],
               ),

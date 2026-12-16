@@ -341,6 +341,8 @@ class BrowserAddressField extends HookWidget {
                 decoration: InputDecoration(
                   hintText: context.l10n.browserAddressHint,
                   prefixIcon: leading ?? const Icon(MdiIcons.web),
+                  // Set in the address bar.
+                  filled: false,
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 20,

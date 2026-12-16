@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
-import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/shared/widget/form/form_actions.dart';
+import 'package:shell/shared/widget/form/password_field.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
@@ -72,7 +72,6 @@ class VaultSignInForm extends HookConsumerWidget {
     final stage = useState<_Stage>(const _Credentials());
     final method = useState<VaultMethod?>(null);
     final emailSent = useState(false);
-    final isObscured = useState(true);
     final isBusy = useState(false);
     final error = useState<VaultError?>(null);
     useListenable(Listenable.merge([address, email, password, code]));
@@ -169,13 +168,7 @@ class VaultSignInForm extends HookConsumerWidget {
     };
 
     InputDecoration decoration(String label, {String? errorText}) =>
-        InputDecoration(
-          isDense: true,
-          border: const OutlineInputBorder(),
-          labelText: label,
-          errorText: errorText,
-          errorMaxLines: 3,
-        );
+        InputDecoration(labelText: label, errorText: errorText);
 
     final content = switch (current) {
       _Credentials() => [
@@ -219,26 +212,13 @@ class VaultSignInForm extends HookConsumerWidget {
           decoration: decoration(l10n.vaultEmail),
         ),
         const SizedBox(height: 12),
-        TextField(
+        PasswordField(
           controller: password,
           focusNode: passwordFocus,
-          obscureText: isObscured.value,
-          enableSuggestions: false,
-          autocorrect: false,
           readOnly: isBusy.value,
           onSubmitted: (_) => submit(),
-          decoration: decoration(l10n.vaultMasterPassword, errorText: message)
-              .copyWith(
-                suffixIcon: IconButton(
-                  tooltip: isObscured.value
-                      ? l10n.showPassword
-                      : l10n.hidePassword,
-                  icon: ShellIcon(
-                    isObscured.value ? MdiIcons.eye : MdiIcons.eyeOff,
-                  ),
-                  onPressed: () => isObscured.value = !isObscured.value,
-                ),
-              ),
+          labelText: l10n.vaultMasterPassword,
+          errorText: message,
         ),
       ],
       _SecondStep(:final methods) => [
@@ -320,26 +300,16 @@ class VaultSignInForm extends HookConsumerWidget {
         children: [
           ...content,
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            spacing: 8,
-            children: [
+          FormActions(
+            label: current is _Credentials ? l10n.vaultSignIn : l10n.next,
+            onPressed: canSend ? submit : null,
+            isBusy: isBusy.value,
+            secondary: [
               if (onBack case final onBack?)
                 TextButton(
                   onPressed: isBusy.value ? null : onBack,
                   child: Text(l10n.back),
                 ),
-              FilledButton(
-                onPressed: isBusy.value || !canSend ? null : submit,
-                child: isBusy.value
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(
-                        current is _Credentials ? l10n.vaultSignIn : l10n.next,
-                      ),
-              ),
             ],
           ),
         ],

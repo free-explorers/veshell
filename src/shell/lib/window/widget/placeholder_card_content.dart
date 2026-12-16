@@ -318,6 +318,8 @@ class PlaceholderInput extends HookWidget {
               },
               decoration: InputDecoration(
                 isDense: true,
+                // Set in the card's line.
+                filled: false,
                 border: InputBorder.none,
                 contentPadding: EdgeInsets.zero,
                 hintText: hint,

@@ -18,6 +18,7 @@ import 'package:shell/file_explorer/widget/files_places_menu.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
+import 'package:shell/shared/widget/form/search_field.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
@@ -384,7 +385,7 @@ class FileChooserDialog extends HookConsumerWidget {
           }
         },
       },
-      child: TextField(
+      child: SearchField(
         controller: searchController,
         focusNode: searchFocusNode,
         onChanged: (value) {
@@ -395,11 +396,6 @@ class FileChooserDialog extends HookConsumerWidget {
           markedPathSet.value = const {};
           anchorPath.value = null;
         },
-        decoration: _fieldDecoration(
-          colorScheme,
-          hintText: context.l10n.search,
-          prefixIcon: const ShellIcon(MdiIcons.magnify, size: 20),
-        ),
       ),
     );
 
@@ -413,7 +409,6 @@ class FileChooserDialog extends HookConsumerWidget {
               initialValue: selectedFilter.value,
               isExpanded: true,
               decoration: _fieldDecoration(
-                colorScheme,
                 prefixIcon: const ShellIcon(MdiIcons.filterVariant, size: 20),
               ),
               items: [
@@ -557,7 +552,6 @@ class FileChooserDialog extends HookConsumerWidget {
                               onChanged: (value) => nameText.value = value,
                               onSubmitted: (_) => accept(),
                               decoration: _fieldDecoration(
-                                colorScheme,
                                 labelText: context.l10n.fileName,
                                 prefixIcon: const ShellIcon(
                                   MdiIcons.formTextbox,
@@ -653,30 +647,14 @@ class _ChooserHeader extends StatelessWidget {
   }
 }
 
-/// The chooser's filled, rounded field style.
-InputDecoration _fieldDecoration(
-  ColorScheme colorScheme, {
-  String? hintText,
-  String? labelText,
-  Widget? prefixIcon,
-}) {
-  return InputDecoration(
-    hintText: hintText,
-    labelText: labelText,
-    prefixIcon: prefixIcon,
-    isDense: true,
-    filled: true,
-    fillColor: colorScheme.surfaceContainerHighest,
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide.none,
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: colorScheme.primary, width: 2),
-    ),
-  );
-}
+/// The chooser's fields: the theme's, compact beside its search field
+/// (`docs/design/form_elements.md`).
+InputDecoration _fieldDecoration({String? labelText, Widget? prefixIcon}) =>
+    InputDecoration(
+      labelText: labelText,
+      prefixIcon: prefixIcon,
+      isDense: true,
+    );
 
 /// Selects the name without its extension (`report` in `report.pdf`), so
 /// typing replaces the name and keeps the type; a name without an extension is

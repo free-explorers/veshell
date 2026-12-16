@@ -310,7 +310,7 @@ class RenameScreenDialog extends HookConsumerWidget {
           },
           child: Text(context.l10n.cancel),
         ),
-        TextButton(
+        FilledButton(
           onPressed: () {
             Navigator.of(context).pop(newLabel.value);
           },

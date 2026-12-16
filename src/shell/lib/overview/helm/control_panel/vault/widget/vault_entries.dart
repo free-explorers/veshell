@@ -109,25 +109,7 @@ class _Entries extends HookConsumerWidget {
           child: Row(
             spacing: 4,
             children: [
-              Expanded(
-                child: TextField(
-                  controller: search,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    border: const OutlineInputBorder(),
-                    hintText: l10n.search,
-                    prefixIcon: const ShellIcon(MdiIcons.magnify),
-                    suffixIcon: text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: l10n.close,
-                            icon: const ShellIcon(MdiIcons.close),
-                            onPressed: search.clear,
-                          ),
-                  ),
-                ),
-              ),
+              Expanded(child: SearchField(controller: search, autofocus: true)),
               if (canEdit && !readOnly)
                 IconButton(
                   tooltip: l10n.vaultNewEntry,
@@ -521,7 +503,7 @@ class _EntryForm extends HookConsumerWidget {
     final password = useTextEditingController();
     final urls = useTextEditingController(text: entry?.urls.join('\n'));
     final notes = useTextEditingController(text: entry?.notes);
-    final isObscured = useState(true);
+    final isObscured = useValueNotifier(true);
     final isBusy = useState(false);
     final error = useState<String?>(null);
     // How passwords are generated, shown once one was.
@@ -576,11 +558,8 @@ class _EntryForm extends HookConsumerWidget {
       }
     }
 
-    InputDecoration decoration(String label) => InputDecoration(
-      isDense: true,
-      border: const OutlineInputBorder(),
-      labelText: label,
-    );
+    InputDecoration decoration(String label) =>
+        InputDecoration(labelText: label);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -615,41 +594,25 @@ class _EntryForm extends HookConsumerWidget {
                   recipe: current,
                   onChanged: isBusy.value ? null : generate,
                 ),
-              TextField(
+              PasswordField(
                 controller: password,
+                isObscured: isObscured,
                 readOnly: isBusy.value,
-                obscureText: isObscured.value,
-                autocorrect: false,
-                enableSuggestions: false,
                 style: const TextStyle(fontFamily: 'monospace'),
-                decoration: decoration(l10n.password).copyWith(
-                  helperText: entry?.hasPassword ?? false
-                      ? l10n.vaultPasswordUnchanged
-                      : null,
-                  suffixIcon: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: l10n.vaultGeneratePassword,
-                        icon: const ShellIcon(MdiIcons.diceMultipleOutline),
-                        onPressed: isBusy.value
-                            ? null
-                            : () => generate(
-                                recipe.value ?? const PasswordRecipe(),
-                              ),
-                      ),
-                      IconButton(
-                        tooltip: isObscured.value
-                            ? l10n.showPassword
-                            : l10n.hidePassword,
-                        icon: ShellIcon(
-                          isObscured.value ? MdiIcons.eye : MdiIcons.eyeOff,
-                        ),
-                        onPressed: () => isObscured.value = !isObscured.value,
-                      ),
-                    ],
+                labelText: l10n.password,
+                helperText: entry?.hasPassword ?? false
+                    ? l10n.vaultPasswordUnchanged
+                    : null,
+                actions: [
+                  IconButton(
+                    tooltip: l10n.vaultGeneratePassword,
+                    icon: const ShellIcon(MdiIcons.diceMultipleOutline),
+                    onPressed: isBusy.value
+                        ? null
+                        : () =>
+                              generate(recipe.value ?? const PasswordRecipe()),
                   ),
-                ),
+                ],
               ),
               TextField(
                 controller: urls,
@@ -666,25 +629,18 @@ class _EntryForm extends HookConsumerWidget {
                 keyboardType: TextInputType.multiline,
                 minLines: 2,
                 maxLines: 6,
-                decoration: decoration(l10n.vaultNotes)
-                    .copyWith(errorText: error.value, errorMaxLines: 3),
+                decoration: decoration(
+                  l10n.vaultNotes,
+                ).copyWith(errorText: error.value, errorMaxLines: 3),
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                spacing: 8,
-                children: [
+              FormActions(
+                label: l10n.save,
+                onPressed: canSave() ? save : null,
+                isBusy: isBusy.value,
+                secondary: [
                   TextButton(
                     onPressed: isBusy.value ? null : onBack,
                     child: Text(l10n.cancel),
-                  ),
-                  FilledButton(
-                    onPressed: canSave() ? save : null,
-                    child: isBusy.value
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(l10n.save),
                   ),
                 ],
               ),

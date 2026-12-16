@@ -192,8 +192,9 @@ class VaultAccountList extends HookConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Text(
                 name,
-                style: Theme.of(context).textTheme.labelMedium
-                    ?.copyWith(color: colors.primary),
+                style: Theme.of(
+                  context,
+                ).textTheme.labelMedium?.copyWith(color: colors.primary),
               ),
             ),
           if (matches.isEmpty)
@@ -258,6 +259,8 @@ class VaultAccountList extends HookConsumerWidget {
                     decoration: InputDecoration(
                       hintText: l10n.search,
                       prefixIcon: const ShellIcon(MdiIcons.magnify),
+                      // The list's header, as a menu's.
+                      filled: false,
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(vertical: 14),
                     ),
