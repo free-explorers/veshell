@@ -2,15 +2,12 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
-import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/application_tile_state.dart';
 
 /// What belongs to the list of [windowId]'s accounts: a click on the key
 /// closes it as a click outside would, without opening it again.
@@ -108,34 +105,10 @@ class BrowserTabLogins extends HookConsumerWidget {
             child: TapRegion(
               groupId: _tapGroup(windowId),
               onTapOutside: (_) => hide(),
-              child: Consumer(
-                builder: (context, ref, _) {
-                  final isPrivate = ref.watch(
-                    applicationTileStateProvider(windowId).select(
-                      (window) => switch (window.native?.state) {
-                        BrowserNativeState(:final private) => private,
-                        _ => false,
-                      },
-                    ),
-                  );
-                  final isIgnored = ref.watch(
-                    vaultIgnoredSitesProvider.select(
-                      (sites) => sites.contains(site),
-                    ),
-                  );
-                  return VaultAccountList(
-                    tile: windowId,
-                    site: site,
-                    onClose: hide,
-                    // Nothing is written down of a private page.
-                    onIgnore: isPrivate || isIgnored
-                        ? null
-                        : () {
-                            hide();
-                            setVaultSiteIgnored(ref, site, ignored: true);
-                          },
-                  );
-                },
+              child: VaultAccountList(
+                tile: windowId,
+                site: site,
+                onClose: hide,
               ),
             ),
           ),

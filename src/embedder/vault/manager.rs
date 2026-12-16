@@ -5,12 +5,13 @@
 //! The shell asks (`vault_*` on the platform channel) and is answered without
 //! any secret. Those go from the provider to Web's helper, through here alone.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -23,9 +24,10 @@ use super::contract::{
     is_target, Answer, Capabilities, Error, Field, Message, Operation, Outcome, Request, Secret,
     SignIn, Status, VERSION,
 };
-use super::keepass_file;
+use super::{bitwarden, keepass_file};
 use crate::backend::Backend;
 use crate::browser;
+use crate::clipboard;
 use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
 use crate::flutter_engine::platform_channels::method_channel::MethodChannel;
 use crate::flutter_engine::platform_channels::method_result::MethodResult;
@@ -34,8 +36,8 @@ use crate::state::State;
 /// The channel the shell is told of the vaults on.
 const CHANNEL: &str = "veshell/vault";
 
-/// Veshell's own providers.
-const PROVIDERS: [&str; 4] = ["keepassxc", "keepass", "bitwarden", "fake"];
+/// Veshell's own providers, the kinds of the profiles.
+const KINDS: [&str; 3] = ["bitwarden", "keepass", "fake"];
 
 /// The requests a provider may have waiting: one blocked on its user answers
 /// none, and its input must not fill up.
@@ -48,20 +50,37 @@ pub type Reply = Box<dyn MethodResult<Value>>;
 #[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
-    /// The providers turned on.
-    pub providers: BTreeSet<String>,
+    /// The vaults the user added, each read by a provider of its own.
+    pub profiles: Vec<Profile>,
     /// Locks the vaults with the session.
     pub lock_with_session: bool,
-    /// The KeePass file the keepass provider reads.
-    pub keepass: KeePassSettings,
 }
 
-/// The KeePass database and its key file, as the user chose them.
+/// A vault the user added: a Bitwarden account, a KeePass file.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
-pub struct KeePassSettings {
+pub struct Profile {
+    /// Its name in the requests, made by the shell.
+    pub id: String,
+    /// Its provider: one of [KINDS].
+    pub kind: String,
+    /// The KeePass database, and its key file if it has one.
     pub database: Option<PathBuf>,
     pub key_file: Option<PathBuf>,
+}
+
+impl Settings {
+    fn profile(&self, id: &str) -> Option<&Profile> {
+        self.profiles.iter().find(|profile| profile.id == id)
+    }
+}
+
+/// A profile's id, safe in a path: what the shell makes (a UUID).
+fn is_profile_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
 #[derive(Default)]
@@ -93,7 +112,14 @@ enum Then {
     /// The user name of a login to fill, then its password.
     FillUserName(Fill),
     FillPassword(Fill, Secret),
+    /// A field to put on the clipboard: the shell never sees it.
+    Copy(Reply),
+    /// A field the user asked to see, given to the shell.
+    Reveal(Reply),
 }
+
+/// How long a field copied from a vault stays on the clipboard.
+const COPIED_FOR: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// A login on its way to a page.
 pub struct Fill {
@@ -134,23 +160,20 @@ fn description(status: Option<Status>, capabilities: Option<Capabilities>) -> Va
     })
 }
 
-/// Follows the shell's [settings]: a provider turned off ends.
+/// Follows the shell's [settings]: the provider of a profile removed ends, so
+/// does one of a profile changed (another file), its next request starting
+/// one with the new settings.
 pub fn configure<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     settings: Settings,
 ) {
-    // Another file: the provider reading the first one stops, its next
-    // request starting one with the new file.
-    let keepass_changed = state.vaults.settings.keepass != settings.keepass;
-    state.vaults.settings = settings;
+    let before = std::mem::replace(&mut state.vaults.settings, settings);
+    let settings = &state.vaults.settings;
     let removed: Vec<String> = state
         .vaults
         .running
         .keys()
-        .filter(|provider| {
-            !state.vaults.settings.providers.contains(*provider)
-                || (keepass_changed && *provider == "keepass")
-        })
+        .filter(|id| settings.profile(id).is_none() || settings.profile(id) != before.profile(id))
         .cloned()
         .collect();
     for provider in removed {
@@ -201,6 +224,36 @@ pub fn accounts_of_page<BackendData: Backend + 'static>(
         return refuse(&mut reply, "may_ask");
     }
     request(state, provider, Operation::Find { target }, reply);
+}
+
+/// Puts [account]'s [field] on the clipboard, for [`COPIED_FOR`].
+pub fn copy<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    provider: &str,
+    account: &str,
+    field: Field,
+    reply: Reply,
+) {
+    let operation = Operation::Get {
+        account: account.to_owned(),
+        field,
+    };
+    send(state, provider, operation, Then::Copy(reply));
+}
+
+/// Gives the shell [account]'s [field], which the user asked to see.
+pub fn reveal<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    provider: &str,
+    account: &str,
+    field: Field,
+    reply: Reply,
+) {
+    let operation = Operation::Get {
+        account: account.to_owned(),
+        field,
+    };
+    send(state, provider, operation, Then::Reveal(reply));
 }
 
 /// Fills the login of [tile]'s page with [account].
@@ -301,30 +354,35 @@ fn send<BackendData: Backend + 'static>(
     }
 }
 
-/// Starts [provider], which the user turned on.
+/// Starts the provider of the profile [provider], which the user added.
 fn start<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     provider: &str,
 ) -> Result<(), String> {
-    if !PROVIDERS.contains(&provider) || !state.vaults.settings.providers.contains(provider) {
-        return Err("it is not turned on".into());
-    }
+    let profile = state
+        .vaults
+        .settings
+        .profile(provider)
+        .filter(|profile| is_profile_id(&profile.id) && KINDS.contains(&profile.kind.as_str()))
+        .ok_or("no such profile")?;
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
     let mut command = Command::new(executable);
-    if provider == "keepass" {
-        let keepass = &state.vaults.settings.keepass;
-        for (name, path) in [
-            (keepass_file::DATABASE_ENV, &keepass.database),
-            (keepass_file::KEY_FILE_ENV, &keepass.key_file),
-        ] {
-            match path {
-                Some(path) => command.env(name, path),
-                None => command.env_remove(name),
-            };
-        }
+    for (name, path) in [
+        (keepass_file::DATABASE_ENV, &profile.database),
+        (keepass_file::KEY_FILE_ENV, &profile.key_file),
+    ] {
+        match path {
+            Some(path) if profile.kind == "keepass" => command.env(name, path),
+            _ => command.env_remove(name),
+        };
     }
+    // Each account its own directory.
+    command.env(
+        bitwarden::DIRECTORY_ENV,
+        bitwarden::vaults_directory().join(&profile.id),
+    );
     let mut child = command
-        .args([crate::cli::Cli::VAULT_PROVIDER, provider])
+        .args([crate::cli::Cli::VAULT_PROVIDER, &profile.kind])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -454,7 +512,9 @@ fn stop<BackendData: Backend + 'static>(state: &mut State<BackendData>, provider
 fn fail(then: Then, code: &str) {
     match then {
         Then::Nothing => {}
-        Then::Shell(mut reply) => refuse(&mut reply, code),
+        Then::Shell(mut reply) | Then::Copy(mut reply) | Then::Reveal(mut reply) => {
+            refuse(&mut reply, code)
+        }
         Then::FillUserName(mut fill) | Then::FillPassword(mut fill, _) => {
             refuse(&mut fill.reply, code)
         }
@@ -534,10 +594,55 @@ fn answered<BackendData: Backend + 'static>(
                             "id": account.id,
                             "title": account.title,
                             "userName": account.user_name,
+                            "url": account.url,
                         })
                     })
                     .collect(),
             )));
+        }
+        (Then::Shell(mut reply), Outcome::Ok(Answer::Listing(listing))) => {
+            let accounts: Vec<Value> = listing
+                .accounts
+                .into_iter()
+                .map(|account| {
+                    json!({
+                        "id": account.id,
+                        "title": account.title,
+                        "userName": account.user_name,
+                        "url": account.url,
+                    })
+                })
+                .collect();
+            reply.success(Some(json!({
+                "accounts": accounts,
+                "readOnly": listing.read_only,
+            })));
+        }
+        (Then::Shell(mut reply), Outcome::Ok(Answer::Entry(entry))) => {
+            reply.success(Some(json!({
+                "id": entry.id,
+                "title": entry.title,
+                "userName": entry.user_name,
+                "urls": entry.urls,
+                "notes": entry.notes,
+                "hasPassword": entry.has_password,
+            })));
+        }
+        (Then::Copy(mut reply), Outcome::Ok(Answer::Secret(secret))) => {
+            // The session locked meanwhile: nothing leaves the vault.
+            if state.is_locked() {
+                return refuse(&mut reply, "session_locked");
+            }
+            let text = Arc::new(secret.expose().to_owned());
+            drop(secret);
+            clipboard::set_native_clipboard_for(state, text, COPIED_FOR);
+            reply.success(None);
+        }
+        (Then::Reveal(mut reply), Outcome::Ok(Answer::Secret(secret))) => {
+            if state.is_locked() {
+                return refuse(&mut reply, "session_locked");
+            }
+            reply.success(Some(json!(secret.expose())));
         }
         (Then::FillUserName(fill), Outcome::Ok(Answer::Secret(user_name))) => {
             let operation = Operation::Get {
@@ -655,29 +760,33 @@ mod tests {
     }
 
     #[test]
-    fn no_provider_is_on_unless_said_so() {
+    fn no_vault_is_there_unless_added() {
         let settings: Settings = serde_json::from_str("{}").unwrap();
-        assert!(settings.providers.is_empty() && !settings.lock_with_session);
-        let settings: Settings =
-            serde_json::from_str(r#"{"providers":["fake"],"lockWithSession":true}"#).unwrap();
-        assert!(settings.providers.contains("fake") && settings.lock_with_session);
+        assert!(settings.profiles.is_empty() && !settings.lock_with_session);
+        let settings: Settings = serde_json::from_str(
+            r#"{"profiles":[
+                {"id":"1f2e","kind":"bitwarden","email":"bob@example.org"},
+                {"id":"3c4d","kind":"keepass","database":"/vaults/a.kdbx",
+                 "keyFile":"/keys/a.keyx"}
+            ],"lockWithSession":true}"#,
+        )
+        .unwrap();
+        assert!(settings.lock_with_session);
+        assert_eq!(settings.profile("1f2e").unwrap().kind, "bitwarden");
+        let keepass = settings.profile("3c4d").unwrap();
+        assert_eq!(
+            keepass.database.as_deref(),
+            Some(Path::new("/vaults/a.kdbx"))
+        );
+        assert_eq!(keepass.key_file.as_deref(), Some(Path::new("/keys/a.keyx")));
+        assert!(settings.profile("5e6f").is_none());
     }
 
     #[test]
-    fn the_keepass_file_is_the_users_choice() {
-        let settings: Settings = serde_json::from_str("{}").unwrap();
-        assert_eq!(settings.keepass, KeePassSettings::default());
-        let settings: Settings = serde_json::from_str(
-            r#"{"keepass":{"database":"/vaults/a.kdbx","keyFile":"/keys/a.keyx"}}"#,
-        )
-        .unwrap();
-        assert_eq!(
-            settings.keepass.database.as_deref(),
-            Some(Path::new("/vaults/a.kdbx"))
-        );
-        assert_eq!(
-            settings.keepass.key_file.as_deref(),
-            Some(Path::new("/keys/a.keyx"))
-        );
+    fn a_profile_id_is_safe_in_a_path() {
+        assert!(is_profile_id("0b6c7f04-8f0c-4d32-9a51-6f0f3c2e1a77"));
+        for id in ["", "..", "a/b", "a b", &"a".repeat(65)] {
+            assert!(!is_profile_id(id), "{id}");
+        }
     }
 }

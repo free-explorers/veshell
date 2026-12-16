@@ -3,7 +3,8 @@
 //! account, keeps the vault on disk as the server gives it (encrypted), and
 //! opens it with the master password, offline too.
 //!
-//! - The account's file (`veshell/vaults/bitwarden.json`, this user's alone)
+//! - The account's file (`veshell/vaults/<profile>/bitwarden.json`, this
+//!   user's alone, one directory per profile)
 //!   holds the server, the e-mail, the key derivation, the user key wrapped
 //!   by the master key, the session's refresh token encrypted by the user
 //!   key, and the last synchronization: nothing readable without the master
@@ -30,9 +31,10 @@ use serde_json::{json, Value};
 use zeroize::Zeroizing;
 
 use self::api::{lower_keys, Api, ApiError, Grant, Second, Server, Tokens};
-use self::vault::{master_key, server_hash, Entry, Keys, VaultError};
+use self::vault::{field, master_key, server_hash, Entry, Keys, VaultError, Written};
 use super::contract::{
-    Account, Capabilities, Error, Field, Method, Secret, SignIn, SignInStep, Status, UnlockWith,
+    Account, Capabilities, EntryChange, EntryDetails, Error, Field, Listing, Method, Secret,
+    SignIn, SignInStep, Status, UnlockWith,
 };
 use super::matching::{self, bitwarden::UriMatch, Target};
 use super::provider::{Provider, Wake};
@@ -70,6 +72,13 @@ pub trait Remote: Send + Sync {
     fn refresh(&self, refresh: &Secret) -> Result<Tokens, ApiError>;
     fn sync(&self, access: &Secret) -> Result<Zeroizing<Vec<u8>>, ApiError>;
     fn send_email_code(&self, email: &str, hash: &Secret) -> Result<(), ApiError>;
+    fn save_cipher(
+        &self,
+        access: &Secret,
+        id: Option<&str>,
+        body: &Value,
+    ) -> Result<String, ApiError>;
+    fn delete_cipher(&self, access: &Secret, id: &str) -> Result<(), ApiError>;
 }
 
 impl Remote for Api {
@@ -93,6 +102,17 @@ impl Remote for Api {
     fn send_email_code(&self, email: &str, hash: &Secret) -> Result<(), ApiError> {
         Api::send_email_code(self, email, hash)
     }
+    fn save_cipher(
+        &self,
+        access: &Secret,
+        id: Option<&str>,
+        body: &Value,
+    ) -> Result<String, ApiError> {
+        Api::save_cipher(self, access, id, body)
+    }
+    fn delete_cipher(&self, access: &Secret, id: &str) -> Result<(), ApiError> {
+        Api::delete_cipher(self, access, id)
+    }
 }
 
 type Connect = Box<dyn Fn(Server, String) -> Result<Arc<dyn Remote>, ApiError>>;
@@ -109,6 +129,34 @@ struct Open {
     domains: Vec<Vec<String>>,
     /// The session's access token, kept in memory alone.
     access: Option<Secret>,
+}
+
+impl Open {
+    /// The login [id], its keys in lower case.
+    fn login(&self, id: &str) -> Option<&Value> {
+        if !self.entries.iter().any(|entry| entry.id == id) {
+            return None;
+        }
+        self.ciphers
+            .iter()
+            .find(|cipher| cipher.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    /// The login [id] as the server spelled it, if the account may change
+    /// it: not a sealed one, nor one of a collection it only reads.
+    fn writable(&self, id: &str) -> Result<Value, Error> {
+        let login = self.login(id).ok_or(Error::NotFound)?;
+        if login.get("edit").and_then(Value::as_bool) == Some(false) {
+            return Err(Error::ReadOnly);
+        }
+        let ciphers = field(&self.file.vault, "ciphers").and_then(Value::as_array);
+        ciphers
+            .into_iter()
+            .flatten()
+            .find(|cipher| field(cipher, "id").and_then(Value::as_str) == Some(id))
+            .cloned()
+            .ok_or(Error::NotFound)
+    }
 }
 
 /// A synchronization done aside.
@@ -128,9 +176,19 @@ pub struct Bitwarden {
     next_sync: Option<Instant>,
 }
 
+/// The directory of the profile's account, which the compositor gives.
+pub const DIRECTORY_ENV: &str = "VESHELL_BITWARDEN_DIRECTORY";
+
+/// Where the profiles' directories are.
+pub fn vaults_directory() -> PathBuf {
+    gtk4::glib::user_data_dir().join("veshell").join("vaults")
+}
+
 impl Bitwarden {
     pub fn new(wake: Sender<Wake>) -> Self {
-        let directory = gtk4::glib::user_data_dir().join("veshell").join("vaults");
+        let directory = std::env::var_os(DIRECTORY_ENV)
+            .map(PathBuf::from)
+            .unwrap_or_else(vaults_directory);
         Self::at(
             directory,
             Box::new(|server, device| Ok(Arc::new(Api::new(server, device)?))),
@@ -280,8 +338,61 @@ impl Bitwarden {
                 id: entry.id,
                 title: entry.name,
                 user_name: entry.user_name,
+                url: entry
+                    .uris
+                    .into_iter()
+                    .next()
+                    .map(|(uri, _)| uri)
+                    .unwrap_or_default(),
             })
             .collect()
+    }
+
+    /// Makes [call] on the server with the session (refreshed if need be),
+    /// then synchronizes the vault at once: what changed is read as the
+    /// server keeps it.
+    fn change<T>(
+        &mut self,
+        call: impl Fn(&dyn Remote, &Secret) -> Result<T, ApiError>,
+    ) -> Result<T, Error> {
+        // A synchronization aside, older than the change, comes first.
+        if let Some(syncing) = self.syncing.take() {
+            if let Ok(result) = syncing.recv() {
+                self.synced(result);
+            }
+        }
+        let open = self.open.as_mut().ok_or(Error::Locked)?;
+        let refresh = open.keys.unseal(&open.file.refresh).map_err(vault_error)?;
+        let remote = open.remote.clone();
+        let changed = with_session(&*remote, open.access.clone(), &refresh, |access| {
+            call(&*remote, access)
+        });
+        let (access, fresh, value) = match changed {
+            Ok(changed) => changed,
+            Err(ApiError::Unauthorized) => {
+                self.synced(Err(ApiError::Unauthorized));
+                return Err(Error::Locked);
+            }
+            Err(error) => {
+                // Changed elsewhere in the meantime, maybe: read it again.
+                self.next_sync = Some(Instant::now());
+                return Err(api_error(error));
+            }
+        };
+        open.access = Some(access.clone());
+        let refresh = match fresh {
+            Some(fresh) => {
+                open.file.refresh = open.keys.seal(fresh.expose()).map_err(vault_error)?;
+                if let Err(error) = write_account(&self.directory, &open.file) {
+                    eprintln!("veshell vault-provider bitwarden: the session is not kept: {error}");
+                }
+                fresh
+            }
+            None => refresh,
+        };
+        let synced = synchronize(&*remote, Some(access), &refresh);
+        self.synced(synced);
+        Ok(value)
     }
 }
 
@@ -291,30 +402,38 @@ fn synchronize(
     access: Option<Secret>,
     refresh: &Secret,
 ) -> Result<Synced, ApiError> {
-    let mut fresh = None;
-    let access = match access {
-        Some(access) => access,
+    let (access, refresh, vault) =
+        with_session(remote, access, refresh, |access| remote.sync(access))?;
+    Ok(Synced {
+        access,
+        refresh,
+        vault,
+    })
+}
+
+/// [call] made with the session's access token [access], or a fresh one if
+/// there is none or it expired; the access token it was made with, and a
+/// refresh token the server gave instead of [refresh].
+fn with_session<T>(
+    remote: &dyn Remote,
+    access: Option<Secret>,
+    refresh: &Secret,
+    call: impl Fn(&Secret) -> Result<T, ApiError>,
+) -> Result<(Secret, Option<Secret>, T), ApiError> {
+    let (access, refreshed) = match access {
+        Some(access) => (access, None),
         None => {
             let tokens = remote.refresh(refresh)?;
-            fresh = tokens.refresh;
-            tokens.access
+            (tokens.access, Some(tokens.refresh))
         }
     };
-    match remote.sync(&access) {
-        Ok(vault) => Ok(Synced {
-            access,
-            refresh: fresh,
-            vault,
-        }),
+    match call(&access) {
+        Ok(value) => Ok((access, refreshed.flatten(), value)),
         // The access token expired: once again with a fresh one.
-        Err(ApiError::Unauthorized) if fresh.is_none() => {
+        Err(ApiError::Unauthorized) if refreshed.is_none() => {
             let tokens = remote.refresh(refresh)?;
-            let vault = remote.sync(&tokens.access)?;
-            Ok(Synced {
-                access: tokens.access,
-                refresh: tokens.refresh,
-                vault,
-            })
+            let value = call(&tokens.access)?;
+            Ok((tokens.access, tokens.refresh, value))
         }
         Err(error) => Err(error),
     }
@@ -461,7 +580,14 @@ fn vault_error(error: VaultError) -> Error {
     match error {
         VaultError::WrongPassword => Error::WrongPassword,
         VaultError::Unreadable => Error::Failed,
+        VaultError::Sealed => Error::ReadOnly,
     }
+}
+
+/// An entry's identifier, checked before it goes in an address.
+fn cipher_id(id: &str) -> Result<&str, Error> {
+    uuid::Uuid::parse_str(id).map_err(|_| Error::NotFound)?;
+    Ok(id)
 }
 
 fn write_account(directory: &Path, file: &AccountFile) -> io::Result<()> {
@@ -490,6 +616,8 @@ impl Provider for Bitwarden {
         Capabilities {
             unlock: UnlockWith::Password,
             sign_in: true,
+            edit: true,
+            create: false,
             lock: true,
             search: true,
             totp: false,
@@ -662,6 +790,97 @@ impl Provider for Bitwarden {
                 .ok_or(Error::NotFound),
             Field::Totp => Err(Error::Unsupported),
         }
+    }
+
+    fn entries(&mut self, text: &str) -> Result<Listing, Error> {
+        let mut accounts = self.search(text)?;
+        accounts.sort_by_cached_key(|account| account.title.to_lowercase());
+        Ok(Listing {
+            accounts,
+            read_only: false,
+        })
+    }
+
+    fn entry(&mut self, account: &str) -> Result<EntryDetails, Error> {
+        let open = self.opened()?;
+        let login = open.login(account).ok_or(Error::NotFound)?;
+        let details = open.keys.details(login).map_err(vault_error)?;
+        Ok(EntryDetails {
+            id: account.to_owned(),
+            title: details.name,
+            user_name: details.user_name,
+            urls: details.uris,
+            notes: details.notes,
+            has_password: details.has_password,
+        })
+    }
+
+    /// Saves [change] on the server, then reads it back from a
+    /// synchronization.
+    fn save(&mut self, change: EntryChange) -> Result<EntryDetails, Error> {
+        if change.title.trim().is_empty() {
+            return Err(Error::BadRequest);
+        }
+        let urls: Vec<String> = change
+            .urls
+            .iter()
+            .map(|url| url.trim().to_owned())
+            .filter(|url| !url.is_empty())
+            .collect();
+        let raw = match &change.id {
+            Some(id) => {
+                let id = cipher_id(id)?;
+                let raw = self.opened()?.writable(id)?;
+                let current = self.entry(id)?;
+                let unchanged = change.password.is_none()
+                    && current.title == change.title.trim()
+                    && current.user_name == change.user_name
+                    && current.urls == urls
+                    && current.notes == change.notes;
+                if unchanged {
+                    return Ok(current);
+                }
+                Some(raw)
+            }
+            None => None,
+        };
+        let written = Written {
+            name: &change.title,
+            user_name: &change.user_name,
+            password: change.password.as_ref().map(Secret::expose),
+            uris: &urls,
+            notes: &change.notes,
+        };
+        let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        let body = self
+            .opened()?
+            .keys
+            .login_request(raw.as_ref(), &written, &now)
+            .map_err(vault_error)?;
+        let id = change.id.clone();
+        let saved =
+            self.change(|remote, access| remote.save_cipher(access, id.as_deref(), &body))?;
+        // Saved, but not synchronized yet: as it was written.
+        self.entry(&saved).or_else(|_| {
+            Ok(EntryDetails {
+                id: saved,
+                title: change.title.trim().to_owned(),
+                user_name: change.user_name,
+                urls,
+                notes: change.notes,
+                has_password: change
+                    .password
+                    .is_some_and(|password| !password.expose().is_empty()),
+            })
+        })
+    }
+
+    /// Moves [account] to the account's trash, where Bitwarden keeps it
+    /// for a while.
+    fn delete(&mut self, account: &str) -> Result<(), Error> {
+        let id = cipher_id(account)?.to_owned();
+        self.opened()?.writable(&id)?;
+        self.change(|remote, access| remote.delete_cipher(access, &id))
     }
 
     fn next_tick(&self) -> Option<Instant> {

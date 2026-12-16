@@ -1,4 +1,5 @@
 use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
 
 use ::keepass::config::KdfConfig;
 use ::keepass::db::{CustomDataItem, CustomDataValue, Value};
@@ -268,4 +269,300 @@ fn read_again_once_the_file_changed() {
     provider.tick();
     assert_eq!(provider.status(), Status::NotSignedIn);
     assert_eq!(provider.find("https://example.org"), Err(Error::Locked));
+}
+
+#[test]
+fn a_new_database_is_written_then_opened() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("Personal.kdbx");
+    let mut provider = KeePassFile::new(Some(path.clone()), None);
+    assert_eq!(provider.status(), Status::NotSignedIn);
+    let started = Instant::now();
+    assert_eq!(provider.create(Secret::new(PASSWORD)), Ok(Status::Ready));
+    eprintln!("created and opened in {:?}", started.elapsed());
+    assert_eq!(provider.search(""), Ok(Vec::new()));
+    // The user's alone.
+    let mode = fs::metadata(&path).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+
+    // Another provider opens it with the same password, the name its file's.
+    let mut again = KeePassFile::new(Some(path.clone()), None);
+    assert_eq!(again.status(), Status::Locked);
+    assert_eq!(
+        again.unlock(Some(Secret::new("wrong"))),
+        Err(Error::WrongPassword)
+    );
+    assert_eq!(again.unlock(Some(Secret::new(PASSWORD))), Ok(Status::Ready));
+    let database = &again.opened().unwrap().database;
+    assert_eq!(database.meta.database_name.as_deref(), Some("Personal"));
+    assert!(matches!(
+        database.config.kdf_config,
+        KdfConfig::Argon2id {
+            memory: NEW_KDF_MEMORY,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_new_database_is_never_written_over_a_file() {
+    let fixture = Fixture {
+        directory: tempfile::tempdir().unwrap(),
+    };
+    std::fs::write(fixture.path(), b"kept").unwrap();
+    let mut provider = fixture.provider();
+    assert_eq!(
+        provider.create(Secret::new(PASSWORD)),
+        Err(Error::BadRequest)
+    );
+    assert_eq!(std::fs::read(fixture.path()).unwrap(), b"kept");
+}
+
+#[test]
+fn a_new_database_needs_a_password_and_a_place() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("vault.kdbx");
+    let mut provider = KeePassFile::new(Some(path.clone()), None);
+    assert_eq!(provider.create(Secret::new("")), Err(Error::BadRequest));
+    assert!(!path.exists());
+    let mut nowhere = KeePassFile::new(None, None);
+    assert_eq!(
+        nowhere.create(Secret::new(PASSWORD)),
+        Err(Error::BadRequest)
+    );
+    // A folder that is not there: nothing is left behind.
+    let mut missing = KeePassFile::new(Some(directory.path().join("no/vault.kdbx")), None);
+    assert_eq!(
+        missing.create(Secret::new(PASSWORD)),
+        Err(Error::Unavailable)
+    );
+}
+
+fn opened(fixture: &Fixture) -> KeePassFile {
+    let mut provider = fixture.provider();
+    provider.unlock(Some(Secret::new(PASSWORD))).unwrap();
+    provider
+}
+
+fn change(title: &str) -> EntryChange {
+    EntryChange {
+        id: None,
+        title: title.into(),
+        user_name: String::new(),
+        password: None,
+        urls: Vec::new(),
+        notes: String::new(),
+    }
+}
+
+/// The database as another application reads it from the file.
+fn on_disk(fixture: &Fixture) -> Database {
+    let mut file = File::open(fixture.path()).unwrap();
+    Database::open(&mut file, DatabaseKey::new().with_password(PASSWORD)).unwrap()
+}
+
+#[test]
+fn every_entry_is_listed_out_of_the_recycle_bin() {
+    let fixture = fixture();
+    let mut provider = opened(&fixture);
+    let listing = provider.entries("").unwrap();
+    assert!(!listing.read_only);
+    let titles: Vec<&str> = listing.accounts.iter().map(|a| a.title.as_str()).collect();
+    // Those hidden from browsers too, by title.
+    assert_eq!(
+        titles,
+        [
+            "Elsewhere",
+            "Example",
+            "Example, mobile",
+            "Hidden",
+            "Notes only",
+            "Shared",
+            "Shown again"
+        ]
+    );
+    let mobile = &listing.accounts[2];
+    assert_eq!(mobile.url, "https://m.example.org");
+    assert_eq!(
+        names(&provider.entries("CAROL").unwrap().accounts),
+        ["carol"]
+    );
+
+    let shared = listing
+        .accounts
+        .iter()
+        .find(|a| a.title == "Shared")
+        .unwrap();
+    let details = provider.entry(&shared.id).unwrap();
+    assert_eq!(details.user_name, "alice");
+    assert_eq!(details.urls, ["https://shared.example.org"]);
+    assert!(details.has_password);
+}
+
+#[test]
+fn a_new_entry_is_written_to_the_file() {
+    let fixture = fixture();
+    let mut provider = opened(&fixture);
+    let saved = provider
+        .save(EntryChange {
+            user_name: "grace".into(),
+            password: Some(Secret::new("grace-password")),
+            urls: vec![
+                "https://new.example".into(),
+                " ".into(),
+                "https://other.example".into(),
+            ],
+            notes: "A note".into(),
+            ..change("New")
+        })
+        .unwrap();
+    assert_eq!(saved.title, "New");
+    assert_eq!(saved.urls, ["https://new.example", "https://other.example"]);
+    assert_eq!(
+        provider.get(&saved.id, Field::Password).unwrap().expose(),
+        "grace-password"
+    );
+    // Another application reads it, nothing left beside the file.
+    let database = on_disk(&fixture);
+    let entry = database
+        .iter_all_entries()
+        .find(|entry| entry.get_title() == Some("New"))
+        .unwrap();
+    assert_eq!(entry.get_username(), Some("grace"));
+    assert_eq!(entry.get_password(), Some("grace-password"));
+    assert_eq!(entry.get("KP2A_URL"), Some("https://other.example"));
+    assert_eq!(entry.get("Notes"), Some("A note"));
+    let files: Vec<_> = std::fs::read_dir(fixture.directory.path())
+        .unwrap()
+        .map(|file| file.unwrap().file_name())
+        .collect();
+    assert_eq!(files, ["vault.kdbx"]);
+    // A title is needed.
+    assert_eq!(provider.save(change(" ")), Err(Error::BadRequest));
+}
+
+#[test]
+fn a_change_keeps_the_entry_s_history_and_references() {
+    let fixture = fixture();
+    let mut provider = opened(&fixture);
+    let shared = provider.entries("shared").unwrap().accounts.remove(0);
+    let details = provider.entry(&shared.id).unwrap();
+    provider
+        .save(EntryChange {
+            id: Some(shared.id.clone()),
+            user_name: details.user_name.clone(),
+            urls: details.urls.clone(),
+            ..change("Shared, renamed")
+        })
+        .unwrap();
+    let database = on_disk(&fixture);
+    let entry = database
+        .iter_all_entries()
+        .find(|entry| entry.get_title() == Some("Shared, renamed"))
+        .unwrap();
+    // What was not changed still refers to the other entry.
+    assert!(entry.get_username().unwrap().starts_with("{REF:U@I:"));
+    assert!(entry.get_password().unwrap().starts_with("{REF:P@I:"));
+    assert_eq!(entry.history.as_ref().unwrap().get_entries().len(), 1);
+    // The password changed, given.
+    provider
+        .save(EntryChange {
+            id: Some(shared.id.clone()),
+            password: Some(Secret::new("its own")),
+            user_name: details.user_name,
+            urls: details.urls,
+            ..change("Shared, renamed")
+        })
+        .unwrap();
+    assert_eq!(
+        provider.get(&shared.id, Field::Password).unwrap().expose(),
+        "its own"
+    );
+}
+
+#[test]
+fn deleted_to_the_recycle_bin_then_for_good() {
+    let fixture = fixture();
+    let mut provider = opened(&fixture);
+    let carol = provider.entries("carol").unwrap().accounts.remove(0);
+    provider.delete(&carol.id).unwrap();
+    assert!(provider.entries("carol").unwrap().accounts.is_empty());
+    assert!(provider.find("https://elsewhere.net").unwrap().is_empty());
+    let database = on_disk(&fixture);
+    let bin = database.recycle_bin().unwrap();
+    assert!(bin
+        .entries()
+        .any(|entry| entry.get_username() == Some("carol")));
+    // From the recycle bin, for good.
+    provider.delete(&carol.id).unwrap();
+    assert!(on_disk(&fixture)
+        .iter_all_entries()
+        .all(|entry| entry.get_username() != Some("carol")));
+}
+
+#[test]
+fn a_recycle_bin_is_made_when_there_is_none() {
+    let fixture = Fixture {
+        directory: tempfile::tempdir().unwrap(),
+    };
+    let mut database = Database::new();
+    database.config.kdf_config = KdfConfig::Aes { rounds: 10 };
+    database
+        .root_mut()
+        .add_entry()
+        .set_unprotected("Title", "Only");
+    save(&database, &fixture.path(), None);
+    let mut provider = opened(&fixture);
+    let only = provider.entries("").unwrap().accounts.remove(0);
+    provider.delete(&only.id).unwrap();
+    let database = on_disk(&fixture);
+    let bin = database.recycle_bin().unwrap();
+    assert_eq!(bin.name, "Recycle Bin");
+    assert_eq!(bin.entries().count(), 1);
+}
+
+#[test]
+fn a_change_is_made_to_the_file_as_it_is_now() {
+    let fixture = fixture();
+    let mut provider = opened(&fixture);
+    // Another application adds an entry meanwhile.
+    std::thread::sleep(Duration::from_millis(20));
+    let mut database = on_disk(&fixture);
+    database
+        .root_mut()
+        .add_entry()
+        .set_unprotected("Title", "From elsewhere");
+    save(&database, &fixture.path(), None);
+    provider.save(change("From here")).unwrap();
+    let titles: Vec<String> = on_disk(&fixture)
+        .iter_all_entries()
+        .filter_map(|entry| entry.get_title().map(str::to_owned))
+        .collect();
+    assert!(titles.contains(&"From elsewhere".to_owned()));
+    assert!(titles.contains(&"From here".to_owned()));
+}
+
+#[test]
+fn an_older_format_is_read_only() {
+    let fixture = fixture();
+    let mut provider = opened(&fixture);
+    provider.open.as_mut().unwrap().database.config.version = DatabaseVersion::KDB3(1);
+    assert!(provider.entries("").unwrap().read_only);
+    assert_eq!(provider.save(change("New")), Err(Error::ReadOnly));
+    let carol = provider.entries("carol").unwrap().accounts.remove(0);
+    assert_eq!(provider.delete(&carol.id), Err(Error::ReadOnly));
+}
+
+#[test]
+fn the_file_keeps_its_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = fixture();
+    std::fs::set_permissions(fixture.path(), std::fs::Permissions::from_mode(0o640)).unwrap();
+    let mut provider = opened(&fixture);
+    provider.save(change("New")).unwrap();
+    let mode = std::fs::metadata(fixture.path())
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o640);
 }

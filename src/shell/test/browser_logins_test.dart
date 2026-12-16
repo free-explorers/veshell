@@ -6,6 +6,7 @@ import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -93,19 +94,15 @@ void main() {
         );
   });
 
-  ProviderContainer container({
-    List<String> providers = const ['fake'],
-    List<String> ignored = const [],
-    bool showBadge = true,
-  }) {
+  ProviderContainer container({List<String> providers = const ['fake']}) {
     final container = ProviderContainer(
       overrides: [
-        enabledVaultsProvider.overrideWithValue(providers),
-        vaultIgnoredSitesProvider.overrideWithValue(ignored),
-        vaultShowBadgeProvider.overrideWithValue(showBadge),
+        vaultProfilesProvider.overrideWith(
+          () => _Profiles([
+            for (final id in providers) VaultProfile(id: id, kind: id),
+          ]),
+        ),
         vaultLockWithSessionProvider.overrideWithValue(false),
-        vaultKeePassDatabaseProvider.overrideWithValue(null),
-        vaultKeePassKeyFileProvider.overrideWithValue(null),
         browserPageStateProvider(_tile).overrideWith(_Page.new),
       ],
     );
@@ -146,10 +143,8 @@ void main() {
       expect(await notice(container()), isNull);
     });
 
-    test('nothing, and asks nothing, when the user does not want it', () async {
+    test('nothing, and asks nothing, without a vault', () async {
       expect(await notice(container(providers: const [])), isNull);
-      expect(await notice(container(ignored: const [_site])), isNull);
-      expect(await notice(container(showBadge: false)), isNull);
       expect(compositor.calls, isEmpty);
     });
   });
@@ -255,4 +250,14 @@ void main() {
       expect(closed, 1);
     });
   });
+}
+
+/// The vaults the user added.
+class _Profiles extends VaultProfiles {
+  _Profiles(this.profiles);
+
+  final List<VaultProfile> profiles;
+
+  @override
+  List<VaultProfile> build() => profiles;
 }

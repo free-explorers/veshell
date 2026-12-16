@@ -1,13 +1,14 @@
 # Password managers
 
-> Tracked in issue #391. Built so far: the providers of KeePassXC, of
-> Bitwarden, spoken natively, and of KeePass files, and Web. Next: the
-> shortcut and the list in the other applications. See the [steps](#steps).
+> Tracked in issue #391. Built so far: the providers of Bitwarden, spoken
+> natively, and of KeePass files, the vaults added from the Helm, and Web.
+> Next: the shortcut and the list in the other applications. See the
+> [steps](#steps).
 
 ## Description
 
-Veshell uses the password manager the user already has (Bitwarden, KeePass,
-KeePassXC) to fill logins in [Web](browser.md) and in the other applications.
+Veshell uses the password manager the user already has (Bitwarden, KeePass)
+to fill logins in [Web](browser.md) and in the other applications.
 It tells when a login is available, and one shortcut opens the list of accounts
 everywhere.
 
@@ -16,7 +17,7 @@ synchronization belong to the manager. Its own application, or its web vault,
 stays where entries are edited and organized.
 
 Veshell speaks Bitwarden's protocol and KeePass's file format itself: nothing
-else is installed for them. The user adds their manager once in the settings.
+else is installed for them. The user adds their vaults once, from the Helm.
 
 The shell, the compositor and Web know no manager by name. Each one is reached
 through a **provider**, a small program speaking one contract.
@@ -29,12 +30,12 @@ through a **provider**, a small program speaking one contract.
 | Speaking to one manager, its keys, matching an address to accounts | Provider (its own process) |
 | Starting the providers, the security rules, typing into applications | Compositor |
 | Finding the login fields of a page and filling them | Web's helper process |
-| Account list, badge, unlock dialog, settings, application associations | Shell |
+| Account list, badge, unlock dialog, the vaults' card, application associations | Shell |
 
 ```
 Bitwarden server <-> provider --+                  +--> Web's helper: fills the fields
 KeePass file     <-> provider --+--> compositor ---+
-KeePassXC        <-> provider --+        |         +--> other applications: inserts text
+                                         |         +--> other applications: inserts text
                                          |
                                          +--> shell: titles and user names only
 ```
@@ -64,7 +65,6 @@ Veshell's own providers are `veshell vault-provider NAME`:
 | --- | --- | --- |
 | `bitwarden` | Bitwarden's servers and self-hosted ones, spoken to natively | Nothing |
 | `keepass` | A KeePass database file (`.kdbx`) | Nothing |
-| `keepassxc` | KeePassXC while it runs, through its browser integration | KeePassXC |
 | `fake` | A vault in memory, for the tests and the probe | Nothing |
 
 | Operation | Answer | Required |
@@ -73,10 +73,15 @@ Veshell's own providers are `veshell vault-provider NAME`:
 | `sign_in` | Signs in to an account: server, e-mail, master password, then the second step's code or the new device's when one is asked | no |
 | `sign_out` | Forgets the account and the vault kept of it | no |
 | `unlock` | Opens the vault: the manager asks by itself, or takes the master password | yes |
+| `create` | Makes the vault, empty, opened with the master password given: a new KeePass file | no |
 | `find(target)` | The accounts of a site or an application: id, title, user name | yes |
 | `get(id, field)` | The user name, password or one-time code, as it is about to be used | yes |
 | `search(text)` | The accounts matching a free text | no |
-| `lock`, `totp`, `save`, `generate` | As the manager allows | no |
+| `entries(text)` | Every entry matching a free text, as the manager's own application lists them (those `find` leaves out included), with their main address, and whether the vault is read only here | no (`edit`) |
+| `entry(id)` | An entry without its password: title, user name, addresses, notes, whether it has a password | no (`edit`) |
+| `save(entry)` | Writes an entry, a new one without an id, its password kept without one; answers it as `entry` | no (`edit`) |
+| `delete(id)` | Deletes an entry, to the vault's trash if it has one | no (`edit`) |
+| `lock`, `totp` | As the manager allows | no |
 
 - A provider declares what it can do, and whether a `find` may make its
   manager ask the user something. The shell shows only what is possible.
@@ -84,33 +89,83 @@ Veshell's own providers are `veshell vault-provider NAME`:
   passwords with its lists keeps them to itself.
 - A target is an HTTPS origin (`https://example.org`; `http` for `localhost`
   only), or an application, `app://<application id>`. Any other is refused.
-- Several providers may be active; the list names each account's vault then.
-- A provider handles secrets: only the ones the user added in the settings
-  are started, at their first use (`manager.rs`). To build: another program,
-  added by its path.
+- Each vault the user added is a **profile** (an id the shell makes, a kind:
+  `bitwarden`, `keepass`), read by a provider of its own: two Bitwarden
+  accounts are two processes. The requests name the profile.
+- Several vaults may be open; the list names each account's vault then.
+- A provider handles secrets: only the profiles the user added are started,
+  at their first use (`manager.rs`). A profile changed (another file) stops
+  its provider; the next request starts one with the new settings. To build:
+  another program, added by its path.
 - A fake provider serves the tests and the probe's isolated instances.
 
-## Adding a manager
+## Adding a vault
 
-The user adds their manager in the settings, once: nothing is used that they
-did not add.
+The Helm's *Passwords* card (`vault_control.dart`) lists the vaults the user
+added, one row each, with its kind and its state (unlocked, locked, signed
+out, no database, not answering). Nothing is used that the user did not add.
 
-| Manager | Adding it |
+Adding one happens in the card: its *Add* button opens its header, alone, as
+the Devices card's does, on the choice of a Bitwarden account or a KeePass
+file, then on that vault's step. *Back* returns to the choice; the card
+closed or given up, nothing is added, and the card closes on the vault once
+it is added.
+
+| Vault | Adding it |
 | --- | --- |
-| Bitwarden | Signing in to the account ([Bitwarden](#bitwarden)) |
-| KeePass | Picking the database file, and its key file if it has one |
-| KeePassXC | Turning it on; KeePassXC asks to accept Veshell at the first use |
+| Bitwarden account | Signing in to it there ([Bitwarden](#bitwarden)): its server chosen in a list (bitwarden.com, bitwarden.eu, or a self-hosted one by its address) |
+| KeePass file | *Open a file*: the database chosen with the shell's file chooser. *Create a file*: where (`~/Documents/Passwords.kdbx` first, if free, else chosen with the chooser), and its master password typed twice; the provider writes it ([KeePass](#keepass)) |
+
+The profile of a Bitwarden account being signed in to, which its provider
+needs, is not listed until it is signed in.
+
+A row opens on its vault (`vault_entries.dart`), as the manager's own
+application shows it, step by step in the row:
+
+- Its entries, searched, each with its user name and site, and a button
+  copying its password. *+* writes a new one; the gear opens its settings.
+- An entry's page: its user name, its password hidden, its addresses and
+  notes. The user name and the password are copied by the compositor
+  ([Secrets](#secrets)); *Show password* gives the shell the password, at the
+  user's request alone, for as long as the page is shown. *Edit*, and
+  *Delete* once confirmed.
+- An entry written: title (required), user name, password (left empty, it
+  is kept), addresses one per line, notes. Generating a password fills the
+  field at once and shows how, above it: its length (8 to 64, 20 first) and
+  the kinds of characters (upper and lower case letters, digits, symbols, one
+  at least), each change generating another. The characters are drawn by a
+  secure random generator, each kind among them, those that look alike left
+  out.
+- Its settings: *Lock*; a Bitwarden account's address and server, with
+  *Sign out*; a KeePass file's database and key file, each chosen again with
+  the shell's file chooser; *Remove*, which signs out of a Bitwarden account
+  first (its vault kept here is forgotten) and leaves a KeePass file where it
+  is.
+
+A vault that is not open asks for what opens it instead: the master password
+field when it is locked, the sign-in form once a Bitwarden account is signed
+out; its settings stay one row away. A vault written by its own application
+only (a KeePass file older than KDBX 4) is listed and read, never written:
+the row says so, without *+*, *Edit* or *Delete*.
+
+A row is named by its account's e-mail address (kept in the profile once
+signed in) or its file's name. Several accounts of Bitwarden, several files,
+or both, may be added.
 
 What is on the system only helps, without connecting to anything: the
 chooser of the KeePass database opens on the one KeePassXC opened last
 (`LastActiveDatabase` in `~/.cache/keepassxc/keepassxc.ini`), never used unless
-chosen; KeePassXC running without its browser integration is told how to turn
-it on (to build).
+chosen.
+
+KeePassXC itself is not reached: its files are read as a KeePass file. What
+its browser integration did beyond reading and writing entries is to build
+here: hardware keys (challenge-response, which the `keepass` crate reads),
+one-time codes, and saving a login from a page.
 
 ## Matching an address
 
 `src/embedder/vault/matching.rs`, shared by the providers that read a vault
-themselves (`bitwarden`, `keepass`). KeePassXC matches by itself.
+themselves (`bitwarden`, `keepass`).
 
 - An address's registrable domain comes from the public suffix list, its
   private part included (`gist.github.com` is of `github.com`, `example.co.uk`
@@ -140,26 +195,6 @@ themselves (`bitwarden`, `keepass`). KeePassXC matches by itself.
 - An application (`app://<id>`) matches an address that is the same,
   ignoring the case.
 
-## KeePassXC
-
-Through the protocol of its browser extension (a local socket, encrypted
-messages). KeePassXC must be running with its browser integration on, and asks
-the user to accept the association once. The association is saved in the
-user's data (`veshell/vaults/keepassxc.json`), readable by this user alone.
-
-- It matches the addresses, `app://` ones included, and signals when the
-  database locks and unlocks.
-- The protocol has no free search. KeePassXC offers one only as the
-  session's Secret Service, which another keyring usually owns: `search` is
-  declared only when KeePassXC owns it (to build). Otherwise the list searches by
-  the address typed.
-- A `find` may make KeePassXC ask for access to an entry: it is only sent once
-  the user opens the list. The passwords it answers are kept in the provider
-  for a minute, until the database locks or until the next `find`: reading them
-  again could make KeePassXC ask a second time.
-- `unlock` makes KeePassXC show its window; a `status` message follows.
-- When the vault locks is KeePassXC's own setting.
-
 ## Bitwarden
 
 Spoken to natively (`src/embedder/vault/bitwarden/`): Veshell signs in to
@@ -181,14 +216,14 @@ are not needed.
   Chrome browser of one identifier shared by all, and takes neither a new
   device's verification nor, in its newer form, a second step. Its other
   crates are not published current.
-- The user signs in from the settings: server (bitwarden.com, bitwarden.eu or
+- The user signs in from the Helm's card: server (bitwarden.com, bitwarden.eu or
   self-hosted, in HTTPS), e-mail, master password, then the second step's
   code (an authenticator's, an e-mail's, a YubiKey's; Duo and security keys
   are not taken) or the code of a new device's verification, sent by e-mail.
 - The server only takes the clients it knows: Veshell signs in as a desktop
   client (`desktop`, a Linux desktop), on a device of its own named Veshell,
   whose identifier stays from one sign in to the next
-  (`veshell/vaults/bitwarden-device`). It gives the release of Bitwarden's
+  (`veshell/vaults/<profile>/bitwarden-device`). It gives the release of Bitwarden's
   clients of the `bitwarden-crypto` it uses (`Bitwarden-Client-Version`,
   required): the server serves the encryption that release reads, so the two
   move together.
@@ -196,7 +231,9 @@ are not needed.
   slowly, its old clients having to go on working, but a new requirement
   (as the new device's verification was in 2025) stops signing in until
   Veshell follows.
-- The account's file (`veshell/vaults/bitwarden.json`, readable by the user
+- The account's file (`veshell/vaults/<profile>/bitwarden.json`, one
+  directory per profile, which the compositor gives the provider in
+  `VESHELL_BITWARDEN_DIRECTORY`; readable by the user
   alone) keeps, as Bitwarden's own clients do, the vault as the server gives
   it, encrypted, to open fast and offline; with the key derivation, the user
   key wrapped by the master key, and the session's refresh token encrypted by
@@ -211,6 +248,17 @@ are not needed.
   each address by its own way, else by base domain.
 - Deleted and archived entries are not offered. An entry that asks for the
   master password again gives only its user name.
+- Entries are written as Bitwarden's clients write them (`POST /ciphers`,
+  `PUT /ciphers/<id>`, `PUT /ciphers/<id>/delete` to the account's trash),
+  encrypted with the entry's own key before they leave, then the vault is
+  synchronized at once. A change starts from the entry as the server last
+  gave it: what Veshell does not write (passkeys, custom fields, its folder,
+  how each address matches) is sent back as it was, and a changed password
+  goes to the entry's history (the last five, as the clients keep). The
+  server refuses a change made over another one (`lastKnownRevisionDate`):
+  it fails, and the vault is read again. A new entry is the user's own, in
+  no folder. Entries sealed whole, and those of a collection the account only
+  reads, are not written (`read_only`).
 - To build: one-time codes; synchronizing on demand from the list; the
   organizations of a provider (a managed service's); a key derivation
   changed on another device.
@@ -229,17 +277,32 @@ Set aside:
 A KeePass database file, read with the `keepass` crate (KDB, KDBX 3 and 4;
 MIT), without KeePassXC running (`src/embedder/vault/keepass_file.rs`).
 
-- The database is the one the user picks in the settings
-  (`passwordManagers.keepass.database`), with its key file if it has one
-  (`keyFile`), through the shell's file chooser. The compositor gives them to
-  the provider (`VESHELL_KEEPASS_DATABASE`, `VESHELL_KEEPASS_KEY_FILE`); another
-  file stops the provider, the next request starting one with it. Without a
-  database (or with one gone) the vault is *not signed in*, said *No KeePass
-  database chosen*. A hardware key (challenge-response) is to be verified.
+- The database is the profile's (`database`), with its key file if it has one
+  (`keyFile`), chosen in the Helm's card with the shell's file chooser. The
+  compositor gives them to the provider (`VESHELL_KEEPASS_DATABASE`,
+  `VESHELL_KEEPASS_KEY_FILE`); another file stops the provider, the next
+  request starting one with it. With the database gone the vault is *not
+  signed in*, said *No KeePass database chosen*. A hardware key
+  (challenge-response) is to build.
 - It is opened with its master password, typed in the shell. A wrong password
   or key file is `wrong_password`; a file that cannot be read, `unavailable`.
-- Read only: the entries are written by the user's KeePass application.
-  Saving (step 8) goes through KeePassXC, or waits for writing to be sure.
+- Its entries are written in KDBX 4 files; KDB and KDBX 3 files are read
+  only (`read_only`), written by the user's KeePass application, which
+  converts them. Before a write, the file is read again if it changed on
+  disk, and never written over a change made elsewhere: the write goes to a
+  file of the user's alone beside it, given the database's permissions, then
+  renamed over it. A changed entry keeps its former version in its history
+  and its fields referring to another entry; a new one goes to the root
+  group, its addresses to the URL and the `KP2A_URL` fields. A deleted entry
+  goes to the recycle bin (made if there is none), and is deleted for good
+  from there or when recycling is off. Every entry outside the recycle bin is
+  listed, those hidden from browsers included.
+- A new database (`create`, from the card) is written once, empty, as KDBX 4,
+  readable by the user alone:
+  AES-256, Argon2id on 64 MiB (as KeePassXC's new databases; about half a
+  second per opening), named after its file. It is never written over a file
+  (`bad_request`, *A file is already there*); a write that fails leaves
+  nothing behind. It is then open.
 - The logins are KeePassXC's browser integration's: neither in the recycle
   bin, nor in a group hiding its entries from browsers (`BrowserHideEntries`,
   inherited by the subgroups unless they say otherwise), nor hidden themselves
@@ -254,7 +317,8 @@ MIT), without KeePassXC running (`src/embedder/vault/keepass_file.rs`).
   the file is gone.
 - Its key lives in the provider's memory while unlocked; a password is read
   from the database when asked for, not kept in the list. Opening takes a
-  second or two: the database's key derivation is meant to.
+  second or two: the database's key derivation is meant to. The Argon2
+  implementations are optimized in debug builds too (`Cargo.toml`).
 
 ## Locking
 
@@ -281,11 +345,10 @@ keyboard, and nothing is ever filled before the user acts.
 | --- | --- |
 | Accounts found | A key, with their number |
 | Vault locked, or a provider whose `find` may ask something | A neutral key |
-| No account, no usable vault, or *Never on this site* | None |
+| No account, or no usable vault | None |
 
-*Never on this site* is kept by site or application, and undone in the
-settings. It is not offered on a private page. The tab's menu still opens the
-accounts (*Fill the login*).
+The tab's menu still opens the accounts (*Fill the login*). There is no
+*Never on this site*: a login page without an account shows nothing already.
 
 ### In Web
 
@@ -316,9 +379,8 @@ shell places them from that ratio, whatever the zoom.
   they go once the page expands its own (`aria-expanded`). The tab's key
   still opens them.
 - Only the accounts a vault gives without asking its user are listed. A
-  locked vault, or a manager that may ask (KeePassXC), offers *Fill the login*
-  instead, which opens the accounts below the tab.
-- Not on a site set to *Never on this site*.
+  locked vault, or a provider whose `find` may ask something, offers *Fill
+  the login* instead, which opens the accounts below the tab.
 
 ### In the other applications
 
@@ -387,44 +449,48 @@ polkit dialog.
 
 ## Secrets
 
-- A secret goes from the provider to the compositor, then to Web's helper or
-  the focused client. It never reaches the shell, a log, a saved state or a
-  crash report.
+- A secret goes from the provider to the compositor, then to Web's helper,
+  the focused client or the clipboard. It never reaches a log, a saved state
+  or a crash report, nor the shell, but for the password of an entry's page
+  the user asks to see (`vault_reveal`), kept nowhere.
 - The providers clear the secrets they keep once done with them, as far as the
   libraries they go through allow, and their processes are not dumpable.
-- A password the user copies is offered with `x-kde-passwordManagerHint`, and
-  removed from the clipboard after a delay if it is still there.
+- A user name or a password the user copies (`vault_copy`) goes to the
+  clipboard from the compositor, offered with `x-kde-passwordManagerHint`
+  (`secret`), and is removed from it after 30 seconds if it is still there.
 
 ## Settings
 
-Settings › Password managers (`passwordManagers`): the managers added, with
-their state (`providers`); Bitwarden's sign in and KeePass's database and key
-file (`keepass.database`, `keepass.keyFile`);
-whether to show the badge (`showBadge`), *Lock with the session*
-(`lockWithSession`), and the sites set to *Never on this site*
-(`ignoredSites`). To build: the associated applications.
+`passwordManagers.profiles`: the vaults added, managed from the Helm's card
+only (an id, a kind, a Bitwarden account's e-mail and server, a KeePass
+file's database and key file). Settings › Password managers: *Lock with the
+session* (`lockWithSession`). To build: the associated applications.
 
 ## Steps
 
-1. The contract, the fake provider and KeePassXC (done).
+1. The contract, the fake provider and KeePassXC (done; KeePassXC's provider
+   was removed once KeePass files were read).
 2. The compositor starting the providers, and Web: detection, badge, list and
    filling (done).
 3. Matching the addresses (done).
 4. Bitwarden spoken natively, signed in from the settings (done).
-5. KeePass files (done).
+5. KeePass files (done), then the vaults as profiles added from the Helm's
+   card, several of each kind, a new KeePass file made there (done); their
+   entries listed, copied, shown, written and deleted there, with a password
+   generator (done).
 6. The shortcut and the list in the other applications, with key presses.
 7. `text-input`: detection, badge next to the field, insertion.
-8. One-time codes, then saving and generating passwords.
+8. One-time codes, then saving a login from a page.
 
 ## Out of scope
 
 - Passkeys: WebKitGTK offers no WebAuthn, and password managers have no
   interface yet to provide them to the system.
-- Creating a vault, and editing its entries.
+- Creating a Bitwarden account, and its other kinds of entries (cards,
+  identities, notes): its own application's.
 
 ## To be verified
 
-- KeePassXC: its association and access dialogs, and unlocking on demand.
 - Bitwarden: signing in to a real account (the second steps, a new device's
   verification), against its servers and Vaultwarden; following the changes
   made on another device.

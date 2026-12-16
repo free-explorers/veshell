@@ -12,7 +12,7 @@ import 'package:shell/window/model/window_id.serializable.dart';
 part 'browser_logins.g.dart';
 
 /// The site (`https://example.org`) of the login Browser tile `windowId`'s
-/// page shows, while a password manager is turned on; empty otherwise.
+/// page shows, while the user has a vault; empty otherwise.
 @riverpod
 String browserLoginSite(Ref ref, ApplicationTileId windowId) =>
     ref.watch(enabledVaultsProvider).isEmpty
@@ -36,11 +36,7 @@ Future<BrowserLoginNotice?> browserLoginNotice(
   ApplicationTileId windowId,
 ) async {
   final site = ref.watch(browserLoginSiteProvider(windowId));
-  if (site.isEmpty ||
-      !ref.watch(vaultShowBadgeProvider) ||
-      ref.watch(
-        vaultIgnoredSitesProvider.select((sites) => sites.contains(site)),
-      )) {
+  if (site.isEmpty) {
     return null;
   }
   final providers = ref.watch(enabledVaultsProvider);

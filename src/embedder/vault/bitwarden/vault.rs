@@ -15,8 +15,9 @@ use bitwarden_crypto::{
     KeyStoreContext, MasterKey, PrimitiveEncryptable, UnsignedSharedKey,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Map, Value};
 
+use super::api::lower_keys;
 use crate::vault::contract::Secret;
 use crate::vault::matching::bitwarden::UriMatch;
 
@@ -58,12 +59,18 @@ const LOGIN: u64 = 1;
 /// The version of a sealed entry's container this reads.
 const SEALED_FORMAT: u8 = 1;
 
+/// The former passwords an entry keeps, as Bitwarden's clients.
+const PASSWORD_HISTORY: usize = 5;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum VaultError {
     #[error("the master password is wrong")]
     WrongPassword,
     #[error("the vault is unreadable")]
     Unreadable,
+    /// A sealed entry, which Veshell reads but does not write.
+    #[error("the entry is sealed")]
+    Sealed,
 }
 
 /// The master key of [password], for the account's [salt] and key
@@ -90,6 +97,25 @@ pub struct Entry {
     pub uris: Vec<(String, Option<UriMatch>)>,
     /// The vault asks for the master password again before giving it.
     pub reprompt: bool,
+}
+
+/// A login, as its application shows it, without its password.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Details {
+    pub name: String,
+    pub user_name: String,
+    pub uris: Vec<String>,
+    pub notes: String,
+    pub has_password: bool,
+}
+
+/// A login as the user wrote it: its password unchanged without one.
+pub struct Written<'a> {
+    pub name: &'a str,
+    pub user_name: &'a str,
+    pub password: Option<&'a str>,
+    pub uris: &'a [String],
+    pub notes: &'a str,
 }
 
 /// A login's secrets.
@@ -215,23 +241,153 @@ impl Keys {
         Ok(self.open_cipher(cipher)?.secrets)
     }
 
+    /// [cipher] as its application shows it, its notes included.
+    pub fn details(&self, cipher: &Value) -> Result<Details, VaultError> {
+        if !is_login(cipher) {
+            return Err(VaultError::Unreadable);
+        }
+        let opened = self.open_cipher(cipher)?;
+        Ok(Details {
+            name: opened.name,
+            user_name: opened
+                .secrets
+                .user_name
+                .map(|user_name| user_name.expose().to_owned())
+                .unwrap_or_default(),
+            uris: opened.uris.into_iter().map(|(uri, _)| uri).collect(),
+            notes: opened.notes.unwrap_or_default(),
+            has_password: opened
+                .secrets
+                .password
+                .is_some_and(|password| !password.expose().is_empty()),
+        })
+    }
+
+    /// The body of the request that saves [written]: over [raw], the
+    /// cipher as the server spelled it (what Veshell does not write, such
+    /// as passkeys, custom fields and the folder, kept as it is), or a new
+    /// login of the user's. A changed password goes to the entry's
+    /// history, at [now].
+    pub fn login_request(
+        &self,
+        raw: Option<&Value>,
+        written: &Written,
+        now: &str,
+    ) -> Result<Value, VaultError> {
+        let lowered = raw.map(|raw| lower_keys(raw.clone()));
+        let mut context = self.store.context_mut();
+        let (key, current) = match &lowered {
+            Some(cipher) => {
+                if !is_login(cipher) {
+                    return Err(VaultError::Unreadable);
+                }
+                if sealed(cipher).is_some() {
+                    return Err(VaultError::Sealed);
+                }
+                let key = cipher_key(cipher, &mut context)?;
+                let current = open_fields(cipher, key, &mut context)?;
+                (key, Some(current))
+            }
+            None => (Symmetric::User, None),
+        };
+        // The address and how it matches of each of the entry's addresses.
+        let mut matches = Vec::new();
+        let current_uris = lowered
+            .as_ref()
+            .and_then(|cipher| cipher.pointer("/login/uris"))
+            .and_then(Value::as_array);
+        for uri in current_uris.into_iter().flatten() {
+            if let Some(Value::String(address)) = uri.get("uri") {
+                let address: EncString = address.parse().map_err(|_| VaultError::Unreadable)?;
+                let address: String = address
+                    .decrypt(&mut context, key)
+                    .map_err(|_| VaultError::Unreadable)?;
+                matches.push((address, uri.get("match").cloned().unwrap_or(Value::Null)));
+            }
+        }
+        let mut encrypt = |text: &str| -> Result<Value, VaultError> {
+            if text.is_empty() {
+                return Ok(Value::Null);
+            }
+            text.encrypt(&mut context, key)
+                .map(|encrypted| Value::String(encrypted.to_string()))
+                .map_err(|_| VaultError::Unreadable)
+        };
+
+        let mut body = match raw {
+            Some(raw) => raw.as_object().cloned().ok_or(VaultError::Unreadable)?,
+            None => json!({
+                "type": LOGIN,
+                "organizationId": null,
+                "folderId": null,
+                "favorite": false,
+                "reprompt": 0,
+            })
+            .as_object()
+            .cloned()
+            .unwrap_or_default(),
+        };
+        // The data of the entry as it was, which the server could take
+        // instead of its fields.
+        remove(&mut body, "data");
+        if let Some(raw) = raw {
+            let revision = field(raw, "revisionDate").cloned().unwrap_or(Value::Null);
+            set(&mut body, "lastKnownRevisionDate", revision);
+        }
+        set(&mut body, "name", encrypt(written.name.trim())?);
+        set(&mut body, "notes", encrypt(written.notes)?);
+        let mut login = match remove(&mut body, "login") {
+            Some(Value::Object(login)) => login,
+            _ => Map::new(),
+        };
+        set(&mut login, "username", encrypt(written.user_name)?);
+        let former = current
+            .as_ref()
+            .and_then(|current| current.secrets.password.as_ref())
+            .map(|password| password.expose().to_owned())
+            .unwrap_or_default();
+        let former = zeroize::Zeroizing::new(former);
+        if let Some(password) = written.password.filter(|password| *password != *former) {
+            set(&mut login, "password", encrypt(password)?);
+            set(&mut login, "passwordRevisionDate", json!(now));
+            if !former.is_empty() {
+                let mut history = match remove(&mut body, "passwordHistory") {
+                    Some(Value::Array(history)) => history,
+                    _ => Vec::new(),
+                };
+                history.insert(
+                    0,
+                    json!({"password": encrypt(&former)?, "lastUsedDate": now}),
+                );
+                history.truncate(PASSWORD_HISTORY);
+                set(&mut body, "passwordHistory", Value::Array(history));
+            }
+        }
+        let mut uris = Vec::new();
+        for uri in written.uris.iter().map(|uri| uri.trim()) {
+            if uri.is_empty() {
+                continue;
+            }
+            let how = matches
+                .iter()
+                .find(|(address, _)| address == uri)
+                .map(|(_, how)| how.clone())
+                .unwrap_or(Value::Null);
+            uris.push(json!({"uri": encrypt(uri)?, "match": how}));
+        }
+        let uris = if uris.is_empty() {
+            Value::Null
+        } else {
+            Value::Array(uris)
+        };
+        set(&mut login, "uris", uris);
+        set(&mut body, "login", Value::Object(login));
+        Ok(Value::Object(body))
+    }
+
     fn open_cipher(&self, cipher: &Value) -> Result<Opened, VaultError> {
         let mut context = self.store.context_mut();
-        let wrapping = match text(cipher, "organizationid") {
-            Some(organization) => {
-                Symmetric::Organization(organization.parse().map_err(|_| VaultError::Unreadable)?)
-            }
-            None => Symmetric::User,
-        };
-        let key = match text(cipher, "key") {
-            Some(key) => {
-                let key: EncString = key.parse().map_err(|_| VaultError::Unreadable)?;
-                context
-                    .unwrap_symmetric_key(wrapping, &key)
-                    .map_err(|_| VaultError::Unreadable)?
-            }
-            None => wrapping,
-        };
+        let key = cipher_key(cipher, &mut context)?;
         match sealed(cipher) {
             Some(sealed) => open_sealed(&sealed, key, &mut context),
             None => open_fields(cipher, key, &mut context),
@@ -239,9 +395,57 @@ impl Keys {
     }
 }
 
+/// The key [cipher] (its keys in lower case) is encrypted with: its own,
+/// wrapped by its organization's or the user's, or that one.
+fn cipher_key(
+    cipher: &Value,
+    context: &mut KeyStoreContext<Slots>,
+) -> Result<Symmetric, VaultError> {
+    let wrapping = match text(cipher, "organizationid") {
+        Some(organization) => {
+            Symmetric::Organization(organization.parse().map_err(|_| VaultError::Unreadable)?)
+        }
+        None => Symmetric::User,
+    };
+    match text(cipher, "key") {
+        Some(key) => {
+            let key: EncString = key.parse().map_err(|_| VaultError::Unreadable)?;
+            context
+                .unwrap_symmetric_key(wrapping, &key)
+                .map_err(|_| VaultError::Unreadable)
+        }
+        None => Ok(wrapping),
+    }
+}
+
+/// [object]'s [key], however the server spelled it.
+pub fn field<'a>(object: &'a Value, key: &str) -> Option<&'a Value> {
+    object
+        .as_object()?
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(key))
+        .map(|(_, value)| value)
+}
+
+/// Takes [key] out of [object], however the server spelled it.
+fn remove(object: &mut Map<String, Value>, key: &str) -> Option<Value> {
+    let name = object
+        .keys()
+        .find(|name| name.eq_ignore_ascii_case(key))?
+        .clone();
+    object.remove(&name)
+}
+
+/// Sets [key], spelled as the server's requests spell it.
+fn set(object: &mut Map<String, Value>, key: &str, value: Value) {
+    remove(object, key);
+    object.insert(key.to_owned(), value);
+}
+
 /// A login, decrypted.
 struct Opened {
     name: String,
+    notes: Option<String>,
     uris: Vec<(String, Option<UriMatch>)>,
     secrets: Secrets,
 }
@@ -272,6 +476,7 @@ fn open_fields(
         }
     };
     let name = decrypt(cipher.get("name"))?.unwrap_or_default();
+    let notes = decrypt(cipher.get("notes"))?;
     let login = cipher.get("login");
     let field = |name: &str| login.and_then(|login| login.get(name));
     let user_name = decrypt(field("username"))?.map(Secret::new);
@@ -288,6 +493,7 @@ fn open_fields(
     }
     Ok(Opened {
         name,
+        notes,
         uris,
         secrets: Secrets {
             user_name,
@@ -332,6 +538,7 @@ fn open_sealed(
     };
     Ok(Opened {
         name: blob.name,
+        notes: blob.notes,
         uris: login
             .uris
             .into_iter()
@@ -351,6 +558,8 @@ fn open_sealed(
 #[serde(rename_all = "camelCase")]
 struct CipherBlobV1 {
     name: String,
+    #[serde(default)]
+    notes: Option<String>,
     type_data: TypeData,
 }
 
@@ -605,6 +814,7 @@ pub mod tests {
         let keys = Keys::open(&master, &wrapped).unwrap();
         let blob = CipherBlobV1 {
             name: "Sealed".into(),
+            notes: Some("Carol's notes".into()),
             type_data: TypeData::Login(LoginData {
                 username: Some("carol".into()),
                 password: Some(Secret::new("carol-password")),

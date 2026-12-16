@@ -123,11 +123,9 @@ ruzstd = "0.9.1"
 lzma-rust2 = { version = "0.26.0", default-features = false, features = ["std", "xz"] }
 sevenz-rust2 = { version = "0.27.0", default-features = false }
 image = { version = "0.25.10", default-features = false, features = ["tiff", "tga"] }
-# The password managers' providers (src/embedder/vault): KeePassXC's browser
-# protocol (NaCl boxes in base64), and secrets cleared from memory.
-crypto_box = "0.9.1"
+# The password managers' providers (src/embedder/vault): base64 and secrets
+# cleared from memory.
 base64 = "0.22.1"
-getrandom = "0.4.3"
 zeroize = { version = "1.9.2", features = ["serde"] }
 # Matching an address to a vault's entries (src/embedder/vault/matching.rs):
 # the public suffix list built in, addresses parsed as browsers do, and
@@ -143,8 +141,8 @@ bitwarden-crypto = "4.0.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "blocking", "json", "form"] }
 rustls = { version = "0.23.49", default-features = false, features = ["ring"] }
 # KeePass database files read natively (src/embedder/vault/keepass_file.rs):
-# KDB, KDBX 3 and 4, read only.
-keepass = "0.18.9"
+# KDB, KDBX 3 and 4 read; a new database written as KDBX 4.
+keepass = { version = "0.18.9", features = ["save_kdbx4"] }
 # The native Terminal (see src/embedder/terminal): pty, VT parsing, grid
 # state and damage tracking.
 alacritty_terminal = "0.26.0"
@@ -154,8 +152,6 @@ polling = "3.8.0"
 
 [dev-dependencies]
 tempfile = "3.27.0"
-# The tests write the KeePass databases they read.
-keepass = { version = "0.18.9", features = ["save_kdbx4"] }
 
 # The previews' decoders and renderers (src/embedder/preview), optimized in
 # debug builds too: unoptimized, a PDF page takes about 400 ms to render
@@ -240,6 +236,8 @@ opt-level = 3
 [profile.dev.package.pbkdf2]
 opt-level = 3
 [profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.rust-argon2]
 opt-level = 3
 [profile.dev.package.blake2]
 opt-level = 3

@@ -41,6 +41,13 @@ abstract class VaultCapabilities with _$VaultCapabilities {
 
     /// The shell signs in to the account (`vault_sign_in`).
     @JsonKey(name: 'sign_in') @Default(false) bool signIn,
+
+    /// The vault's entries are listed, and written, from the shell
+    /// (`vault_entries`, `vault_save`).
+    @Default(false) bool edit,
+
+    /// The vault can be made from the shell (`vault_create`).
+    @Default(false) bool create,
   }) = _VaultCapabilities;
 
   factory VaultCapabilities.fromJson(Map<String, dynamic> json) =>
@@ -65,10 +72,88 @@ abstract class VaultAccount with _$VaultAccount {
     required String id,
     required String title,
     required String userName,
+
+    /// Its main web address, if it has one.
+    @Default('') String url,
   }) = _VaultAccount;
 
   factory VaultAccount.fromJson(Map<String, dynamic> json) =>
       _$VaultAccountFromJson(json);
+}
+
+/// A vault's entries, as its manager's own application lists them.
+@freezed
+abstract class VaultListing with _$VaultListing {
+  const factory VaultListing({
+    @Default(<VaultAccount>[]) List<VaultAccount> accounts,
+
+    /// Written by its own application only (a KeePass file of an older
+    /// format): saving and deleting are refused.
+    @Default(false) bool readOnly,
+  }) = _VaultListing;
+
+  factory VaultListing.fromJson(Map<String, dynamic> json) =>
+      _$VaultListingFromJson(json);
+}
+
+/// An entry of a vault, without its password.
+@freezed
+abstract class VaultEntry with _$VaultEntry {
+  const factory VaultEntry({
+    required String id,
+    required String title,
+    @Default('') String userName,
+
+    /// Its web addresses, the main one first.
+    @Default(<String>[]) List<String> urls,
+    @Default('') String notes,
+
+    /// It has a password, which only the clipboard gets, or the user asking
+    /// to see it.
+    @Default(false) bool hasPassword,
+  }) = _VaultEntry;
+
+  factory VaultEntry.fromJson(Map<String, dynamic> json) =>
+      _$VaultEntryFromJson(json);
+}
+
+/// An entry as the user wrote it: a new one without [id], its password kept
+/// without [password].
+class VaultEntryChange {
+  const VaultEntryChange({
+    required this.title,
+    this.id,
+    this.userName = '',
+    this.password,
+    this.urls = const [],
+    this.notes = '',
+  });
+
+  final String? id;
+  final String title;
+  final String userName;
+  final String? password;
+  final List<String> urls;
+  final String notes;
+
+  Map<String, Object?> toJson() => {
+    'id': ?id,
+    'title': title,
+    'userName': userName,
+    'password': ?password,
+    'urls': urls,
+    'notes': notes,
+  };
+}
+
+/// A field of an entry, copied or shown.
+enum VaultField {
+  userName('user_name'),
+  password('password');
+
+  const VaultField(this.code);
+
+  final String code;
 }
 
 /// Where signing in to a password manager's account stands.
@@ -170,6 +255,10 @@ enum VaultError {
   /// The page is no longer the one the account was chosen for.
   pageChanged('page_changed'),
   locked('locked'),
+
+  /// The vault, or this entry, is written by its own application only.
+  readOnly('read_only'),
+  notFound('not_found'),
 
   /// The provider cannot do this (a second step it does not offer).
   unsupported('unsupported'),

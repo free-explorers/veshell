@@ -66,6 +66,12 @@ pub enum Operation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         password: Option<Secret>,
     },
+    /// Makes the vault, empty, opened with the master [password], when
+    /// [`Capabilities::create`] says so: the KeePass file the settings name,
+    /// which must not be there yet. Answers the status.
+    Create {
+        password: Secret,
+    },
     Lock,
     /// The accounts of [target](is_target): an origin
     /// (`https://example.org`) or an application (`app://<application id>`).
@@ -80,6 +86,24 @@ pub enum Operation {
     Get {
         account: String,
         field: Field,
+    },
+    /// All the entries matching a free text, as the manager's own application
+    /// lists them (those `find` leaves out included), when
+    /// [`Capabilities::edit`] says so.
+    Entries {
+        text: String,
+    },
+    /// An entry, without its password.
+    Entry {
+        account: String,
+    },
+    /// Writes an entry: a new one, or one `entries` answered. Answers it.
+    Save {
+        entry: EntryChange,
+    },
+    /// Deletes an entry: to the manager's recycle bin or trash.
+    Delete {
+        account: String,
     },
 }
 
@@ -163,6 +187,8 @@ pub enum Answer {
     SignIn(SignIn),
     Accounts(Vec<Account>),
     Secret(Secret),
+    Listing(Listing),
+    Entry(EntryDetails),
 }
 
 /// What a provider can do beyond the required operations.
@@ -172,6 +198,13 @@ pub struct Capabilities {
     /// Veshell signs in to the account ([`Operation::SignIn`]).
     #[serde(default)]
     pub sign_in: bool,
+    /// Its entries are listed, read and written ([`Operation::Entries`],
+    /// [`Operation::Save`], [`Operation::Delete`]).
+    #[serde(default)]
+    pub edit: bool,
+    /// The vault can be made from nothing ([`Operation::Create`]).
+    #[serde(default)]
+    pub create: bool,
     #[serde(default)]
     pub lock: bool,
     #[serde(default)]
@@ -209,6 +242,52 @@ pub struct Account {
     pub id: String,
     pub title: String,
     pub user_name: String,
+    /// Its first address, if it has one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub url: String,
+}
+
+/// The entries `entries` found, and whether the vault can be changed here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Listing {
+    pub accounts: Vec<Account>,
+    /// Written by its own application only (a KeePass file of an older
+    /// format): `save` and `delete` are refused.
+    #[serde(default)]
+    pub read_only: bool,
+}
+
+/// An entry, as the manager's application shows it, without its password.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntryDetails {
+    pub id: String,
+    pub title: String,
+    pub user_name: String,
+    /// Its addresses, the main one first.
+    #[serde(default)]
+    pub urls: Vec<String>,
+    #[serde(default)]
+    pub notes: String,
+    /// It has a password, which `get` gives.
+    #[serde(default)]
+    pub has_password: bool,
+}
+
+/// An entry as the user wrote it: a new one without [id](Self::id), its
+/// password unchanged without [password](Self::password).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EntryChange {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub title: String,
+    #[serde(default)]
+    pub user_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<Secret>,
+    #[serde(default)]
+    pub urls: Vec<String>,
+    #[serde(default)]
+    pub notes: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
@@ -235,6 +314,9 @@ pub enum Error {
     Unsupported,
     #[error("bad request")]
     BadRequest,
+    /// The vault is written by its own application only.
+    #[error("the vault is read only here")]
+    ReadOnly,
     #[error("the password manager failed")]
     Failed,
 }

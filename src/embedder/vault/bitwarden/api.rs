@@ -296,6 +296,39 @@ impl Api {
         }
     }
 
+    /// Saves a cipher: [body] over the cipher [id], or a new one without
+    /// it. The cipher's identifier.
+    pub fn save_cipher(
+        &self,
+        access: &Secret,
+        id: Option<&str>,
+        body: &Value,
+    ) -> Result<String, ApiError> {
+        let request = match id {
+            Some(id) => self.http.put(format!("{}/ciphers/{id}", self.server.api)),
+            None => self.http.post(format!("{}/ciphers", self.server.api)),
+        };
+        let answer = self.written(request.bearer_auth(access.expose()).json(body))?;
+        text(&answer, "id").ok_or(ApiError::Unreadable)
+    }
+
+    /// Moves the cipher [id] to the trash.
+    pub fn delete_cipher(&self, access: &Secret, id: &str) -> Result<(), ApiError> {
+        let url = format!("{}/ciphers/{id}/delete", self.server.api);
+        self.written(self.http.put(url).bearer_auth(access.expose()))
+            .map(|_| ())
+    }
+
+    /// The answer to a change of the vault.
+    fn written(&self, request: reqwest::blocking::RequestBuilder) -> Result<Value, ApiError> {
+        match self.send(request)? {
+            (200 | 204, answer) => Ok(answer),
+            (401, _) => Err(ApiError::Unauthorized),
+            (400, answer) => Err(ApiError::Refused(refusal(&answer))),
+            (status, _) => Err(ApiError::Server(status)),
+        }
+    }
+
     /// A form posted to [url], its copy here cleared once sent.
     fn form(&self, url: String, fields: &[(&str, &str)]) -> reqwest::blocking::RequestBuilder {
         let body = Zeroizing::new(
@@ -425,6 +458,22 @@ pub fn kdf(
 /// normalize it.
 fn legacy_salt(email: &str) -> String {
     email.trim().to_lowercase()
+}
+
+/// Why the server refused a change, for the log: its message and the
+/// errors of what was sent (an entry changed elsewhere in the meantime,
+/// among them). No secret is in it.
+fn refusal(answer: &Value) -> String {
+    let mut parts: Vec<String> = text(answer, "message").into_iter().collect();
+    let errors = answer.get("validationerrors").and_then(Value::as_object);
+    for messages in errors.into_iter().flat_map(|errors| errors.values()) {
+        for message in messages.as_array().into_iter().flatten() {
+            if let Some(message) = message.as_str() {
+                parts.push(message.to_owned());
+            }
+        }
+    }
+    parts.join(": ")
 }
 
 fn text(value: &Value, key: &str) -> Option<String> {

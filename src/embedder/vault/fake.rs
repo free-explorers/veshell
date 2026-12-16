@@ -53,6 +53,7 @@ impl Fake {
                 id: entry.id.into(),
                 title: entry.title.into(),
                 user_name: entry.user_name.into(),
+                url: Default::default(),
             })
             .collect())
     }
@@ -63,6 +64,8 @@ impl Provider for Fake {
         Capabilities {
             unlock: UnlockWith::Password,
             sign_in: false,
+            edit: false,
+            create: false,
             lock: true,
             search: true,
             totp: true,

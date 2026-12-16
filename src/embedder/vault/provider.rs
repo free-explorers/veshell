@@ -8,8 +8,8 @@ use std::time::Instant;
 use zeroize::Zeroizing;
 
 use super::contract::{
-    is_target, Account, Answer, Capabilities, Error, Field, Message, Operation, Outcome, Request,
-    Secret, SignIn, SignInStep, Status, VERSION,
+    is_target, Account, Answer, Capabilities, EntryChange, EntryDetails, Error, Field, Listing,
+    Message, Operation, Outcome, Request, Secret, SignIn, SignInStep, Status, VERSION,
 };
 
 /// One password manager. Calls may block (on the manager, or on the user
@@ -40,6 +40,26 @@ pub trait Provider {
     }
 
     fn sign_out(&mut self) -> Result<(), Error> {
+        Err(Error::Unsupported)
+    }
+
+    fn create(&mut self, _password: Secret) -> Result<Status, Error> {
+        Err(Error::Unsupported)
+    }
+
+    fn entries(&mut self, _text: &str) -> Result<Listing, Error> {
+        Err(Error::Unsupported)
+    }
+
+    fn entry(&mut self, _account: &str) -> Result<EntryDetails, Error> {
+        Err(Error::Unsupported)
+    }
+
+    fn save(&mut self, _entry: EntryChange) -> Result<EntryDetails, Error> {
+        Err(Error::Unsupported)
+    }
+
+    fn delete(&mut self, _account: &str) -> Result<(), Error> {
         Err(Error::Unsupported)
     }
 
@@ -185,6 +205,7 @@ fn answer(provider: &mut impl Provider, operation: Operation) -> Result<Answer, 
             Ok(Answer::Status(provider.status()))
         }
         Operation::Unlock { password } => provider.unlock(password).map(Answer::Status),
+        Operation::Create { password } => provider.create(password).map(Answer::Status),
         Operation::Lock => {
             provider.lock()?;
             Ok(Answer::Status(provider.status()))
@@ -193,6 +214,12 @@ fn answer(provider: &mut impl Provider, operation: Operation) -> Result<Answer, 
         Operation::Find { target } => provider.find(&target).map(Answer::Accounts),
         Operation::Search { text } => provider.search(&text).map(Answer::Accounts),
         Operation::Get { account, field } => provider.get(&account, field).map(Answer::Secret),
+        Operation::Entries { text } => provider.entries(&text).map(Answer::Listing),
+        Operation::Entry { account } => provider.entry(&account).map(Answer::Entry),
+        Operation::Save { entry } => provider.save(entry).map(Answer::Entry),
+        Operation::Delete { account } => provider
+            .delete(&account)
+            .map(|()| Answer::Status(provider.status())),
     }
 }
 
@@ -256,6 +283,7 @@ pub mod tests {
             id: "1".into(),
             title: "Example".into(),
             user_name: "alice".into(),
+            url: Default::default(),
         };
         assert_eq!(
             outcomes(&messages),

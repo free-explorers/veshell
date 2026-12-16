@@ -248,13 +248,13 @@ mod tests {
     #[test]
     fn vault_provider_takes_a_name() {
         assert_eq!(
-            parse(&["vault-provider", "keepassxc"]).unwrap().action,
+            parse(&["vault-provider", "keepass"]).unwrap().action,
             Action::VaultProvider {
-                name: "keepassxc".into()
+                name: "keepass".into()
             }
         );
         assert!(parse(&["vault-provider"]).is_err());
-        assert!(parse(&["vault-provider", "keepassxc", "x"]).is_err());
+        assert!(parse(&["vault-provider", "keepass", "x"]).is_err());
     }
 
     #[test]

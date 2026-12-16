@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
+import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
@@ -14,21 +15,17 @@ final _log = Logger('Vaults');
 
 /// The compositor's requests about the password managers
 /// (`src/embedder/vault/manager.rs`), each naming its provider. None is
-/// answered with a secret.
+/// answered with a secret but [reveal], which the user asks for.
 abstract final class VaultRequests {
   static const _channel = MethodChannel('platform', JSONMethodCodec());
 
-  /// Turns [providers] on; the KeePass one reads [keePassDatabase], opened
-  /// with [keePassKeyFile] if any.
+  /// The vaults the user added, each read by a provider of its own.
   static Future<void> configure({
-    required List<String> providers,
+    required List<VaultProfile> profiles,
     required bool lockWithSession,
-    String? keePassDatabase,
-    String? keePassKeyFile,
   }) => _channel.invokeMethod<void>('vault_configure', {
-    'providers': providers,
+    'profiles': [for (final profile in profiles) profile.toJson()],
     'lockWithSession': lockWithSession,
-    'keepass': {'database': keePassDatabase, 'keyFile': keePassKeyFile},
   });
 
   static Future<Vault> status(String provider) =>
@@ -38,6 +35,12 @@ abstract final class VaultRequests {
   /// ([VaultUnlock.password]): given to the provider, and kept nowhere.
   static Future<Vault> unlock(String provider, {String? password}) =>
       _vault('vault_unlock', {'provider': provider, 'password': password});
+
+  /// Makes the vault, empty, opened with its master [password] (a new KeePass
+  /// file, where its profile names one): given to the provider, and kept
+  /// nowhere.
+  static Future<Vault> create(String provider, {required String password}) =>
+      _vault('vault_create', {'provider': provider, 'password': password});
 
   static Future<Vault> lock(String provider) =>
       _vault('vault_lock', {'provider': provider});
@@ -94,6 +97,58 @@ abstract final class VaultRequests {
     'origin': origin,
   });
 
+  /// [provider]'s entries matching [text], as its own application lists
+  /// them.
+  static Future<VaultListing> entries(String provider, String text) async =>
+      VaultListing.fromJson(
+        (await _channel.invokeMapMethod<String, dynamic>('vault_entries', {
+          'provider': provider,
+          'text': text,
+        }))!,
+      );
+
+  static Future<VaultEntry> entry(String provider, String account) =>
+      _entry('vault_entry', {'provider': provider, 'account': account});
+
+  /// Saves [entry]: its password, if it is changed, given to the provider
+  /// and kept nowhere.
+  static Future<VaultEntry> save(String provider, VaultEntryChange entry) =>
+      _entry('vault_save', {'provider': provider, 'entry': entry.toJson()});
+
+  /// Deletes [account] (to the vault's trash, if it has one).
+  static Future<Vault> delete(String provider, String account) =>
+      _vault('vault_delete', {'provider': provider, 'account': account});
+
+  /// Puts [account]'s [field] on the clipboard, which the compositor empties
+  /// after a while: the shell never sees it.
+  static Future<void> copy(String provider, String account, VaultField field) =>
+      _channel.invokeMethod<void>('vault_copy', {
+        'provider': provider,
+        'account': account,
+        'field': field.code,
+      });
+
+  /// [account]'s [field] itself, once the user asked to see it: shown, and
+  /// kept nowhere.
+  static Future<String> reveal(
+    String provider,
+    String account,
+    VaultField field,
+  ) async =>
+      (await _channel.invokeMethod<String>('vault_reveal', {
+        'provider': provider,
+        'account': account,
+        'field': field.code,
+      })) ??
+      '';
+
+  static Future<VaultEntry> _entry(
+    String method,
+    Map<String, Object?> arguments,
+  ) async => VaultEntry.fromJson(
+    (await _channel.invokeMapMethod<String, dynamic>(method, arguments))!,
+  );
+
   static Future<Vault> _vault(
     String method,
     Map<String, Object?> arguments,
@@ -115,8 +170,9 @@ abstract final class VaultRequests {
   ];
 }
 
-/// The vaults of the password managers turned on, by their provider's name,
-/// once something asked for them: a provider starts at its first use.
+/// The vaults the user added, by their profile's id, once something asked
+/// for them: a provider starts at its first use. A request's `provider` is
+/// a profile's id.
 @Riverpod(keepAlive: true)
 class Vaults extends _$Vaults {
   @override
@@ -132,33 +188,29 @@ class Vaults extends _$Vaults {
     });
     ref.onDispose(() => channel.setMethodCallHandler(null));
     Future<void> configure() => VaultRequests.configure(
-      providers: ref.read(enabledVaultsProvider),
+      profiles: ref.read(vaultProfilesProvider),
       lockWithSession: ref.read(vaultLockWithSessionProvider),
-      keePassDatabase: ref.read(vaultKeePassDatabaseProvider),
-      keePassKeyFile: ref.read(vaultKeePassKeyFileProvider),
-    );
-    // Another file: the provider reading the first one stops, and the one
-    // reading the new file says how it is.
-    void keePassChanged() => unawaited(
-      configure()
-          .then((_) async {
-            if (ref.read(enabledVaultsProvider).contains('keepass')) {
-              await refresh('keepass');
-            }
-          })
-          .then<void>((_) {}, onError: (_) {}),
     );
 
     ref
-      ..listen(enabledVaultsProvider, (_, providers) {
-        state = state.removeWhere(
-          (provider, _) => !providers.contains(provider),
+      ..listen(vaultProfilesProvider, (before, profiles) {
+        final ids = {for (final profile in profiles) profile.id};
+        state = state.removeWhere((id, _) => !ids.contains(id));
+        // A profile changed (another file): its provider stops, and the one
+        // reading the new settings says how it is.
+        final changed = [
+          for (final profile in profiles)
+            if (before?.any((old) => old.id == profile.id && old != profile) ??
+                false)
+              profile.id,
+        ];
+        unawaited(
+          configure()
+              .then((_) => Future.wait(changed.map(refresh)))
+              .then<void>((_) {}, onError: (_) {}),
         );
-        unawaited(configure());
       })
-      ..listen(vaultLockWithSessionProvider, (_, _) => unawaited(configure()))
-      ..listen(vaultKeePassDatabaseProvider, (_, _) => keePassChanged())
-      ..listen(vaultKeePassKeyFileProvider, (_, _) => keePassChanged());
+      ..listen(vaultLockWithSessionProvider, (_, _) => unawaited(configure()));
     unawaited(configure());
     return const IMapConst({});
   }
@@ -171,6 +223,10 @@ class Vaults extends _$Vaults {
   /// [VaultError]'s code.
   Future<Vault> unlock(String provider, {String? password}) =>
       _follow(provider, VaultRequests.unlock(provider, password: password));
+
+  /// Makes [provider]'s vault; fails as [unlock].
+  Future<Vault> create(String provider, {required String password}) =>
+      _follow(provider, VaultRequests.create(provider, password: password));
 
   Future<Vault> lock(String provider) =>
       _follow(provider, VaultRequests.lock(provider));
@@ -192,6 +248,11 @@ class Vaults extends _$Vaults {
       step: step,
     );
     if (answer.next == VaultSignInNext.done) {
+      // The account names the profile.
+      final profiles = ref.read(vaultProfilesProvider.notifier);
+      if (ref.read(vaultProfileProvider(provider)) case final profile?) {
+        profiles.change(profile.copyWith(email: email, server: server));
+      }
       await refresh(provider);
     }
     return answer;

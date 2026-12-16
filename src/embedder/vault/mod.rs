@@ -6,7 +6,6 @@ pub mod bitwarden;
 pub mod contract;
 pub mod fake;
 pub mod keepass_file;
-pub mod keepassxc;
 pub mod manager;
 pub mod matching;
 pub mod provider;
@@ -15,7 +14,6 @@ pub mod provider;
 /// process's exit code.
 pub fn run(name: &str) -> i32 {
     let result = match name {
-        "keepassxc" => provider::run(keepassxc::KeePassXc::new),
         "keepass" => provider::run(|_| keepass_file::KeePassFile::from_env()),
         "bitwarden" => provider::run(bitwarden::Bitwarden::new),
         "fake" => provider::run(|_| fake::Fake::default()),

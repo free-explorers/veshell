@@ -5,7 +5,7 @@ name: Web fills a page's login from a password manager
 fixture: two-apps
 size: 1280x800
 via: compositor
-settings: {passwordManagers: {providers: [fake]}}
+settings: {passwordManagers: {profiles: [{id: fake, kind: fake}]}}
 steps:
   # Not a client of the instance: what the page says is in its log.
   - client: python3 -m http.server 18731 --bind 127.0.0.1 --directory extra/probe/scenarios/pages

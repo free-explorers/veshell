@@ -68,16 +68,17 @@ class BrowserFieldLogins extends HookConsumerWidget {
     final l10n = context.l10n;
     final field = ref.watch(browserLoginFieldStateProvider(windowId));
     final site = ref.watch(browserLoginSiteProvider(windowId));
-    final isIgnored = ref.watch(
-      vaultIgnoredSitesProvider.select((sites) => sites.contains(site)),
-    );
     final isTabListShown = ref.watch(browserLoginListProvider(windowId));
-    final providers = ref.watch(enabledVaultsProvider);
+    final profiles = {
+      for (final profile in ref.watch(vaultProfilesProvider))
+        profile.id: profile,
+    };
+    final providers = profiles.keys;
     final vaults = ref.watch(vaultsProvider);
     final selected = useState(-1);
     final isFilling = useState(false);
 
-    final isWanted = field != null && site.isNotEmpty && !isIgnored;
+    final isWanted = field != null && site.isNotEmpty;
     final choices = <_Choice>[];
     if (isWanted && !isTabListShown) {
       final more = <String>[];
@@ -226,6 +227,10 @@ class BrowserFieldLogins extends HookConsumerWidget {
                 current: current,
                 onChoose: (choice) => unawaited(choose(choice)),
                 l10n: l10n,
+                names: {
+                  for (final MapEntry(:key, :value) in profiles.entries)
+                    key: vaultName(value),
+                },
               ),
             ),
           ],
@@ -241,7 +246,11 @@ class _List extends StatelessWidget {
     required this.current,
     required this.onChoose,
     required this.l10n,
+    required this.names,
   });
+
+  /// The vaults' names, by their profile's id.
+  final Map<String, String> names;
 
   final List<_Choice> choices;
   final int current;
@@ -289,7 +298,10 @@ class _List extends StatelessWidget {
       _More(:final provider?, :final locked) => (
         MdiIcons.keyVariant,
         l10n.vaultFillLogin,
-        locked ? l10n.vaultLocked(vaultName(provider)) : vaultName(provider),
+        switch (names[provider] ?? '') {
+          final name when locked => l10n.vaultLocked(name),
+          final name => name,
+        },
       ),
       _More() => (MdiIcons.keyVariant, l10n.vaultFillLogin, null),
     };

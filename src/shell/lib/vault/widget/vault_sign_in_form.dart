@@ -7,6 +7,7 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/model/vault_provider.dart';
+import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
 
 /// The servers offered before a self-hosted one, by their web address.
@@ -15,7 +16,7 @@ const _cloudServers = {
   'https://vault.bitwarden.eu': 'bitwarden.eu',
 };
 
-/// What the dialog asks for.
+/// What the form asks for.
 sealed class _Stage {
   const _Stage();
 }
@@ -40,16 +41,27 @@ final class _NewDevice extends _Stage {
 /// Signs in to [provider]'s account: its server, e-mail address and master
 /// password, then the code of a second step or of a new device when the
 /// server asks for one. The master password is given again at each step, and
-/// forgotten with the dialog.
-class VaultSignInDialog extends HookConsumerWidget {
-  const VaultSignInDialog({required this.provider, super.key});
+/// forgotten with the form.
+class VaultSignInForm extends HookConsumerWidget {
+  const VaultSignInForm({
+    required this.provider,
+    this.onDone,
+    this.onBack,
+    super.key,
+  });
 
   final String provider;
+
+  /// Signed in.
+  final VoidCallback? onDone;
+
+  /// Goes back, if the form has somewhere to go back to.
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final name = vaultName(provider);
+    final name = vaultName(ref.watch(vaultProfileProvider(provider)));
     final server = useState(_cloudServers.keys.first);
     final address = useTextEditingController();
     final email = useTextEditingController();
@@ -60,8 +72,8 @@ class VaultSignInDialog extends HookConsumerWidget {
     final stage = useState<_Stage>(const _Credentials());
     final method = useState<VaultMethod?>(null);
     final emailSent = useState(false);
-    final isBusy = useState(false);
     final isObscured = useState(true);
+    final isBusy = useState(false);
     final error = useState<VaultError?>(null);
     useListenable(Listenable.merge([address, email, password, code]));
 
@@ -95,7 +107,7 @@ class VaultSignInDialog extends HookConsumerWidget {
         }
         switch (answer.next) {
           case VaultSignInNext.done:
-            Navigator.of(context).pop();
+            onDone?.call();
             return;
           case VaultSignInNext.secondStep:
             stage.value = _SecondStep(answer.methods);
@@ -167,20 +179,24 @@ class VaultSignInDialog extends HookConsumerWidget {
 
     final content = switch (current) {
       _Credentials() => [
-        Text(l10n.vaultServer, style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 8),
-        SegmentedButton<String>(
-          showSelectedIcon: false,
-          segments: [
+        DropdownButtonFormField<String>(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          dropdownMenuItemMouseCursor: WidgetStateMouseCursor.clickable,
+          initialValue: server.value,
+          isExpanded: true,
+          decoration: decoration(l10n.vaultServer),
+          items: [
             for (final MapEntry(key: url, value: label)
                 in _cloudServers.entries)
-              ButtonSegment(value: url, label: Text(label)),
-            ButtonSegment(value: '', label: Text(l10n.vaultServerSelfHosted)),
+              DropdownMenuItem(value: url, child: Text(label)),
+            DropdownMenuItem(
+              value: '',
+              child: Text(l10n.vaultServerSelfHosted),
+            ),
           ],
-          selected: {server.value},
-          onSelectionChanged: isBusy.value
+          onChanged: isBusy.value
               ? null
-              : (selected) => server.value = selected.single,
+              : (selected) => server.value = selected ?? server.value,
         ),
         if (selfHosted) ...[
           const SizedBox(height: 12),
@@ -296,33 +312,38 @@ class VaultSignInDialog extends HookConsumerWidget {
       ],
     };
 
-    return AlertDialog(
-      title: Text(l10n.vaultSignInTitle(name)),
-      content: SizedBox(
-        width: 360,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: content,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ...content,
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            spacing: 8,
+            children: [
+              if (onBack case final onBack?)
+                TextButton(
+                  onPressed: isBusy.value ? null : onBack,
+                  child: Text(l10n.back),
+                ),
+              FilledButton(
+                onPressed: isBusy.value || !canSend ? null : submit,
+                child: isBusy.value
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        current is _Credentials ? l10n.vaultSignIn : l10n.next,
+                      ),
+              ),
+            ],
           ),
-        ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: isBusy.value || !canSend ? null : submit,
-          child: isBusy.value
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(current is _Credentials ? l10n.vaultSignIn : l10n.next),
-        ),
-      ],
     );
   }
 }

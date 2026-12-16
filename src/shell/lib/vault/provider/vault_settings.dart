@@ -1,77 +1,99 @@
-import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'dart:io';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/settings/provider/settings_properties.dart';
 import 'package:shell/settings/provider/util/json_value_by_path.dart';
+import 'package:shell/vault/model/vault_profile.serializable.dart';
+import 'package:uuid/uuid.dart';
 
 part 'vault_settings.g.dart';
 
-const vaultProvidersPath = 'passwordManagers.providers';
-const vaultShowBadgePath = 'passwordManagers.showBadge';
+const vaultProfilesPath = 'passwordManagers.profiles';
 const vaultLockWithSessionPath = 'passwordManagers.lockWithSession';
-const vaultIgnoredSitesPath = 'passwordManagers.ignoredSites';
-const vaultKeePassDatabasePath = 'passwordManagers.keepass.database';
-const vaultKeePassKeyFilePath = 'passwordManagers.keepass.keyFile';
 
-/// The password managers the user turned on, by their provider's name.
+/// The vaults the user added, in their order.
 @riverpod
-List<String> enabledVaults(Ref ref) =>
-    _strings(ref.watch(jsonValueByPathProvider(vaultProvidersPath)));
+class VaultProfiles extends _$VaultProfiles {
+  @override
+  List<VaultProfile> build() => [
+    if (ref.watch(jsonValueByPathProvider(vaultProfilesPath))
+        case final List<dynamic> list)
+      for (final item in list)
+        if (item case final Map<dynamic, dynamic> json) ?_profile(json),
+  ];
 
-/// Whether a page's tab says that its login has an account.
+  /// Adds a vault of [kind]; answers it.
+  VaultProfile add(String kind, {String? database}) {
+    final profile = VaultProfile(
+      id: const Uuid().v4(),
+      kind: kind,
+      database: database,
+    );
+    _save([...state, profile]);
+    return profile;
+  }
+
+  /// Replaces the profile of [profile]'s id.
+  void change(VaultProfile profile) => _save([
+    for (final other in state)
+      if (other.id == profile.id) profile else other,
+  ]);
+
+  void remove(String id) => _save([
+    for (final other in state)
+      if (other.id != id) other,
+  ]);
+
+  void _save(List<VaultProfile> profiles) =>
+      ref.read(settingsPropertiesProvider.notifier).updateProperty(
+        vaultProfilesPath,
+        [for (final profile in profiles) profile.toJson()],
+      );
+}
+
+VaultProfile? _profile(Map<dynamic, dynamic> json) {
+  try {
+    return VaultProfile.fromJson(json.cast<String, dynamic>());
+  } on Object {
+    // Written by hand, wrongly: left out.
+    return null;
+  }
+}
+
+/// The vaults the user added, by their profile's id.
 @riverpod
-bool vaultShowBadge(Ref ref) =>
-    ref.watch(jsonValueByPathProvider(vaultShowBadgePath)) != false;
+List<String> enabledVaults(Ref ref) => [
+  for (final profile in ref.watch(vaultProfilesProvider)) profile.id,
+];
+
+/// The profile of [id], if it is still there.
+@riverpod
+VaultProfile? vaultProfile(Ref ref, String id) => ref
+    .watch(vaultProfilesProvider)
+    .where((profile) => profile.id == id)
+    .firstOrNull;
 
 /// Whether the vaults lock with the session.
 @riverpod
 bool vaultLockWithSession(Ref ref) =>
     ref.watch(jsonValueByPathProvider(vaultLockWithSessionPath)) == true;
 
-/// The sites (`https://example.org`) whose logins are not announced.
+/// The vault the Passwords card is adding, if it is: not listed until it is
+/// signed in to or made.
 @riverpod
-List<String> vaultIgnoredSites(Ref ref) =>
-    _strings(ref.watch(jsonValueByPathProvider(vaultIgnoredSitesPath)));
+class VaultBeingAdded extends _$VaultBeingAdded {
+  @override
+  String? build() => null;
 
-/// The KeePass database file the user chose, by its path.
+  // A setter: Riverpod's own `state` is not to be set from outside.
+  // ignore: avoid_setters_without_getters
+  set id(String? id) => state = id;
+}
+
+/// The user's home folder: where a new database goes first, and where
+/// KeePassXC says which database it opened last.
 @riverpod
-String? vaultKeePassDatabase(Ref ref) =>
-    _path(ref.watch(jsonValueByPathProvider(vaultKeePassDatabasePath)));
-
-/// The key file opening the KeePass database with its master password.
-@riverpod
-String? vaultKeePassKeyFile(Ref ref) =>
-    _path(ref.watch(jsonValueByPathProvider(vaultKeePassKeyFilePath)));
-
-String? _path(Object? value) =>
-    value is String && value.isNotEmpty ? value : null;
-
-List<String> _strings(Object? value) => [
-  if (value is List)
-    for (final item in value)
-      if (item is String) item,
-];
-
-/// Turns the password manager of [provider] on or off.
-void setVaultEnabled(WidgetRef ref, String provider, {required bool enabled}) =>
-    ref
-        .read(settingsPropertiesProvider.notifier)
-        .updateProperty(vaultProvidersPath, [
-          for (final other in ref.read(enabledVaultsProvider))
-            if (other != provider) other,
-          if (enabled) provider,
-        ]);
-
-/// Announces the logins of [site] or not.
-void setVaultSiteIgnored(WidgetRef ref, String site, {required bool ignored}) =>
-    ref
-        .read(settingsPropertiesProvider.notifier)
-        .updateProperty(vaultIgnoredSitesPath, [
-          for (final other in ref.read(vaultIgnoredSitesProvider))
-            if (other != site) other,
-          if (ignored) site,
-        ]);
-
-/// Chooses the file of the KeePass setting at [path]
-/// ([vaultKeePassDatabasePath] or [vaultKeePassKeyFilePath]), or forgets it.
-void setVaultKeePassFile(WidgetRef ref, String path, String? file) =>
-    ref.read(settingsPropertiesProvider.notifier).updateProperty(path, file);
+String? vaultHome(Ref ref) => switch (Platform.environment['HOME']) {
+  final home? when home.isNotEmpty => home,
+  _ => null,
+};

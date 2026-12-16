@@ -1,0 +1,536 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/overview/helm/control_panel/vault/widget/vault_control.dart';
+import 'package:shell/vault/model/vault_profile.serializable.dart';
+import 'package:shell/vault/provider/vault_settings.dart';
+import 'package:shell/vault/widget/vault_unlock_field.dart';
+
+/// The vaults the user added: a KeePass file and a Bitwarden account.
+class _Profiles extends VaultProfiles {
+  @override
+  List<VaultProfile> build() => const [
+    VaultProfile(id: 'k1', kind: 'keepass', database: '/vaults/Personal.kdbx'),
+    VaultProfile(
+      id: 'b1',
+      kind: 'bitwarden',
+      email: 'bob@example.org',
+      server: 'https://vault.bitwarden.eu',
+    ),
+  ];
+
+  @override
+  VaultProfile add(String kind, {String? database}) {
+    final profile = VaultProfile(
+      id: 'new${state.length}',
+      kind: kind,
+      database: database,
+    );
+    state = [...state, profile];
+    return profile;
+  }
+
+  @override
+  void remove(String id) => state = [
+    for (final other in state)
+      if (other.id != id) other,
+  ];
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late List<MethodCall> calls;
+  late Directory home;
+  // How the provider answers a new database: made, or refused.
+  late String? createFails;
+  // The KeePass file's format is older than KDBX 4.
+  late bool readOnly;
+
+  setUp(() {
+    calls = [];
+    createFails = null;
+    readOnly = false;
+    home = Directory.systemTemp.createTempSync('vault_control_test');
+    Directory('${home.path}/Documents').createSync();
+    addTearDown(() => home.deleteSync(recursive: true));
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('platform', JSONMethodCodec()),
+          (call) async {
+            calls.add(call);
+            final provider = (call.arguments as Map?)?['provider'];
+            return switch (call.method) {
+              'vault_sign_out' => {'status': 'not_signed_in'},
+              'vault_create' when createFails != null =>
+                throw PlatformException(code: createFails!),
+              'vault_create' => {
+                'status': 'ready',
+                'capabilities': {'unlock': 'password', 'lock': true},
+              },
+              'vault_unlock' => {
+                'status': 'ready',
+                'capabilities': {
+                  'unlock': 'password',
+                  'lock': true,
+                  'edit': true,
+                },
+              },
+              'vault_entries' => {
+                'accounts': [
+                  {
+                    'id': 'e1',
+                    'title': 'Example',
+                    'userName': 'alice',
+                    'url': 'https://example.org/login',
+                  },
+                ],
+                'readOnly': readOnly,
+              },
+              'vault_entry' => {
+                'id': 'e1',
+                'title': 'Example',
+                'userName': 'alice',
+                'urls': ['https://example.org/login'],
+                'notes': 'Her notes',
+                'hasPassword': true,
+              },
+              'vault_save' => {
+                ...((call.arguments as Map)['entry'] as Map),
+                'id': 'e1',
+                'hasPassword': true,
+              },
+              'vault_delete' => {'status': 'ready'},
+              'vault_reveal' => 'alice-password',
+              'vault_status' => {
+                'status': switch (provider) {
+                  'k1' => 'locked',
+                  'b1' => 'ready',
+                  _ => 'not_signed_in',
+                },
+                'capabilities': {'unlock': 'password', 'lock': true},
+              },
+              _ => null,
+            };
+          },
+        );
+  });
+
+  Future<ProviderContainer> show(WidgetTester tester) async {
+    final container = ProviderContainer(
+      overrides: [
+        vaultProfilesProvider.overrideWith(_Profiles.new),
+        vaultLockWithSessionProvider.overrideWithValue(false),
+        vaultHomeProvider.overrideWithValue(home.path),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: SingleChildScrollView(child: VaultControl())),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  testWidgets('each vault is a row, named by its file or its account', (
+    tester,
+  ) async {
+    await show(tester);
+    expect(find.text('Personal'), findsOneWidget);
+    expect(find.text('KeePass · Locked'), findsOneWidget);
+    expect(find.text('bob@example.org'), findsOneWidget);
+    expect(find.text('Bitwarden · Unlocked'), findsOneWidget);
+  });
+
+  testWidgets('an opened KeePass vault is unlocked there, its files chosen', (
+    tester,
+  ) async {
+    await show(tester);
+    expect(find.byType(VaultUnlockField), findsNothing);
+    await tester.tap(find.text('Personal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VaultUnlockField), findsOneWidget);
+    // Its files on its settings' page.
+    expect(find.text('/vaults/Personal.kdbx'), findsNothing);
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VaultUnlockField), findsNothing);
+    expect(find.text('/vaults/Personal.kdbx'), findsOneWidget);
+    expect(
+      find.text('None: the master password alone opens the database'),
+      findsOneWidget,
+    );
+  });
+
+  /// Opens the KeePass vault's row, and the vault.
+  Future<void> unlock(WidgetTester tester) async {
+    await tester.tap(find.text('Personal'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'master');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  List<Object?> argumentsOf(String method) => [
+    for (final call in calls)
+      if (call.method == method) call.arguments,
+  ];
+
+  testWidgets('an opened vault follows its state as it is unlocked', (
+    tester,
+  ) async {
+    await show(tester);
+    await unlock(tester);
+    expect(find.byType(VaultUnlockField), findsNothing);
+    expect(find.text('KeePass · Locked'), findsNothing);
+    expect(find.text('KeePass · Unlocked'), findsOneWidget);
+    // Its settings apart.
+    expect(find.text('Lock'), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lock'), findsOneWidget);
+    expect(find.text('Remove'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lock'), findsNothing);
+    expect(find.text('Example'), findsOneWidget);
+  });
+
+  testWidgets('an open vault lists its entries, each on a page of its own', (
+    tester,
+  ) async {
+    await show(tester);
+    await unlock(tester);
+    expect(argumentsOf('vault_entries'), [
+      {'provider': 'k1', 'text': ''},
+    ]);
+    expect(find.text('alice · example.org'), findsOneWidget);
+    await tester.tap(find.text('Example'));
+    await tester.pumpAndSettle();
+    expect(find.text('alice'), findsOneWidget);
+    expect(find.text('https://example.org/login'), findsOneWidget);
+    expect(find.text('Her notes'), findsOneWidget);
+
+    // The password, shown once asked for; copied by the compositor alone.
+    expect(find.text('alice-password'), findsNothing);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pumpAndSettle();
+    expect(find.text('alice-password'), findsOneWidget);
+    await tester.tap(find.byTooltip('Hide password'));
+    await tester.pumpAndSettle();
+    expect(find.text('alice-password'), findsNothing);
+    await tester.tap(find.byTooltip('Copy the password'));
+    await tester.pump();
+    expect(argumentsOf('vault_copy'), [
+      {'provider': 'k1', 'account': 'e1', 'field': 'password'},
+    ]);
+    expect(
+      find.byTooltip('Copied: cleared from the clipboard in 30 seconds'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byTooltip('Copy the password'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('alice · example.org'), findsOneWidget);
+  });
+
+  testWidgets('an entry is written, its password generated, or deleted', (
+    tester,
+  ) async {
+    await show(tester);
+    await unlock(tester);
+    await tester.tap(find.text('Example'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit the entry'), findsOneWidget);
+    expect(
+      find.text('Left empty, the password stays as it is'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Generate a password'));
+    await tester.pump();
+    final password = tester
+        .widget<TextField>(find.widgetWithText(TextField, 'Password'))
+        .controller!
+        .text;
+    expect(password, hasLength(20));
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(argumentsOf('vault_save'), [
+      {
+        'provider': 'k1',
+        'entry': {
+          'id': 'e1',
+          'title': 'Example',
+          'userName': 'alice',
+          'password': password,
+          'urls': ['https://example.org/login'],
+          'notes': 'Her notes',
+        },
+      },
+    ]);
+    // Back on its page.
+    expect(find.byTooltip('Edit'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this entry?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(argumentsOf('vault_delete'), [
+      {'provider': 'k1', 'account': 'e1'},
+    ]);
+    expect(find.byTooltip('New entry'), findsOneWidget);
+  });
+
+  testWidgets('a new entry needs a title; left empty, it has no password', (
+    tester,
+  ) async {
+    await show(tester);
+    await unlock(tester);
+    await tester.tap(find.byTooltip('New entry'));
+    await tester.pumpAndSettle();
+    FilledButton save() =>
+        tester.widget(find.widgetWithText(FilledButton, 'Save'));
+    expect(save().onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Nina');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Web addresses, one per line'),
+      'https://nina.example\n\n https://nina.net ',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(argumentsOf('vault_save'), [
+      {
+        'provider': 'k1',
+        'entry': {
+          'title': 'Nina',
+          'userName': '',
+          'urls': ['https://nina.example', 'https://nina.net'],
+          'notes': '',
+        },
+      },
+    ]);
+  });
+
+  testWidgets('a vault of an older format is listed, never written', (
+    tester,
+  ) async {
+    readOnly = true;
+    await show(tester);
+    await unlock(tester);
+    expect(
+      find.text("Read only: this database's format is older than KDBX 4"),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('New entry'), findsNothing);
+    await tester.tap(find.text('Example'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Edit'), findsNothing);
+    expect(find.byTooltip('Delete'), findsNothing);
+  });
+
+  testWidgets('generating shows how, each change generating another', (
+    tester,
+  ) async {
+    await show(tester);
+    await unlock(tester);
+    await tester.tap(find.byTooltip('New entry'));
+    await tester.pumpAndSettle();
+    String password() => tester
+        .widget<TextField>(find.widgetWithText(TextField, 'Password'))
+        .controller!
+        .text;
+    expect(find.byType(Slider), findsNothing);
+    await tester.tap(find.byTooltip('Generate a password'));
+    await tester.pump();
+    expect(password(), hasLength(20));
+    expect(find.byType(Slider), findsOneWidget);
+
+    // Without symbols, then without digits.
+    await tester.tap(find.widgetWithText(FilterChip, '#?!'));
+    await tester.pump();
+    expect(password(), hasLength(20));
+    expect(password(), matches(RegExp(r'^[a-zA-Z0-9]+$')));
+    await tester.tap(find.widgetWithText(FilterChip, '0-9'));
+    await tester.pump();
+    expect(password(), matches(RegExp(r'^[a-zA-Z]+$')));
+    // The last kind stays.
+    await tester.tap(find.widgetWithText(FilterChip, 'A-Z'));
+    await tester.pump();
+    expect(password(), matches(RegExp(r'^[a-z]+$')));
+    FilterChip chip(String label) =>
+        tester.widget(find.widgetWithText(FilterChip, label));
+    expect(chip('a-z').onSelected, isNull);
+
+    // Longer: dragged to the end.
+    await tester.drag(find.byType(Slider), const Offset(1000, 0));
+    await tester.pump();
+    expect(password(), hasLength(64));
+    // Generated again with the same settings.
+    await tester.tap(find.byTooltip('Generate a password'));
+    await tester.pump();
+    expect(password(), hasLength(64));
+    expect(password(), matches(RegExp(r'^[a-z]+$')));
+  });
+
+  test('a generated password has each kind of character', () {
+    for (var i = 0; i < 50; i++) {
+      final password = generatePassword();
+      expect(password, hasLength(20));
+      for (final kind in [
+        RegExp('[a-z]'),
+        RegExp('[A-Z]'),
+        RegExp('[0-9]'),
+        RegExp('[^a-zA-Z0-9]'),
+      ]) {
+        expect(password, contains(kind));
+      }
+      expect(password, isNot(contains(RegExp('[lIO01]'))));
+    }
+    const digits = PasswordRecipe(
+      length: 8,
+      lowerCase: false,
+      upperCase: false,
+      symbols: false,
+    );
+    expect(generatePassword(digits), matches(RegExp(r'^[2-9]{8}$')));
+  });
+
+  testWidgets('a removed Bitwarden account is signed out of first', (
+    tester,
+  ) async {
+    final container = await show(tester);
+    await tester.tap(find.text('bob@example.org'));
+    await tester.pumpAndSettle();
+    expect(find.text('vault.bitwarden.eu'), findsOneWidget);
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(
+      calls.where((call) => call.method == 'vault_sign_out').single.arguments,
+      {'provider': 'b1'},
+    );
+    expect(container.read(vaultProfilesProvider).map((p) => p.id), ['k1']);
+  });
+
+  List<String> ids(ProviderContainer container) => [
+    for (final profile in container.read(vaultProfilesProvider)) profile.id,
+  ];
+
+  Future<void> openAdding(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Add a password manager'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the card is named Passwords; + opens it on adding a vault', (
+    tester,
+  ) async {
+    await show(tester);
+    expect(find.text('Passwords'), findsOneWidget);
+    await openAdding(tester);
+    expect(find.text('Bitwarden account'), findsOneWidget);
+    expect(find.text('KeePass file'), findsOneWidget);
+  });
+
+  testWidgets('a Bitwarden account is signed in to in the card, or dropped', (
+    tester,
+  ) async {
+    final container = await show(tester);
+    await openAdding(tester);
+    await tester.tap(find.text('Bitwarden account'));
+    await tester.pumpAndSettle();
+    // Its profile is there for the provider, not yet a row of the card.
+    expect(ids(container), ['k1', 'b1', 'new2']);
+    expect(find.text('Bitwarden · Signed out'), findsNothing);
+    expect(find.text('Server'), findsOneWidget);
+    expect(find.text('bitwarden.com'), findsOneWidget);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(ids(container), ['k1', 'b1']);
+    expect(find.text('Bitwarden account'), findsOneWidget);
+
+    // Closed while signing in: dropped too.
+    await tester.tap(find.text('Bitwarden account'));
+    await tester.pumpAndSettle();
+    expect(ids(container), ['k1', 'b1', 'new2']);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(ids(container), ['k1', 'b1']);
+    expect(container.read(vaultBeingAddedProvider), isNull);
+  });
+
+  testWidgets('a new KeePass file is made with its password typed twice', (
+    tester,
+  ) async {
+    final container = await show(tester);
+    await openAdding(tester);
+    await tester.tap(find.text('KeePass file'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open a file'), findsOneWidget);
+    await tester.tap(find.text('Create a file'));
+    await tester.pumpAndSettle();
+    final path = '${home.path}/Documents/Passwords.kdbx';
+    expect(find.text(path), findsOneWidget);
+
+    Finder field(String label) => find.widgetWithText(TextField, label);
+    FilledButton create() =>
+        tester.widget(find.widgetWithText(FilledButton, 'Create'));
+    await tester.enterText(field('Master password'), 'master');
+    await tester.enterText(field('Confirm the master password'), 'mastre');
+    await tester.pump();
+    expect(find.text('The passwords do not match'), findsOneWidget);
+    expect(create().onPressed, isNull);
+
+    await tester.enterText(field('Confirm the master password'), 'master');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Create'));
+    await tester.pumpAndSettle();
+    expect(
+      calls.where((call) => call.method == 'vault_create').single.arguments,
+      {'provider': 'new2', 'password': 'master'},
+    );
+    expect(container.read(vaultProfilesProvider).last.database, path);
+    // Closed on the new vault, open.
+    expect(find.text('Create'), findsNothing);
+    expect(find.text('KeePass · Unlocked'), findsOneWidget);
+  });
+
+  testWidgets('a new KeePass file is never written over one', (tester) async {
+    createFails = 'bad_request';
+    final container = await show(tester);
+    await openAdding(tester);
+    await tester.tap(find.text('KeePass file'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create a file'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Master password'),
+      'master',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Confirm the master password'),
+      'master',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('A file is already there'), findsOneWidget);
+    expect(ids(container), ['k1', 'b1']);
+  });
+}

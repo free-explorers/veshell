@@ -1,6 +1,7 @@
 //! The shell's requests about the password managers (see
 //! `docs/specifications/password_managers.md`), each naming its provider.
-//! None is answered with a secret.
+//! None is answered with a secret but [`vault_reveal`], which the user asks
+//! for to see one.
 
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
@@ -8,7 +9,7 @@ use serde::Deserialize;
 use crate::backend::Backend;
 use crate::flutter_engine::platform_channels::method_call::MethodCall;
 use crate::state::State;
-use crate::vault::contract::{Operation, Secret, SignInStep};
+use crate::vault::contract::{EntryChange, Field, Operation, Secret, SignInStep};
 use crate::vault::manager::{self, Reply, Settings};
 
 #[derive(Deserialize)]
@@ -76,6 +77,23 @@ pub fn vault_unlock<BackendData: Backend + 'static>(
     }
     if let Some((Payload { provider, password }, reply)) = arguments(&method_call, reply) {
         manager::request(data, &provider, Operation::Unlock { password }, reply);
+    }
+}
+
+/// `{provider, password}`: makes the vault, empty, opened with [password]
+/// (a new KeePass file); answers as [`vault_status`].
+pub fn vault_create<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    #[derive(Deserialize)]
+    struct Payload {
+        provider: String,
+        password: Secret,
+    }
+    if let Some((Payload { provider, password }, reply)) = arguments(&method_call, reply) {
+        manager::request(data, &provider, Operation::Create { password }, reply);
     }
 }
 
@@ -197,6 +215,139 @@ pub fn vault_fill_page<BackendData: Backend + 'static>(
             &payload.account,
             &payload.tile_id,
             &payload.origin,
+            reply,
+        );
+    }
+}
+
+/// `{provider, text}`: the entries matching a text, as the manager's own
+/// application lists them: `{accounts: [{id, title, userName, url}],
+/// readOnly}`.
+pub fn vault_entries<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    #[derive(Deserialize)]
+    struct Payload {
+        provider: String,
+        #[serde(default)]
+        text: String,
+    }
+    if let Some((Payload { provider, text }, reply)) = arguments(&method_call, reply) {
+        manager::request(data, &provider, Operation::Entries { text }, reply);
+    }
+}
+
+#[derive(Deserialize)]
+struct Account {
+    provider: String,
+    account: String,
+}
+
+/// `{provider, account}`: the entry, without its password: `{id, title,
+/// userName, urls, notes, hasPassword}`.
+pub fn vault_entry<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    if let Some((Account { provider, account }, reply)) = arguments(&method_call, reply) {
+        manager::request(data, &provider, Operation::Entry { account }, reply);
+    }
+}
+
+/// `{provider, entry: {id?, title, userName, password?, urls, notes}}`:
+/// saves an entry, a new one without [id], its password unchanged without
+/// one; answers it as [`vault_entry`].
+pub fn vault_save<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Entry {
+        #[serde(default)]
+        id: Option<String>,
+        title: String,
+        #[serde(default)]
+        user_name: String,
+        #[serde(default)]
+        password: Option<Secret>,
+        #[serde(default)]
+        urls: Vec<String>,
+        #[serde(default)]
+        notes: String,
+    }
+    #[derive(Deserialize)]
+    struct Payload {
+        provider: String,
+        entry: Entry,
+    }
+    if let Some((Payload { provider, entry }, reply)) = arguments(&method_call, reply) {
+        let entry = EntryChange {
+            id: entry.id,
+            title: entry.title,
+            user_name: entry.user_name,
+            password: entry.password,
+            urls: entry.urls,
+            notes: entry.notes,
+        };
+        manager::request(data, &provider, Operation::Save { entry }, reply);
+    }
+}
+
+/// `{provider, account}`: deletes an entry (to the vault's trash, if it has
+/// one); answers as [`vault_status`].
+pub fn vault_delete<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    if let Some((Account { provider, account }, reply)) = arguments(&method_call, reply) {
+        manager::request(data, &provider, Operation::Delete { account }, reply);
+    }
+}
+
+#[derive(Deserialize)]
+struct AccountField {
+    provider: String,
+    account: String,
+    field: Field,
+}
+
+/// `{provider, account, field: user_name|password}`: puts the field on the
+/// clipboard, taken away after a while; the shell never sees it.
+pub fn vault_copy<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    if let Some((payload, reply)) = arguments::<AccountField>(&method_call, reply) {
+        manager::copy(
+            data,
+            &payload.provider,
+            &payload.account,
+            payload.field,
+            reply,
+        );
+    }
+}
+
+/// `{provider, account, field}`: the field itself, which the user asked to
+/// see.
+pub fn vault_reveal<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    if let Some((payload, reply)) = arguments::<AccountField>(&method_call, reply) {
+        manager::reveal(
+            data,
+            &payload.provider,
+            &payload.account,
+            payload.field,
             reply,
         );
     }

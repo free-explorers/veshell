@@ -108,14 +108,8 @@
         "bookmarks": []
     },
     "passwordManagers": {
-        "providers": [],
-        "showBadge": true,
-        "lockWithSession": false,
-        "ignoredSites": [],
-        "keepass": {
-            "database": null,
-            "keyFile": null
-        }
+        "profiles": [],
+        "lockWithSession": false
     },
     "files": {
         "showHidden": false,

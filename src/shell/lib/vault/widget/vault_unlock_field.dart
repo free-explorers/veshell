@@ -7,6 +7,7 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/model/vault_provider.dart';
+import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
 
 /// Opens [provider]'s locked vault: takes its master password, or lets its
@@ -28,6 +29,7 @@ class VaultUnlockField extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final name = vaultName(ref.watch(vaultProfileProvider(provider)));
     final password = useTextEditingController();
     final focusNode = useFocusNode();
     final isBusy = useState(false);
@@ -72,8 +74,8 @@ class VaultUnlockField extends HookConsumerWidget {
     final message = switch (error.value) {
       null => null,
       VaultError.wrongPassword => l10n.wifiWrongPassword,
-      VaultError.denied => l10n.vaultDenied(vaultName(provider)),
-      _ => l10n.vaultUnavailable(vaultName(provider)),
+      VaultError.denied => l10n.vaultDenied(name),
+      _ => l10n.vaultUnavailable(name),
     };
     final button = FilledButton.tonal(
       onPressed: isBusy.value ? null : submit,
@@ -87,7 +89,7 @@ class VaultUnlockField extends HookConsumerWidget {
     if (unlock == VaultUnlock.manager) {
       return ListTile(
         leading: const ShellIcon(MdiIcons.lockOutline),
-        title: Text(l10n.vaultLocked(vaultName(provider))),
+        title: Text(l10n.vaultLocked(name)),
         subtitle: message == null ? null : Text(message),
         trailing: button,
       );
@@ -98,7 +100,7 @@ class VaultUnlockField extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(l10n.vaultLocked(vaultName(provider))),
+          Text(l10n.vaultLocked(name)),
           const SizedBox(height: 8),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -25,16 +25,12 @@ class VaultAccountList extends HookConsumerWidget {
     required this.tile,
     required this.site,
     required this.onClose,
-    this.onIgnore,
     super.key,
   });
 
   final ApplicationTileId tile;
   final String site;
   final VoidCallback onClose;
-
-  /// No longer announces the logins of [site]; not offered when null.
-  final VoidCallback? onIgnore;
 
   static const double width = 400;
   static const double _maxHeight = 360;
@@ -43,7 +39,11 @@ class VaultAccountList extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
-    final providers = ref.watch(enabledVaultsProvider);
+    final profiles = {
+      for (final profile in ref.watch(vaultProfilesProvider))
+        profile.id: profile,
+    };
+    final providers = profiles.keys.toList();
     final vaults = ref.watch(vaultsProvider);
     final search = useTextEditingController();
     final searchFocus = useFocusNode();
@@ -130,7 +130,7 @@ class VaultAccountList extends HookConsumerWidget {
           filling.value = null;
           message.value = _errorLabel(
             l10n,
-            provider,
+            vaultName(profiles[provider]),
             VaultError.byCode(error.code),
           );
         }
@@ -147,7 +147,7 @@ class VaultAccountList extends HookConsumerWidget {
     Widget section(String provider) {
       final vault = vaults[provider];
       final found = accounts[provider];
-      final name = vaultName(provider);
+      final name = vaultName(profiles[provider]);
       if (vault == null || (found != null && found.isLoading)) {
         return const Padding(
           padding: EdgeInsets.all(16),
@@ -164,11 +164,7 @@ class VaultAccountList extends HookConsumerWidget {
       if (found == null) {
         return ListTile(
           leading: const ShellIcon(MdiIcons.keyAlertOutline),
-          title: Text(vaultStatusLabel(l10n, provider, vault.status)),
-          subtitle: switch (vaultSetup(l10n, provider)) {
-            final setup? => Text(setup),
-            null => null,
-          },
+          title: Text(vaultStatusLabel(l10n, profiles[provider], vault.status)),
         );
       }
       if (found.hasError) {
@@ -178,7 +174,7 @@ class VaultAccountList extends HookConsumerWidget {
           title: Text(
             _errorLabel(
               l10n,
-              provider,
+              name,
               error is PlatformException
                   ? VaultError.byCode(error.code)
                   : VaultError.failed,
@@ -196,9 +192,8 @@ class VaultAccountList extends HookConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Text(
                 name,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(color: colors.primary),
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: colors.primary),
               ),
             ),
           if (matches.isEmpty)
@@ -284,15 +279,6 @@ class VaultAccountList extends HookConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                     child: Text(message, style: TextStyle(color: colors.error)),
                   ),
-                if (onIgnore != null) ...[
-                  const Divider(height: 1),
-                  MenuItemButton(
-                    leadingIcon: const ShellIcon(MdiIcons.keyRemove),
-                    requestFocusOnHover: false,
-                    onPressed: onIgnore,
-                    child: Text(l10n.vaultIgnoreSite),
-                  ),
-                ],
               ],
             ),
           ),
@@ -333,21 +319,21 @@ String vaultSiteLabel(String site) {
   return site.substring(math.max(0, start < 0 ? 0 : start + 3));
 }
 
-String _errorLabel(AppLocalizations l10n, String provider, VaultError error) {
-  final name = vaultName(provider);
-  return switch (error) {
-    VaultError.denied => l10n.vaultDenied(name),
-    VaultError.protected => l10n.vaultProtected(name),
-    VaultError.pageChanged => l10n.vaultPageChanged,
-    VaultError.locked => l10n.vaultLocked(name),
-    VaultError.wrongPassword ||
-    VaultError.wrongCode ||
-    VaultError.unsupported ||
-    VaultError.badRequest ||
-    VaultError.unavailable ||
-    VaultError.failed => l10n.vaultUnavailable(name),
-  };
-}
+String _errorLabel(AppLocalizations l10n, String name, VaultError error) =>
+    switch (error) {
+      VaultError.denied => l10n.vaultDenied(name),
+      VaultError.protected => l10n.vaultProtected(name),
+      VaultError.pageChanged => l10n.vaultPageChanged,
+      VaultError.locked => l10n.vaultLocked(name),
+      VaultError.wrongPassword ||
+      VaultError.wrongCode ||
+      VaultError.unsupported ||
+      VaultError.readOnly ||
+      VaultError.notFound ||
+      VaultError.badRequest ||
+      VaultError.unavailable ||
+      VaultError.failed => l10n.vaultUnavailable(name),
+    };
 
 class _AccountRow extends StatelessWidget {
   const _AccountRow({

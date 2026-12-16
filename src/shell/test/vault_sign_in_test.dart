@@ -4,9 +4,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
+import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
-import 'package:shell/vault/widget/settings/vault_sign_in_dialog.dart';
+import 'package:shell/vault/widget/vault_sign_in_form.dart';
 
 /// The compositor, with an account asking for a second step.
 class _Compositor {
@@ -58,6 +59,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _Compositor compositor;
   late ProviderContainer container;
+  late bool done;
 
   setUp(() {
     compositor = _Compositor();
@@ -69,12 +71,11 @@ void main() {
   });
 
   Future<void> open(WidgetTester tester) async {
+    done = false;
     container = ProviderContainer(
       overrides: [
-        enabledVaultsProvider.overrideWithValue(const ['bitwarden']),
+        vaultProfilesProvider.overrideWith(_Profiles.new),
         vaultLockWithSessionProvider.overrideWithValue(false),
-        vaultKeePassDatabaseProvider.overrideWithValue(null),
-        vaultKeePassKeyFileProvider.overrideWithValue(null),
       ],
     );
     addTearDown(container.dispose);
@@ -84,19 +85,17 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => const VaultSignInDialog(provider: 'bitwarden'),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: VaultSignInForm(
+                provider: 'bitwarden',
+                onDone: () => done = true,
               ),
-              child: const Text('open'),
             ),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
 
@@ -184,10 +183,20 @@ void main() {
       'code': '424242',
     });
     expect(compositor.signIns.last['password'], 'master');
-    expect(find.byType(VaultSignInDialog), findsNothing);
+    expect(done, isTrue);
     expect(
       container.read(vaultsProvider)['bitwarden']?.status,
       VaultStatus.ready,
+    );
+    // The account names the vault.
+    expect(
+      container.read(vaultProfilesProvider).single,
+      const VaultProfile(
+        id: 'bitwarden',
+        kind: 'bitwarden',
+        email: 'alice@example.org',
+        server: 'https://vault.bitwarden.com',
+      ),
     );
   });
 
@@ -207,15 +216,39 @@ void main() {
       'kind': 'new_device_code',
       'code': '424242',
     });
-    expect(find.byType(VaultSignInDialog), findsNothing);
+    expect(done, isTrue);
   });
 
   testWidgets('a self-hosted server is reached over HTTPS', (tester) async {
     await open(tester);
-    await tester.tap(find.text('Self-hosted'));
+    await tester.tap(find.text('bitwarden.com'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Self-hosted').last);
     await tester.pumpAndSettle();
     await tester.enterText(field('Server address'), 'vault.example.org');
     await signIn(tester, password: 'master');
     expect(compositor.signIns.single['server'], 'https://vault.example.org');
   });
+
+  testWidgets('the server is chosen in a list', (tester) async {
+    await open(tester);
+    expect(find.text('Server address'), findsNothing);
+    await tester.tap(find.text('bitwarden.com'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('bitwarden.eu').last);
+    await tester.pumpAndSettle();
+    await signIn(tester, password: 'master');
+    expect(compositor.signIns.single['server'], 'https://vault.bitwarden.eu');
+  });
+}
+
+/// The account being added.
+class _Profiles extends VaultProfiles {
+  @override
+  List<VaultProfile> build() => const [
+    VaultProfile(id: 'bitwarden', kind: 'bitwarden'),
+  ];
+
+  @override
+  void change(VaultProfile profile) => state = [profile];
 }
