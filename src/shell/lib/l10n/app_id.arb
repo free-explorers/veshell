@@ -833,5 +833,7 @@
   "vaultWindowClosed": "Jendela sudah tidak ada",
   "vaultAddAppDetail": "Akunnya akan ditawarkan di aplikasi ini.",
   "vaultCreateLogin": "Buat info masuk",
-  "vaultSaveAndFill": "Simpan dan isi"
+  "vaultSaveAndFill": "Simpan dan isi",
+  "vaultNoAccountShort": "Tidak ada akun untuk info masuk ini",
+  "vaultAccountCount": "{count, plural, other{{count} akun}}"
 }

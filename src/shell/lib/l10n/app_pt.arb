@@ -833,5 +833,7 @@
   "vaultWindowClosed": "A janela já não existe",
   "vaultAddAppDetail": "A sua conta será sugerida nesta aplicação.",
   "vaultCreateLogin": "Criar um início de sessão",
-  "vaultSaveAndFill": "Guardar e preencher"
+  "vaultSaveAndFill": "Guardar e preencher",
+  "vaultNoAccountShort": "Nenhuma conta para este início de sessão",
+  "vaultAccountCount": "{count, plural, =1{1 conta} other{{count} contas}}"
 }

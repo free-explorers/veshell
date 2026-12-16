@@ -833,5 +833,7 @@
   "vaultWindowClosed": "窗口已不存在",
   "vaultAddAppDetail": "将在此应用中提供其账户。",
   "vaultCreateLogin": "创建登录信息",
-  "vaultSaveAndFill": "保存并填写"
+  "vaultSaveAndFill": "保存并填写",
+  "vaultNoAccountShort": "没有适用于此登录的账户",
+  "vaultAccountCount": "{count, plural, other{{count} 个账户}}"
 }

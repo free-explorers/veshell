@@ -834,5 +834,7 @@
   "vaultWindowClosed": "विंडो अब नहीं है",
   "vaultAddAppDetail": "इसका खाता इस ऐप में सुझाया जाएगा।",
   "vaultCreateLogin": "लॉगिन बनाएं",
-  "vaultSaveAndFill": "सहेजें और भरें"
+  "vaultSaveAndFill": "सहेजें और भरें",
+  "vaultNoAccountShort": "इस लॉगिन के लिए कोई खाता नहीं",
+  "vaultAccountCount": "{count, plural, =1{1 खाता} other{{count} खाते}}"
 }

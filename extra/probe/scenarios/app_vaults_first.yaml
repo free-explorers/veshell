@@ -1,0 +1,33 @@
+# With several vaults, Super+P starts with them: the one chosen opens (here
+# with `master`), Escape goes back to them, and a vault with a single account
+# for the application types it at once.
+name: Several vaults are chosen first
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings: {passwordManagers: {profiles: [{id: fake, kind: fake}, {id: fake2, kind: fake}]}}
+steps:
+  - wait_for: {find: text=Beta, visible: true}
+  - client: foot --app-id=probe-alpha cat
+  - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
+  - settle: true
+  - key: Meta+P
+  - wait_for: {find: type=VaultAccountList, visible: true}
+  - wait: 1000
+  - settle: true
+  - key: Enter
+  - wait_for: {find: type=VaultUnlockField, visible: true}
+  - type: master
+  - key: Enter
+  - wait_for: {find: text=carol, visible: true}
+  - settle: true
+  - key: Escape
+  - wait: 500
+  - settle: true
+  - key: Enter
+  - wait_for: {find: type=VaultAccountList, count: 0}
+  - wait: 1000
+expect:
+  - client:
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 46, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 15, 1\\)"

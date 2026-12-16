@@ -833,5 +833,7 @@
   "vaultWindowClosed": "La finestra non c’è più",
   "vaultAddAppDetail": "Il suo account verrà proposto in questa applicazione.",
   "vaultCreateLogin": "Crea un accesso",
-  "vaultSaveAndFill": "Salva e compila"
+  "vaultSaveAndFill": "Salva e compila",
+  "vaultNoAccountShort": "Nessun account per questo accesso",
+  "vaultAccountCount": "{count, plural, =1{1 account} other{{count} account}}"
 }

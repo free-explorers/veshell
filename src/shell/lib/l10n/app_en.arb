@@ -1170,5 +1170,9 @@
   "vaultCreateLogin": "Create a login",
   "@vaultCreateLogin": {"description": "Creates a new vault entry for the site or application that shows a login"},
   "vaultSaveAndFill": "Save and fill",
-  "@vaultSaveAndFill": {"description": "Button: saves the new login in the vault, then fills it"}
+  "@vaultSaveAndFill": {"description": "Button: saves the new login in the vault, then fills it"},
+  "vaultNoAccountShort": "No account for this login",
+  "@vaultNoAccountShort": {"description": "Under a vault among several, in the account list: it has no account for the login"},
+  "vaultAccountCount": "{count, plural, =1{1 account} other{{count} accounts}}",
+  "@vaultAccountCount": {"description": "Under a vault among several, in the account list: its accounts for the login", "placeholders": {"count": {"type": "int"}}}
 }

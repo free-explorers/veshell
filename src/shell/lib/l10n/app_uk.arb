@@ -833,5 +833,7 @@
   "vaultWindowClosed": "Вікна більше немає",
   "vaultAddAppDetail": "Його обліковий запис пропонуватиметься в цьому застосунку.",
   "vaultCreateLogin": "Створити дані входу",
-  "vaultSaveAndFill": "Зберегти й заповнити"
+  "vaultSaveAndFill": "Зберегти й заповнити",
+  "vaultNoAccountShort": "Немає облікового запису для цього входу",
+  "vaultAccountCount": "{count, plural, one{{count} обліковий запис} few{{count} облікові записи} many{{count} облікових записів} other{{count} облікового запису}}"
 }

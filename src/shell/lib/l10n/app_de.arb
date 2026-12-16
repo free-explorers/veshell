@@ -834,5 +834,7 @@
   "vaultWindowClosed": "Das Fenster ist nicht mehr da",
   "vaultAddAppDetail": "Sein Konto wird in dieser Anwendung angeboten.",
   "vaultCreateLogin": "Anmeldung erstellen",
-  "vaultSaveAndFill": "Speichern und ausfüllen"
+  "vaultSaveAndFill": "Speichern und ausfüllen",
+  "vaultNoAccountShort": "Kein Konto für diese Anmeldung",
+  "vaultAccountCount": "{count, plural, =1{1 Konto} other{{count} Konten}}"
 }

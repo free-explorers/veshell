@@ -833,5 +833,7 @@
   "vaultWindowClosed": "Okna już nie ma",
   "vaultAddAppDetail": "Jego konto będzie proponowane w tej aplikacji.",
   "vaultCreateLogin": "Utwórz dane logowania",
-  "vaultSaveAndFill": "Zapisz i wypełnij"
+  "vaultSaveAndFill": "Zapisz i wypełnij",
+  "vaultNoAccountShort": "Brak konta dla tych danych logowania",
+  "vaultAccountCount": "{count, plural, =1{1 konto} few{{count} konta} many{{count} kont} other{{count} konta}}"
 }

@@ -833,5 +833,7 @@
   "vaultWindowClosed": "ウィンドウはもうありません",
   "vaultAddAppDetail": "このアプリでそのアカウントが提案されます。",
   "vaultCreateLogin": "ログイン情報を作成",
-  "vaultSaveAndFill": "保存して入力"
+  "vaultSaveAndFill": "保存して入力",
+  "vaultNoAccountShort": "このログイン用のアカウントはありません",
+  "vaultAccountCount": "{count, plural, other{{count} 件のアカウント}}"
 }

@@ -833,5 +833,7 @@
   "vaultWindowClosed": "視窗已不存在",
   "vaultAddAppDetail": "將在此應用程式中提供其帳號。",
   "vaultCreateLogin": "建立登入資訊",
-  "vaultSaveAndFill": "儲存並填入"
+  "vaultSaveAndFill": "儲存並填入",
+  "vaultNoAccountShort": "沒有適用於此登入的帳號",
+  "vaultAccountCount": "{count, plural, other{{count} 個帳號}}"
 }

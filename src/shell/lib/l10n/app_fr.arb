@@ -833,5 +833,7 @@
   "vaultWindowClosed": "La fenêtre n’est plus là",
   "vaultAddAppDetail": "Son compte sera proposé dans cette application.",
   "vaultCreateLogin": "Créer des identifiants",
-  "vaultSaveAndFill": "Enregistrer et remplir"
+  "vaultSaveAndFill": "Enregistrer et remplir",
+  "vaultNoAccountShort": "Aucun compte pour ces identifiants",
+  "vaultAccountCount": "{count, plural, =1{1 compte} other{{count} comptes}}"
 }

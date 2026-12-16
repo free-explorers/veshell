@@ -417,6 +417,13 @@ application, over its window (to build: next to the field). The
 application is the desktop file the window's id resolves to, `app://<id>`;
 one without a desktop file has no account of its own, only the search. Not
 for a window in gaming mode, nor the shell's own applications but Web.
+- With several vaults, the list starts with them: each its name, then its
+  account when it has a single one for the site, its number of accounts, or
+  its state (locked, signed out). The one with an account comes selected.
+  Choosing a vault with a single account fills it at once; any other opens
+  on its own: what opens it if it is locked, else its accounts and the
+  search. Back, or Escape, returns to the vaults, and Escape there closes
+  the list. With a single vault, the list is that vault's at once.
 
 - The accounts of the site or application come first, then the search.
 - A locked vault is opened there.

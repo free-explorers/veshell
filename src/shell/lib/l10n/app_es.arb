@@ -833,5 +833,7 @@
   "vaultWindowClosed": "La ventana ya no está",
   "vaultAddAppDetail": "Su cuenta se ofrecerá en esta aplicación.",
   "vaultCreateLogin": "Crear un inicio de sesión",
-  "vaultSaveAndFill": "Guardar y rellenar"
+  "vaultSaveAndFill": "Guardar y rellenar",
+  "vaultNoAccountShort": "Ninguna cuenta para este inicio de sesión",
+  "vaultAccountCount": "{count, plural, =1{1 cuenta} other{{count} cuentas}}"
 }

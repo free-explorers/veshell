@@ -833,5 +833,7 @@
   "vaultWindowClosed": "উইন্ডোটি আর নেই",
   "vaultAddAppDetail": "এর অ্যাকাউন্ট এই অ্যাপে প্রস্তাব করা হবে।",
   "vaultCreateLogin": "লগইন তৈরি করুন",
-  "vaultSaveAndFill": "সংরক্ষণ করে পূরণ করুন"
+  "vaultSaveAndFill": "সংরক্ষণ করে পূরণ করুন",
+  "vaultNoAccountShort": "এই লগইনের জন্য কোনো অ্যাকাউন্ট নেই",
+  "vaultAccountCount": "{count, plural, other{{count}টি অ্যাকাউন্ট}}"
 }

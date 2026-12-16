@@ -833,5 +833,7 @@
   "vaultWindowClosed": "Cửa sổ không còn nữa",
   "vaultAddAppDetail": "Tài khoản của mục này sẽ được đề xuất trong ứng dụng này.",
   "vaultCreateLogin": "Tạo thông tin đăng nhập",
-  "vaultSaveAndFill": "Lưu và điền"
+  "vaultSaveAndFill": "Lưu và điền",
+  "vaultNoAccountShort": "Không có tài khoản cho thông tin đăng nhập này",
+  "vaultAccountCount": "{count, plural, other{{count} tài khoản}}"
 }

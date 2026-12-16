@@ -833,5 +833,7 @@
   "vaultWindowClosed": "ونڈو اب موجود نہیں",
   "vaultAddAppDetail": "اس کا اکاؤنٹ اس ایپ میں تجویز کیا جائے گا۔",
   "vaultCreateLogin": "لاگ اِن بنائیں",
-  "vaultSaveAndFill": "محفوظ کریں اور بھریں"
+  "vaultSaveAndFill": "محفوظ کریں اور بھریں",
+  "vaultNoAccountShort": "اس لاگ اِن کے لیے کوئی اکاؤنٹ نہیں",
+  "vaultAccountCount": "{count, plural, =1{1 اکاؤنٹ} other{{count} اکاؤنٹس}}"
 }

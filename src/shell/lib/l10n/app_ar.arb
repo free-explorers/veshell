@@ -833,5 +833,7 @@
   "vaultWindowClosed": "لم تعد النافذة موجودة",
   "vaultAddAppDetail": "سيُقترح حسابه في هذا التطبيق.",
   "vaultCreateLogin": "إنشاء بيانات تسجيل دخول",
-  "vaultSaveAndFill": "حفظ وملء"
+  "vaultSaveAndFill": "حفظ وملء",
+  "vaultNoAccountShort": "لا يوجد حساب لتسجيل الدخول هذا",
+  "vaultAccountCount": "{count, plural, =1{حساب واحد} =2{حسابان} few{{count} حسابات} many{{count} حسابًا} other{{count} حساب}}"
 }

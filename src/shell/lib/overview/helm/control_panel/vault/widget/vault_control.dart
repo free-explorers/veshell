@@ -16,7 +16,6 @@ import 'package:shell/shared/widget/form/password_field.dart';
 import 'package:shell/shared/widget/form/search_field.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
-import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
@@ -466,7 +465,7 @@ class _ProfileTile extends ConsumerWidget {
       ),
       subtitle: Text(
         '${vaultKindName(profile.kind)} · '
-        '${_state(l10n, profile, vault?.status)}',
+        '${vaultStateLabel(l10n, profile, vault?.status)}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -480,29 +479,6 @@ class _ProfileTile extends ConsumerWidget {
     );
   }
 }
-
-/// The icon of a vault of [kind].
-IconData vaultKindIcon(String kind) => switch (kind) {
-  'bitwarden' => MdiIcons.shieldKeyOutline,
-  _ => MdiIcons.fileKeyOutline,
-};
-
-/// [status] in a word, beside the vault's name.
-String _state(
-  AppLocalizations l10n,
-  VaultProfile profile,
-  VaultStatus? status,
-) => switch (status) {
-  null => '…',
-  VaultStatus.ready => l10n.vaultUnlocked,
-  VaultStatus.locked => l10n.vaultLockedShort,
-  VaultStatus.notSignedIn when profile.kind == 'keepass' =>
-    l10n.vaultFileMissing,
-  VaultStatus.notSignedIn => l10n.vaultSignedOut,
-  VaultStatus.unavailable ||
-  VaultStatus.notInstalled ||
-  VaultStatus.notRunning => l10n.vaultNotAnswering,
-};
 
 /// An opened vault: its entries, searched, each on a page of its own,
 /// written there; its settings on a page too (locking it, its account or its

@@ -833,5 +833,7 @@
   "vaultWindowClosed": "Окна больше нет",
   "vaultAddAppDetail": "Его учётная запись будет предлагаться в этом приложении.",
   "vaultCreateLogin": "Создать данные входа",
-  "vaultSaveAndFill": "Сохранить и заполнить"
+  "vaultSaveAndFill": "Сохранить и заполнить",
+  "vaultNoAccountShort": "Нет учётной записи для этого входа",
+  "vaultAccountCount": "{count, plural, one{{count} учётная запись} few{{count} учётные записи} many{{count} учётных записей} other{{count} учётной записи}}"
 }

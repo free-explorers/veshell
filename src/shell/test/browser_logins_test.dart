@@ -16,6 +16,7 @@ import 'package:shell/vault/provider/vaults.dart';
 import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/vault/widget/vault_login_form.dart';
 import 'package:shell/vault/widget/vault_site_card.dart';
+import 'package:shell/vault/widget/vault_unlock_field.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 const _tile = ApplicationTileId('tile');
@@ -34,6 +35,9 @@ class _Page extends BrowserPageState {
 /// The compositor, with one vault.
 class _Compositor {
   String status = 'ready';
+
+  /// The vaults locked whatever [status] says.
+  Set<String> locked = {};
   bool findMayAsk = false;
   String unlock = 'password';
   List<Map<String, String>> accounts = [
@@ -52,8 +56,8 @@ class _Compositor {
 
   Iterable<String> get methods => calls.map((call) => call.$1);
 
-  Object _vault() => {
-    'status': status,
+  Object _vault([Object? provider]) => {
+    'status': locked.contains(provider) ? 'locked' : status,
     'capabilities': {
       'unlock': unlock,
       'lock': true,
@@ -69,7 +73,7 @@ class _Compositor {
     calls.add((call.method, arguments));
     switch (call.method) {
       case 'vault_status':
-        return _vault();
+        return _vault(arguments['provider']);
       case 'vault_unlock':
         if (unlock == 'password' && arguments['password'] != 'master') {
           throw PlatformException(code: 'wrong_password');
@@ -317,6 +321,93 @@ void main() {
       await fillFound(tester, 'carol');
       expect(filled()['account'], '3');
       expect(providers.read(vaultSiteOfferStateProvider(_tile)), isNull);
+    });
+  });
+
+  group('the accounts of several vaults', () {
+    late ProviderContainer providers;
+    var closed = 0;
+
+    Future<void> show(WidgetTester tester) async {
+      closed = 0;
+      providers = container(providers: const ['fake', 'other']);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: providers,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: VaultAccountList.width,
+                child: VaultAccountList(
+                  tile: _tile,
+                  site: _site,
+                  onClose: () => closed++,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('start with the vaults, then show the one chosen', (
+      tester,
+    ) async {
+      compositor.locked = {'other'};
+      await show(tester);
+      expect(find.text('fake'), findsOneWidget);
+      expect(find.text('2 accounts'), findsOneWidget);
+      expect(find.text('other'), findsOneWidget);
+      expect(find.text('Locked'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('alice'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('alice'), findsOneWidget);
+      expect(find.text('bob'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(compositor.methods, isNot(contains('vault_fill_page')));
+
+      // Escape goes back to the vaults, then closes.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('alice'), findsNothing);
+      expect(find.text('2 accounts'), findsOneWidget);
+      expect(closed, 0);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(VaultUnlockField), findsOneWidget);
+      expect(find.text('alice'), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(closed, 1);
+    });
+
+    testWidgets('with a single account fill it once chosen', (tester) async {
+      compositor.accounts = [
+        {'id': '1', 'title': 'Example', 'userName': 'alice'},
+      ];
+      await show(tester);
+      // Each vault says the account it would fill.
+      expect(find.text('alice'), findsNWidgets(2));
+      await tester.tap(find.text('other'));
+      await tester.pumpAndSettle();
+      final filled = compositor.calls
+          .singleWhere((call) => call.$1 == 'vault_fill_page')
+          .$2;
+      expect(filled['provider'], 'other');
+      expect(filled['account'], '1');
+      expect(closed, 1);
     });
   });
 

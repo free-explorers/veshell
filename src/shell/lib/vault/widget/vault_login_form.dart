@@ -17,18 +17,18 @@ import 'package:shell/vault/widget/vault_password_generator.dart';
 class VaultLoginForm extends HookConsumerWidget {
   const VaultLoginForm({
     required this.provider,
-    required this.vaultName,
     required this.site,
     required this.siteName,
     required this.onSaved,
     required this.onCancel,
+    this.header,
     super.key,
   });
 
   final String provider;
 
-  /// The vault's name, said when there are several.
-  final String? vaultName;
+  /// What comes above the form: the vault, among several.
+  final Widget? header;
   final String site;
   final String siteName;
   final ValueChanged<VaultEntry> onSaved;
@@ -97,7 +97,7 @@ class VaultLoginForm extends HookConsumerWidget {
       }
     }
 
-    return Padding(
+    final form = Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -105,9 +105,7 @@ class VaultLoginForm extends HookConsumerWidget {
         spacing: 12,
         children: [
           Text(
-            vaultName == null
-                ? l10n.vaultCreateLogin
-                : '${l10n.vaultCreateLogin} · $vaultName',
+            l10n.vaultCreateLogin,
             style: Theme.of(context).textTheme.titleSmall,
           ),
           TextField(
@@ -163,5 +161,13 @@ class VaultLoginForm extends HookConsumerWidget {
         ],
       ),
     );
+    return switch (header) {
+      final header? => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [header, form],
+      ),
+      null => form,
+    };
   }
 }

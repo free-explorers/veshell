@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
+import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
@@ -71,9 +72,15 @@ class VaultAccountList extends HookConsumerWidget {
     final message = useState<String?>(null);
     // The vault a new login is being created in.
     final creating = useState<String?>(null);
+    // With several vaults, the list starts with them: the one chosen shows
+    // its accounts, or what opens it.
+    final isDeep = providers.length > 1;
+    final opened = useState<String?>(null);
+    final vaultSelected = useState<int?>(null);
     final asked = ref.watch(vaultNewLoginProvider(tile));
     useEffect(() {
       if (asked != null) {
+        opened.value = asked;
         creating.value = asked;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
@@ -110,7 +117,16 @@ class VaultAccountList extends HookConsumerWidget {
       return null;
     }, [text]);
 
-    final isAnyReady = providers.any(
+    // The vaults shown: all of a single one, else the one chosen.
+    final shown = isDeep
+        ? [
+            if (opened.value case final provider?
+                when profiles.containsKey(provider))
+              provider,
+          ]
+        : providers;
+    final isTop = isDeep && shown.isEmpty;
+    final isAnyReady = shown.any(
       (provider) => vaults[provider]?.status == VaultStatus.ready,
     );
     // Asked for rather than `autofocus`, which leaves the keyboard to the page
@@ -118,7 +134,7 @@ class VaultAccountList extends HookConsumerWidget {
     useEffect(() {
       (isAnyReady ? searchFocus : panelFocus).requestFocus();
       return null;
-    }, [isAnyReady]);
+    }, [isAnyReady, isTop]);
     final accounts = {
       for (final provider in providers)
         if (vaults[provider]?.status == VaultStatus.ready)
@@ -138,15 +154,27 @@ class VaultAccountList extends HookConsumerWidget {
     // In the order they are shown in, for the keyboard: an account, or the
     // creation of one (null).
     final choices = <(String, VaultAccount?)>[
-      for (final MapEntry(key: provider, value: found) in accounts.entries) ...[
-        for (final account in found.value ?? const <VaultAccount>[])
-          (provider, account),
-        if (canCreate(provider)) (provider, null),
-      ],
+      for (final MapEntry(key: provider, value: found) in accounts.entries)
+        if (shown.contains(provider)) ...[
+          for (final account in found.value ?? const <VaultAccount>[])
+            (provider, account),
+          if (canCreate(provider)) (provider, null),
+        ],
     ];
     final current = choices.isEmpty
         ? -1
         : selected.value.clamp(0, choices.length - 1);
+    // On the vaults: the first that has an account for the site, else the
+    // first.
+    // Read when a key comes, which may be before the list is built again.
+    int vaultIndex() =>
+        vaultSelected.value ??
+        math.max(
+          0,
+          providers.indexWhere(
+            (provider) => accounts[provider]?.value?.isNotEmpty ?? false,
+          ),
+        );
 
     // Once the list is built again: its search field may come back.
     void focusList() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -222,6 +250,10 @@ class VaultAccountList extends HookConsumerWidget {
     }
 
     void move(int by) {
+      if (isTop) {
+        vaultSelected.value = (vaultIndex() + by) % providers.length;
+        return;
+      }
       if (choices.isNotEmpty) {
         selected.value = (current + by) % choices.length;
       }
@@ -236,6 +268,26 @@ class VaultAccountList extends HookConsumerWidget {
         provider,
       _ => null,
     };
+
+    // A vault with a single account for the site fills it at once.
+    void openVault(String provider) {
+      if (accounts[provider]?.value case [final account]) {
+        unawaited(fill(provider, account));
+        return;
+      }
+      search.clear();
+      selected.value = 0;
+      message.value = null;
+      opened.value = provider;
+    }
+
+    void back() {
+      search.clear();
+      creating.value = null;
+      message.value = null;
+      // The panel takes the keyboard back: see the effect above.
+      opened.value = null;
+    }
 
     var index = 0;
     Widget section(String provider) {
@@ -281,16 +333,6 @@ class VaultAccountList extends HookConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (providers.length > 1)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(
-                name,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(color: colors.primary),
-              ),
-            ),
           if (matches.isEmpty)
             ListTile(
               title: Text(
@@ -335,7 +377,15 @@ class VaultAccountList extends HookConsumerWidget {
         },
         child: CallbackShortcuts(
           bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): onClose,
+            const SingleActivator(LogicalKeyboardKey.escape): isDeep && !isTop
+                ? back
+                : onClose,
+            if (isTop) ...{
+              const SingleActivator(LogicalKeyboardKey.enter): () =>
+                  openVault(providers[vaultIndex()]),
+              const SingleActivator(LogicalKeyboardKey.numpadEnter): () =>
+                  openVault(providers[vaultIndex()]),
+            },
             if (creatingIn == null) ...{
               const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
                   move(1),
@@ -349,15 +399,18 @@ class VaultAccountList extends HookConsumerWidget {
                 ? VaultLoginForm(
                     key: ValueKey(creatingIn),
                     provider: creatingIn,
-                    vaultName: providers.length > 1
-                        ? vaultName(profiles[creatingIn])
-                        : null,
                     site: site,
                     siteName: siteName ?? vaultSiteLabel(site),
                     onCancel: () {
                       creating.value = null;
                       focusList();
                     },
+                    header: isDeep
+                        ? _VaultHeader(
+                            profile: profiles[creatingIn],
+                            onBack: back,
+                          )
+                        : null,
                     onSaved: (entry) => unawaited(
                       fill(
                         creatingIn,
@@ -374,6 +427,11 @@ class VaultAccountList extends HookConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (isDeep && !isTop)
+                        _VaultHeader(
+                          profile: profiles[shown.single],
+                          onBack: back,
+                        ),
                       if (isAnyReady)
                         TextField(
                           key: const ValueKey('search'),
@@ -411,8 +469,18 @@ class VaultAccountList extends HookConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              for (final provider in providers)
-                                section(provider),
+                              if (isTop)
+                                for (final (i, provider) in providers.indexed)
+                                  _VaultRow(
+                                    profile: profiles[provider],
+                                    vault: vaults[provider],
+                                    accounts: accounts[provider],
+                                    isSelected: i == vaultIndex(),
+                                    isBusy: filling.value?.$1 == provider,
+                                    onTap: () => openVault(provider),
+                                  )
+                              else
+                                for (final provider in shown) section(provider),
                             ],
                           ),
                         ),
@@ -544,6 +612,102 @@ class _AccountRow extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : null,
+      onTap: onTap,
+    );
+  }
+}
+
+/// The vault a list of several shows, and the way back to them.
+class _VaultHeader extends StatelessWidget {
+  const _VaultHeader({required this.profile, required this.onBack});
+
+  final VaultProfile? profile;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 16, 0),
+    child: Row(
+      spacing: 4,
+      children: [
+        IconButton(
+          tooltip: context.l10n.back,
+          onPressed: onBack,
+          icon: const ShellIcon(MdiIcons.arrowLeft),
+        ),
+        Expanded(
+          child: Text(
+            vaultName(profile),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A vault among several: its name, then its account when it has a single
+/// one for the site, which choosing it fills, its number of accounts, or its
+/// state.
+class _VaultRow extends StatelessWidget {
+  const _VaultRow({
+    required this.profile,
+    required this.vault,
+    required this.accounts,
+    required this.isSelected,
+    required this.isBusy,
+    required this.onTap,
+  });
+
+  final VaultProfile? profile;
+  final Vault? vault;
+  final AsyncValue<List<VaultAccount>>? accounts;
+  final bool isSelected;
+  final bool isBusy;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final profile = this.profile;
+    final status = vault?.status;
+    final found = accounts?.value;
+    final detail = switch (found) {
+      _ when status != VaultStatus.ready || profile == null =>
+        profile == null ? '' : vaultStateLabel(l10n, profile, status),
+      null => '…',
+      [] => l10n.vaultNoAccountShort,
+      [final account] =>
+        account.userName.isEmpty ? l10n.vaultNoUserName : account.userName,
+      _ => l10n.vaultAccountCount(found.length),
+    };
+    return ListTile(
+      selected: isSelected,
+      selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+      leading: ShellIcon(
+        profile == null ? MdiIcons.keyVariant : vaultKindIcon(profile.kind),
+      ),
+      title: Text(
+        vaultName(profile),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: isBusy
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          // Its single account is filled, not opened.
+          : switch (found) {
+              _ when status == VaultStatus.locked => const ShellIcon(
+                MdiIcons.lockOutline,
+              ),
+              [_] => null,
+              _ => const ShellIcon(MdiIcons.chevronRight),
+            },
       onTap: onTap,
     );
   }
