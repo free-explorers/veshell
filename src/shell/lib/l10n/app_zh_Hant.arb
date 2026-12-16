@@ -817,5 +817,8 @@
   "vaultUpperCase": "大寫字母",
   "vaultLowerCase": "小寫字母",
   "vaultDigits": "數字",
-  "vaultSymbols": "符號"
+  "vaultSymbols": "符號",
+  "vaultAddSite": "將 {site} 加入「{title}」？",
+  "vaultAddSiteDetail": "此網站上將提供該帳戶。",
+  "notNow": "以後再說"
 }

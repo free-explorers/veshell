@@ -818,5 +818,8 @@
   "vaultUpperCase": "बड़े अक्षर",
   "vaultLowerCase": "छोटे अक्षर",
   "vaultDigits": "अंक",
-  "vaultSymbols": "चिह्न"
+  "vaultSymbols": "चिह्न",
+  "vaultAddSite": "{site} को “{title}” में जोड़ें?",
+  "vaultAddSiteDetail": "इस साइट पर इसका खाता सुझाया जाएगा।",
+  "notNow": "अभी नहीं"
 }

@@ -87,10 +87,59 @@ Future<void> deleteVaultEntry(
   }
 }
 
+/// Adds [site] to [provider]'s entry [account], kept as it is otherwise,
+/// then lists the vault again; nothing when the entry has it already.
+Future<void> addVaultEntrySite(
+  WidgetRef ref,
+  String provider,
+  String account,
+  String site,
+) async {
+  final entry = await VaultRequests.entry(provider, account);
+  if (entry.urls.any((url) => url.toLowerCase() == site.toLowerCase())) {
+    return;
+  }
+  await saveVaultEntry(
+    ref,
+    provider,
+    VaultEntryChange(
+      id: entry.id,
+      title: entry.title,
+      userName: entry.userName,
+      urls: [...entry.urls, site],
+      notes: entry.notes,
+    ),
+  );
+}
+
+/// An entry found by search that filled a page of `site`, which the entry
+/// does not name: the user is offered to add it.
+typedef VaultSiteOffer = ({
+  String provider,
+  String account,
+  String title,
+  String site,
+});
+
+/// The site tile [tile] offers to add to an entry, once one found by search
+/// filled its page; null once answered.
+@riverpod
+class VaultSiteOfferState extends _$VaultSiteOfferState {
+  @override
+  VaultSiteOffer? build(ApplicationTileId tile) => null;
+
+  // A named method reads better at the call site than a setter.
+  // ignore: use_setters_to_change_properties
+  void offer(VaultSiteOffer offer) => state = offer;
+
+  void dismiss() => state = null;
+}
+
 void _changed(WidgetRef ref) => ref
   ..invalidate(vaultEntriesProvider)
   ..invalidate(vaultEntryProvider)
-  ..invalidate(vaultSearchProvider);
+  ..invalidate(vaultSearchProvider)
+  ..invalidate(vaultPageAccountsProvider);
 
 bool _isReady(Ref ref, String provider) => ref.watch(
   vaultsProvider.select(

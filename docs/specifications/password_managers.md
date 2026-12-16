@@ -409,10 +409,14 @@ application, next to the field, or over the window.
 - A locked vault is opened there.
 - The arrows select, Enter fills. To build: the user name, the password or the
   one-time code alone.
-- An account chosen by search for an application is remembered: the shell
-  keeps the application's id with the account's id and provider, no secret.
-  Veshell writes nothing in the vault for it, but reads the `app://` addresses
-  the user added there.
+- An account found by search, whose entry does not name the site, offers
+  once it filled the page to add the site to the entry: a card over the page
+  (*Add*, *Not now*) that the page goes on under, until answered. *Add*
+  writes the entry with the site after its addresses, the rest kept as it is
+  (`addVaultEntrySite`); the site is then offered its account at once. Not
+  for a private page, nor for a vault that cannot be written; a vault read
+  only here says so on the card. To build: the same for an application, its
+  `app://<id>` added, once filling them is.
 
 ## Filling
 

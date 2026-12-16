@@ -817,5 +817,8 @@
   "vaultUpperCase": "الأحرف الكبيرة",
   "vaultLowerCase": "الأحرف الصغيرة",
   "vaultDigits": "الأرقام",
-  "vaultSymbols": "الرموز"
+  "vaultSymbols": "الرموز",
+  "vaultAddSite": "هل تريد إضافة {site} إلى ”{title}“؟",
+  "vaultAddSiteDetail": "سيُقترح حسابه على هذا الموقع.",
+  "notNow": "ليس الآن"
 }

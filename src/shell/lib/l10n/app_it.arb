@@ -817,5 +817,8 @@
   "vaultUpperCase": "Lettere maiuscole",
   "vaultLowerCase": "Lettere minuscole",
   "vaultDigits": "Cifre",
-  "vaultSymbols": "Simboli"
+  "vaultSymbols": "Simboli",
+  "vaultAddSite": "Aggiungere {site} a «{title}»?",
+  "vaultAddSiteDetail": "Il suo account verrà proposto su questo sito.",
+  "notNow": "Non ora"
 }

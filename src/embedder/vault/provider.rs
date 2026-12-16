@@ -283,7 +283,7 @@ pub mod tests {
             id: "1".into(),
             title: "Example".into(),
             user_name: "alice".into(),
-            url: Default::default(),
+            url: "https://example.org".into(),
         };
         assert_eq!(
             outcomes(&messages),

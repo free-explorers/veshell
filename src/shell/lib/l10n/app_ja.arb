@@ -817,5 +817,8 @@
   "vaultUpperCase": "大文字",
   "vaultLowerCase": "小文字",
   "vaultDigits": "数字",
-  "vaultSymbols": "記号"
+  "vaultSymbols": "記号",
+  "vaultAddSite": "{site} を「{title}」に追加しますか？",
+  "vaultAddSiteDetail": "このサイトでこのアカウントが表示されます。",
+  "notNow": "後で"
 }

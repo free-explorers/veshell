@@ -817,5 +817,8 @@
   "vaultUpperCase": "Великі літери",
   "vaultLowerCase": "Малі літери",
   "vaultDigits": "Цифри",
-  "vaultSymbols": "Символи"
+  "vaultSymbols": "Символи",
+  "vaultAddSite": "Додати {site} до «{title}»?",
+  "vaultAddSiteDetail": "Цей обліковий запис пропонуватиметься на цьому сайті.",
+  "notNow": "Не зараз"
 }

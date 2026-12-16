@@ -114,6 +114,18 @@ class VaultAccountList extends HookConsumerWidget {
       }
       filling.value = (provider, account.id);
       message.value = null;
+      // Found by search rather than for the site: once it filled the page,
+      // the user is offered to add the site to the entry.
+      final capabilities = vaults[provider]?.capabilities;
+      final isFound =
+          text.isNotEmpty &&
+              (capabilities?.search ?? false) &&
+              (capabilities?.edit ?? false)
+          ? VaultRequests.pageAccounts(provider, tile, asked: false).then(
+              (accounts) => !accounts.any((other) => other.id == account.id),
+              onError: (Object _) => false,
+            )
+          : Future.value(false);
       try {
         await VaultRequests.fillPage(
           provider,
@@ -121,7 +133,16 @@ class VaultAccountList extends HookConsumerWidget {
           account: account.id,
           origin: site,
         );
+        final offers = await isFound;
         if (context.mounted) {
+          if (offers) {
+            ref.read(vaultSiteOfferStateProvider(tile).notifier).offer((
+              provider: provider,
+              account: account.id,
+              title: account.title,
+              site: site,
+            ));
+          }
           filling.value = null;
           onClose();
         }

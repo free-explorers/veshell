@@ -818,5 +818,8 @@
   "vaultUpperCase": "Großbuchstaben",
   "vaultLowerCase": "Kleinbuchstaben",
   "vaultDigits": "Ziffern",
-  "vaultSymbols": "Sonderzeichen"
+  "vaultSymbols": "Sonderzeichen",
+  "vaultAddSite": "{site} zu „{title}“ hinzufügen?",
+  "vaultAddSiteDetail": "Das Konto wird auf dieser Website angeboten.",
+  "notNow": "Nicht jetzt"
 }

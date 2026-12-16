@@ -817,5 +817,8 @@
   "vaultUpperCase": "대문자",
   "vaultLowerCase": "소문자",
   "vaultDigits": "숫자",
-  "vaultSymbols": "기호"
+  "vaultSymbols": "기호",
+  "vaultAddSite": "{site}을(를) “{title}”에 추가할까요?",
+  "vaultAddSiteDetail": "이 사이트에서 이 계정이 제안됩니다.",
+  "notNow": "나중에"
 }

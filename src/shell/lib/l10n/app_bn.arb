@@ -817,5 +817,8 @@
   "vaultUpperCase": "বড় হাতের অক্ষর",
   "vaultLowerCase": "ছোট হাতের অক্ষর",
   "vaultDigits": "অঙ্ক",
-  "vaultSymbols": "চিহ্ন"
+  "vaultSymbols": "চিহ্ন",
+  "vaultAddSite": "{site} কে “{title}”-এ যোগ করবেন?",
+  "vaultAddSiteDetail": "এই সাইটে এর অ্যাকাউন্টটি প্রস্তাব করা হবে।",
+  "notNow": "এখন নয়"
 }

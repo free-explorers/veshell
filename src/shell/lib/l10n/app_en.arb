@@ -1138,5 +1138,11 @@
   "vaultDigits": "Digits",
   "@vaultDigits": {"description": "Toggle: generated passwords have digits"},
   "vaultSymbols": "Symbols",
-  "@vaultSymbols": {"description": "Toggle: generated passwords have symbols"}
+  "@vaultSymbols": {"description": "Toggle: generated passwords have symbols"},
+  "vaultAddSite": "Add {site} to “{title}”?",
+  "@vaultAddSite": {"description": "Offered once an account found by search filled a page: add the page's site to that entry", "placeholders": {"site": {"type": "String", "example": "example.org"}, "title": {"type": "String", "example": "Example"}}},
+  "vaultAddSiteDetail": "Its account will be offered on this site.",
+  "@vaultAddSiteDetail": {"description": "Under vaultAddSite: what adding the site does"},
+  "notNow": "Not now",
+  "@notNow": {"description": "Declines an offer, for this time"}
 }

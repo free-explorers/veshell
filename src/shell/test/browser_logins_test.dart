@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
+import 'package:shell/browser_app/widget/browser_vault_site_card.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
+import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -33,7 +35,14 @@ class _Compositor {
     {'id': '1', 'title': 'Example', 'userName': 'alice'},
     {'id': '2', 'title': 'Example', 'userName': 'bob'},
   ];
+
+  /// Found by search alone: of another site.
+  List<Map<String, String>> others = [
+    {'id': '3', 'title': 'Other', 'userName': 'carol'},
+  ];
+  bool edit = true;
   String? fillError;
+  String? saveError;
   final calls = <(String, Map<Object?, Object?>)>[];
 
   Iterable<String> get methods => calls.map((call) => call.$1);
@@ -46,6 +55,7 @@ class _Compositor {
       'search': true,
       'totp': true,
       'find_may_ask': findMayAsk,
+      'edit': edit,
     },
   };
 
@@ -68,10 +78,24 @@ class _Compositor {
         return accounts;
       case 'vault_search':
         return [
-          for (final account in accounts)
+          for (final account in [...accounts, ...others])
             if (account['userName']!.contains(arguments['text']! as String))
               account,
         ];
+      case 'vault_entry':
+        return {
+          'id': arguments['account'],
+          'title': 'Other',
+          'userName': 'carol',
+          'urls': ['https://other.org'],
+          'notes': 'Her notes',
+          'hasPassword': true,
+        };
+      case 'vault_save':
+        if (saveError case final error?) {
+          throw PlatformException(code: error);
+        }
+        return arguments['entry'];
       case 'vault_fill_page':
         if (fillError case final error?) {
           throw PlatformException(code: error);
@@ -163,12 +187,15 @@ void main() {
 
   group('the accounts', () {
     late int closed;
+    late ProviderContainer providers;
 
     Future<void> show(WidgetTester tester) async {
       closed = 0;
+      providers = container()
+        ..listen(vaultSiteOfferStateProvider(_tile), (_, _) {});
       await tester.pumpWidget(
         UncontrolledProviderScope(
-          container: container(),
+          container: providers,
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -248,6 +275,108 @@ void main() {
       await show(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       expect(closed, 1);
+    });
+
+    Future<void> fillFound(WidgetTester tester, String userName) async {
+      await show(tester);
+      await tester.enterText(find.byType(TextField), userName.substring(0, 3));
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+      await tester.tap(find.text(userName));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('found by search offer to add the site to their entry', (
+      tester,
+    ) async {
+      await fillFound(tester, 'carol');
+      expect(filled()['account'], '3');
+      expect(providers.read(vaultSiteOfferStateProvider(_tile)), (
+        provider: 'fake',
+        account: '3',
+        title: 'Other',
+        site: _site,
+      ));
+    });
+
+    testWidgets('the site has already offer nothing', (tester) async {
+      await fillFound(tester, 'alice');
+      expect(filled()['account'], '1');
+      expect(providers.read(vaultSiteOfferStateProvider(_tile)), isNull);
+    });
+
+    testWidgets('of a vault that cannot be written offer nothing', (
+      tester,
+    ) async {
+      compositor.edit = false;
+      await fillFound(tester, 'carol');
+      expect(filled()['account'], '3');
+      expect(providers.read(vaultSiteOfferStateProvider(_tile)), isNull);
+    });
+  });
+
+  group('the offer to add a site', () {
+    const offer = (provider: 'fake', account: '3', title: 'Other', site: _site);
+    late ProviderContainer providers;
+
+    Future<void> show(WidgetTester tester) async {
+      providers = container()
+        ..listen(vaultSiteOfferStateProvider(_tile), (_, _) {});
+      providers.read(vaultSiteOfferStateProvider(_tile).notifier).offer(offer);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: providers,
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Material(
+              child: BrowserVaultSiteCard(windowId: _tile, offer: offer),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('adds it to the entry, kept as it is otherwise', (
+      tester,
+    ) async {
+      await show(tester);
+      expect(find.text('Add example.org to “Other”?'), findsOneWidget);
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      final saved = compositor.calls.singleWhere(
+        (call) => call.$1 == 'vault_save',
+      );
+      expect(saved.$2, {
+        'provider': 'fake',
+        'entry': {
+          'id': '3',
+          'title': 'Other',
+          'userName': 'carol',
+          'urls': ['https://other.org', _site],
+          'notes': 'Her notes',
+        },
+      });
+      expect(providers.read(vaultSiteOfferStateProvider(_tile)), isNull);
+    });
+
+    testWidgets('goes when declined, writing nothing', (tester) async {
+      await show(tester);
+      await tester.tap(find.text('Not now'));
+      await tester.pump();
+      expect(providers.read(vaultSiteOfferStateProvider(_tile)), isNull);
+      expect(compositor.methods, isNot(contains('vault_save')));
+    });
+
+    testWidgets('stays, saying why, when the entry cannot be written', (
+      tester,
+    ) async {
+      compositor.saveError = 'read_only';
+      await show(tester);
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(find.text('This entry cannot be changed here'), findsOneWidget);
+      expect(providers.read(vaultSiteOfferStateProvider(_tile)), offer);
     });
   });
 }

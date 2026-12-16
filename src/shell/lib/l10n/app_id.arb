@@ -817,5 +817,8 @@
   "vaultUpperCase": "Huruf besar",
   "vaultLowerCase": "Huruf kecil",
   "vaultDigits": "Angka",
-  "vaultSymbols": "Simbol"
+  "vaultSymbols": "Simbol",
+  "vaultAddSite": "Tambahkan {site} ke “{title}”?",
+  "vaultAddSiteDetail": "Akunnya akan ditawarkan di situs ini.",
+  "notNow": "Jangan sekarang"
 }

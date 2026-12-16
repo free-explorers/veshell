@@ -817,5 +817,8 @@
   "vaultUpperCase": "Chữ hoa",
   "vaultLowerCase": "Chữ thường",
   "vaultDigits": "Chữ số",
-  "vaultSymbols": "Ký hiệu"
+  "vaultSymbols": "Ký hiệu",
+  "vaultAddSite": "Thêm {site} vào “{title}”?",
+  "vaultAddSiteDetail": "Tài khoản này sẽ được đề xuất trên trang này.",
+  "notNow": "Để sau"
 }

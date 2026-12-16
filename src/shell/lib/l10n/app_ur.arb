@@ -817,5 +817,8 @@
   "vaultUpperCase": "بڑے حروف",
   "vaultLowerCase": "چھوٹے حروف",
   "vaultDigits": "ہندسے",
-  "vaultSymbols": "علامات"
+  "vaultSymbols": "علامات",
+  "vaultAddSite": "{site} کو “{title}” میں شامل کریں؟",
+  "vaultAddSiteDetail": "اس سائٹ پر اس کا اکاؤنٹ پیش کیا جائے گا۔",
+  "notNow": "ابھی نہیں"
 }

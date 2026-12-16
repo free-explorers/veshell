@@ -817,5 +817,8 @@
   "vaultUpperCase": "Заглавные буквы",
   "vaultLowerCase": "Строчные буквы",
   "vaultDigits": "Цифры",
-  "vaultSymbols": "Символы"
+  "vaultSymbols": "Символы",
+  "vaultAddSite": "Добавить {site} в «{title}»?",
+  "vaultAddSiteDetail": "Эта учётная запись будет предлагаться на этом сайте.",
+  "notNow": "Не сейчас"
 }

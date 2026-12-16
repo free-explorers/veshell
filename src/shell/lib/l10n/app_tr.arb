@@ -817,5 +817,8 @@
   "vaultUpperCase": "Büyük harfler",
   "vaultLowerCase": "Küçük harfler",
   "vaultDigits": "Rakamlar",
-  "vaultSymbols": "Semboller"
+  "vaultSymbols": "Semboller",
+  "vaultAddSite": "{site}, “{title}” kaydına eklensin mi?",
+  "vaultAddSiteDetail": "Hesabı bu sitede önerilecek.",
+  "notNow": "Şimdi değil"
 }
