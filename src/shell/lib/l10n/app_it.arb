@@ -823,5 +823,13 @@
   "notNow": "Non ora",
   "vaultAddWebsite": "Aggiungi un sito",
   "vaultNotAnAddress": "Non è un indirizzo web",
-  "vaultAddAddress": "Aggiungi un sito o un’applicazione"
+  "vaultAddAddress": "Aggiungi un sito o un’applicazione",
+  "fillLogin": "Compila un accesso",
+  "fillLoginDescription": "Elenca gli account dei gestori di password per la finestra che ha la tastiera, per digitarne uno",
+  "vaultNotTypeable": "Questo accesso ha un carattere che il layout della tastiera non può digitare",
+  "vaultFocusLeft": "La finestra ha perso la tastiera: l’accesso potrebbe essere digitato solo in parte",
+  "vaultInterrupted": "È stato premuto un tasto: l’accesso potrebbe essere digitato solo in parte",
+  "vaultBusy": "Si sta già digitando un altro accesso",
+  "vaultWindowClosed": "La finestra non c’è più",
+  "vaultAddAppDetail": "Il suo account verrà proposto in questa applicazione."
 }

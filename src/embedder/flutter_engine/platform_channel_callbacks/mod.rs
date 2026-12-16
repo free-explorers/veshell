@@ -130,6 +130,10 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "vault_page_accounts" => self::vault::vault_page_accounts(method_call, result, data),
             "vault_search" => self::vault::vault_search(method_call, result, data),
             "vault_fill_page" => self::vault::vault_fill_page(method_call, result, data),
+            "vault_window_accounts" => {
+                self::vault::vault_window_accounts(method_call, result, data)
+            }
+            "vault_fill_window" => self::vault::vault_fill_window(method_call, result, data),
             "vault_entries" => self::vault::vault_entries(method_call, result, data),
             "vault_entry" => self::vault::vault_entry(method_call, result, data),
             "vault_save" => self::vault::vault_save(method_call, result, data),

@@ -823,5 +823,13 @@
   "notNow": "Agora não",
   "vaultAddWebsite": "Adicionar um site",
   "vaultNotAnAddress": "Não é um endereço web",
-  "vaultAddAddress": "Adicionar um site ou uma aplicação"
+  "vaultAddAddress": "Adicionar um site ou uma aplicação",
+  "fillLogin": "Preencher um início de sessão",
+  "fillLoginDescription": "Lista as contas dos gestores de palavras-passe para a janela que tem o teclado, para escrever uma nela",
+  "vaultNotTypeable": "Este início de sessão tem um carácter que a disposição do teclado não consegue escrever",
+  "vaultFocusLeft": "A janela perdeu o teclado: o início de sessão pode ter sido escrito em parte",
+  "vaultInterrupted": "Foi premida uma tecla: o início de sessão pode ter sido escrito em parte",
+  "vaultBusy": "Outro início de sessão está a ser escrito",
+  "vaultWindowClosed": "A janela já não existe",
+  "vaultAddAppDetail": "A sua conta será sugerida nesta aplicação."
 }

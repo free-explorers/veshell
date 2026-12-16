@@ -1,0 +1,240 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shell/application/provider/localized_desktop_entries.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/vault/model/vault_profile.serializable.dart';
+import 'package:shell/vault/provider/vault_accounts.dart';
+import 'package:shell/vault/provider/vault_settings.dart';
+import 'package:shell/vault/widget/vault_window_logins.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
+
+const _tile = ApplicationTileId('tile');
+const _window = 'window-1';
+
+class _Entry extends LocalizedDesktopEntryForId {
+  @override
+  Future<LocalizedDesktopEntry?> build(String appId) async =>
+      appId == 'alpha-bin'
+      ? LocalizedDesktopEntry(
+          desktopEntry: const DesktopEntry(entries: {}, id: 'alpha.desktop'),
+          entries: {DesktopEntryKey.name.string: 'Alpha'},
+        )
+      : null;
+}
+
+class _Profiles extends VaultProfiles {
+  @override
+  List<VaultProfile> build() => const [VaultProfile(id: 'fake', kind: 'fake')];
+}
+
+/// The compositor, with one open vault.
+class _Compositor {
+  String? fillError;
+  final calls = <(String, Map<Object?, Object?>)>[];
+
+  Iterable<String> get methods => calls.map((call) => call.$1);
+
+  Map<Object?, Object?> call(String method) =>
+      calls.singleWhere((call) => call.$1 == method).$2;
+
+  Future<Object?> answer(MethodCall call) async {
+    final arguments = call.arguments as Map<Object?, Object?>;
+    calls.add((call.method, arguments));
+    switch (call.method) {
+      case 'vault_status':
+        return {
+          'status': 'ready',
+          'capabilities': {
+            'unlock': 'password',
+            'lock': true,
+            'search': true,
+            'totp': false,
+            'find_may_ask': false,
+            'edit': true,
+          },
+        };
+      case 'vault_window_accounts':
+        return [
+          {'id': '1', 'title': 'Alpha', 'userName': 'alice'},
+        ];
+      case 'vault_search':
+        return [
+          {'id': '3', 'title': 'Other', 'userName': 'carol'},
+        ];
+      case 'vault_entry':
+        return {
+          'id': arguments['account'],
+          'title': 'Other',
+          'userName': 'carol',
+          'urls': <String>[],
+          'notes': '',
+          'hasPassword': true,
+        };
+      case 'vault_save':
+        return arguments['entry'];
+      case 'vault_fill_window':
+        if (fillError case final error?) {
+          throw PlatformException(code: error);
+        }
+    }
+    return null;
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late _Compositor compositor;
+  late ProviderContainer providers;
+  late FocusNode windowFocus;
+
+  setUp(() {
+    compositor = _Compositor();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('platform', JSONMethodCodec()),
+          compositor.answer,
+        );
+  });
+
+  Future<void> show(WidgetTester tester, {String appId = 'alpha-bin'}) async {
+    windowFocus = FocusNode(debugLabel: 'window');
+    addTearDown(windowFocus.dispose);
+    providers = ProviderContainer(
+      overrides: [
+        vaultProfilesProvider.overrideWith(_Profiles.new),
+        vaultLockWithSessionProvider.overrideWithValue(false),
+        localizedDesktopEntryForIdProvider(appId).overrideWith(_Entry.new),
+      ],
+    );
+    addTearDown(providers.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: providers,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Stack(
+            children: [
+              Focus(focusNode: windowFocus, child: const SizedBox.expand()),
+              VaultWindowLogins(
+                tile: _tile,
+                window: _window,
+                appId: appId,
+                windowFocus: windowFocus,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    windowFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    providers.read(vaultWindowLoginListProvider(_tile).notifier).show();
+    await tester.pumpAndSettle();
+  }
+
+  bool shown() => providers.read(vaultWindowLoginListProvider(_tile));
+
+  testWidgets("list the accounts of the window's application", (tester) async {
+    await show(tester);
+    expect(compositor.call('vault_window_accounts'), {
+      'provider': 'fake',
+      'windowId': _window,
+      'app': 'app://alpha',
+      'asked': true,
+    });
+    expect(find.text('alice'), findsOneWidget);
+    expect(windowFocus.hasFocus, isFalse);
+  });
+
+  testWidgets('type the one chosen into the window, which gets the keyboard', (
+    tester,
+  ) async {
+    await show(tester);
+    var hadKeyboard = false;
+    compositor.calls.clear();
+    final answer = compositor.answer;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('platform', JSONMethodCodec()),
+          (call) async {
+            if (call.method == 'vault_fill_window') {
+              // Focus moves in a microtask; the compositor waits for it.
+              await Future<void>.microtask(() {});
+              hadKeyboard = windowFocus.hasFocus;
+            }
+            return await answer(call);
+          },
+        );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(compositor.call('vault_fill_window'), {
+      'provider': 'fake',
+      'windowId': _window,
+      'account': '1',
+    });
+    expect(hadKeyboard, isTrue);
+    expect(shown(), isFalse);
+    expect(find.text('alice'), findsNothing);
+  });
+
+  testWidgets('found by search offer to add the application to their entry', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.enterText(find.byType(TextField), 'car');
+    await tester.pumpAndSettle();
+    expect(find.text('carol'), findsOneWidget);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(compositor.call('vault_fill_window')['account'], '3');
+    expect(find.text('Add Alpha to “Other”?'), findsOneWidget);
+    expect(
+      find.text('Its account will be offered in this application.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    final saved = compositor.call('vault_save')['entry']! as Map;
+    expect(saved['urls'], ['app://alpha']);
+    expect(find.text('Add Alpha to “Other”?'), findsNothing);
+  });
+
+  testWidgets('say why a login stopped, and take the keyboard back', (
+    tester,
+  ) async {
+    await show(tester);
+    compositor.fillError = 'focus_left';
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The window lost the keyboard: the login may be typed in part'),
+      findsOneWidget,
+    );
+    expect(shown(), isTrue);
+    expect(windowFocus.hasFocus, isFalse);
+  });
+
+  testWidgets('of an application without a desktop file ask nothing', (
+    tester,
+  ) async {
+    await show(tester, appId: 'unknown-bin');
+    expect(compositor.methods, isNot(contains('vault_window_accounts')));
+    expect(find.text('No account for unknown-bin'), findsOneWidget);
+  });
+
+  testWidgets('close on Escape, giving the window the keyboard back', (
+    tester,
+  ) async {
+    await show(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(shown(), isFalse);
+    expect(windowFocus.hasFocus, isTrue);
+    expect(compositor.methods, isNot(contains('vault_fill_window')));
+  });
+}

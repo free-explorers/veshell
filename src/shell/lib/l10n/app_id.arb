@@ -823,5 +823,13 @@
   "notNow": "Jangan sekarang",
   "vaultAddWebsite": "Tambahkan situs",
   "vaultNotAnAddress": "Bukan alamat web",
-  "vaultAddAddress": "Tambahkan situs atau aplikasi"
+  "vaultAddAddress": "Tambahkan situs atau aplikasi",
+  "fillLogin": "Isi info masuk",
+  "fillLoginDescription": "Menampilkan akun pengelola kata sandi untuk jendela yang memegang keyboard, untuk mengetikkan salah satunya",
+  "vaultNotTypeable": "Info masuk ini memiliki karakter yang tidak dapat diketik oleh tata letak keyboard",
+  "vaultFocusLeft": "Jendela kehilangan keyboard: info masuk mungkin hanya terketik sebagian",
+  "vaultInterrupted": "Sebuah tombol ditekan: info masuk mungkin hanya terketik sebagian",
+  "vaultBusy": "Info masuk lain sedang diketik",
+  "vaultWindowClosed": "Jendela sudah tidak ada",
+  "vaultAddAppDetail": "Akunnya akan ditawarkan di aplikasi ini."
 }

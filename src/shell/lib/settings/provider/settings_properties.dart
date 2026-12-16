@@ -444,6 +444,11 @@ class SettingsProperties extends _$SettingsProperties {
                 description: l10n.toggleKeyPressesDescription,
                 converter: const LogicalKeySetListConverter(),
               ),
+              'system.fillLogin': SettingProperty<List<LogicalKeySet>>(
+                name: l10n.fillLogin,
+                description: l10n.fillLoginDescription,
+                converter: const LogicalKeySetListConverter(),
+              ),
               'system.toggleOverview': SettingProperty<List<LogicalKeySet>>(
                 name: l10n.toggleOverview,
                 description: l10n.toggleOverviewDescription,

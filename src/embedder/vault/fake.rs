@@ -69,7 +69,7 @@ impl Default for Fake {
             entries: vec![
                 Entry::new("1", "Example", "alice", "https://example.org"),
                 Entry::new("2", "Local", "bob", "http://localhost"),
-                Entry::new("3", "Alpha", "carol", "app://alpha"),
+                Entry::new("3", "Alpha", "carol", "app://probe-alpha"),
             ],
         }
     }

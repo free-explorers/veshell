@@ -328,6 +328,16 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     ref.read(browserLoginListProvider(windowId).notifier).hide();
   }
 
+  /// The page's login, announced or not, as its tab menu opens it.
+  @override
+  bool fillLogin(WidgetRef ref, ApplicationTileId windowId) {
+    if (ref.read(browserLoginSiteProvider(windowId)).isEmpty) {
+      return false;
+    }
+    ref.read(browserLoginListProvider(windowId).notifier).show();
+    return true;
+  }
+
   /// The pages follow the Web settings: the compositor keeps them for the
   /// helper. What they ask, notify and play reaches the shell whether their
   /// tile is shown or not.

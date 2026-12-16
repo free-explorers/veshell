@@ -9,6 +9,7 @@ pub mod keepass_file;
 pub mod manager;
 pub mod matching;
 pub mod provider;
+pub mod typing;
 
 /// Runs the provider [name] until its standard input closes; answers the
 /// process's exit code.

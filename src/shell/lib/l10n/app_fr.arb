@@ -823,5 +823,13 @@
   "notNow": "Pas maintenant",
   "vaultAddWebsite": "Ajouter un site",
   "vaultNotAnAddress": "Ce n’est pas une adresse web",
-  "vaultAddAddress": "Ajouter un site ou une application"
+  "vaultAddAddress": "Ajouter un site ou une application",
+  "fillLogin": "Remplir des identifiants",
+  "fillLoginDescription": "Liste les comptes des gestionnaires de mots de passe pour la fenêtre qui a le clavier, pour y en taper un",
+  "vaultNotTypeable": "Ces identifiants ont un caractère que la disposition du clavier ne peut pas taper",
+  "vaultFocusLeft": "La fenêtre a perdu le clavier : les identifiants sont peut-être tapés en partie",
+  "vaultInterrupted": "Une touche a été pressée : les identifiants sont peut-être tapés en partie",
+  "vaultBusy": "D’autres identifiants sont en cours de saisie",
+  "vaultWindowClosed": "La fenêtre n’est plus là",
+  "vaultAddAppDetail": "Son compte sera proposé dans cette application."
 }

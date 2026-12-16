@@ -3,11 +3,12 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/model/browser_ask.serializable.dart';
 import 'package:shell/browser_app/provider/browser_asks.dart';
+import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/widget/browser_ask_menu.dart';
 import 'package:shell/browser_app/widget/browser_permission_card.dart';
 import 'package:shell/browser_app/widget/browser_question.dart';
-import 'package:shell/browser_app/widget/browser_vault_site_card.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
+import 'package:shell/vault/widget/vault_site_card.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// What Web tile [windowId]'s page asks, over the page (see
@@ -73,10 +74,13 @@ class BrowserAsksLayer extends ConsumerWidget {
         if (siteOffer != null && permission == null)
           Align(
             alignment: Alignment.topCenter,
-            child: BrowserVaultSiteCard(
+            child: VaultSiteCard(
               key: ValueKey(siteOffer),
               windowId: windowId,
               offer: siteOffer,
+              // The tab's key counts it now.
+              onAdded: () =>
+                  ref.invalidate(browserLoginNoticeProvider(windowId)),
             ),
           ),
         if (permission != null)

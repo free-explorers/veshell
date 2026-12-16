@@ -823,5 +823,13 @@
   "notNow": "以後再說",
   "vaultAddWebsite": "新增網站",
   "vaultNotAnAddress": "不是網址",
-  "vaultAddAddress": "新增網站或應用程式"
+  "vaultAddAddress": "新增網站或應用程式",
+  "fillLogin": "填入登入資訊",
+  "fillLoginDescription": "列出密碼管理器中適用於擁有鍵盤之視窗的帳號，以便輸入其中一個",
+  "vaultNotTypeable": "此登入資訊含有目前鍵盤配置無法輸入的字元",
+  "vaultFocusLeft": "視窗失去了鍵盤：登入資訊可能只輸入了一部分",
+  "vaultInterrupted": "有按鍵被按下：登入資訊可能只輸入了一部分",
+  "vaultBusy": "正在輸入另一份登入資訊",
+  "vaultWindowClosed": "視窗已不存在",
+  "vaultAddAppDetail": "將在此應用程式中提供其帳號。"
 }

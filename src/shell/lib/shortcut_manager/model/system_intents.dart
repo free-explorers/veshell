@@ -42,6 +42,13 @@ class LockSessionIntent extends Intent {
   const LockSessionIntent();
 }
 
+/// An intent to list the accounts of the password managers for the window
+/// or the page that has the keyboard, to fill its login with one
+class FillLoginIntent extends Intent {
+  ///
+  const FillLoginIntent();
+}
+
 /// An intent to show or hide the keys pressed on screen
 class ToggleKeyPressesIntent extends Intent {
   ///

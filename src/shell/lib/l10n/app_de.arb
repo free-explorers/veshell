@@ -824,5 +824,13 @@
   "notNow": "Nicht jetzt",
   "vaultAddWebsite": "Website hinzufügen",
   "vaultNotAnAddress": "Keine Webadresse",
-  "vaultAddAddress": "Website oder Anwendung hinzufügen"
+  "vaultAddAddress": "Website oder Anwendung hinzufügen",
+  "fillLogin": "Anmeldung ausfüllen",
+  "fillLoginDescription": "Listet die Konten der Passwortmanager für das Fenster mit der Tastatur auf, um eines darin einzutippen",
+  "vaultNotTypeable": "Diese Anmeldung enthält ein Zeichen, das die Tastaturbelegung nicht tippen kann",
+  "vaultFocusLeft": "Das Fenster hat die Tastatur verloren: Die Anmeldung ist eventuell nur teilweise getippt",
+  "vaultInterrupted": "Eine Taste wurde gedrückt: Die Anmeldung ist eventuell nur teilweise getippt",
+  "vaultBusy": "Eine andere Anmeldung wird gerade getippt",
+  "vaultWindowClosed": "Das Fenster ist nicht mehr da",
+  "vaultAddAppDetail": "Sein Konto wird in dieser Anwendung angeboten."
 }

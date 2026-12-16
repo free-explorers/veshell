@@ -823,5 +823,13 @@
   "notNow": "後で",
   "vaultAddWebsite": "サイトを追加",
   "vaultNotAnAddress": "Web アドレスではありません",
-  "vaultAddAddress": "サイトまたはアプリを追加"
+  "vaultAddAddress": "サイトまたはアプリを追加",
+  "fillLogin": "ログイン情報を入力",
+  "fillLoginDescription": "キーボードを持つウィンドウ用のパスワードマネージャーのアカウントを一覧表示し、その1つを入力します",
+  "vaultNotTypeable": "このログイン情報には、キーボード配列で入力できない文字があります",
+  "vaultFocusLeft": "ウィンドウがキーボードを失いました。ログイン情報は一部しか入力されていない可能性があります",
+  "vaultInterrupted": "キーが押されました。ログイン情報は一部しか入力されていない可能性があります",
+  "vaultBusy": "別のログイン情報を入力中です",
+  "vaultWindowClosed": "ウィンドウはもうありません",
+  "vaultAddAppDetail": "このアプリでそのアカウントが提案されます。"
 }

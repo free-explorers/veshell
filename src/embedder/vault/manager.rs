@@ -24,6 +24,7 @@ use super::contract::{
     is_target, Answer, Capabilities, Error, Field, Message, Operation, Outcome, Request, Secret,
     SignIn, Status, VERSION,
 };
+use super::typing::{self, Typing};
 use super::{bitwarden, keepass_file};
 use crate::backend::Backend;
 use crate::browser;
@@ -92,6 +93,8 @@ pub struct Vaults {
     last_id: u64,
     /// The logins Web's helper is filling.
     fills: HashMap<u64, Fill>,
+    /// A login is being typed into a window.
+    typing: bool,
 }
 
 struct Running {
@@ -121,16 +124,23 @@ enum Then {
 /// How long a field copied from a vault stays on the clipboard.
 const COPIED_FOR: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// A login on its way to a page.
+/// A login on its way to a page or a window.
 pub struct Fill {
     provider: String,
     account: String,
-    tile: String,
-    /// The site the user chose the account for.
-    origin: String,
+    into: Into,
     /// The vault gives its user name only.
     is_protected: bool,
     reply: Reply,
+}
+
+/// Where a login goes.
+enum Into {
+    /// [tile]'s page, filled by Web's helper, if it still shows [origin]: the
+    /// site the user chose the account for.
+    Page { tile: String, origin: String },
+    /// Another application's window, as key presses.
+    Window { window: String },
 }
 
 /// Why a request is refused before any provider sees it, if it is: while the
@@ -214,13 +224,7 @@ pub fn accounts_of_page<BackendData: Backend + 'static>(
     let Some(target) = page_target(state, tile) else {
         return refuse(&mut reply, "no_login");
     };
-    let may_ask = state
-        .vaults
-        .running
-        .get(provider)
-        .and_then(|running| running.capabilities)
-        .is_none_or(|capabilities| capabilities.find_may_ask);
-    if may_ask && !asked {
+    if may_ask(state, provider) && !asked {
         return refuse(&mut reply, "may_ask");
     }
     request(state, provider, Operation::Find { target }, reply);
@@ -277,12 +281,86 @@ pub fn fill<BackendData: Backend + 'static>(
     let fill = Fill {
         provider: provider.to_owned(),
         account: account.to_owned(),
-        tile: tile.to_owned(),
-        origin: origin.to_owned(),
+        into: Into::Page {
+            tile: tile.to_owned(),
+            origin: origin.to_owned(),
+        },
         is_protected: false,
         reply,
     };
     send(state, provider, operation, Then::FillUserName(fill));
+}
+
+/// The accounts of [app] (`app://` and its desktop entry's id), the
+/// application of [window], as [`accounts_of_page`].
+pub fn accounts_of_window<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    provider: &str,
+    window: &str,
+    app: &str,
+    asked: bool,
+    mut reply: Reply,
+) {
+    if !app.starts_with("app://") || !is_target(app) {
+        return refuse(&mut reply, "no_login");
+    }
+    if window_surface(state, window).is_none() {
+        return refuse(&mut reply, "window_closed");
+    }
+    if may_ask(state, provider) && !asked {
+        return refuse(&mut reply, "may_ask");
+    }
+    let target = app.to_owned();
+    request(state, provider, Operation::Find { target }, reply);
+}
+
+/// Types [account]'s login into [window], once it has the keyboard back.
+pub fn fill_window<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    provider: &str,
+    account: &str,
+    window: &str,
+    mut reply: Reply,
+) {
+    if window_surface(state, window).is_none() {
+        return refuse(&mut reply, "window_closed");
+    }
+    if state.vaults.typing {
+        return refuse(&mut reply, "busy");
+    }
+    let operation = Operation::Get {
+        account: account.to_owned(),
+        field: Field::UserName,
+    };
+    let fill = Fill {
+        provider: provider.to_owned(),
+        account: account.to_owned(),
+        into: Into::Window {
+            window: window.to_owned(),
+        },
+        is_protected: false,
+        reply,
+    };
+    send(state, provider, operation, Then::FillUserName(fill));
+}
+
+/// The surface of the meta window [window].
+fn window_surface<BackendData: Backend + 'static>(
+    state: &State<BackendData>,
+    window: &str,
+) -> Option<smithay::reexports::wayland_server::protocol::wl_surface::WlSurface> {
+    let surface_id = state.meta_window_state.meta_windows.get(window)?.surface_id;
+    state.surfaces.get(&surface_id).cloned()
+}
+
+/// Whether [provider] may ask its user something to find accounts.
+fn may_ask<BackendData: Backend + 'static>(state: &State<BackendData>, provider: &str) -> bool {
+    state
+        .vaults
+        .running
+        .get(provider)
+        .and_then(|running| running.capabilities)
+        .is_none_or(|capabilities| capabilities.find_may_ask)
 }
 
 /// Web's helper [filled] the login it was given under [id], or could not.
@@ -658,14 +736,14 @@ fn answered<BackendData: Backend + 'static>(
             );
         }
         (Then::FillPassword(fill, user_name), Outcome::Ok(Answer::Secret(password))) => {
-            give_page(state, fill, user_name, Some(password));
+            give(state, fill, user_name, Some(password));
         }
         (Then::FillPassword(fill, user_name), Outcome::Error(Error::Protected)) => {
             let fill = Fill {
                 is_protected: true,
                 ..fill
             };
-            give_page(state, fill, user_name, None);
+            give(state, fill, user_name, None);
         }
         (then, Outcome::Error(error)) => fail(then, &name(error)),
         // An answer of another kind, a secret the shell would get included.
@@ -673,9 +751,9 @@ fn answered<BackendData: Backend + 'static>(
     }
 }
 
-/// Gives a login to the page it was chosen for, unless the session locked
-/// meanwhile.
-fn give_page<BackendData: Backend + 'static>(
+/// Gives a login to the page or the window it was chosen for, unless the
+/// session locked meanwhile.
+fn give<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     mut fill: Fill,
     user_name: Secret,
@@ -684,13 +762,50 @@ fn give_page<BackendData: Backend + 'static>(
     if state.is_locked() {
         return refuse(&mut fill.reply, "session_locked");
     }
+    let (tile, origin) = match &fill.into {
+        Into::Page { tile, origin } => (tile.clone(), origin.clone()),
+        Into::Window { window } => {
+            let window = window.clone();
+            return type_into(state, fill, &window, user_name, password);
+        }
+    };
     state.vaults.last_id += 1;
     let id = state.vaults.last_id;
-    let (tile, origin) = (fill.tile.clone(), fill.origin.clone());
     state.vaults.fills.insert(id, fill);
     if browser::fill_login(state, id, &tile, &origin, user_name, password).is_err() {
         filled(state, id, false);
     }
+}
+
+/// Types a login into [window]: the user name alone when the vault gave no
+/// password.
+fn type_into<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    fill: Fill,
+    window: &str,
+    user_name: Secret,
+    password: Option<Secret>,
+) {
+    let Fill {
+        mut reply,
+        is_protected,
+        ..
+    } = fill;
+    let Some(surface) = window_surface(state, window) else {
+        return refuse(&mut reply, "window_closed");
+    };
+    if std::mem::replace(&mut state.vaults.typing, true) {
+        return refuse(&mut reply, "busy");
+    }
+    let typing = Typing::new(surface, user_name, password);
+    typing::start(state, typing, move |state, result| {
+        state.vaults.typing = false;
+        match result {
+            Ok(()) if is_protected => refuse(&mut reply, &name(Error::Protected)),
+            Ok(()) => reply.success(None),
+            Err(stopped) => refuse(&mut reply, stopped.code()),
+        }
+    });
 }
 
 fn set_status<BackendData: Backend + 'static>(

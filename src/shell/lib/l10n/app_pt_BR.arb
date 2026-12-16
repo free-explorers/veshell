@@ -823,5 +823,13 @@
   "notNow": "Agora não",
   "vaultAddWebsite": "Adicionar um site",
   "vaultNotAnAddress": "Não é um endereço web",
-  "vaultAddAddress": "Adicionar um site ou aplicativo"
+  "vaultAddAddress": "Adicionar um site ou aplicativo",
+  "fillLogin": "Preencher um login",
+  "fillLoginDescription": "Lista as contas dos gerenciadores de senhas para a janela que tem o teclado, para digitar uma nela",
+  "vaultNotTypeable": "Este login tem um caractere que o layout do teclado não consegue digitar",
+  "vaultFocusLeft": "A janela perdeu o teclado: o login pode ter sido digitado em parte",
+  "vaultInterrupted": "Uma tecla foi pressionada: o login pode ter sido digitado em parte",
+  "vaultBusy": "Outro login está sendo digitado",
+  "vaultWindowClosed": "A janela não existe mais",
+  "vaultAddAppDetail": "A conta dele será sugerida neste aplicativo."
 }

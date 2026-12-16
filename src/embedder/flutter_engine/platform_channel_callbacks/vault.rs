@@ -220,6 +220,60 @@ pub fn vault_fill_page<BackendData: Backend + 'static>(
     }
 }
 
+/// `{provider, windowId, app, asked}`: the accounts of the application of a
+/// window, [app] being `app://` and its desktop entry's id; as
+/// [`vault_page_accounts`].
+pub fn vault_window_accounts<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Payload {
+        provider: String,
+        window_id: String,
+        app: String,
+        #[serde(default)]
+        asked: bool,
+    }
+    if let Some((payload, reply)) = arguments::<Payload>(&method_call, reply) {
+        manager::accounts_of_window(
+            data,
+            &payload.provider,
+            &payload.window_id,
+            &payload.app,
+            payload.asked,
+            reply,
+        );
+    }
+}
+
+/// `{provider, account, windowId}`: types the login into the window as key
+/// presses, once it has the keyboard; answers when they are all sent.
+pub fn vault_fill_window<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Payload {
+        provider: String,
+        account: String,
+        window_id: String,
+    }
+    if let Some((payload, reply)) = arguments::<Payload>(&method_call, reply) {
+        manager::fill_window(
+            data,
+            &payload.provider,
+            &payload.account,
+            &payload.window_id,
+            reply,
+        );
+    }
+}
+
 /// `{provider, text}`: the entries matching a text, as the manager's own
 /// application lists them: `{accounts: [{id, title, userName, url}],
 /// readOnly}`.

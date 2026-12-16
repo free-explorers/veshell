@@ -22,6 +22,19 @@ String? vaultAddressApp(String address) =>
     ? address.substring(_appScheme.length)
     : null;
 
+/// The address of [entry]'s application in a vault: `app://` and its desktop
+/// file's id; null without one.
+String? vaultAppAddress(LocalizedDesktopEntry entry) {
+  final id = entry.desktopEntry.id;
+  if (id == null || id.isEmpty) {
+    return null;
+  }
+  final name = id.endsWith('.desktop')
+      ? id.substring(0, id.length - '.desktop'.length)
+      : id;
+  return '$_appScheme$name';
+}
+
 /// [text] as a site's address: `https://` when no scheme is typed; null when
 /// it names no web host.
 String? vaultSiteAddress(String text) {
@@ -295,15 +308,11 @@ class _AddressField extends HookConsumerWidget {
   }
 
   /// The id of [entry]'s desktop file, without its extension.
-  static String? _idOf(LocalizedDesktopEntry entry) {
-    final id = entry.desktopEntry.id;
-    if (id == null || id.isEmpty) {
-      return null;
-    }
-    return id.endsWith('.desktop')
-        ? id.substring(0, id.length - '.desktop'.length)
-        : id;
-  }
+  static String? _idOf(LocalizedDesktopEntry entry) =>
+      switch (vaultAppAddress(entry)) {
+        final address? => vaultAddressApp(address),
+        null => null,
+      };
 }
 
 /// The choices under the field, the one the arrows are on highlighted.

@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
-import 'package:shell/browser_app/widget/browser_vault_site_card.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/widget/vault_account_list.dart';
+import 'package:shell/vault/widget/vault_site_card.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 const _tile = ApplicationTileId('tile');
@@ -329,7 +329,7 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Material(
-              child: BrowserVaultSiteCard(windowId: _tile, offer: offer),
+              child: VaultSiteCard(windowId: _tile, offer: offer),
             ),
           ),
         ),

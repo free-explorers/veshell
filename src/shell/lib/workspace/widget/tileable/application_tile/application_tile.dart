@@ -24,7 +24,10 @@ import 'package:shell/screen/util/keyboard_hold.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/ellipsized_text.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/shortcut_manager/model/system_intents.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
+import 'package:shell/vault/provider/vault_accounts.dart';
+import 'package:shell/vault/widget/vault_window_logins.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -411,6 +414,28 @@ class ApplicationTileable extends Tileable {
     // once when it ends: the morph has grown into it.
     final idleLink = useMemoized(LayerLink.new);
 
+    // The window a login is typed into: the dialog the tile's focus drives,
+    // if one is open. Neither a game nor a native application's own content.
+    final loginWindow =
+        window.displayMode == DisplayMode.game ||
+            (app != null && tileContent.shows != TileShows.window)
+        ? null
+        : selectedDialogMetaWindow ?? metaWindowId;
+    final loginFocus = window.displayMode == DisplayMode.floating
+        ? floatingFocusNode
+        : primaryFocusNode;
+
+    // The shortcut: a native application lists its own logins (Web, its
+    // page's); another window, its application's.
+    void fillLogin() {
+      if (app != null && app.fillLogin(ref, windowId)) {
+        return;
+      }
+      if (app == null && loginWindow != null) {
+        ref.read(vaultWindowLoginListProvider(windowId).notifier).show();
+      }
+    }
+
     final immersiveWindows = ref.watch(immersiveWindowsProvider);
     final dialogWindowIds = ref.watch(dialogSetForWindowProvider(windowId));
     final popupMetaWindowIds = visiblePopupMetaWindowIds(
@@ -490,7 +515,29 @@ class ApplicationTileable extends Tileable {
                         // stay out of the area in game mode (the overlay must not
                         // be covered). Floating tiles bypass it entirely and
                         // float every native child instead.
-                        child: RepaintBoundary(key: frameKey, child: area),
+                        child: Actions(
+                          actions: {
+                            FillLoginIntent: CallbackAction<FillLoginIntent>(
+                              onInvoke: (_) {
+                                fillLogin();
+                                return null;
+                              },
+                            ),
+                          },
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              RepaintBoundary(key: frameKey, child: area),
+                              if (loginWindow case final loginWindow?)
+                                VaultWindowLogins(
+                                  tile: windowId,
+                                  window: loginWindow,
+                                  appId: window.properties.appId,
+                                  windowFocus: loginFocus,
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),

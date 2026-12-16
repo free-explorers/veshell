@@ -22,6 +22,29 @@ Future<List<VaultAccount>> vaultPageAccounts(
     ? VaultRequests.pageAccounts(provider, tile, asked: true)
     : const [];
 
+/// The accounts of [provider] for [app] (`app://` and its desktop file's id),
+/// the application of the meta window [window], as [vaultPageAccounts].
+@Riverpod(retry: noRetry)
+Future<List<VaultAccount>> vaultWindowAccounts(
+  Ref ref,
+  String provider,
+  String window,
+  String app,
+) async => _isReady(ref, provider)
+    ? VaultRequests.windowAccounts(provider, window, app: app, asked: true)
+    : const [];
+
+/// Whether tile [tile] shows the accounts to type into its window.
+@riverpod
+class VaultWindowLoginList extends _$VaultWindowLoginList {
+  @override
+  bool build(ApplicationTileId tile) => false;
+
+  void show() => state = true;
+
+  void hide() => state = false;
+}
+
 /// The accounts of [provider] matching [text], none while the vault is not
 /// open.
 @Riverpod(retry: noRetry)
@@ -139,7 +162,8 @@ void _changed(WidgetRef ref) => ref
   ..invalidate(vaultEntriesProvider)
   ..invalidate(vaultEntryProvider)
   ..invalidate(vaultSearchProvider)
-  ..invalidate(vaultPageAccountsProvider);
+  ..invalidate(vaultPageAccountsProvider)
+  ..invalidate(vaultWindowAccountsProvider);
 
 bool _isReady(Ref ref, String provider) => ref.watch(
   vaultsProvider.select(

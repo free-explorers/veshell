@@ -1150,5 +1150,21 @@
   "vaultNotAnAddress": "Not a web address",
   "@vaultNotAnAddress": {"description": "Error under the site address field: what was typed is not a web address"},
   "vaultAddAddress": "Add a site or an application",
-  "@vaultAddAddress": {"description": "Hint of the field under an entry's sites and applications, adding one more"}
+  "@vaultAddAddress": {"description": "Hint of the field under an entry's sites and applications, adding one more"},
+  "fillLogin": "Fill a login",
+  "@fillLogin": {"description": "Hotkey: list the accounts for the window or page that has the keyboard"},
+  "fillLoginDescription": "Lists the password managers’ accounts for the window that has the keyboard, to type one into it",
+  "@fillLoginDescription": {"description": "Hotkey's description"},
+  "vaultNotTypeable": "This login has a character the keyboard layout cannot type",
+  "@vaultNotTypeable": {"description": "A login could not be typed: a character has no key in the keyboard layout"},
+  "vaultFocusLeft": "The window lost the keyboard: the login may be typed in part",
+  "@vaultFocusLeft": {"description": "A login typed into a window stopped: the window lost the keyboard"},
+  "vaultInterrupted": "A key was pressed: the login may be typed in part",
+  "@vaultInterrupted": {"description": "A login typed into a window stopped: the user pressed a key"},
+  "vaultBusy": "Another login is being typed",
+  "@vaultBusy": {"description": "A login could not be typed: another one is being typed"},
+  "vaultWindowClosed": "The window is gone",
+  "@vaultWindowClosed": {"description": "The window accounts were listed for is gone"},
+  "vaultAddAppDetail": "Its account will be offered in this application.",
+  "@vaultAddAppDetail": {"description": "Under the offer to add an application to a vault entry"}
 }

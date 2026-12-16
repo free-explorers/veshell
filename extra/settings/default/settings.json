@@ -26,6 +26,7 @@
                 "toggleKeyboardLayout": ["super+space"],
                 "lockSession": ["super+l"],
                 "toggleKeyPresses": ["super+k"],
+                "fillLogin": ["super+p"],
                 "toggleOverview": []
             },
             "media": {

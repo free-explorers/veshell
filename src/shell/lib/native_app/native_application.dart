@@ -162,6 +162,10 @@ abstract class NativeApplication<S extends NativeState> {
   /// The tile is no longer the selected one.
   void onDeselected(WidgetRef ref, ApplicationTileId windowId) {}
 
+  /// Lists the accounts to fill a login of tile [windowId] with, as the
+  /// shortcut asks; false when the application has no login to fill.
+  bool fillLogin(WidgetRef ref, ApplicationTileId windowId) => false;
+
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------

@@ -20,17 +20,33 @@ import 'package:shell/window/model/window_id.serializable.dart';
 /// [tile]'s page shows, then those matching what is typed: the arrows select
 /// one, Enter or a click fills the page with it, Escape closes ([onClose]).
 /// A locked vault is opened here.
+///
+/// With a [window], the accounts are those of its application, [site] being
+/// `app://` and its desktop file's id, and the login is typed into it as key
+/// presses, once [onType] gave it the keyboard back.
 class VaultAccountList extends HookConsumerWidget {
   const VaultAccountList({
     required this.tile,
     required this.site,
     required this.onClose,
+    this.window,
+    this.siteName,
+    this.onType,
     super.key,
   });
 
   final ApplicationTileId tile;
   final String site;
   final VoidCallback onClose;
+
+  /// The meta window the login is typed into, instead of the page.
+  final String? window;
+
+  /// What the user calls [site], when not its address: an application's name.
+  final String? siteName;
+
+  /// Gives [window] the keyboard back, for its login to be typed.
+  final VoidCallback? onType;
 
   static const double width = 400;
   static const double _maxHeight = 360;
@@ -119,20 +135,26 @@ class VaultAccountList extends HookConsumerWidget {
       final capabilities = vaults[provider]?.capabilities;
       final isFound =
           text.isNotEmpty &&
+              site.isNotEmpty &&
               (capabilities?.search ?? false) &&
               (capabilities?.edit ?? false)
-          ? VaultRequests.pageAccounts(provider, tile, asked: false).then(
+          ? _targetAccounts(provider, asked: false).then(
               (accounts) => !accounts.any((other) => other.id == account.id),
               onError: (Object _) => false,
             )
           : Future.value(false);
       try {
-        await VaultRequests.fillPage(
-          provider,
-          tile,
-          account: account.id,
-          origin: site,
-        );
+        if (window case final window?) {
+          onType?.call();
+          await VaultRequests.fillWindow(provider, window, account: account.id);
+        } else {
+          await VaultRequests.fillPage(
+            provider,
+            tile,
+            account: account.id,
+            origin: site,
+          );
+        }
         final offers = await isFound;
         if (context.mounted) {
           if (offers) {
@@ -154,6 +176,10 @@ class VaultAccountList extends HookConsumerWidget {
             vaultName(profiles[provider]),
             VaultError.byCode(error.code),
           );
+          // The window had the keyboard for its login.
+          if (window != null) {
+            (isAnyReady ? searchFocus : panelFocus).requestFocus();
+          }
         }
       }
     }
@@ -222,7 +248,7 @@ class VaultAccountList extends HookConsumerWidget {
             ListTile(
               title: Text(
                 text.isEmpty
-                    ? l10n.vaultNoAccount(vaultSiteLabel(site))
+                    ? l10n.vaultNoAccount(siteName ?? vaultSiteLabel(site))
                     : l10n.vaultNoMatch,
               ),
             ),
@@ -322,7 +348,15 @@ class VaultAccountList extends HookConsumerWidget {
     if (text.isNotEmpty && canSearch) {
       return ref.watch(vaultSearchProvider(provider, text));
     }
-    final accounts = ref.watch(vaultPageAccountsProvider(provider, tile));
+    // An application without a desktop file is in no entry.
+    if (window != null && site.isEmpty) {
+      return const AsyncValue.data([]);
+    }
+    final accounts = ref.watch(
+      window == null
+          ? vaultPageAccountsProvider(provider, tile)
+          : vaultWindowAccountsProvider(provider, window!, site),
+    );
     final needle = text.toLowerCase();
     return needle.isEmpty
         ? accounts
@@ -335,6 +369,21 @@ class VaultAccountList extends HookConsumerWidget {
             ],
           );
   }
+
+  /// The accounts of the page, or of the window's application.
+  Future<List<VaultAccount>> _targetAccounts(
+    String provider, {
+    required bool asked,
+  }) => switch (window) {
+    null => VaultRequests.pageAccounts(provider, tile, asked: asked),
+    _ when site.isEmpty => Future.value(const []),
+    final window => VaultRequests.windowAccounts(
+      provider,
+      window,
+      app: site,
+      asked: asked,
+    ),
+  };
 }
 
 /// [site] without its scheme, as the user knows it.
@@ -348,6 +397,11 @@ String _errorLabel(AppLocalizations l10n, String name, VaultError error) =>
       VaultError.denied => l10n.vaultDenied(name),
       VaultError.protected => l10n.vaultProtected(name),
       VaultError.pageChanged => l10n.vaultPageChanged,
+      VaultError.notTypeable => l10n.vaultNotTypeable,
+      VaultError.focusLeft => l10n.vaultFocusLeft,
+      VaultError.interrupted => l10n.vaultInterrupted,
+      VaultError.busy => l10n.vaultBusy,
+      VaultError.windowClosed => l10n.vaultWindowClosed,
       VaultError.locked => l10n.vaultLocked(name),
       VaultError.wrongPassword ||
       VaultError.wrongCode ||

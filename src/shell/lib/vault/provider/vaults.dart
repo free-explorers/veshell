@@ -97,6 +97,32 @@ abstract final class VaultRequests {
     'origin': origin,
   });
 
+  /// The accounts of [app] (`app://` and its desktop file's id), the
+  /// application of the meta window [window].
+  static Future<List<VaultAccount>> windowAccounts(
+    String provider,
+    String window, {
+    required String app,
+    required bool asked,
+  }) => _accounts('vault_window_accounts', {
+    'provider': provider,
+    'windowId': window,
+    'app': app,
+    'asked': asked,
+  });
+
+  /// Types [account]'s login into the meta window [window] as key presses,
+  /// once it has the keyboard; done when they are all sent.
+  static Future<void> fillWindow(
+    String provider,
+    String window, {
+    required String account,
+  }) => _channel.invokeMethod<void>('vault_fill_window', {
+    'provider': provider,
+    'windowId': window,
+    'account': account,
+  });
+
   /// [provider]'s entries matching [text], as its own application lists
   /// them.
   static Future<VaultListing> entries(String provider, String text) async =>

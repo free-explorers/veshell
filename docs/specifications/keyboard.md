@@ -156,6 +156,10 @@ different contexts; that model, its contexts and its defaults are specified in
 default; a lone Super keeps doing so. Such a chord acts once per press, however
 long it is held, and, as Super does, on the screen under the pointer.
 
+`system.fillLogin` (`Super+P`) lists the password managers' accounts for the
+window or the page that has the keyboard, handled by its tile (see
+[Password managers](password_managers.md)).
+
 ## Super key
 
 The shell's own gestures hang on Super: a lone tap toggles the overview,

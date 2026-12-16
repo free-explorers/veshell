@@ -823,5 +823,13 @@
   "notNow": "Nie teraz",
   "vaultAddWebsite": "Dodaj stronę",
   "vaultNotAnAddress": "To nie jest adres internetowy",
-  "vaultAddAddress": "Dodaj stronę lub aplikację"
+  "vaultAddAddress": "Dodaj stronę lub aplikację",
+  "fillLogin": "Wypełnij dane logowania",
+  "fillLoginDescription": "Pokazuje konta menedżerów haseł dla okna, które ma klawiaturę, aby wpisać w nim jedno z nich",
+  "vaultNotTypeable": "Te dane logowania zawierają znak, którego układ klawiatury nie może wpisać",
+  "vaultFocusLeft": "Okno straciło klawiaturę: dane logowania mogły zostać wpisane tylko częściowo",
+  "vaultInterrupted": "Naciśnięto klawisz: dane logowania mogły zostać wpisane tylko częściowo",
+  "vaultBusy": "Trwa już wpisywanie innych danych logowania",
+  "vaultWindowClosed": "Okna już nie ma",
+  "vaultAddAppDetail": "Jego konto będzie proponowane w tej aplikacji."
 }

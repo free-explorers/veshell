@@ -823,5 +823,13 @@
   "notNow": "以后再说",
   "vaultAddWebsite": "添加网站",
   "vaultNotAnAddress": "不是网址",
-  "vaultAddAddress": "添加网站或应用"
+  "vaultAddAddress": "添加网站或应用",
+  "fillLogin": "填写登录信息",
+  "fillLoginDescription": "列出密码管理器中适用于拥有键盘的窗口的账户，以便输入其中一个",
+  "vaultNotTypeable": "此登录信息含有当前键盘布局无法输入的字符",
+  "vaultFocusLeft": "窗口失去了键盘：登录信息可能只输入了一部分",
+  "vaultInterrupted": "有按键被按下：登录信息可能只输入了一部分",
+  "vaultBusy": "正在输入另一份登录信息",
+  "vaultWindowClosed": "窗口已不存在",
+  "vaultAddAppDetail": "将在此应用中提供其账户。"
 }

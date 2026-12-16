@@ -823,5 +823,13 @@
   "notNow": "Şimdi değil",
   "vaultAddWebsite": "Site ekle",
   "vaultNotAnAddress": "Bir web adresi değil",
-  "vaultAddAddress": "Site veya uygulama ekle"
+  "vaultAddAddress": "Site veya uygulama ekle",
+  "fillLogin": "Oturum bilgilerini doldur",
+  "fillLoginDescription": "Klavyeye sahip pencere için parola yöneticilerinin hesaplarını listeler, birini içine yazmak için",
+  "vaultNotTypeable": "Bu oturum bilgisinde klavye düzeninin yazamadığı bir karakter var",
+  "vaultFocusLeft": "Pencere klavyeyi kaybetti: oturum bilgileri kısmen yazılmış olabilir",
+  "vaultInterrupted": "Bir tuşa basıldı: oturum bilgileri kısmen yazılmış olabilir",
+  "vaultBusy": "Başka bir oturum bilgisi yazılıyor",
+  "vaultWindowClosed": "Pencere artık yok",
+  "vaultAddAppDetail": "Hesabı bu uygulamada önerilecek."
 }

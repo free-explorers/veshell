@@ -254,6 +254,22 @@ enum VaultError {
 
   /// The page is no longer the one the account was chosen for.
   pageChanged('page_changed'),
+
+  /// A character of the login has no key in the keyboard layout.
+  notTypeable('not_typeable'),
+
+  /// The window lost the keyboard while its login was typed, or never got it
+  /// back.
+  focusLeft('focus_left'),
+
+  /// The user pressed a key while a login was typed.
+  interrupted('interrupted'),
+
+  /// Another login is being typed.
+  busy('busy'),
+
+  /// The window the accounts were listed for is gone.
+  windowClosed('window_closed'),
   locked('locked'),
 
   /// The vault, or this entry, is written by its own application only.

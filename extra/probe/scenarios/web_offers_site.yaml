@@ -28,11 +28,11 @@ steps:
   - wait_for: {find: text=alice, visible: true}
   - key: Enter
   - wait_for: {find: type=VaultAccountList, count: 0}
-  - wait_for: {find: type=BrowserVaultSiteCard, visible: true}
+  - wait_for: {find: type=VaultSiteCard, visible: true}
   - screenshot: {compositor: true}
   # The button, not the title, which says "Add" too.
   - tap: type=FilledButton
-  - wait_for: {find: type=BrowserVaultSiteCard, count: 0}
+  - wait_for: {find: type=VaultSiteCard, count: 0}
   # The site has it now, without searching.
   - tap: type=BrowserLoginButton
   - wait_for: {find: text=alice, visible: true}

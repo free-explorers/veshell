@@ -823,5 +823,13 @@
   "notNow": "나중에",
   "vaultAddWebsite": "사이트 추가",
   "vaultNotAnAddress": "웹 주소가 아닙니다",
-  "vaultAddAddress": "사이트 또는 앱 추가"
+  "vaultAddAddress": "사이트 또는 앱 추가",
+  "fillLogin": "로그인 정보 채우기",
+  "fillLoginDescription": "키보드를 가진 창의 비밀번호 관리자 계정을 나열하여 하나를 입력합니다",
+  "vaultNotTypeable": "이 로그인 정보에는 키보드 배열로 입력할 수 없는 문자가 있습니다",
+  "vaultFocusLeft": "창이 키보드를 잃었습니다. 로그인 정보가 일부만 입력되었을 수 있습니다",
+  "vaultInterrupted": "키가 눌렸습니다. 로그인 정보가 일부만 입력되었을 수 있습니다",
+  "vaultBusy": "다른 로그인 정보를 입력하는 중입니다",
+  "vaultWindowClosed": "창이 더 이상 없습니다",
+  "vaultAddAppDetail": "이 앱에서 해당 계정이 제안됩니다."
 }

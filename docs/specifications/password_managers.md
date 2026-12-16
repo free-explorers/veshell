@@ -410,8 +410,13 @@ application, and gives access to the whole content of their windows.
 
 ## Account list
 
-The badge opens it, and later the shortcut (`Super+P` by default): for a page, below its tab as the address entry is; for another
-application, next to the field, or over the window.
+The badge opens it, and so does the shortcut (`Super+P` by default,
+`keyboard.hotkeys.system.fillLogin`), for the window or the page that has the
+keyboard: for a page, below its tab as the address entry is; for another
+application, over its window (to build: next to the field). The
+application is the desktop file the window's id resolves to, `app://<id>`;
+one without a desktop file has no account of its own, only the search. Not
+for a window in gaming mode, nor the shell's own applications but Web.
 
 - The accounts of the site or application come first, then the search.
 - A locked vault is opened there.
@@ -423,8 +428,8 @@ application, next to the field, or over the window.
   writes the entry with the site after its addresses, the rest kept as it is
   (`addVaultEntrySite`); the site is then offered its account at once. Not
   for a private page, nor for a vault that cannot be written; a vault read
-  only here says so on the card. To build: the same for an application, its
-  `app://<id>` added, once filling them is.
+  only here says so on the card. The same for an application: a card over
+  its window, its `app://<id>` added.
 
 ## Filling
 
@@ -459,6 +464,22 @@ The insertion is bound to the window the list was opened for, and stops if the
 focus leaves it. It never goes to the shell's own fields, the lock screen or a
 polkit dialog.
 
+The key presses (`vault_fill_window`) come from a keyboard source of their own
+(`vault/typing.rs`):
+
+- The window, or the dialog its tile's focus drives, gets the keyboard back
+  from the list first; the presses wait for it, and for the keys that chose
+  the account to be released, for a second at most.
+- Each character is the key, and the Shift or AltGr held with it, that types
+  it in the layout and the locks (Caps Lock) of the keyboard then; the keypad
+  is never used. A character no key types (a dead key's, a control
+  character) refuses the login before anything is pressed (`not_typeable`).
+- They stop, releasing what they hold, if the window loses the keyboard
+  (`focus_left`), if the user presses a key (`interrupted`) or if the session
+  locks. The list then says the login may be typed in part.
+- One login at a time (`busy`). The vault giving its user name only, it alone
+  is typed, without Tab.
+
 ## Secrets
 
 - A secret goes from the provider to the compositor, then to Web's helper,
@@ -490,7 +511,8 @@ session* (`lockWithSession`). To build: the associated applications.
    card, several of each kind, a new KeePass file made there (done); their
    entries listed, copied, shown, written and deleted there, with a password
    generator (done).
-6. The shortcut and the list in the other applications, with key presses.
+6. The shortcut and the list in the other applications, with key presses
+   (done).
 7. `text-input`: detection, badge next to the field, insertion.
 8. One-time codes, then saving a login from a page.
 
