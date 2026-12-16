@@ -835,5 +835,8 @@
   "vaultCreateLogin": "建立登入資訊",
   "vaultSaveAndFill": "儲存並填入",
   "vaultNoAccountShort": "沒有適用於此登入的帳號",
-  "vaultAccountCount": "{count, plural, other{{count} 個帳號}}"
+  "vaultAccountCount": "{count, plural, other{{count} 個帳號}}",
+  "vaultProfiles": "密碼庫",
+  "vaultProfilesDescription": "Bitwarden 帳號和 KeePass 檔案",
+  "vaultManage": "在設定中管理"
 }

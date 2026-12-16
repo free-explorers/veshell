@@ -835,5 +835,8 @@
   "vaultCreateLogin": "Oturum bilgisi oluştur",
   "vaultSaveAndFill": "Kaydet ve doldur",
   "vaultNoAccountShort": "Bu oturum için hesap yok",
-  "vaultAccountCount": "{count, plural, other{{count} hesap}}"
+  "vaultAccountCount": "{count, plural, other{{count} hesap}}",
+  "vaultProfiles": "Kasalar",
+  "vaultProfilesDescription": "Bitwarden hesapları ve KeePass dosyaları",
+  "vaultManage": "Ayarlarda yönet"
 }

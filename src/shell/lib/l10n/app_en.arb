@@ -1174,5 +1174,11 @@
   "vaultNoAccountShort": "No account for this login",
   "@vaultNoAccountShort": {"description": "Under a vault among several, in the account list: it has no account for the login"},
   "vaultAccountCount": "{count, plural, =1{1 account} other{{count} accounts}}",
-  "@vaultAccountCount": {"description": "Under a vault among several, in the account list: its accounts for the login", "placeholders": {"count": {"type": "int"}}}
+  "@vaultAccountCount": {"description": "Under a vault among several, in the account list: its accounts for the login", "placeholders": {"count": {"type": "int"}}},
+  "vaultProfiles": "Vaults",
+  "@vaultProfiles": {"description": "Setting: the password managers the user added (Bitwarden accounts, KeePass files)"},
+  "vaultProfilesDescription": "Bitwarden accounts and KeePass files",
+  "@vaultProfilesDescription": {"description": "Setting description"},
+  "vaultManage": "Manage in the settings",
+  "@vaultManage": {"description": "Helm's Passwords card: opens the settings of the password managers added"}
 }

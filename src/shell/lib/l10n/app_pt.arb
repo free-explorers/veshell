@@ -835,5 +835,8 @@
   "vaultCreateLogin": "Criar um início de sessão",
   "vaultSaveAndFill": "Guardar e preencher",
   "vaultNoAccountShort": "Nenhuma conta para este início de sessão",
-  "vaultAccountCount": "{count, plural, =1{1 conta} other{{count} contas}}"
+  "vaultAccountCount": "{count, plural, =1{1 conta} other{{count} contas}}",
+  "vaultProfiles": "Cofres",
+  "vaultProfilesDescription": "Contas Bitwarden e ficheiros KeePass",
+  "vaultManage": "Gerir nas definições"
 }

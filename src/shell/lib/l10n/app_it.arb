@@ -835,5 +835,8 @@
   "vaultCreateLogin": "Crea un accesso",
   "vaultSaveAndFill": "Salva e compila",
   "vaultNoAccountShort": "Nessun account per questo accesso",
-  "vaultAccountCount": "{count, plural, =1{1 account} other{{count} account}}"
+  "vaultAccountCount": "{count, plural, =1{1 account} other{{count} account}}",
+  "vaultProfiles": "Casseforti",
+  "vaultProfilesDescription": "Account Bitwarden e file KeePass",
+  "vaultManage": "Gestisci nelle impostazioni"
 }

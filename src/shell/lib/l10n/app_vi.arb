@@ -835,5 +835,8 @@
   "vaultCreateLogin": "Tạo thông tin đăng nhập",
   "vaultSaveAndFill": "Lưu và điền",
   "vaultNoAccountShort": "Không có tài khoản cho thông tin đăng nhập này",
-  "vaultAccountCount": "{count, plural, other{{count} tài khoản}}"
+  "vaultAccountCount": "{count, plural, other{{count} tài khoản}}",
+  "vaultProfiles": "Kho mật khẩu",
+  "vaultProfilesDescription": "Tài khoản Bitwarden và tệp KeePass",
+  "vaultManage": "Quản lý trong cài đặt"
 }

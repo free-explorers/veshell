@@ -3,27 +3,44 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/vault/widget/vault_control.dart';
+import 'package:shell/overview/model/search_mode.dart';
+import 'package:shell/overview/provider/overview_search_text.dart';
+import 'package:shell/overview/provider/overview_state.dart';
+import 'package:shell/screen/widget/current_screen_id.dart';
+import 'package:shell/settings/model/setting_property.dart';
+import 'package:shell/settings/provider/settings_editor_activation.dart';
+import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
+import 'package:shell/vault/widget/settings/vault_profiles_editor.dart';
 import 'package:shell/vault/widget/vault_password_generator.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
 
-/// The vaults the user added: a KeePass file and a Bitwarden account.
+const _keePass = VaultProfile(
+  id: 'k1',
+  kind: 'keepass',
+  database: '/vaults/Personal.kdbx',
+);
+const _bitwarden = VaultProfile(
+  id: 'b1',
+  kind: 'bitwarden',
+  email: 'bob@example.org',
+  server: 'https://vault.bitwarden.eu',
+);
+
+/// The vaults the user added: a KeePass file and a Bitwarden account, first.
 class _Profiles extends VaultProfiles {
+  _Profiles([this.first = const [_keePass, _bitwarden]]);
+
+  final List<VaultProfile> first;
+
   @override
-  List<VaultProfile> build() => const [
-    VaultProfile(id: 'k1', kind: 'keepass', database: '/vaults/Personal.kdbx'),
-    VaultProfile(
-      id: 'b1',
-      kind: 'bitwarden',
-      email: 'bob@example.org',
-      server: 'https://vault.bitwarden.eu',
-    ),
-  ];
+  List<VaultProfile> build() => first;
 
   @override
   VaultProfile add(String kind, {String? database}) {
@@ -121,10 +138,15 @@ void main() {
         );
   });
 
-  Future<ProviderContainer> show(WidgetTester tester) async {
+  /// Shows [child] (the Helm's card first) with [profiles] added.
+  Future<ProviderContainer> show(
+    WidgetTester tester, {
+    List<VaultProfile> profiles = const [_keePass, _bitwarden],
+    Widget? child,
+  }) async {
     final container = ProviderContainer(
       overrides: [
-        vaultProfilesProvider.overrideWith(_Profiles.new),
+        vaultProfilesProvider.overrideWith(() => _Profiles(profiles)),
         vaultLockWithSessionProvider.overrideWithValue(false),
         vaultHomeProvider.overrideWithValue(home.path),
         // Not this machine's applications.
@@ -135,10 +157,17 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(
+        child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: SingleChildScrollView(child: VaultControl())),
+          home: CurrentScreenId(
+            screenId: 'screen',
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: child ?? Consumer(builder: _section),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -151,29 +180,57 @@ void main() {
   ) async {
     await show(tester);
     expect(find.text('Personal'), findsOneWidget);
-    expect(find.text('KeePass · Locked'), findsOneWidget);
     expect(find.text('bob@example.org'), findsOneWidget);
-    expect(find.text('Bitwarden · Unlocked'), findsOneWidget);
+    // A padlock on the locked one alone, in place of its arrow.
+    expect(find.byTooltip('Locked'), findsOneWidget);
+    expect(_icon(MdiIcons.chevronDown), findsOneWidget);
   });
 
-  testWidgets('an opened KeePass vault is unlocked there, its files chosen', (
+  testWidgets('no card until a vault is added', (tester) async {
+    await show(tester, profiles: const []);
+    expect(find.byType(VaultControl), findsNothing);
+    expect(find.text('Passwords'), findsNothing);
+  });
+
+  testWidgets("a single vault is the card's only row", (tester) async {
+    await show(tester, profiles: const [_keePass]);
+    expect(find.text('Passwords'), findsNothing);
+    expect(find.text('Personal'), findsOneWidget);
+    expect(find.byTooltip('Locked'), findsOneWidget);
+    await tester.tap(find.text('Personal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VaultUnlockField), findsOneWidget);
+  });
+
+  testWidgets('an opened KeePass vault is unlocked there, managed elsewhere', (
     tester,
   ) async {
-    await show(tester);
+    final container = await show(tester);
+    // As the settings' list does.
+    container
+      ..listen(settingsEditorActivationProvider('screen'), (_, _) {})
+      ..listen(overviewSearchTextProvider('screen'), (_, _) {});
+    expect(find.text('Passwords'), findsOneWidget);
+    expect(find.byTooltip('Add a password manager'), findsNothing);
     expect(find.byType(VaultUnlockField), findsNothing);
     await tester.tap(find.text('Personal'));
     await tester.pumpAndSettle();
     expect(find.byType(VaultUnlockField), findsOneWidget);
-    // Its files on its settings' page.
+    // Its files in the settings, shown on the vaults.
     expect(find.text('/vaults/Personal.kdbx'), findsNothing);
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text('Manage in the settings'));
     await tester.pumpAndSettle();
-    expect(find.byType(VaultUnlockField), findsNothing);
-    expect(find.text('/vaults/Personal.kdbx'), findsOneWidget);
     expect(
-      find.text('None: the master password alone opens the database'),
-      findsOneWidget,
+      container.read(overviewStateProvider('screen')).searchMode,
+      SearchMode.settings,
     );
+    expect(
+      container.read(settingsEditorActivationProvider('screen')),
+      vaultProfilesPath,
+    );
+    expect(container.read(overviewSearchTextProvider('screen')), 'Vaults');
+    // The row closed.
+    expect(find.byType(VaultUnlockField), findsNothing);
   });
 
   /// Opens the KeePass vault's row, and the vault.
@@ -196,14 +253,20 @@ void main() {
     await show(tester);
     await unlock(tester);
     expect(find.byType(VaultUnlockField), findsNothing);
-    expect(find.text('KeePass · Locked'), findsNothing);
-    expect(find.text('KeePass · Unlocked'), findsOneWidget);
+    // Closed, unlocked: its arrow.
+    await tester.tap(_icon(MdiIcons.chevronUp));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Locked'), findsNothing);
+    expect(_icon(MdiIcons.chevronDown), findsNWidgets(2));
+    await tester.tap(find.text('Personal'));
+    await tester.pumpAndSettle();
     // Its settings apart.
     expect(find.text('Lock'), findsNothing);
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Lock'), findsOneWidget);
-    expect(find.text('Remove'), findsOneWidget);
+    expect(find.text('Manage in the settings'), findsOneWidget);
+    expect(find.text('Remove'), findsNothing);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Lock'), findsNothing);
@@ -435,10 +498,39 @@ void main() {
     expect(generatePassword(digits), matches(RegExp(r'^[2-9]{8}$')));
   });
 
+  /// Shows the settings' editor of the vaults.
+  Future<ProviderContainer> showSettings(
+    WidgetTester tester, {
+    List<VaultProfile> profiles = const [_keePass, _bitwarden],
+  }) => show(
+    tester,
+    profiles: profiles,
+    child: const VaultProfilesEditor(
+      path: vaultProfilesPath,
+      property: SettingProperty<List<dynamic>>(name: 'Vaults', description: ''),
+    ),
+  );
+
+  testWidgets('the settings list the vaults, each on its page', (tester) async {
+    await showSettings(tester);
+    expect(find.text('KeePass · Locked'), findsOneWidget);
+    expect(find.text('Bitwarden · Unlocked'), findsOneWidget);
+    await tester.tap(find.text('Personal'));
+    await tester.pumpAndSettle();
+    expect(find.text('/vaults/Personal.kdbx'), findsOneWidget);
+    expect(
+      find.text('None: the master password alone opens the database'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('bob@example.org'), findsOneWidget);
+  });
+
   testWidgets('a removed Bitwarden account is signed out of first', (
     tester,
   ) async {
-    final container = await show(tester);
+    final container = await showSettings(tester);
     await tester.tap(find.text('bob@example.org'));
     await tester.pumpAndSettle();
     expect(find.text('vault.bitwarden.eu'), findsOneWidget);
@@ -449,6 +541,8 @@ void main() {
       {'provider': 'b1'},
     );
     expect(container.read(vaultProfilesProvider).map((p) => p.id), ['k1']);
+    // Back on the vaults.
+    expect(find.text('Personal'), findsOneWidget);
   });
 
   List<String> ids(ProviderContainer container) => [
@@ -456,30 +550,31 @@ void main() {
   ];
 
   Future<void> openAdding(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Add a password manager'));
+    await tester.tap(find.text('Add a password manager'));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the card is named Passwords; + opens it on adding a vault', (
+  testWidgets('a vault is added from the settings, the first one too', (
     tester,
   ) async {
-    await show(tester);
-    expect(find.text('Passwords'), findsOneWidget);
+    await showSettings(tester, profiles: const []);
     await openAdding(tester);
     expect(find.text('Bitwarden account'), findsOneWidget);
     expect(find.text('KeePass file'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a password manager'), findsOneWidget);
   });
 
-  testWidgets('a Bitwarden account is signed in to in the card, or dropped', (
+  testWidgets('a Bitwarden account is signed in to there, or dropped', (
     tester,
   ) async {
-    final container = await show(tester);
+    final container = await showSettings(tester);
     await openAdding(tester);
     await tester.tap(find.text('Bitwarden account'));
     await tester.pumpAndSettle();
-    // Its profile is there for the provider, not yet a row of the card.
+    // Its profile is there for the provider, not yet listed.
     expect(ids(container), ['k1', 'b1', 'new2']);
-    expect(find.text('Bitwarden · Signed out'), findsNothing);
     expect(find.text('Server'), findsOneWidget);
     expect(find.text('bitwarden.com'), findsOneWidget);
 
@@ -492,7 +587,7 @@ void main() {
     await tester.tap(find.text('Bitwarden account'));
     await tester.pumpAndSettle();
     expect(ids(container), ['k1', 'b1', 'new2']);
-    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     expect(ids(container), ['k1', 'b1']);
     expect(container.read(vaultBeingAddedProvider), isNull);
@@ -501,7 +596,7 @@ void main() {
   testWidgets('a new KeePass file is made with its password typed twice', (
     tester,
   ) async {
-    final container = await show(tester);
+    final container = await showSettings(tester);
     await openAdding(tester);
     await tester.tap(find.text('KeePass file'));
     await tester.pumpAndSettle();
@@ -529,14 +624,14 @@ void main() {
       {'provider': 'new2', 'password': 'master'},
     );
     expect(container.read(vaultProfilesProvider).last.database, path);
-    // Closed on the new vault, open.
+    // Back on the vaults, the new one open.
     expect(find.text('Create'), findsNothing);
     expect(find.text('KeePass · Unlocked'), findsOneWidget);
   });
 
   testWidgets('a new KeePass file is never written over one', (tester) async {
     createFails = 'bad_request';
-    final container = await show(tester);
+    final container = await showSettings(tester);
     await openAdding(tester);
     await tester.tap(find.text('KeePass file'));
     await tester.pumpAndSettle();
@@ -556,3 +651,11 @@ void main() {
     expect(ids(container), ['k1', 'b1']);
   });
 }
+
+/// The Helm's Passwords card, or nothing.
+Widget _section(BuildContext context, WidgetRef ref, Widget? _) =>
+    vaultSection(ref) ?? const SizedBox.shrink();
+
+Finder _icon(IconData icon) => find.byWidgetPredicate(
+  (widget) => widget is ShellIcon && widget.icon == icon,
+);

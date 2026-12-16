@@ -836,5 +836,8 @@
   "vaultCreateLogin": "Anmeldung erstellen",
   "vaultSaveAndFill": "Speichern und ausfüllen",
   "vaultNoAccountShort": "Kein Konto für diese Anmeldung",
-  "vaultAccountCount": "{count, plural, =1{1 Konto} other{{count} Konten}}"
+  "vaultAccountCount": "{count, plural, =1{1 Konto} other{{count} Konten}}",
+  "vaultProfiles": "Tresore",
+  "vaultProfilesDescription": "Bitwarden-Konten und KeePass-Dateien",
+  "vaultManage": "In den Einstellungen verwalten"
 }

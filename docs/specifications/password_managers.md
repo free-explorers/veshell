@@ -1,7 +1,7 @@
 # Password managers
 
 > Tracked in issue #391. Built so far: the providers of Bitwarden, spoken
-> natively, and of KeePass files, the vaults added from the Helm, and Web.
+> natively, and of KeePass files, the vaults added from the settings, and Web.
 > Next: the shortcut and the list in the other applications. See the
 > [steps](#steps).
 
@@ -17,7 +17,7 @@ synchronization belong to the manager. Its own application, or its web vault,
 stays where entries are edited and organized.
 
 Veshell speaks Bitwarden's protocol and KeePass's file format itself: nothing
-else is installed for them. The user adds their vaults once, from the Helm.
+else is installed for them. The user adds their vaults once, from the settings.
 
 The shell, the compositor and Web know no manager by name. Each one is reached
 through a **provider**, a small program speaking one contract.
@@ -101,15 +101,20 @@ Veshell's own providers are `veshell vault-provider NAME`:
 
 ## Adding a vault
 
-The Helm's *Passwords* card (`vault_control.dart`) lists the vaults the user
-added, one row each, with its kind and its state (unlocked, locked, signed
-out, no database, not answering). Nothing is used that the user did not add.
+Settings › Password managers › *Vaults* (`vault_profiles_editor.dart`) lists
+the vaults the user added, one row each, with its kind and its state
+(unlocked, locked, signed out, no database, not answering). Nothing is used
+that the user did not add. A row opens on its settings, a page of its own: a
+Bitwarden account's address and server, with *Sign out* (the sign-in form
+once signed out); a KeePass file's database and key file, each chosen again
+with the shell's file chooser; *Remove*, which signs out of a Bitwarden
+account first (its vault kept here is forgotten) and leaves a KeePass file
+where it is.
 
-Adding one happens in the card: its *Add* button opens its header, alone, as
-the Devices card's does, on the choice of a Bitwarden account or a KeePass
-file, then on that vault's step. *Back* returns to the choice; the card
-closed or given up, nothing is added, and the card closes on the vault once
-it is added.
+*Add a password manager* opens the choice of a Bitwarden account or a
+KeePass file, then that vault's step; the arrow at the top goes back a step.
+Given up, or the settings closed, nothing is added; once added, the editor
+is back on the vaults.
 
 | Vault | Adding it |
 | --- | --- |
@@ -119,11 +124,17 @@ it is added.
 The profile of a Bitwarden account being signed in to, which its provider
 needs, is not listed until it is signed in.
 
-A row opens on its vault (`vault_entries.dart`), as the manager's own
-application shows it, step by step in the row:
+The Helm's *Passwords* card (`vault_control.dart`) is there once a vault is
+added. A single vault is the card's header, its kind's icon in the accent
+colour as the other cards' are; several are rows, their icons grey, under
+the card's *Passwords* header. Each is the vault's name and its button: a
+padlock while it is locked, else the arrow opening it. A row opens on its
+vault (`vault_entries.dart`), as the manager's own application shows it,
+step by step in the row:
 
 - Its entries, searched, each with its user name and site, and a button
-  copying its password. *+* writes a new one; the gear opens its settings.
+  copying its password. *+* writes a new one; the gear opens *Lock* and
+  *Manage in the settings*, which shows the vaults in the settings.
 - An entry's page: its user name, its password hidden, its sites and
   applications, shown as in the list below, and notes. The user name and the password are copied by the compositor
   ([Secrets](#secrets)); *Show password* gives the shell the password, at the
@@ -144,17 +155,12 @@ application shows it, step by step in the row:
   at least), each change generating another. The characters are drawn by a
   secure random generator, each kind among them, those that look alike left
   out.
-- Its settings: *Lock*; a Bitwarden account's address and server, with
-  *Sign out*; a KeePass file's database and key file, each chosen again with
-  the shell's file chooser; *Remove*, which signs out of a Bitwarden account
-  first (its vault kept here is forgotten) and leaves a KeePass file where it
-  is.
 
 A vault that is not open asks for what opens it instead: the master password
 field when it is locked, the sign-in form once a Bitwarden account is signed
-out; its settings stay one row away. A vault written by its own application
-only (a KeePass file older than KDBX 4) is listed and read, never written:
-the row says so, without *+*, *Edit* or *Delete*.
+out; the way to its settings stays below. A vault written by its own
+application only (a KeePass file older than KDBX 4) is listed and read,
+never written: the row says so, without *+*, *Edit* or *Delete*.
 
 A row is named by its account's e-mail address (kept in the profile once
 signed in) or its file's name. Several accounts of Bitwarden, several files,
@@ -224,7 +230,7 @@ are not needed.
   Chrome browser of one identifier shared by all, and takes neither a new
   device's verification nor, in its newer form, a second step. Its other
   crates are not published current.
-- The user signs in from the Helm's card: server (bitwarden.com, bitwarden.eu or
+- The user signs in from the settings: server (bitwarden.com, bitwarden.eu or
   self-hosted, in HTTPS), e-mail, master password, then the second step's
   code (an authenticator's, an e-mail's, a YubiKey's; Duo and security keys
   are not taken) or the code of a new device's verification, sent by e-mail.
@@ -286,7 +292,7 @@ A KeePass database file, read with the `keepass` crate (KDB, KDBX 3 and 4;
 MIT), without KeePassXC running (`src/embedder/vault/keepass_file.rs`).
 
 - The database is the profile's (`database`), with its key file if it has one
-  (`keyFile`), chosen in the Helm's card with the shell's file chooser. The
+  (`keyFile`), chosen in the settings with the shell's file chooser. The
   compositor gives them to the provider (`VESHELL_KEEPASS_DATABASE`,
   `VESHELL_KEEPASS_KEY_FILE`); another file stops the provider, the next
   request starting one with it. With the database gone the vault is *not
@@ -417,6 +423,7 @@ application, over its window (to build: next to the field). The
 application is the desktop file the window's id resolves to, `app://<id>`;
 one without a desktop file has no account of its own, only the search. Not
 for a window in gaming mode, nor the shell's own applications but Web.
+
 - With several vaults, the list starts with them: each its name, then its
   account when it has a single one for the site, its number of accounts, or
   its state (locked, signed out). The one with an account comes selected.
@@ -424,7 +431,6 @@ for a window in gaming mode, nor the shell's own applications but Web.
   on its own: what opens it if it is locked, else its accounts and the
   search. Back, or Escape, returns to the vaults, and Escape there closes
   the list. With a single vault, the list is that vault's at once.
-
 - The accounts of the site or application come first, then the search.
 - A locked vault is opened there.
 - The arrows select, Enter fills. To build: the user name, the password or the
@@ -510,8 +516,8 @@ The key presses (`vault_fill_window`) come from a keyboard source of their own
 
 ## Settings
 
-`passwordManagers.profiles`: the vaults added, managed from the Helm's card
-only (an id, a kind, a Bitwarden account's e-mail and server, a KeePass
+`passwordManagers.profiles` (*Vaults*): the vaults added, managed from its
+editor only (an id, a kind, a Bitwarden account's e-mail and server, a KeePass
 file's database and key file). Settings › Password managers: *Lock with the
 session* (`lockWithSession`). To build: the associated applications.
 
@@ -524,7 +530,7 @@ session* (`lockWithSession`). To build: the associated applications.
 3. Matching the addresses (done).
 4. Bitwarden spoken natively, signed in from the settings (done).
 5. KeePass files (done), then the vaults as profiles added from the Helm's
-   card, several of each kind, a new KeePass file made there (done); their
+   card (since from the settings), several of each kind, a new KeePass file made there (done); their
    entries listed, copied, shown, written and deleted there, with a password
    generator (done).
 6. The shortcut and the list in the other applications, with key presses

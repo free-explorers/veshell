@@ -835,5 +835,8 @@
   "vaultCreateLogin": "إنشاء بيانات تسجيل دخول",
   "vaultSaveAndFill": "حفظ وملء",
   "vaultNoAccountShort": "لا يوجد حساب لتسجيل الدخول هذا",
-  "vaultAccountCount": "{count, plural, =1{حساب واحد} =2{حسابان} few{{count} حسابات} many{{count} حسابًا} other{{count} حساب}}"
+  "vaultAccountCount": "{count, plural, =1{حساب واحد} =2{حسابان} few{{count} حسابات} many{{count} حسابًا} other{{count} حساب}}",
+  "vaultProfiles": "الخزائن",
+  "vaultProfilesDescription": "حسابات Bitwarden وملفات KeePass",
+  "vaultManage": "الإدارة في الإعدادات"
 }

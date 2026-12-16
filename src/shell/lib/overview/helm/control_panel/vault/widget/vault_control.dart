@@ -1,14 +1,13 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/widget/card_header.dart';
+import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/widget/expandable_container.dart';
 import 'package:shell/shared/widget/expandable_row.dart';
 import 'package:shell/shared/widget/form/form_actions.dart';
@@ -20,20 +19,25 @@ import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
+import 'package:shell/vault/widget/settings/vault_profiles_editor.dart';
 import 'package:shell/vault/widget/vault_address_list.dart';
-import 'package:shell/vault/widget/vault_keepass_file_chooser.dart';
 import 'package:shell/vault/widget/vault_password_generator.dart';
 import 'package:shell/vault/widget/vault_sign_in_form.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
 
 part 'vault_entries.dart';
 
-/// The Passwords card.
-Widget vaultSection(WidgetRef ref) => const VaultControl();
+/// The Passwords card, once a vault is added (from the settings).
+Widget? vaultSection(WidgetRef ref) {
+  final beingAdded = ref.watch(vaultBeingAddedProvider);
+  final hasVault = ref
+      .watch(vaultProfilesProvider)
+      .any((profile) => profile.id != beingAdded);
+  return hasVault ? const VaultControl() : null;
+}
 
-/// The vaults the user added, one row each, opened to manage it. Its header's
-/// button opens the header, alone, on adding one: a Bitwarden account signed
-/// in to there, or a KeePass file opened or made there.
+/// The vaults the user added, one row each, opened to manage it. A single
+/// vault is the card's only row; several are listed under its header.
 class VaultControl extends HookConsumerWidget {
   const VaultControl({super.key});
 
@@ -57,6 +61,7 @@ class VaultControl extends HookConsumerWidget {
       }
       return null;
     }, [ids]);
+    final isSingle = profiles.length == 1;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -64,48 +69,20 @@ class VaultControl extends HookConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ExpandableRow(
-            builder: (context, {required isExpanded}) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Header(isExpanded: isExpanded),
-                // Flexible: a direct child of the opened card's column, so
-                // the screen's bounds reach it.
-                if (isExpanded) const _AddVault(),
-              ],
+          if (!isSingle)
+            HelmCardHeader(
+              icon: const ShellIcon(MdiIcons.keyVariant),
+              title: context.l10n.passwords,
             ),
-          ),
           for (final profile in profiles)
-            _ProfileRow(profile.id, key: ValueKey(profile.id)),
-          if (profiles.isNotEmpty) const SizedBox(height: 8),
+            _ProfileRow(
+              profile.id,
+              isHeader: isSingle,
+              key: ValueKey(profile.id),
+            ),
+          if (!isSingle && profiles.isNotEmpty) const SizedBox(height: 8),
         ],
       ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.isExpanded});
-
-  final bool isExpanded;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return HelmCardHeader(
-      icon: ShellIcon(isExpanded ? MdiIcons.plus : MdiIcons.keyVariant),
-      title: isExpanded ? l10n.vaultAdd : l10n.passwords,
-      trailing: isExpanded
-          ? null
-          : IconButton.filledTonal(
-              tooltip: l10n.vaultAdd,
-              visualDensity: VisualDensity.compact,
-              onPressed: () => ExpandableContainer.of(context).expand(),
-              icon: const ShellIcon(MdiIcons.plus),
-              iconSize: 20,
-              style: IconButton.styleFrom(padding: const EdgeInsets.all(4)),
-            ),
     );
   }
 }
@@ -114,336 +91,51 @@ class _Header extends StatelessWidget {
 /// edge (a Material 3 list tile leaves 24).
 const _rowPadding = EdgeInsetsDirectional.symmetric(horizontal: 16);
 
-/// Where adding a vault stands.
-enum _Step { kind, bitwarden, keePass, newKeePass }
-
-/// Adds a vault, step by step: its kind, then a Bitwarden account's sign-in,
-/// or a KeePass file opened or made. Nothing is added when the user gives
-/// up; once added, the card closes on it.
-class _AddVault extends HookConsumerWidget {
-  const _AddVault();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final step = useState(_Step.kind);
-    final profiles = ref.read(vaultProfilesProvider.notifier);
-    final beingAdded = ref.read(vaultBeingAddedProvider.notifier);
-    // The Bitwarden account signed in to: its profile is there first, its
-    // provider keeping what signing in leaves.
-    final account = useRef<String?>(null);
-
-    // Given up (gone back, or the card closed): forgotten.
-    void dropAccount() {
-      if (account.value case final id?) {
-        account.value = null;
-        profiles.remove(id);
-        beingAdded.id = null;
-      }
-    }
-
-    final dropOnClose = useRef(dropAccount)..value = dropAccount;
-    useEffect(
-      () => () {
-        // Not while the tree is being torn down.
-        final drop = dropOnClose.value;
-        unawaited(Future.microtask(drop));
-      },
-      const [],
-    );
-
-    void close() => ExpandableContainer.of(context).collapse();
-
-    Future<void> openKeePass() async {
-      final known = {
-        for (final profile in ref.read(vaultProfilesProvider))
-          ?profile.database,
-      };
-      final suggested = await keePassXcLastDatabase(
-        ref.read(vaultHomeProvider),
-      );
-      if (!context.mounted) {
-        return;
-      }
-      final database = await showKeePassFileChooser(
-        context,
-        title: l10n.vaultChooseDatabase,
-        current: known.contains(suggested) ? null : suggested,
-        databases: true,
-      );
-      if (database != null && context.mounted) {
-        profiles.add('keepass', database: database);
-        close();
-      }
-    }
-
-    final children = switch (step.value) {
-      _Step.kind => [
-        ListTile(
-          leading: const ShellIcon(MdiIcons.shieldKeyOutline),
-          contentPadding: _rowPadding,
-          title: Text(l10n.vaultAddBitwarden),
-          trailing: const ShellIcon(MdiIcons.chevronRight),
-          onTap: () {
-            final profile = profiles.add('bitwarden');
-            beingAdded.id = profile.id;
-            account.value = profile.id;
-            step.value = _Step.bitwarden;
-          },
-        ),
-        ListTile(
-          leading: const ShellIcon(MdiIcons.fileKeyOutline),
-          contentPadding: _rowPadding,
-          title: Text(l10n.vaultAddKeePass),
-          trailing: const ShellIcon(MdiIcons.chevronRight),
-          onTap: () => step.value = _Step.keePass,
-        ),
-      ],
-      _Step.bitwarden => [
-        if (account.value case final id?)
-          VaultSignInForm(
-            key: ValueKey(id),
-            provider: id,
-            onDone: () {
-              account.value = null;
-              beingAdded.id = null;
-              close();
-            },
-            onBack: () {
-              dropAccount();
-              step.value = _Step.kind;
-            },
-          ),
-      ],
-      _Step.keePass => [
-        ListTile(
-          leading: const ShellIcon(MdiIcons.folderOpenOutline),
-          contentPadding: _rowPadding,
-          title: Text(l10n.vaultOpenFile),
-          onTap: () => unawaited(openKeePass()),
-        ),
-        ListTile(
-          leading: const ShellIcon(MdiIcons.filePlusOutline),
-          contentPadding: _rowPadding,
-          title: Text(l10n.vaultCreateFile),
-          trailing: const ShellIcon(MdiIcons.chevronRight),
-          onTap: () => step.value = _Step.newKeePass,
-        ),
-        _BackRow(onBack: () => step.value = _Step.kind),
-      ],
-      _Step.newKeePass => [
-        _NewKeePassForm(
-          onDone: close,
-          onBack: () => step.value = _Step.keePass,
-        ),
-      ],
-    };
-    // A shade lighter than the opened card; a Material, so the rows' ink
-    // paints on it.
-    return Flexible(
-      child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        child: ListView(shrinkWrap: true, children: children),
-      ),
-    );
-  }
-}
-
-/// Goes back a step.
-class _BackRow extends StatelessWidget {
-  const _BackRow({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-    child: Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: TextButton(onPressed: onBack, child: Text(context.l10n.back)),
-    ),
-  );
-}
-
-/// Makes a new KeePass database: where, and its master password, typed
-/// twice. The provider writes it, never over a file, and opens it.
-class _NewKeePassForm extends HookConsumerWidget {
-  const _NewKeePassForm({required this.onDone, required this.onBack});
-
-  final VoidCallback onDone;
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final home = ref.watch(vaultHomeProvider);
-    final path = useState<String?>(
-      useMemoized(() => _newDatabasePath(home, l10n.passwords)),
-    );
-    final password = useTextEditingController();
-    final confirmation = useTextEditingController();
-    final passwordFocus = useFocusNode();
-    // The two fields show or hide together.
-    final isObscured = useValueNotifier(true);
-    final isBusy = useState(false);
-    final error = useState<String?>(null);
-    useListenable(Listenable.merge([password, confirmation]));
-
-    final differ =
-        confirmation.text.isNotEmpty && confirmation.text != password.text;
-    // As the fields are now: Enter may come before they are built again.
-    bool canCreate() =>
-        path.value != null &&
-        password.text.isNotEmpty &&
-        confirmation.text == password.text;
-
-    Future<void> choose() async {
-      final chosen = await showKeePassFileChooser(
-        context,
-        title: l10n.vaultNewDatabase,
-        current:
-            path.value ?? _newDatabasePath(home, l10n.passwords, free: false),
-        databases: true,
-        save: true,
-      );
-      if (chosen != null) {
-        path.value = p.extension(chosen).isEmpty ? '$chosen.kdbx' : chosen;
-        error.value = null;
-      }
-    }
-
-    Future<void> create() async {
-      final database = path.value;
-      if (!canCreate() || isBusy.value || database == null) {
-        return;
-      }
-      isBusy.value = true;
-      error.value = null;
-      final profiles = ref.read(vaultProfilesProvider.notifier);
-      final beingAdded = ref.read(vaultBeingAddedProvider.notifier);
-      final profile = profiles.add('keepass', database: database);
-      beingAdded.id = profile.id;
-      try {
-        await ref
-            .read(vaultsProvider.notifier)
-            .create(profile.id, password: password.text);
-        beingAdded.id = null;
-        if (context.mounted) {
-          onDone();
-        }
-      } on PlatformException catch (failure) {
-        profiles.remove(profile.id);
-        beingAdded.id = null;
-        if (context.mounted) {
-          error.value = switch (VaultError.byCode(failure.code)) {
-            VaultError.badRequest => l10n.vaultFileExists,
-            _ => l10n.vaultCannotCreate,
-          };
-        }
-      } finally {
-        if (context.mounted) {
-          isBusy.value = false;
-        }
-      }
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ListTile(
-          title: Text(l10n.vaultDatabase),
-          subtitle: Text(
-            path.value ?? l10n.vaultNoDatabase(vaultKindName('keepass')),
-          ),
-          trailing: TextButton(
-            onPressed: isBusy.value ? null : choose,
-            child: Text(l10n.vaultChoose),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            spacing: 12,
-            children: [
-              PasswordField(
-                controller: password,
-                focusNode: passwordFocus,
-                autofocus: true,
-                isObscured: isObscured,
-                readOnly: isBusy.value,
-                labelText: l10n.vaultMasterPassword,
-              ),
-              PasswordField(
-                controller: confirmation,
-                isObscured: isObscured,
-                readOnly: isBusy.value,
-                onSubmitted: (_) => create(),
-                labelText: l10n.vaultConfirmPassword,
-                errorText: differ ? l10n.vaultPasswordsDiffer : error.value,
-              ),
-              FormActions(
-                label: l10n.vaultCreate,
-                onPressed: canCreate() ? create : null,
-                isBusy: isBusy.value,
-                secondary: [
-                  TextButton(
-                    onPressed: isBusy.value ? null : onBack,
-                    child: Text(l10n.back),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Where a new database named [name] goes first: in [home]'s Documents
-/// folder (or [home]), if [free], only where no file is yet.
-String? _newDatabasePath(String? home, String name, {bool free = true}) {
-  if (home == null) {
-    return null;
-  }
-  final documents = p.join(home, 'Documents');
-  final folder = Directory(documents).existsSync() ? documents : home;
-  final path = p.join(folder, '$name.kdbx');
-  return !free || !File(path).existsSync() ? path : null;
-}
-
 /// A vault: its name and state, opened on what manages it.
 ///
 /// The opened row is built apart from the card: what it shows watches the
 /// vault itself, by its [id].
 class _ProfileRow extends StatelessWidget {
-  const _ProfileRow(this.id, {super.key});
+  const _ProfileRow(this.id, {required this.isHeader, super.key});
 
   final String id;
 
+  /// The card's only row: its header.
+  final bool isHeader;
+
   @override
   Widget build(BuildContext context) {
+    // The opened row is a route over the screen: its screen given again.
+    final screenId = CurrentScreenId.maybeOf(context);
     return ExpandableRow(
-      builder: (context, {required isExpanded}) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _ProfileTile(id, isExpanded: isExpanded),
-          if (isExpanded) _ProfileDetails(id),
-        ],
-      ),
+      builder: (context, {required isExpanded}) {
+        final row = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _ProfileTile(id, isHeader: isHeader, isExpanded: isExpanded),
+            if (isExpanded) _ProfileDetails(id),
+          ],
+        );
+        return screenId == null
+            ? row
+            : CurrentScreenId(screenId: screenId, child: row);
+      },
     );
   }
 }
 
-/// The vault [id]'s name and state.
+/// The vault [id]'s name, and a padlock while it is locked: the card's
+/// header ([isHeader]), its icon in the accent colour, or one of its rows.
 class _ProfileTile extends ConsumerWidget {
-  const _ProfileTile(this.id, {required this.isExpanded});
+  const _ProfileTile(
+    this.id, {
+    required this.isHeader,
+    required this.isExpanded,
+  });
 
   final String id;
+  final bool isHeader;
   final bool isExpanded;
 
   @override
@@ -453,36 +145,57 @@ class _ProfileTile extends ConsumerWidget {
     if (profile == null) {
       return const SizedBox.shrink();
     }
-    final vault = ref.watch(vaultsProvider)[id];
+    final status = ref.watch(vaultsProvider)[id]?.status;
+    // Locked, closed: a padlock in place of the arrow.
+    final isLocked = !isExpanded && status == VaultStatus.locked;
+    final toggle = ExpandableContainer.of(context).toggle;
+    // As the Devices card's header button.
+    final button = IconButton.filledTonal(
+      tooltip: isLocked ? vaultStateLabel(l10n, profile, status) : null,
+      visualDensity: VisualDensity.compact,
+      onPressed: toggle,
+      icon: ShellIcon(
+        isLocked
+            ? MdiIcons.lock
+            : isExpanded
+            ? MdiIcons.chevronUp
+            : MdiIcons.chevronDown,
+        // The padlock fills its circle less than an arrow does.
+        size: isLocked ? 16 : null,
+      ),
+      iconSize: 20,
+      style: IconButton.styleFrom(padding: const EdgeInsets.all(4)),
+    );
+    final icon = ShellIcon(vaultKindIcon(profile.kind));
+    if (isHeader) {
+      return InkWell(
+        onTap: toggle,
+        child: HelmCardHeader(
+          icon: icon,
+          title: vaultName(profile),
+          trailing: button,
+        ),
+      );
+    }
     return ListTile(
       // Its button under the card header's.
       contentPadding: _rowPadding,
-      leading: ShellIcon(vaultKindIcon(profile.kind)),
+      leading: icon,
       title: Text(
         vaultName(profile),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Text(
-        '${vaultKindName(profile.kind)} · '
-        '${vaultStateLabel(l10n, profile, vault?.status)}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      onTap: ExpandableContainer.of(context).toggle,
-      trailing: IconButton.filledTonal(
-        onPressed: ExpandableContainer.of(context).toggle,
-        icon: ShellIcon(isExpanded ? MdiIcons.chevronUp : MdiIcons.chevronDown),
-        style: IconButton.styleFrom(padding: EdgeInsets.zero),
-        visualDensity: VisualDensity.compact,
-      ),
+      onTap: toggle,
+      trailing: button,
     );
   }
 }
 
 /// An opened vault: its entries, searched, each on a page of its own,
-/// written there; its settings on a page too (locking it, its account or its
-/// files, removing it). A vault not open asks for what opens it.
+/// written there; locking it on a page too, with the way to its settings
+/// (its account or its files, removing it). A vault not open asks for what
+/// opens it.
 class _ProfileDetails extends HookConsumerWidget {
   const _ProfileDetails(this.id);
 
@@ -494,7 +207,6 @@ class _ProfileDetails extends HookConsumerWidget {
     final profile = ref.watch(vaultProfileProvider(id));
     final vault = ref.watch(vaultsProvider)[id];
     final vaults = ref.read(vaultsProvider.notifier);
-    final profiles = ref.read(vaultProfilesProvider.notifier);
     final isBusy = useState(false);
     final page = useState<_Page>(const _EntriesPage());
     // Removed, while the row closes.
@@ -518,39 +230,25 @@ class _ProfileDetails extends HookConsumerWidget {
       }
     }
 
-    Future<void> remove() => run(() async {
-      // A Bitwarden account's vault is kept here: forgotten with it.
-      if (profile.kind == 'bitwarden' &&
-          vault?.status != VaultStatus.notSignedIn) {
-        await vaults.signOut(profile.id);
-      }
-      profiles.remove(profile.id);
-    });
-
-    Future<void> chooseFile({required bool database}) async {
-      final path = await showKeePassFileChooser(
-        context,
-        title: database ? l10n.vaultChooseDatabase : l10n.vaultChooseKeyFile,
-        current: database
-            ? profile.database
-            : profile.keyFile ?? profile.database,
-        databases: database,
-      );
-      if (path != null) {
-        profiles.change(
-          database
-              ? profile.copyWith(database: path)
-              : profile.copyWith(keyFile: path),
-        );
-      }
-    }
-
     final status = vault?.status;
     final isReady = status == VaultStatus.ready;
     final canEdit = vault?.capabilities?.edit ?? false;
     void open(_Page to) => page.value = to;
     const entries = _EntriesPage();
 
+    // The row closed first: it is opened over the screen.
+    void manage() {
+      final screenId = CurrentScreenId.of(context);
+      ExpandableContainer.of(context).collapse();
+      openVaultSettings(ref, screenId, l10n.vaultProfiles);
+    }
+
+    final manageTile = ListTile(
+      leading: const ShellIcon(MdiIcons.cogOutline),
+      title: Text(l10n.vaultManage),
+      trailing: const ShellIcon(MdiIcons.chevronRight),
+      onTap: manage,
+    );
     final settings = <Widget>[
       if (isReady)
         ListTile(
@@ -559,63 +257,7 @@ class _ProfileDetails extends HookConsumerWidget {
           enabled: !isBusy.value,
           onTap: () => run(() => vaults.lock(profile.id)),
         ),
-      if (profile.kind == 'bitwarden' && status != VaultStatus.notSignedIn)
-        ListTile(
-          leading: const ShellIcon(MdiIcons.accountOutline),
-          title: Text(
-            profile.email ?? vaultKindName(profile.kind),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: switch (profile.server) {
-            final server? => Text(Uri.tryParse(server)?.host ?? server),
-            null => null,
-          },
-          trailing: TextButton(
-            onPressed: isBusy.value
-                ? null
-                : () => run(() => vaults.signOut(profile.id)),
-            child: Text(l10n.vaultSignOut),
-          ),
-        ),
-      if (profile.kind != 'bitwarden') ...[
-        ListTile(
-          title: Text(l10n.vaultDatabase),
-          subtitle: Text(
-            profile.database ?? l10n.vaultNoDatabase(vaultName(profile)),
-          ),
-          trailing: TextButton(
-            onPressed: () => chooseFile(database: true),
-            child: Text(l10n.vaultChoose),
-          ),
-        ),
-        ListTile(
-          title: Text(l10n.vaultKeyFile),
-          subtitle: Text(profile.keyFile ?? l10n.vaultNoKeyFile),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (profile.keyFile != null)
-                IconButton(
-                  tooltip: l10n.vaultRemoveKeyFile,
-                  icon: const ShellIcon(MdiIcons.close),
-                  onPressed: () =>
-                      profiles.change(profile.copyWith(keyFile: null)),
-                ),
-              TextButton(
-                onPressed: () => chooseFile(database: false),
-                child: Text(l10n.vaultChoose),
-              ),
-            ],
-          ),
-        ),
-      ],
-      ListTile(
-        leading: const ShellIcon(MdiIcons.deleteOutline),
-        title: Text(l10n.vaultRemove),
-        enabled: !isBusy.value,
-        onTap: remove,
-      ),
+      manageTile,
     ];
 
     final children = switch (page.value) {
@@ -634,12 +276,7 @@ class _ProfileDetails extends HookConsumerWidget {
           ),
         if (profile.kind == 'bitwarden' && status == VaultStatus.notSignedIn)
           VaultSignInForm(key: ValueKey(profile.id), provider: profile.id),
-        ListTile(
-          leading: const ShellIcon(MdiIcons.cogOutline),
-          title: Text(l10n.settings),
-          trailing: const ShellIcon(MdiIcons.chevronRight),
-          onTap: () => open(const _SettingsPage()),
-        ),
+        manageTile,
       ],
       // Its entries are not listed here: its settings alone.
       _ when !canEdit => settings,

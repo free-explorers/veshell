@@ -836,5 +836,8 @@
   "vaultCreateLogin": "लॉगिन बनाएं",
   "vaultSaveAndFill": "सहेजें और भरें",
   "vaultNoAccountShort": "इस लॉगिन के लिए कोई खाता नहीं",
-  "vaultAccountCount": "{count, plural, =1{1 खाता} other{{count} खाते}}"
+  "vaultAccountCount": "{count, plural, =1{1 खाता} other{{count} खाते}}",
+  "vaultProfiles": "वॉल्ट",
+  "vaultProfilesDescription": "Bitwarden खाते और KeePass फ़ाइलें",
+  "vaultManage": "सेटिंग में प्रबंधित करें"
 }

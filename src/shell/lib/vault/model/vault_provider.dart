@@ -54,8 +54,8 @@ String vaultStatusLabel(
 
 /// The icon of a vault of [kind].
 IconData vaultKindIcon(String kind) => switch (kind) {
-  'bitwarden' => MdiIcons.shieldKeyOutline,
-  _ => MdiIcons.fileKeyOutline,
+  'bitwarden' => MdiIcons.shieldKey,
+  _ => MdiIcons.fileKey,
 };
 
 /// [status] in a word, beside the vault's name.

@@ -835,5 +835,8 @@
   "vaultCreateLogin": "Buat info masuk",
   "vaultSaveAndFill": "Simpan dan isi",
   "vaultNoAccountShort": "Tidak ada akun untuk info masuk ini",
-  "vaultAccountCount": "{count, plural, other{{count} akun}}"
+  "vaultAccountCount": "{count, plural, other{{count} akun}}",
+  "vaultProfiles": "Brankas",
+  "vaultProfilesDescription": "Akun Bitwarden dan file KeePass",
+  "vaultManage": "Kelola di pengaturan"
 }

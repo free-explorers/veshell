@@ -835,5 +835,8 @@
   "vaultCreateLogin": "ログイン情報を作成",
   "vaultSaveAndFill": "保存して入力",
   "vaultNoAccountShort": "このログイン用のアカウントはありません",
-  "vaultAccountCount": "{count, plural, other{{count} 件のアカウント}}"
+  "vaultAccountCount": "{count, plural, other{{count} 件のアカウント}}",
+  "vaultProfiles": "保管庫",
+  "vaultProfilesDescription": "Bitwarden アカウントと KeePass ファイル",
+  "vaultManage": "設定で管理"
 }

@@ -835,5 +835,8 @@
   "vaultCreateLogin": "创建登录信息",
   "vaultSaveAndFill": "保存并填写",
   "vaultNoAccountShort": "没有适用于此登录的账户",
-  "vaultAccountCount": "{count, plural, other{{count} 个账户}}"
+  "vaultAccountCount": "{count, plural, other{{count} 个账户}}",
+  "vaultProfiles": "密码库",
+  "vaultProfilesDescription": "Bitwarden 账户和 KeePass 文件",
+  "vaultManage": "在设置中管理"
 }

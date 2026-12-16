@@ -54,6 +54,7 @@ import 'package:shell/shared/util/json_converter/color.dart';
 import 'package:shell/shared/util/json_converter/logical_key_set.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/status_bar/model/status_bar_style.dart';
+import 'package:shell/vault/widget/settings/vault_profiles_editor.dart';
 
 part 'settings_properties.g.dart';
 
@@ -746,6 +747,19 @@ class SettingsProperties extends _$SettingsProperties {
         description: null,
         icon: MdiIcons.keyVariant,
         children: {
+          'profiles': SettingProperty<List<dynamic>>(
+            name: l10n.vaultProfiles,
+            description: l10n.vaultProfilesDescription,
+            buildSearchResult: (context, path, property) =>
+                ExpandableSearchResult<List<dynamic>>(
+                  path: path,
+                  property: property,
+                  buildValue: (context, value, {required isExpanded}) =>
+                      const VaultProfilesValue(),
+                  buildEditor: (context, {required isExpanded}) =>
+                      VaultProfilesEditor(path: path, property: property),
+                ),
+          ),
           'lockWithSession': SettingProperty<bool>(
             name: l10n.vaultLockWithSession,
             description: l10n.vaultLockWithSessionDescription,

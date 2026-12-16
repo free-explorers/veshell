@@ -835,5 +835,8 @@
   "vaultCreateLogin": "Créer des identifiants",
   "vaultSaveAndFill": "Enregistrer et remplir",
   "vaultNoAccountShort": "Aucun compte pour ces identifiants",
-  "vaultAccountCount": "{count, plural, =1{1 compte} other{{count} comptes}}"
+  "vaultAccountCount": "{count, plural, =1{1 compte} other{{count} comptes}}",
+  "vaultProfiles": "Coffres",
+  "vaultProfilesDescription": "Comptes Bitwarden et fichiers KeePass",
+  "vaultManage": "Gérer dans les réglages"
 }

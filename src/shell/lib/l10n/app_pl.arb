@@ -835,5 +835,8 @@
   "vaultCreateLogin": "Utwórz dane logowania",
   "vaultSaveAndFill": "Zapisz i wypełnij",
   "vaultNoAccountShort": "Brak konta dla tych danych logowania",
-  "vaultAccountCount": "{count, plural, =1{1 konto} few{{count} konta} many{{count} kont} other{{count} konta}}"
+  "vaultAccountCount": "{count, plural, =1{1 konto} few{{count} konta} many{{count} kont} other{{count} konta}}",
+  "vaultProfiles": "Sejfy",
+  "vaultProfilesDescription": "Konta Bitwarden i pliki KeePass",
+  "vaultManage": "Zarządzaj w ustawieniach"
 }
