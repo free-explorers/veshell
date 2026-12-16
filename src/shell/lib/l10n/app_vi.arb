@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "Tài khoản này sẽ được đề xuất trên trang này.",
   "notNow": "Để sau",
   "vaultAddWebsite": "Thêm trang web",
-  "vaultAddApplication": "Thêm ứng dụng",
-  "vaultSiteAddressHint": "Địa chỉ, ví dụ example.org",
   "vaultNotAnAddress": "Không phải địa chỉ web",
-  "vaultNoAddress": "Không có trang web hay ứng dụng"
+  "vaultAddAddress": "Thêm trang web hoặc ứng dụng"
 }

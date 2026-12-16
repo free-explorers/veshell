@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "このサイトでこのアカウントが表示されます。",
   "notNow": "後で",
   "vaultAddWebsite": "サイトを追加",
-  "vaultAddApplication": "アプリを追加",
-  "vaultSiteAddressHint": "アドレス (例: example.org)",
   "vaultNotAnAddress": "Web アドレスではありません",
-  "vaultNoAddress": "サイトもアプリもありません"
+  "vaultAddAddress": "サイトまたはアプリを追加"
 }

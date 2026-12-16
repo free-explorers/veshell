@@ -133,10 +133,12 @@ application shows it, step by step in the row:
   is kept), its sites and applications, notes. The sites and applications
   are a list (`vault_address_list.dart`): a site by its host, an application
   (`app://<id>`, its desktop file's) by its name and icon, any other address
-  (`androidapp://…`) as written and kept; each taken out by its button. *Add
-  a site* takes an address, `https://` when typed without one, a bare word
-  refused; *Add an application* searches the installed ones as the launcher
-  does. One the entry has is not added twice. Generating a password fills the
+  (`androidapp://…`) as written and kept; each taken out by its button. The
+  field under them adds one: as it is typed, it offers the site it names
+  (`https://` when typed without a scheme), then the installed applications
+  matching it, searched as the launcher does; the arrows choose, Enter or a
+  click adds. A bare word is no site; Enter refuses what matches nothing.
+  One the entry has is not added twice. Generating a password fills the
   field at once and shows how, above it: its length (8 to 64, 20 first) and
   the kinds of characters (upper and lower case letters, digits, symbols, one
   at least), each change generating another. The characters are drawn by a

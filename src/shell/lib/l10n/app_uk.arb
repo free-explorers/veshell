@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "Цей обліковий запис пропонуватиметься на цьому сайті.",
   "notNow": "Не зараз",
   "vaultAddWebsite": "Додати сайт",
-  "vaultAddApplication": "Додати застосунок",
-  "vaultSiteAddressHint": "Адреса, наприклад example.org",
   "vaultNotAnAddress": "Це не вебадреса",
-  "vaultNoAddress": "Немає сайтів і застосунків"
+  "vaultAddAddress": "Додати сайт або застосунок"
 }

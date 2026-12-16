@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "此網站上將提供該帳戶。",
   "notNow": "以後再說",
   "vaultAddWebsite": "新增網站",
-  "vaultAddApplication": "新增應用程式",
-  "vaultSiteAddressHint": "位址，例如 example.org",
   "vaultNotAnAddress": "不是網址",
-  "vaultNoAddress": "沒有網站或應用程式"
+  "vaultAddAddress": "新增網站或應用程式"
 }

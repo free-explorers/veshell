@@ -823,8 +823,6 @@
   "vaultAddSiteDetail": "Das Konto wird auf dieser Website angeboten.",
   "notNow": "Nicht jetzt",
   "vaultAddWebsite": "Website hinzufügen",
-  "vaultAddApplication": "Anwendung hinzufügen",
-  "vaultSiteAddressHint": "Adresse, etwa example.org",
   "vaultNotAnAddress": "Keine Webadresse",
-  "vaultNoAddress": "Keine Website oder Anwendung"
+  "vaultAddAddress": "Website oder Anwendung hinzufügen"
 }

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/vault/widget/vault_control.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
@@ -125,6 +126,8 @@ void main() {
         vaultProfilesProvider.overrideWith(_Profiles.new),
         vaultLockWithSessionProvider.overrideWithValue(false),
         vaultHomeProvider.overrideWithValue(home.path),
+        // Not this machine's applications.
+        appDrawerDesktopEntriesProvider.overrideWith((ref) async => const []),
       ],
     );
     addTearDown(container.dispose);
@@ -309,15 +312,14 @@ void main() {
         tester.widget(find.widgetWithText(FilledButton, 'Save'));
     expect(save().onPressed, isNull);
     await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Nina');
-    expect(find.text('No site or application'), findsOneWidget);
+    final field = find.widgetWithText(
+      TextField,
+      'Add a site or an application',
+    );
     Future<void> addSite(String text) async {
-      await tester.ensureVisible(find.text('Add a site'));
-      await tester.tap(find.text('Add a site'));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, text);
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Address, such as example.org'),
-        text,
-      );
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
     }
@@ -328,8 +330,6 @@ void main() {
     // A bare word, or one added already, adds nothing.
     await addSite('nina');
     expect(find.text('Not a web address'), findsOneWidget);
-    await tester.tap(find.byTooltip('Cancel'));
-    await tester.pumpAndSettle();
     await addSite('NINA.example');
     expect(find.text('nina.example'), findsOneWidget);
     expect(find.text('nina.net'), findsOneWidget);

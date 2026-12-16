@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "Hesabı bu sitede önerilecek.",
   "notNow": "Şimdi değil",
   "vaultAddWebsite": "Site ekle",
-  "vaultAddApplication": "Uygulama ekle",
-  "vaultSiteAddressHint": "Adres, örneğin example.org",
   "vaultNotAnAddress": "Bir web adresi değil",
-  "vaultNoAddress": "Site veya uygulama yok"
+  "vaultAddAddress": "Site veya uygulama ekle"
 }

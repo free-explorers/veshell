@@ -72,8 +72,9 @@ gives every other field its look, so a plain `TextField` with a plain
 Values that each have a meaning of their own (the sites and applications of
 a password entry) are a **list of items**, never a field taking one per
 line: each row says what it is (an icon, a name rather than a code), and has
-its button taking it out; *Add* buttons under the list open the field or the
-chooser of one more, checked as it is added (`VaultAddressEditor` in
+its button taking it out; one field under the list adds one more, offering
+below it, as it is typed, what the text can be (a dropdown the arrows go
+through), so that nothing is added unchecked (`VaultAddressEditor` in
 `src/shell/lib/vault/widget/vault_address_list.dart`).
 
 ## Choices

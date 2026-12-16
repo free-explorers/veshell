@@ -1147,12 +1147,8 @@
   "@notNow": {"description": "Declines an offer, for this time"},
   "vaultAddWebsite": "Add a site",
   "@vaultAddWebsite": {"description": "Button under an entry's sites and applications: add a web site to it"},
-  "vaultAddApplication": "Add an application",
-  "@vaultAddApplication": {"description": "Button under an entry's sites and applications: add an installed application to it"},
-  "vaultSiteAddressHint": "Address, such as example.org",
-  "@vaultSiteAddressHint": {"description": "Hint of the field where a site's address is typed"},
   "vaultNotAnAddress": "Not a web address",
   "@vaultNotAnAddress": {"description": "Error under the site address field: what was typed is not a web address"},
-  "vaultNoAddress": "No site or application",
-  "@vaultNoAddress": {"description": "An entry without any site or application"}
+  "vaultAddAddress": "Add a site or an application",
+  "@vaultAddAddress": {"description": "Hint of the field under an entry's sites and applications, adding one more"}
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -16,6 +17,8 @@ LocalizedDesktopEntry _application(String id, String name) =>
 final List<LocalizedDesktopEntry> _installed = [
   _application('org.gnome.Fractal', 'Fractal'),
   _application('alpha', 'Alpha'),
+  // Named as its site is.
+  _application('im.riot.Riot', 'Matrix.org'),
 ];
 
 void main() {
@@ -105,22 +108,65 @@ void main() {
       expect(find.text('Fractal'), findsNothing);
     });
 
+    Finder field() => find.byType(TextField);
+
     testWidgets('take an installed application, never one they have', (
       tester,
     ) async {
       await show(tester, ['app://org.gnome.Fractal']);
-      await tester.tap(find.text('Add an application'));
+      await tester.tap(field());
       await tester.pumpAndSettle();
-      // Fractal is the entry's already.
+      // Fractal is the entry's already: only once, in the list.
       expect(find.text('Fractal'), findsOneWidget);
       expect(find.text('Alpha'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'alp');
+      await tester.enterText(field(), 'alp');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Alpha'));
       await tester.pumpAndSettle();
       expect(addresses, ['app://org.gnome.Fractal', 'app://alpha']);
-      // Back to the buttons.
+      expect(tester.widget<TextField>(field()).controller!.text, isEmpty);
+    });
+
+    testWidgets('take the site typed first, on Enter', (tester) async {
+      await show(tester, []);
+      await tester.enterText(field(), 'matrix.org');
+      await tester.pumpAndSettle();
+      // The site, then the application of the same name.
       expect(find.text('Add a site'), findsOneWidget);
+      expect(find.text('Matrix.org'), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(addresses, ['https://matrix.org']);
+      // The field keeps the keyboard, for one more.
+      expect(tester.widget<TextField>(field()).focusNode!.hasFocus, isTrue);
+      await tester.enterText(field(), 'example.org');
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(addresses, ['https://matrix.org', 'https://example.org']);
+    });
+
+    testWidgets('take the one the arrows chose', (tester) async {
+      await show(tester, []);
+      await tester.enterText(field(), 'matrix.org');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(addresses, ['app://im.riot.Riot']);
+    });
+
+    testWidgets('refuse what is neither a site nor an application', (
+      tester,
+    ) async {
+      await show(tester, []);
+      await tester.enterText(field(), 'zzz');
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Not a web address'), findsOneWidget);
+      expect(addresses, isEmpty);
     });
   });
 }

@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "اس سائٹ پر اس کا اکاؤنٹ پیش کیا جائے گا۔",
   "notNow": "ابھی نہیں",
   "vaultAddWebsite": "سائٹ شامل کریں",
-  "vaultAddApplication": "ایپ شامل کریں",
-  "vaultSiteAddressHint": "پتہ، جیسے example.org",
   "vaultNotAnAddress": "یہ ویب پتہ نہیں ہے",
-  "vaultNoAddress": "کوئی سائٹ یا ایپ نہیں"
+  "vaultAddAddress": "سائٹ یا ایپ شامل کریں"
 }

@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "Akunnya akan ditawarkan di situs ini.",
   "notNow": "Jangan sekarang",
   "vaultAddWebsite": "Tambahkan situs",
-  "vaultAddApplication": "Tambahkan aplikasi",
-  "vaultSiteAddressHint": "Alamat, misalnya example.org",
   "vaultNotAnAddress": "Bukan alamat web",
-  "vaultNoAddress": "Tidak ada situs atau aplikasi"
+  "vaultAddAddress": "Tambahkan situs atau aplikasi"
 }

@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "此网站上将提供该账户。",
   "notNow": "以后再说",
   "vaultAddWebsite": "添加网站",
-  "vaultAddApplication": "添加应用",
-  "vaultSiteAddressHint": "地址，例如 example.org",
   "vaultNotAnAddress": "不是网址",
-  "vaultNoAddress": "没有网站或应用"
+  "vaultAddAddress": "添加网站或应用"
 }

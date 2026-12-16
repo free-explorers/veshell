@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "A conta será oferecida neste site.",
   "notNow": "Agora não",
   "vaultAddWebsite": "Adicionar um site",
-  "vaultAddApplication": "Adicionar um aplicativo",
-  "vaultSiteAddressHint": "Endereço, como example.org",
   "vaultNotAnAddress": "Não é um endereço web",
-  "vaultNoAddress": "Nenhum site ou aplicativo"
+  "vaultAddAddress": "Adicionar um site ou aplicativo"
 }

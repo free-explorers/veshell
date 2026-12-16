@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "이 사이트에서 이 계정이 제안됩니다.",
   "notNow": "나중에",
   "vaultAddWebsite": "사이트 추가",
-  "vaultAddApplication": "앱 추가",
-  "vaultSiteAddressHint": "주소(예: example.org)",
   "vaultNotAnAddress": "웹 주소가 아닙니다",
-  "vaultNoAddress": "사이트나 앱이 없습니다"
+  "vaultAddAddress": "사이트 또는 앱 추가"
 }

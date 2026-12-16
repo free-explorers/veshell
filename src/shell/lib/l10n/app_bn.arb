@@ -822,8 +822,6 @@
   "vaultAddSiteDetail": "এই সাইটে এর অ্যাকাউন্টটি প্রস্তাব করা হবে।",
   "notNow": "এখন নয়",
   "vaultAddWebsite": "সাইট যোগ করুন",
-  "vaultAddApplication": "অ্যাপ যোগ করুন",
-  "vaultSiteAddressHint": "ঠিকানা, যেমন example.org",
   "vaultNotAnAddress": "এটি ওয়েব ঠিকানা নয়",
-  "vaultNoAddress": "কোনো সাইট বা অ্যাপ নেই"
+  "vaultAddAddress": "সাইট বা অ্যাপ যোগ করুন"
 }

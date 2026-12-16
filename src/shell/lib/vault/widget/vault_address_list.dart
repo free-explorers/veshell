@@ -4,11 +4,12 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer.dart';
+import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/l10n/l10n.dart';
-import 'package:shell/shared/widget/form/search_field.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/vault/widget/vault_account_list.dart';
 
 /// The prefix of an application's address in a vault: `app://<id>`, the id
 /// of its desktop file.
@@ -111,12 +112,11 @@ class VaultAddressTile extends ConsumerWidget {
   }
 }
 
-enum _Adding { nothing, site, application }
-
 /// The sites and applications an entry is for, as a list: each taken out
-/// by its button, a site added by its address, an application chosen among
-/// the installed ones (`docs/design/form_elements.md`).
-class VaultAddressEditor extends HookWidget {
+/// by its button; one more added from the field under them, which offers
+/// the site typed and the installed applications matching it
+/// (`docs/design/form_elements.md`).
+class VaultAddressEditor extends StatelessWidget {
   const VaultAddressEditor({
     required this.addresses,
     required this.onChanged,
@@ -132,7 +132,6 @@ class VaultAddressEditor extends HookWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final adding = useState(_Adding.nothing);
 
     void add(String address) {
       if (!addresses.any(
@@ -140,7 +139,6 @@ class VaultAddressEditor extends HookWidget {
       )) {
         onChanged([...addresses, address]);
       }
-      adding.value = _Adding.nothing;
     }
 
     return Column(
@@ -156,14 +154,6 @@ class VaultAddressEditor extends HookWidget {
             ),
           ),
         ),
-        if (addresses.isEmpty && adding.value == _Adding.nothing)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              l10n.vaultNoAddress,
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ),
         for (final address in addresses)
           VaultAddressTile(
             key: ValueKey(address),
@@ -176,165 +166,131 @@ class VaultAddressEditor extends HookWidget {
                   ])
                 : null,
           ),
-        switch (adding.value) {
-          _Adding.site => _SiteField(
-            onAdd: add,
-            onCancel: () => adding.value = _Adding.nothing,
-          ),
-          _Adding.application => _ApplicationChooser(
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: _AddressField(
             exclude: addresses,
+            enabled: enabled,
             onAdd: add,
-            onCancel: () => adding.value = _Adding.nothing,
           ),
-          _Adding.nothing => Wrap(
-            spacing: 8,
-            children: [
-              TextButton.icon(
-                onPressed: enabled ? () => adding.value = _Adding.site : null,
-                icon: const ShellIcon(MdiIcons.webPlus),
-                label: Text(l10n.vaultAddWebsite),
-              ),
-              TextButton.icon(
-                onPressed: enabled
-                    ? () => adding.value = _Adding.application
-                    : null,
-                icon: const ShellIcon(MdiIcons.applicationOutline),
-                label: Text(l10n.vaultAddApplication),
-              ),
-            ],
-          ),
-        },
+        ),
       ],
     );
   }
 }
 
-/// A site's address typed, added on Enter or by its button.
-class _SiteField extends HookWidget {
-  const _SiteField({required this.onAdd, required this.onCancel});
-
-  final ValueChanged<String> onAdd;
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final text = useTextEditingController();
-    final error = useState<String?>(null);
-
-    void submit() {
-      if (vaultSiteAddress(text.text) case final address?) {
-        onAdd(address);
-      } else {
-        error.value = l10n.vaultNotAnAddress;
-      }
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: TextField(
-        controller: text,
-        autofocus: true,
-        autocorrect: false,
-        keyboardType: TextInputType.url,
-        onChanged: (_) => error.value = null,
-        onSubmitted: (_) => submit(),
-        decoration: InputDecoration(
-          hintText: l10n.vaultSiteAddressHint,
-          errorText: error.value,
-          prefixIcon: const ShellIcon(MdiIcons.web),
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: l10n.cancel,
-                icon: const ShellIcon(MdiIcons.close),
-                onPressed: onCancel,
-              ),
-              IconButton(
-                tooltip: l10n.add,
-                icon: const ShellIcon(MdiIcons.check),
-                onPressed: submit,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+/// What the field under the addresses offers to add.
+sealed class _Choice {
+  const _Choice();
 }
 
-/// The installed applications, searched as the launcher does; the one
-/// clicked is added as `app://<id>`.
-class _ApplicationChooser extends HookConsumerWidget {
-  const _ApplicationChooser({
+/// The site typed, as an address ([vaultSiteAddress]).
+final class _SiteChoice extends _Choice {
+  const _SiteChoice(this.address);
+
+  final String address;
+}
+
+/// An installed application, by the id of its desktop file.
+final class _ApplicationChoice extends _Choice {
+  const _ApplicationChoice(this.id, this.name);
+
+  final String id;
+  final String name;
+}
+
+/// Adds a site or an application: what is typed is offered as a site when
+/// it is an address, then the installed applications matching it, as the
+/// launcher searches them; the arrows choose, Enter or a click adds.
+class _AddressField extends HookConsumerWidget {
+  const _AddressField({
     required this.exclude,
+    required this.enabled,
     required this.onAdd,
-    required this.onCancel,
   });
 
   /// The entry's addresses: their applications are not offered again.
   final List<String> exclude;
+  final bool enabled;
   final ValueChanged<String> onAdd;
-  final VoidCallback onCancel;
 
   static const _shown = 6;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final search = useTextEditingController();
-    final text = useListenableSelector(search, () => search.text.trim());
-    final known = {
-      for (final address in exclude) ?vaultAddressApp(address)?.toLowerCase(),
-    };
-    final applications = [
-      for (final entry
-          in ref.watch(appDrawerFilteredDesktopEntriesProvider(text)).value ??
-              const <LocalizedDesktopEntry>[])
-        if (_idOf(entry) case final id?)
-          if (!known.contains(id.toLowerCase())) (id, entry),
-    ].take(_shown);
+    final controller = useTextEditingController();
+    final focusNode = useFocusNode();
+    final error = useState<String?>(null);
+    // Loaded while the field is shown, for the offers to come at once.
+    ref.watch(appDrawerDesktopEntriesProvider);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Row(
-            spacing: 4,
-            children: [
-              Expanded(
-                child: SearchField(
-                  controller: search,
-                  autofocus: true,
-                  hintText: l10n.searchApps,
-                ),
+    Iterable<_Choice> choices(TextEditingValue value) {
+      final text = value.text.trim();
+      final known = {
+        for (final address in exclude) ?vaultAddressApp(address)?.toLowerCase(),
+      };
+      final applications = [
+        for (final entry
+            in ref.read(appDrawerFilteredDesktopEntriesProvider(text)).value ??
+                const <LocalizedDesktopEntry>[])
+          if (_idOf(entry) case final id?)
+            if (!known.contains(id.toLowerCase()))
+              _ApplicationChoice(
+                id,
+                entry.entries[DesktopEntryKey.name.string] ?? id,
               ),
-              IconButton(
-                tooltip: l10n.cancel,
-                icon: const ShellIcon(MdiIcons.close),
-                onPressed: onCancel,
-              ),
-            ],
-          ),
-        ),
-        for (final (id, entry) in applications)
-          ListTile(
-            key: ValueKey(id),
-            contentPadding: EdgeInsets.zero,
-            leading: SizedBox.square(
-              dimension: _iconSize,
-              child: AppIconById(
-                id: id,
-                fallback: const ShellIcon(MdiIcons.application),
-              ),
+      ];
+      return [
+        if (vaultSiteAddress(text) case final address?) _SiteChoice(address),
+        ...applications.take(_shown),
+      ];
+    }
+
+    void add(_Choice choice) {
+      onAdd(switch (choice) {
+        _SiteChoice(:final address) => address,
+        _ApplicationChoice(:final id) => '$_appScheme$id',
+      });
+      controller.clear();
+      error.value = null;
+      // For one more: Enter would leave it otherwise.
+      focusNode.requestFocus();
+    }
+
+    return RawAutocomplete<_Choice>(
+      textEditingController: controller,
+      focusNode: focusNode,
+      optionsBuilder: choices,
+      displayStringForOption: (_) => '',
+      onSelected: add,
+      fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) =>
+          TextField(
+            controller: controller,
+            focusNode: focusNode,
+            enabled: enabled,
+            autocorrect: false,
+            keyboardType: TextInputType.url,
+            onChanged: (_) => error.value = null,
+            onSubmitted: (text) {
+              if (choices(TextEditingValue(text: text)).isEmpty) {
+                if (text.trim().isNotEmpty) {
+                  error.value = l10n.vaultNotAnAddress;
+                }
+                // Kept for the user to correct.
+                focusNode.requestFocus();
+              } else {
+                onFieldSubmitted();
+              }
+            },
+            decoration: InputDecoration(
+              hintText: l10n.vaultAddAddress,
+              errorText: error.value,
+              prefixIcon: const ShellIcon(MdiIcons.plus),
             ),
-            title: Text(entry.entries[DesktopEntryKey.name.string] ?? id),
-            onTap: () => onAdd('$_appScheme$id'),
           ),
-      ],
+      optionsViewBuilder: (context, onSelected, options) =>
+          _Choices(options: options.toList(), onSelected: onSelected),
     );
   }
 
@@ -347,5 +303,67 @@ class _ApplicationChooser extends HookConsumerWidget {
     return id.endsWith('.desktop')
         ? id.substring(0, id.length - '.desktop'.length)
         : id;
+  }
+}
+
+/// The choices under the field, the one the arrows are on highlighted.
+class _Choices extends StatelessWidget {
+  const _Choices({required this.options, required this.onSelected});
+
+  final List<_Choice> options;
+  final AutocompleteOnSelected<_Choice> onSelected;
+
+  static const _maxHeight = 320.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final highlighted = AutocompleteHighlightedOption.of(context);
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: Material(
+        elevation: 3,
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(4),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: _maxHeight),
+          child: ListView(
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            children: [
+              for (final (index, choice) in options.indexed)
+                switch (choice) {
+                  _SiteChoice(:final address) => ListTile(
+                    key: const ValueKey('site'),
+                    selected: index == highlighted,
+                    leading: const ShellIcon(MdiIcons.webPlus),
+                    title: Text(
+                      vaultSiteLabel(address),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(l10n.vaultAddWebsite),
+                    onTap: () => onSelected(choice),
+                  ),
+                  _ApplicationChoice(:final id, :final name) => ListTile(
+                    key: ValueKey(id),
+                    selected: index == highlighted,
+                    leading: SizedBox.square(
+                      dimension: _iconSize,
+                      child: AppIconById(
+                        id: id,
+                        fallback: const ShellIcon(MdiIcons.application),
+                      ),
+                    ),
+                    title: Text(name),
+                    onTap: () => onSelected(choice),
+                  ),
+                },
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

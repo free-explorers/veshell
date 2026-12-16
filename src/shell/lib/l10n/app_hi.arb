@@ -823,8 +823,6 @@
   "vaultAddSiteDetail": "इस साइट पर इसका खाता सुझाया जाएगा।",
   "notNow": "अभी नहीं",
   "vaultAddWebsite": "साइट जोड़ें",
-  "vaultAddApplication": "ऐप जोड़ें",
-  "vaultSiteAddressHint": "पता, जैसे example.org",
   "vaultNotAnAddress": "यह वेब पता नहीं है",
-  "vaultNoAddress": "कोई साइट या ऐप नहीं"
+  "vaultAddAddress": "साइट या ऐप जोड़ें"
 }
