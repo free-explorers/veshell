@@ -180,8 +180,8 @@ chosen.
 
 KeePassXC itself is not reached: its files are read as a KeePass file. What
 its browser integration did beyond reading and writing entries is to build
-here: hardware keys (challenge-response, which the `keepass` crate reads)
-and saving a login from a page; its one-time codes are read.
+here: hardware keys (challenge-response, which the `keepass` crate reads); its
+one-time codes are read.
 
 ## Matching an address
 
@@ -584,9 +584,12 @@ session* (`lockWithSession`). To build: the associated applications.
    (done).
 7. `text-input`: detection, the key in the tile's tab, insertion (done;
    nothing next to the field, whose place the compositor is not told).
-8. One-time codes, then saving a login from a page.
+8. One-time codes: copied, and filled where a page asks for one (done).
 
 ## Out of scope
+
+- Saving a login typed into a page, once sent: a new login is created from
+  the list first (*Create a login*), its password generated, then filled.
 
 - Passkeys: WebKitGTK offers no WebAuthn, and password managers have no
   interface yet to provide them to the system.
