@@ -198,6 +198,24 @@ pub fn configure<BackendData: Backend + 'static>(
     }
 }
 
+/// Forgets the profile [provider], which the user removes: its provider
+/// stopped, then what it kept here (a Bitwarden account, its vault and its
+/// session) deleted, whether it could sign out or not.
+pub fn forget<BackendData: Backend + 'static>(state: &mut State<BackendData>, provider: &str) {
+    if !is_profile_id(provider) {
+        return;
+    }
+    let directory = bitwarden::vaults_directory().join(provider);
+    stop_then(state, provider, move || {
+        match std::fs::remove_dir_all(&directory) {
+            Err(error) if error.kind() != ErrorKind::NotFound => {
+                warn!("Password manager {directory:?} not forgotten: {error}")
+            }
+            _ => {}
+        }
+    });
+}
+
 /// The session locks: so do the vaults when the user wants it.
 pub fn session_locked<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
     if !state.vaults.settings.lock_with_session {
@@ -608,7 +626,18 @@ fn is_running<BackendData: Backend + 'static>(
 /// [provider] ends with its input, and what it had to answer fails. The next
 /// request starts it again if it is still turned on.
 fn stop<BackendData: Backend + 'static>(state: &mut State<BackendData>, provider: &str) {
+    stop_then(state, provider, || {});
+}
+
+/// Stops [provider], then calls [then] once its process ended, or at once
+/// if it is not running.
+fn stop_then<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    provider: &str,
+    then: impl FnOnce() + Send + 'static,
+) {
     let Some(running) = state.vaults.running.remove(provider) else {
+        then();
         return;
     };
     let Running {
@@ -620,6 +649,7 @@ fn stop<BackendData: Backend + 'static>(state: &mut State<BackendData>, provider
     drop(input);
     std::thread::spawn(move || {
         let _ = child.wait();
+        then();
     });
     for then in waiting.into_values() {
         fail(then, &name(Error::Unavailable));

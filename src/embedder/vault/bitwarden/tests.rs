@@ -27,6 +27,8 @@ struct Known {
     /// The tokens given so far.
     given: u32,
     revoked: bool,
+    /// Fails the synchronizations.
+    sync_fails: bool,
     emails_sent: u32,
     /// The ciphers' revisions so far.
     revision: u32,
@@ -111,6 +113,9 @@ impl Remote for Server {
         let account = self.0.lock().unwrap();
         if account.revoked || access.expose() != account.access {
             return Err(ApiError::Unauthorized);
+        }
+        if account.sync_fails {
+            return Err(ApiError::Server(500));
         }
         Ok(Zeroizing::new(serde_json::to_vec(&account.vault).unwrap()))
     }
@@ -222,6 +227,7 @@ fn setup(second_step: bool, new_device: bool) -> Setup {
         refresh: String::new(),
         given: 0,
         revoked: false,
+        sync_fails: false,
         emails_sent: 0,
         revision: 0,
         bodies: Vec::new(),
@@ -427,6 +433,43 @@ fn locked_then_opened_offline_then_synchronized() {
         setup.wakes.try_recv(),
         Ok(Wake::Status(Status::NotSignedIn))
     ));
+}
+
+#[test]
+fn a_refresh_token_given_before_a_failed_synchronization_is_kept() {
+    let mut setup = setup(false, false);
+    assert!(sign_in(&mut setup.provider, None).is_ok());
+    // The access token expired, and the server fails once it gave a new
+    // refresh token, the last one no longer valid.
+    setup.provider.open.as_mut().unwrap().access = None;
+    setup.server.0.lock().unwrap().sync_fails = true;
+    synchronize(&mut setup);
+    assert_eq!(setup.provider.status(), Status::Ready);
+    let file: AccountFile =
+        serde_json::from_slice(&fs::read(setup.directory.path().join("bitwarden.json")).unwrap())
+            .unwrap();
+    let refresh = setup.server.0.lock().unwrap().refresh.clone();
+    assert_eq!(setup.keys.unseal(&file.refresh).unwrap().expose(), refresh);
+
+    // The next one is made with it: still signed in.
+    setup.server.0.lock().unwrap().sync_fails = false;
+    synchronize(&mut setup);
+    assert_eq!(setup.provider.status(), Status::Ready);
+    assert!(setup.directory.path().join("bitwarden.json").exists());
+}
+
+#[test]
+fn an_unreadable_session_is_synchronized_again_later() {
+    let mut setup = setup(false, false);
+    assert!(sign_in(&mut setup.provider, None).is_ok());
+    setup.provider.open.as_mut().unwrap().file.refresh = "unreadable".to_owned();
+    setup.provider.next_sync = Some(Instant::now());
+    setup.provider.tick();
+    assert!(setup.provider.syncing.is_none());
+    assert!(setup
+        .provider
+        .next_tick()
+        .is_some_and(|due| due > Instant::now() + Duration::from_secs(30)));
 }
 
 #[test]

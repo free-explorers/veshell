@@ -138,6 +138,19 @@ pub fn vault_sign_out<BackendData: Backend + 'static>(
     }
 }
 
+/// `{provider}`: forgets the profile the user removes, what its provider
+/// kept deleted.
+pub fn vault_forget<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    if let Some((Vault { provider }, mut reply)) = arguments(&method_call, reply) {
+        manager::forget(data, &provider);
+        reply.success(None);
+    }
+}
+
 /// `{provider}`: answers as [`vault_status`].
 pub fn vault_lock<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,

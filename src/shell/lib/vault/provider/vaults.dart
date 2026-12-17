@@ -69,6 +69,11 @@ abstract final class VaultRequests {
   static Future<Vault> signOut(String provider) =>
       _vault('vault_sign_out', {'provider': provider});
 
+  /// Forgets the profile the user removes: what its provider kept here is
+  /// deleted, whether it could sign out or not.
+  static Future<void> forget(String provider) =>
+      _channel.invokeMethod('vault_forget', {'provider': provider});
+
   /// The accounts of the login [tile]'s page shows; [asked] when the user
   /// did something for it.
   static Future<List<VaultAccount>> pageAccounts(
@@ -295,6 +300,8 @@ class Vaults extends _$Vaults {
 
   Future<Vault> signOut(String provider) =>
       _follow(provider, VaultRequests.signOut(provider));
+
+  Future<void> forget(String provider) => VaultRequests.forget(provider);
 
   Future<Vault> _follow(String provider, Future<Vault> answer) async {
     try {

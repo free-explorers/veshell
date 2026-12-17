@@ -161,6 +161,22 @@ impl Open {
 }
 
 /// A synchronization done aside.
+/// A call to the server that failed, and the refresh token the server gave
+/// before it did: kept, as the one it replaces may no longer be valid.
+struct SessionError {
+    error: ApiError,
+    refresh: Option<Secret>,
+}
+
+impl From<ApiError> for SessionError {
+    fn from(error: ApiError) -> Self {
+        Self {
+            error,
+            refresh: None,
+        }
+    }
+}
+
 struct Synced {
     access: Secret,
     /// A refresh token the server gave instead of the last one.
@@ -173,7 +189,7 @@ pub struct Bitwarden {
     directory: PathBuf,
     connect: Connect,
     open: Option<Open>,
-    syncing: Option<Receiver<Result<Synced, ApiError>>>,
+    syncing: Option<Receiver<Result<Synced, SessionError>>>,
     next_sync: Option<Instant>,
 }
 
@@ -281,6 +297,7 @@ impl Bitwarden {
             Ok(refresh) => refresh,
             Err(_) => {
                 eprintln!("veshell vault-provider bitwarden: the session is unreadable");
+                self.next_sync = Some(Instant::now() + SYNC_RETRY);
                 return;
             }
         };
@@ -303,7 +320,13 @@ impl Bitwarden {
     }
 
     /// Takes a synchronization done aside.
-    fn synced(&mut self, result: Result<Synced, ApiError>) {
+    fn synced(&mut self, result: Result<Synced, SessionError>) {
+        let result = result.map_err(|failed| {
+            if !matches!(failed.error, ApiError::Unauthorized) {
+                self.keep_refresh(failed.refresh);
+            }
+            failed.error
+        });
         let Some(open) = &mut self.open else {
             return;
         };
@@ -330,6 +353,25 @@ impl Bitwarden {
                 open.access = None;
                 self.next_sync = Some(Instant::now() + SYNC_RETRY);
             }
+        }
+    }
+
+    /// Keeps [refresh], a refresh token the server gave, in the account's
+    /// file.
+    fn keep_refresh(&mut self, refresh: Option<Secret>) {
+        let (Some(refresh), Some(open)) = (refresh, &mut self.open) else {
+            return;
+        };
+        let kept = open
+            .keys
+            .seal(refresh.expose())
+            .map_err(|_| io::Error::other("unsealable"))
+            .and_then(|sealed| {
+                open.file.refresh = sealed;
+                write_account(&self.directory, &open.file)
+            });
+        if let Err(error) = kept {
+            eprintln!("veshell vault-provider bitwarden: the session is not kept: {error}");
         }
     }
 
@@ -371,11 +413,15 @@ impl Bitwarden {
         });
         let (access, fresh, value) = match changed {
             Ok(changed) => changed,
-            Err(ApiError::Unauthorized) => {
-                self.synced(Err(ApiError::Unauthorized));
+            Err(SessionError {
+                error: ApiError::Unauthorized,
+                ..
+            }) => {
+                self.synced(Err(ApiError::Unauthorized.into()));
                 return Err(Error::Locked);
             }
-            Err(error) => {
+            Err(SessionError { error, refresh }) => {
+                self.keep_refresh(refresh);
                 // Changed elsewhere in the meantime, maybe: read it again.
                 self.next_sync = Some(Instant::now());
                 return Err(api_error(error));
@@ -403,7 +449,7 @@ fn synchronize(
     remote: &dyn Remote,
     access: Option<Secret>,
     refresh: &Secret,
-) -> Result<Synced, ApiError> {
+) -> Result<Synced, SessionError> {
     let (access, refresh, vault) =
         with_session(remote, access, refresh, |access| remote.sync(access))?;
     Ok(Synced {
@@ -421,7 +467,7 @@ fn with_session<T>(
     access: Option<Secret>,
     refresh: &Secret,
     call: impl Fn(&Secret) -> Result<T, ApiError>,
-) -> Result<(Secret, Option<Secret>, T), ApiError> {
+) -> Result<(Secret, Option<Secret>, T), SessionError> {
     let (access, refreshed) = match access {
         Some(access) => (access, None),
         None => {
@@ -434,10 +480,18 @@ fn with_session<T>(
         // The access token expired: once again with a fresh one.
         Err(ApiError::Unauthorized) if refreshed.is_none() => {
             let tokens = remote.refresh(refresh)?;
-            let value = call(&tokens.access)?;
-            Ok((tokens.access, tokens.refresh, value))
+            match call(&tokens.access) {
+                Ok(value) => Ok((tokens.access, tokens.refresh, value)),
+                Err(error) => Err(SessionError {
+                    error,
+                    refresh: tokens.refresh,
+                }),
+            }
         }
-        Err(error) => Err(error),
+        Err(error) => Err(SessionError {
+            error,
+            refresh: refreshed.flatten(),
+        }),
     }
 }
 

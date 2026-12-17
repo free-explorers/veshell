@@ -610,9 +610,7 @@ void main() {
     expect(find.text('bob@example.org'), findsOneWidget);
   });
 
-  testWidgets('a removed Bitwarden account is signed out of first', (
-    tester,
-  ) async {
+  testWidgets('a removed Bitwarden account is forgotten first', (tester) async {
     final container = await showSettings(tester);
     await tester.tap(find.text('bob@example.org'));
     await tester.pumpAndSettle();
@@ -620,7 +618,7 @@ void main() {
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
     expect(
-      calls.where((call) => call.method == 'vault_sign_out').single.arguments,
+      calls.where((call) => call.method == 'vault_forget').single.arguments,
       {'provider': 'b1'},
     );
     expect(container.read(vaultProfilesProvider).map((p) => p.id), ['k1']);

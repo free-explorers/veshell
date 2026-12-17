@@ -9,9 +9,10 @@
 //! characters of its own. To build: KeePassXC's former attributes
 //! (`TOTP Seed`).
 
+use std::sync::LazyLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use data_encoding::BASE32_NOPAD;
+use data_encoding::{Encoding, BASE32_NOPAD};
 use ring::hmac;
 use url::Url;
 use zeroize::Zeroizing;
@@ -120,7 +121,7 @@ impl Totp {
                 .collect::<String>(),
         );
         let secret = Zeroizing::new(
-            BASE32_NOPAD
+            secret_encoding()
                 .decode(normalized.trim_end_matches('=').as_bytes())
                 .ok()?,
         );
@@ -175,6 +176,19 @@ impl Totp {
     }
 }
 
+/// Base32 without padding, its last character's unused bits ignored as
+/// other authenticators do: a secret of random characters may set them.
+fn secret_encoding() -> &'static Encoding {
+    static ENCODING: LazyLock<Encoding> = LazyLock::new(|| {
+        let mut specification = BASE32_NOPAD.specification();
+        specification.check_trailing_bits = false;
+        specification
+            .encoding()
+            .expect("base32 is a valid encoding")
+    });
+    &ENCODING
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,6 +230,15 @@ mod tests {
             let totp = Totp::parse(kept).unwrap();
             assert_eq!(totp.at(59), "287082");
         }
+    }
+
+    #[test]
+    fn the_unused_bits_of_a_secret_are_ignored() {
+        // SHA256's secret ends on four unused bits: one of them set.
+        let set = SHA256.replacen("GEZA", "GEZB", 1);
+        let sha256 = Totp::parse(&address(SHA256, "SHA256")).unwrap();
+        let totp = Totp::parse(&address(&set, "SHA256")).unwrap();
+        assert_eq!(totp.at(59), sha256.at(59));
     }
 
     #[test]

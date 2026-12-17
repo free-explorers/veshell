@@ -114,9 +114,9 @@ the vaults the user added, one row each, with its kind and its state
 that the user did not add. A row opens on its settings, a page of its own: a
 Bitwarden account's address and server, with *Sign out* (the sign-in form
 once signed out); a KeePass file's database and key file, each chosen again
-with the shell's file chooser; *Remove*, which signs out of a Bitwarden
-account first (its vault kept here is forgotten) and leaves a KeePass file
-where it is.
+with the shell's file chooser; *Remove*, which stops the vault's provider
+and deletes what it kept here (a Bitwarden account's vault and session),
+even when it could not sign out, and leaves a KeePass file where it is.
 
 *Add a password manager* opens the choice of a Bitwarden account or a
 KeePass file, then that vault's step; the arrow at the top goes back a step.

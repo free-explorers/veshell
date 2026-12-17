@@ -246,10 +246,7 @@ class _ProfileSettings extends HookConsumerWidget {
 
     Future<void> remove() => run(() async {
       // A Bitwarden account's vault is kept here: forgotten with it.
-      if (profile.kind == 'bitwarden' &&
-          vault?.status != VaultStatus.notSignedIn) {
-        await vaults.signOut(profile.id);
-      }
+      await vaults.forget(profile.id);
       profiles.remove(profile.id);
       onBack();
     });
