@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+/// The size of every icon a tab's buttons show: its own (close, display
+/// mode) and its application's (Web's navigation, a login's key).
+const tabIconSize = 16.0;
+
 /// A pill-shaped tab of a content panel: an icon, a label and an optional
 /// trailing action. Only the selected tab is tinted, and the foreground is
 /// handed to [trailingBuilder] so the trailing action matches.

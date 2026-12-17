@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
+import 'package:shell/shared/widget/panel_tab.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
@@ -200,7 +201,7 @@ class VaultWindowLoginButton extends ConsumerWidget {
     if (accounts == 0) {
       return const SizedBox.shrink();
     }
-    const key = ShellIcon(MdiIcons.keyVariant, size: 18);
+    const key = ShellIcon(MdiIcons.keyVariant, size: tabIconSize);
     final button = TapRegion(
       groupId: _tapGroup(tile),
       child: IconButton(

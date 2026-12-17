@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/widget/panel_tab.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -33,7 +34,7 @@ class BrowserLoginButton extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final accounts = notice.accounts;
-    const key = ShellIcon(MdiIcons.keyVariant, size: 18);
+    const key = ShellIcon(MdiIcons.keyVariant, size: tabIconSize);
     return TapRegion(
       groupId: _tapGroup(windowId),
       child: IconButton(

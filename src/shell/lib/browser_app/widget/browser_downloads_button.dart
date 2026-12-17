@@ -11,6 +11,7 @@ import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/provider/browser_downloads.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/util/format_bytes.dart';
+import 'package:shell/shared/widget/panel_tab.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
@@ -101,7 +102,7 @@ class BrowserDownloadsButton extends HookConsumerWidget {
                 child: ShellIcon(
                   icon,
                   key: ValueKey(icon),
-                  size: progress == null ? 18 : 14,
+                  size: tabIconSize,
                   color: iconColor,
                 ),
               ),

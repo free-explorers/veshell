@@ -5,6 +5,7 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/widget/panel_tab.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
@@ -32,10 +33,10 @@ class BrowserTabNavigation extends ConsumerWidget {
       width: _buttonWidth,
       child: IconButton(
         visualDensity: VisualDensity.compact,
-        iconSize: 18,
+        iconSize: tabIconSize,
         tooltip: tooltip,
         onPressed: enabled ? () => unawaited(action(windowId)) : null,
-        icon: ShellIcon(icon, size: 18),
+        icon: ShellIcon(icon, size: tabIconSize),
       ),
     );
 

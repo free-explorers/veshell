@@ -3,6 +3,7 @@ import 'package:flutter_svg/svg.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/widget/panel_tab.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:vector_graphics/vector_graphics_compat.dart'
@@ -85,7 +86,7 @@ class DisplayModeMenuButton extends HookWidget {
         tooltip: displayModeLabel(context, selectedMode),
         onPressed: () =>
             controller.isOpen ? controller.close() : controller.open(),
-        icon: displayModeIcon(selectedMode, size: 16),
+        icon: displayModeIcon(selectedMode, size: tabIconSize),
       ),
     );
   }

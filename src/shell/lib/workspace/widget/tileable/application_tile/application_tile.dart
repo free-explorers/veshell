@@ -23,6 +23,7 @@ import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/util/keyboard_hold.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/ellipsized_text.dart';
+import 'package:shell/shared/widget/panel_tab.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/shortcut_manager/model/system_intents.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
@@ -710,7 +711,10 @@ class ApplicationTileable extends Tileable {
                                       .stop(session);
                                 }
                               },
-                              icon: const ShellIcon(MdiIcons.stopCircleOutline),
+                              icon: const ShellIcon(
+                                MdiIcons.stopCircleOutline,
+                                size: tabIconSize,
+                              ),
                             ),
                           ),
                         // The selected tab offers the display modes: a tile
@@ -735,7 +739,7 @@ class ApplicationTileable extends Tileable {
                           child: isSelected || isHoverState.value
                               ? IconButton(
                                   visualDensity: VisualDensity.compact,
-                                  iconSize: 16,
+                                  iconSize: tabIconSize,
                                   onPressed: () {
                                     ref
                                         .read(
