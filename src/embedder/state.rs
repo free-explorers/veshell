@@ -55,6 +55,7 @@ use smithay::wayland::shell::xdg::dialog::XdgDialogState;
 use smithay::wayland::shell::xdg::{PopupSurface, ToplevelSurface, XdgShellState};
 use smithay::wayland::shm::{ShmHandler, ShmState};
 use smithay::wayland::socket::ListeningSocketSource;
+use smithay::wayland::text_input::{TextInputManagerState, TextInputSeat};
 use smithay::wayland::viewporter::{ViewportCachedState, ViewporterState};
 use smithay::wayland::xdg_activation::{
     XdgActivationState, XdgActivationToken, XdgActivationTokenData,
@@ -217,6 +218,9 @@ pub struct State<BackendData: Backend + 'static> {
     pub browser: crate::browser::Browser,
     /// The password managers (see `crate::vault`).
     pub vaults: crate::vault::manager::Vaults,
+    /// The applications' text field that has the keyboard (see
+    /// `crate::text_input`).
+    pub text_fields: crate::text_input::TextFields,
     pub wayland_socket_name: Option<String>,
     pub x11_surfaces: HashMap<u64, X11Surface>,
     pub x11_surface_per_wl_surface: HashMap<WlSurface, X11Surface>,
@@ -639,6 +643,10 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             .unwrap();
 
         let pointer = seat.add_pointer();
+        // `zwp_text_input_v3`, the compositor its input method: which field
+        // has the keyboard, and text inserted whole (see `crate::text_input`).
+        TextInputManagerState::new::<Self>(&display_handle);
+        seat.text_input().set_compositor_input_method(true);
         // Expose global only if backend supports relative motion events
         if BackendData::HAS_RELATIVE_MOTION {
             RelativePointerManagerState::new::<Self>(&display_handle);
@@ -825,6 +833,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             terminals: Default::default(),
             browser: Default::default(),
             vaults: Default::default(),
+            text_fields: Default::default(),
             xwayland_shell_state,
             xwayland_state: None,
             x11_display: None,
@@ -1403,6 +1412,7 @@ impl<BackendData: Backend> SeatHandler for State<BackendData> {
         let keyboard_focus = target
             .and_then(WaylandFocus::wl_surface)
             .map(|surface| surface.into_owned());
+        crate::text_input::focus_changed(self, keyboard_focus.as_ref());
         self.update_pointer_constraint(keyboard_focus);
     }
 

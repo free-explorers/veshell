@@ -1,13 +1,18 @@
-//! A login typed into another application's window, as key presses (see
+//! A login typed into another application's window (see
 //! `docs/specifications/password_managers.md`): the user name, Tab, then the
 //! password. Enter is never pressed.
+//!
+//! Into a field that speaks `zwp_text_input_v3` (see `crate::text_input`),
+//! the text is committed whole: a password field gets the password alone,
+//! another the user name, then Tab, and the password goes to the field Tab
+//! leads to. Elsewhere, it is typed as key presses.
 //!
 //! The presses come from a keyboard source of their own and go to the window
 //! they were chosen for alone: they wait for it to have the keyboard, and stop
 //! if it loses it, if the session locks or if the user presses a key.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -17,6 +22,7 @@ use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::SERIAL_COUNTER;
 use smithay::wayland::seat::WaylandFocus;
+use smithay::wayland::text_input::TextInputSeat;
 use zeroize::Zeroizing;
 
 use super::contract::Secret;
@@ -29,6 +35,10 @@ const PACE: Duration = Duration::from_millis(5);
 /// How long the window may take to get the keyboard back, and the user to
 /// release the keys that chose the account.
 const WAIT: Duration = Duration::from_secs(1);
+
+/// How long a client that speaks text-input may take to activate its field
+/// again once its window has the keyboard back.
+const FIELD_WAIT: Duration = Duration::from_millis(200);
 
 /// Marks a press among the key events, a release otherwise.
 const PRESSED: u32 = 1 << 31;
@@ -58,6 +68,58 @@ impl Stopped {
     }
 }
 
+/// A step of a login typed into a window.
+enum Action {
+    /// Key events: a keycode, with [PRESSED] for a press.
+    Keys(Zeroizing<Vec<u32>>),
+    /// Text committed whole to the window's field.
+    Commit(Zeroizing<String>),
+    /// The text for the field Tab leads to, a field activated after the one
+    /// numbered [after]: committed to it, or typed if none comes.
+    NextField { after: u64, text: Zeroizing<String> },
+}
+
+/// The field of the window that has the keyboard, as [plan] needs it: whether
+/// it takes a password, and its activation.
+#[derive(Debug, Clone, Copy)]
+pub struct Field {
+    pub is_secret: bool,
+    pub activation: u64,
+}
+
+/// The steps typing [user_name] and [password] into a window whose field
+/// with the keyboard is [field]; [keys] makes the key events of a text, and
+/// of Tab with it.
+fn plan(
+    field: Option<Field>,
+    user_name: &str,
+    password: Option<&str>,
+    mut keys: impl FnMut(&str, Option<&str>) -> Result<Zeroizing<Vec<u32>>, Stopped>,
+) -> Result<VecDeque<Action>, Stopped> {
+    let text = |text: &str| Zeroizing::new(text.to_owned());
+    Ok(match (field, password) {
+        (None, _) => VecDeque::from([Action::Keys(keys(user_name, password)?)]),
+        // A password field: its password, or the user name the vault gave
+        // alone.
+        (
+            Some(Field {
+                is_secret: true, ..
+            }),
+            _,
+        ) => VecDeque::from([Action::Commit(text(password.unwrap_or(user_name)))]),
+        (Some(_), None) => VecDeque::from([Action::Commit(text(user_name))]),
+        (Some(Field { activation, .. }), Some(password)) => VecDeque::from([
+            Action::Commit(text(user_name)),
+            // Tab alone.
+            Action::Keys(keys("", Some(""))?),
+            Action::NextField {
+                after: activation,
+                text: text(password),
+            },
+        ]),
+    })
+}
+
 /// What a login typed into a window is.
 pub struct Typing {
     source: KeyboardSource,
@@ -65,12 +127,15 @@ pub struct Typing {
     user_name: Secret,
     /// None when only the user name is typed.
     password: Option<Secret>,
-    /// The key events, made once the window has the keyboard: a keycode,
-    /// with [PRESSED] for a press.
-    events: Zeroizing<Vec<u32>>,
+    /// The steps, made once the window has the keyboard.
+    actions: VecDeque<Action>,
+    /// The next key event of the first step's.
     next: usize,
     held: HashSet<u32>,
+    /// Since the window was waited for, or the last step ended.
     since: Instant,
+    /// Since the window has the keyboard back.
+    focused: Option<Instant>,
     started: bool,
 }
 
@@ -81,10 +146,11 @@ impl Typing {
             surface,
             user_name,
             password,
-            events: Zeroizing::new(Vec::new()),
+            actions: VecDeque::new(),
             next: 0,
             held: HashSet::new(),
             since: Instant::now(),
+            focused: None,
             started: false,
         }
     }
@@ -228,7 +294,53 @@ pub fn start<BackendData: Backend + 'static>(
     }
 }
 
-/// Sends the next key event, or says why it ended.
+/// The key events typing [text], and Tab and [then] with it, into the
+/// window, as the keyboard is now.
+fn keys_now<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    text: &str,
+    then: Option<&str>,
+) -> Result<Zeroizing<Vec<u32>>, Stopped> {
+    let keyboard = state.seat.get_keyboard().unwrap();
+    keyboard.with_xkb_state(state, |context| {
+        let xkb = context.xkb().lock().unwrap();
+        // SAFETY: neither outlives the closure.
+        let (keymap, xkb_state) = unsafe { (xkb.keymap(), xkb.state()) };
+        key_events(keymap, xkb_state, text, then)
+    })
+}
+
+/// The field of [surface] that has the keyboard and takes text, if any.
+fn field_of<BackendData: Backend + 'static>(
+    state: &State<BackendData>,
+    surface: &WlSurface,
+) -> Option<Field> {
+    state
+        .text_fields
+        .active
+        .as_ref()
+        .filter(|field| &field.surface == surface && field.takes_text())
+        .map(|field| Field {
+            is_secret: field.is_secret(),
+            activation: field.activation,
+        })
+}
+
+/// Whether the client of [surface], which has the keyboard, speaks
+/// text-input.
+fn speaks_text_input<BackendData: Backend + 'static>(
+    state: &State<BackendData>,
+    surface: &WlSurface,
+) -> bool {
+    let mut speaks = false;
+    state
+        .seat
+        .text_input()
+        .with_focused_text_input(|_, focus| speaks |= focus == surface);
+    speaks
+}
+
+/// Takes the next step, or says why it ended.
 fn step<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     typing: &mut Typing,
@@ -253,22 +365,31 @@ fn step<BackendData: Backend + 'static>(
                 Stopped::FocusLeft
             }));
         }
-        let events = keyboard.with_xkb_state(state, |context| {
-            let xkb = context.xkb().lock().unwrap();
-            // SAFETY: neither outlives the closure.
-            let (keymap, xkb_state) = unsafe { (xkb.keymap(), xkb.state()) };
-            key_events(
-                keymap,
-                xkb_state,
-                typing.user_name.expose(),
-                typing.password.as_ref().map(Secret::expose),
-            )
-        });
-        match events {
-            Ok(events) => typing.events = events,
+        let field = field_of(state, &typing.surface);
+        // Its field activates again once the window has the keyboard back.
+        let focused = *typing.focused.get_or_insert_with(Instant::now);
+        if field.is_none()
+            && speaks_text_input(state, &typing.surface)
+            && focused.elapsed() < FIELD_WAIT
+        {
+            return None;
+        }
+        let user_name = typing.user_name.expose().to_owned();
+        let password = typing.password.as_ref().map(|p| p.expose().to_owned());
+        let user_name = Zeroizing::new(user_name);
+        let password = password.map(Zeroizing::new);
+        let actions = plan(
+            field,
+            &user_name,
+            password.as_deref().map(String::as_str),
+            |text, then| keys_now(state, text, then),
+        );
+        match actions {
+            Ok(actions) => typing.actions = actions,
             Err(stopped) => return Some(Err(stopped)),
         }
         typing.started = true;
+        typing.since = Instant::now();
     }
     if !has_focus {
         return Some(Err(Stopped::FocusLeft));
@@ -276,10 +397,51 @@ fn step<BackendData: Backend + 'static>(
     if others_held {
         return Some(Err(Stopped::Interrupted));
     }
-    let Some(&event) = typing.events.get(typing.next) else {
+    let Some(action) = typing.actions.pop_front() else {
         return Some(Ok(()));
     };
-    typing.next += 1;
+    let action = match action {
+        Action::Keys(events) => {
+            let Some(&event) = events.get(typing.next) else {
+                typing.next = 0;
+                typing.since = Instant::now();
+                return None;
+            };
+            typing.next += 1;
+            send_key(state, typing, event);
+            Action::Keys(events)
+        }
+        Action::Commit(text) => {
+            if !crate::text_input::commit(state, &typing.surface, &text) {
+                // The field went meanwhile: typed instead.
+                match keys_now(state, &text, None) {
+                    Ok(events) => typing.actions.push_front(Action::Keys(events)),
+                    Err(stopped) => return Some(Err(stopped)),
+                }
+            }
+            typing.since = Instant::now();
+            return None;
+        }
+        Action::NextField { after, text } => match field_of(state, &typing.surface) {
+            Some(field) if field.activation > after => Action::Commit(text),
+            _ if typing.since.elapsed() > WAIT => match keys_now(state, &text, None) {
+                Ok(events) => Action::Keys(events),
+                Err(stopped) => return Some(Err(stopped)),
+            },
+            _ => Action::NextField { after, text },
+        },
+    };
+    typing.actions.push_front(action);
+    None
+}
+
+/// Sends [event] from the typing's keyboard source.
+fn send_key<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    typing: &mut Typing,
+    event: u32,
+) {
+    let keyboard = state.seat.get_keyboard().unwrap();
     let key = event & !PRESSED;
     let key_state = if event & PRESSED != 0 {
         typing.held.insert(key);
@@ -301,7 +463,6 @@ fn step<BackendData: Backend + 'static>(
             mods_changed,
         );
     }
-    None
 }
 
 #[cfg(test)]
@@ -421,5 +582,63 @@ mod tests {
             key_events(&keymap, &state, "bob", Some("é")).err(),
             Some(Stopped::NotTypeable)
         );
+    }
+
+    /// The steps [plan] makes, written out: keys as `keys(text)`.
+    fn planned(field: Option<Field>, user_name: &str, password: Option<&str>) -> Vec<String> {
+        let keys = |text: &str, then: Option<&str>| {
+            Ok(Zeroizing::new(
+                format!(
+                    "{text}{}",
+                    then.map(|then| format!("\t{then}")).unwrap_or_default()
+                )
+                .chars()
+                .map(u32::from)
+                .collect(),
+            ))
+        };
+        plan(field, user_name, password, keys)
+            .unwrap()
+            .into_iter()
+            .map(|action| match action {
+                Action::Keys(events) => format!(
+                    "keys({})",
+                    events
+                        .iter()
+                        .filter_map(|&c| char::from_u32(c))
+                        .collect::<String>()
+                ),
+                Action::Commit(text) => format!("commit({})", *text),
+                Action::NextField { after, text } => format!("next({after}, {})", *text),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn without_a_field_the_login_is_typed() {
+        assert_eq!(planned(None, "bob", Some("pw")), ["keys(bob\tpw)"]);
+    }
+
+    #[test]
+    fn a_password_field_gets_the_password_whole() {
+        let field = Field {
+            is_secret: true,
+            activation: 3,
+        };
+        assert_eq!(planned(Some(field), "bob", Some("pw")), ["commit(pw)"]);
+        assert_eq!(planned(Some(field), "bob", None), ["commit(bob)"]);
+    }
+
+    #[test]
+    fn another_field_gets_the_user_name_then_tab_leads_to_the_password() {
+        let field = Field {
+            is_secret: false,
+            activation: 3,
+        };
+        assert_eq!(
+            planned(Some(field), "bob", Some("pw")),
+            ["commit(bob)", "keys(\t)", "next(3, pw)"]
+        );
+        assert_eq!(planned(Some(field), "bob", None), ["commit(bob)"]);
     }
 }

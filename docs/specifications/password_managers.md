@@ -398,20 +398,32 @@ shell places them from that ratio, whatever the zoom.
 
 ### In the other applications
 
-Through `zwp_text_input_v3`, with which a client tells the compositor that the
-focused field is a password, and where its cursor is. The badge is placed next
-to the field. Veshell does not implement the protocol yet; it is also what the
-on-screen keyboard (#357) needs.
+Through `zwp_text_input_v3` (`src/embedder/text_input.rs`), with which a
+client tells the compositor that the focused field is a password. The
+compositor is the input method of every client that speaks it (smithay's
+`set_compositor_input_method`): the clients still read the keyboard as
+before, and the compositor may insert text into their field.
+
+While the password field of a tile's window, or of its dialog, has the
+keyboard (purpose `password` or `pin`), the tile's tab shows the key as
+Web's does for a page: with the number of the application's accounts, or
+alone while a vault is locked (asking the user nothing), and none without
+an account. A click opens the accounts below the tab, or closes them, as
+in Web; Super+P opens them there too (over the window's top when no tab is
+shown). Unlike a page's, the key shows only while the field has the
+keyboard: an application tells of no other. The
+protocol gives where the field's cursor is to an input method client alone
+(smithay keeps it), so nothing is placed next to the field. Veshell's
+on-screen keyboard (#357) will need the protocol too.
 
 | Client | Password field detected |
 | --- | --- |
-| GTK 3, GTK 4, Qt 6 on Wayland | Expected: they speak the protocol |
+| GTK 3, GTK 4 (zenity), Qt 6 on Wayland | GTK 4 checked; the others expected: they speak the protocol |
+| foot, other terminals | No: a terminal's field reads key presses (purpose `terminal`) |
 | Chromium, Electron | To be tested |
 | X11 | No |
 
-With no such signal, a window whose application has an account shows the badge
-in its tab as it opens, without claiming that a field is there. The
-accessibility bus is not used: it would have to be turned on for every
+The accessibility bus is not used: it would have to be turned on for every
 application, and gives access to the whole content of their windows.
 
 ## Account list
@@ -477,8 +489,13 @@ Once filled, a password can be read by the page, as in any browser.
 
 The compositor inserts the text itself, so no portal is involved:
 
-- through `text-input` where the client has a focused field: the text is
-  committed whole, whatever the keyboard layout;
+- through `text-input` where the window's field with the keyboard speaks it
+  (a terminal's excepted): the text is committed whole, whatever the
+  keyboard layout. A password field gets the password alone; another field
+  the user name, then Tab is pressed, and the password goes to the field
+  Tab leads to (typed as key presses if none activates within a second).
+  The window's field, inactive while the list had the keyboard, is waited
+  for 200 ms once the window has it back;
 - otherwise as key presses, with the user name, Tab, then the password. Enter
   is never pressed.
 
@@ -535,7 +552,8 @@ session* (`lockWithSession`). To build: the associated applications.
    generator (done).
 6. The shortcut and the list in the other applications, with key presses
    (done).
-7. `text-input`: detection, badge next to the field, insertion.
+7. `text-input`: detection, the key in the tile's tab, insertion (done;
+   nothing next to the field, whose place the compositor is not told).
 8. One-time codes, then saving a login from a page.
 
 ## Out of scope

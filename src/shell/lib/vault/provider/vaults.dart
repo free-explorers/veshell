@@ -4,6 +4,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
@@ -205,12 +206,16 @@ class Vaults extends _$Vaults {
   IMap<String, Vault> build() {
     const channel = MethodChannel('veshell/vault', JSONMethodCodec());
     channel.setMethodCallHandler((call) async {
-      if (call.method != 'vault_changed') {
-        _log.warning('Unknown vault event: ${call.method}');
-        return;
-      }
       final arguments = (call.arguments as Map).cast<String, dynamic>();
-      _set(arguments['provider'] as String, Vault.fromJson(arguments));
+      switch (call.method) {
+        case 'vault_changed':
+          _set(arguments['provider'] as String, Vault.fromJson(arguments));
+        case 'vault_password_field':
+          ref.read(vaultPasswordFieldProvider.notifier).window =
+              arguments['window'] as MetaWindowId?;
+        default:
+          _log.warning('Unknown vault event: ${call.method}');
+      }
     });
     ref.onDispose(() => channel.setMethodCallHandler(null));
     Future<void> configure() => VaultRequests.configure(
@@ -308,4 +313,18 @@ class Vaults extends _$Vaults {
       state = state.add(provider, vault);
     }
   }
+}
+
+/// The window whose password field has the keyboard, as its application
+/// says through text-input, if one does.
+@Riverpod(keepAlive: true)
+class VaultPasswordField extends _$VaultPasswordField {
+  @override
+  // The compositor tells it on the vaults' channel, heard while the vaults
+  // are.
+  MetaWindowId? build() => null;
+
+  // The state is the getter.
+  // ignore: avoid_setters_without_getters
+  set window(MetaWindowId? window) => state = window;
 }

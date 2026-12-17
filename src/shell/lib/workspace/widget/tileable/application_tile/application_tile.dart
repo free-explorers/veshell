@@ -34,6 +34,7 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
+import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/immersive_windows.dart';
 import 'package:shell/window/provider/selected_dialog_for_window.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
@@ -594,6 +595,16 @@ class ApplicationTileable extends Tileable {
     // A native application's long work (a copy, a page loading) rings the
     // icon.
     final progress = app?.progress(ref, windowId);
+    // The windows a login may be typed into: the tile's, and its dialogs'.
+    final loginWindows = <MetaWindowId>{
+      if (app == null &&
+          metaWindowId != null &&
+          window.displayMode != DisplayMode.game) ...{
+        metaWindowId,
+        for (final dialog in ref.watch(dialogSetForWindowProvider(windowId)))
+          ref.watch(dialogWindowStateProvider(dialog)).metaWindowId,
+      },
+    };
     final nativeTab = app?.tab(
       ref,
       windowId,
@@ -673,6 +684,16 @@ class ApplicationTileable extends Tileable {
                         ),
                         ?nativeTab?.action?.call(null),
                         const SizedBox(width: 8),
+                        // Another application's password field: its
+                        // accounts, as Web's key shows a page's. As wide as
+                        // the tab's other buttons.
+                        if (app == null && loginWindows.isNotEmpty)
+                          VaultWindowLoginButton(
+                            tile: windowId,
+                            windows: loginWindows,
+                            appId: window.properties.appId,
+                            width: 32,
+                          ),
                         if (isRecording)
                           SizedBox(
                             width: 32,
@@ -736,7 +757,9 @@ class ApplicationTileable extends Tileable {
             ),
           ),
         );
-        return nativeTab?.wrap?.call(tab) ?? tab;
+        return nativeTab?.wrap?.call(tab) ??
+            // Another application's accounts attach below it.
+            (app == null ? VaultTabAnchor(tile: windowId, child: tab) : tab);
       },
     );
   }

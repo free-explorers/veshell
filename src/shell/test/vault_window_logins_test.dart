@@ -8,6 +8,7 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
+import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/vault/widget/vault_window_logins.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
@@ -101,7 +102,11 @@ void main() {
         );
   });
 
-  Future<void> show(WidgetTester tester, {String appId = 'alpha-bin'}) async {
+  Future<void> show(
+    WidgetTester tester, {
+    String appId = 'alpha-bin',
+    bool open = true,
+  }) async {
     windowFocus = FocusNode(debugLabel: 'window');
     addTearDown(windowFocus.dispose);
     providers = ProviderContainer(
@@ -121,6 +126,17 @@ void main() {
           home: Stack(
             children: [
               Focus(focusNode: windowFocus, child: const SizedBox.expand()),
+              Align(
+                alignment: Alignment.topLeft,
+                child: VaultTabAnchor(
+                  tile: _tile,
+                  child: VaultWindowLoginButton(
+                    tile: _tile,
+                    windows: const {_window, 'dialog-1'},
+                    appId: appId,
+                  ),
+                ),
+              ),
               VaultWindowLogins(
                 tile: _tile,
                 window: _window,
@@ -135,11 +151,73 @@ void main() {
     windowFocus.requestFocus();
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNothing);
-    providers.read(vaultWindowLoginListProvider(_tile).notifier).show();
-    await tester.pumpAndSettle();
+    if (open) {
+      providers.read(vaultWindowLoginListProvider(_tile).notifier).show();
+      await tester.pumpAndSettle();
+    }
   }
 
   bool shown() => providers.read(vaultWindowLoginListProvider(_tile));
+
+  /// The compositor says which window's password field has the keyboard.
+  Future<void> passwordField(WidgetTester tester, String? window) async {
+    const codec = JSONMethodCodec();
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'veshell/vault',
+      codec.encodeMethodCall(
+        MethodCall('vault_password_field', {'window': window}),
+      ),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('show no key without an account for the application', (
+    tester,
+  ) async {
+    compositor.accounts = [];
+    await show(tester, open: false);
+    await passwordField(tester, _window);
+    expect(find.byKey(const ValueKey('vault-window-login')), findsNothing);
+    await passwordField(tester, null);
+  });
+
+  testWidgets('show the key in the tab while a password field has it', (
+    tester,
+  ) async {
+    await show(tester, open: false);
+    final key = find.byKey(const ValueKey('vault-window-login'));
+    expect(key, findsNothing);
+    await passwordField(tester, _window);
+    expect(key, findsOneWidget);
+    // As many accounts as the application has, never asking the user.
+    expect(find.byTooltip('Accounts for this login: 1'), findsOneWidget);
+    expect([
+      for (final (method, arguments) in compositor.calls)
+        if (method == 'vault_window_accounts') arguments['asked'],
+    ], everyElement(isFalse));
+    // Its dialog's field too; another tile's window's, not.
+    await passwordField(tester, 'dialog-1');
+    expect(key, findsOneWidget);
+    await passwordField(tester, 'window-2');
+    expect(key, findsNothing);
+    await passwordField(tester, _window);
+    await tester.tap(key);
+    await tester.pumpAndSettle();
+    expect(shown(), isTrue);
+    expect(find.text('alice'), findsOneWidget);
+    // Below the tab.
+    expect(
+      tester.getTopLeft(find.byType(VaultAccountList)).dy,
+      greaterThan(tester.getBottomLeft(key).dy),
+    );
+    // The key closes it again.
+    await tester.tap(key);
+    await tester.pumpAndSettle();
+    expect(shown(), isFalse);
+    await passwordField(tester, null);
+    expect(key, findsNothing);
+  });
 
   testWidgets("list the accounts of the window's application", (tester) async {
     await show(tester);

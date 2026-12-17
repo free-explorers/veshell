@@ -58,6 +58,7 @@ mod surface_pacing;
 mod system_tray;
 mod terminal;
 mod termination;
+mod text_input;
 mod texture_swap_chain;
 mod touch;
 mod touch_swipe;
