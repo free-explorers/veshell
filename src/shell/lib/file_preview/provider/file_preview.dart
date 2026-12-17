@@ -133,12 +133,18 @@ PreviewCache previewCache(Ref ref) {
 }
 
 /// The command that previews a file, followed by its kind, the file and the
-/// output directory: `veshell preview`, the compositor's own binary.
+/// output directory: `veshell preview`, the compositor's own binary. Once the
+/// binary is replaced (a reinstall in a running session), its path reads
+/// `… (deleted)`: the running one is reached through `/proc/self/exe`, as the
+/// compositor's own helpers are (`own_executable`).
 @Riverpod(keepAlive: true)
-List<String> previewHelperCommand(Ref ref) => [
-  Platform.resolvedExecutable,
-  'preview',
-];
+List<String> previewHelperCommand(Ref ref) {
+  final executable = Platform.resolvedExecutable;
+  return [
+    if (File(executable).existsSync()) executable else '/proc/self/exe',
+    'preview',
+  ];
+}
 
 /// Builds the preview for [path]. The result is cached by the provider while
 /// the selection stays on this path. A preview made in steps, a PDF's pages,

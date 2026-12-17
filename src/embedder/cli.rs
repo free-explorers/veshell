@@ -6,6 +6,19 @@
 
 use std::path::PathBuf;
 
+/// The executable to run this binary's own subcommands with
+/// ([`Cli::BROWSER`], [`Cli::PREVIEW`]): its path, unless the file was replaced
+/// since it started (`make install-local` in a running session), in which case
+/// the running one, through `/proc/self/exe`. A helper must speak the
+/// protocol of the compositor that starts it, not the new one's; and the path
+/// of a replaced binary reads `… (deleted)`, which cannot be run.
+pub fn own_executable() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .filter(|path| path.exists())
+        .unwrap_or_else(|| PathBuf::from("/proc/self/exe"))
+}
+
 /// What the process should do after parsing its arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
@@ -135,7 +148,15 @@ Options:
 
 #[cfg(test)]
 mod tests {
-    use super::{Action, Cli};
+    use super::{own_executable, Action, Cli};
+
+    #[test]
+    fn own_executable_can_be_run() {
+        // The test binary is not replaced while it runs: its own path.
+        let executable = own_executable();
+        assert!(executable.exists());
+        assert_eq!(executable, std::env::current_exe().unwrap());
+    }
 
     fn parse(arguments: &[&str]) -> Result<Cli, String> {
         Cli::parse(arguments.iter().map(|argument| (*argument).to_owned()))
