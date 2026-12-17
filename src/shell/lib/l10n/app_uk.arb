@@ -842,5 +842,5 @@
   "vaultAccountCount": "{count, plural, one{{count} обліковий запис} few{{count} облікові записи} many{{count} облікових записів} other{{count} облікового запису}}",
   "vaultProfiles": "Сховища",
   "vaultProfilesDescription": "Облікові записи Bitwarden і файли KeePass",
-  "vaultManage": "Керувати в налаштуваннях"
+  "vaultShowEntry": "Показати запис"
 }

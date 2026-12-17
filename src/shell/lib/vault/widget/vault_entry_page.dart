@@ -1,45 +1,39 @@
-part of 'vault_control.dart';
+import 'dart:async';
 
-/// What an opened vault's row shows.
-sealed class _Page {
-  const _Page();
-}
+import 'package:flutter/services.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/widget/form/form_actions.dart';
+import 'package:shell/shared/widget/form/password_field.dart';
+import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/vault/model/vault.serializable.dart';
+import 'package:shell/vault/provider/vault_accounts.dart';
+import 'package:shell/vault/provider/vaults.dart';
+import 'package:shell/vault/widget/vault_address_list.dart';
+import 'package:shell/vault/widget/vault_copy_code_button.dart';
+import 'package:shell/vault/widget/vault_password_generator.dart';
 
-/// The vault's entries, searched.
-final class _EntriesPage extends _Page {
-  const _EntriesPage();
-}
-
-/// An entry, [readOnly] in a vault written by its own application only.
-final class _EntryPage extends _Page {
-  const _EntryPage(this.account, {required this.readOnly});
-
-  final String account;
-  final bool readOnly;
-}
-
-/// An entry written: a new one without [entry].
-final class _EditPage extends _Page {
-  const _EditPage(this.entry);
-
-  final VaultEntry? entry;
-}
-
-/// What manages the vault: locking it, its account or its files, removing
-/// it.
-final class _SettingsPage extends _Page {
-  const _SettingsPage();
-}
+/// A row's padding: its trailing button under the card header's, 16 from the
+/// edge (a Material 3 list tile leaves 24).
+const vaultRowPadding = EdgeInsetsDirectional.symmetric(horizontal: 16);
 
 /// A page's title, and the way back.
-class _PageHeader extends StatelessWidget {
-  const _PageHeader({
+class VaultPageHeader extends StatelessWidget {
+  const VaultPageHeader({
     required this.title,
     required this.onBack,
+    this.subtitle,
     this.actions = const [],
+    super.key,
   });
 
   final String title;
+
+  /// What [title] belongs to: a vault's account or file.
+  final String? subtitle;
   final VoidCallback onBack;
   final List<Widget> actions;
 
@@ -55,11 +49,24 @@ class _PageHeader extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (subtitle case final subtitle?)
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+            ],
           ),
         ),
         ...actions,
@@ -68,153 +75,9 @@ class _PageHeader extends StatelessWidget {
   );
 }
 
-/// The entries of the vault [provider], searched; each opens on its page.
-class _Entries extends HookConsumerWidget {
-  const _Entries({
-    required this.provider,
-    required this.canEdit,
-    required this.onOpen,
-    required this.onNew,
-    required this.onSettings,
-  });
-
-  final String provider;
-  final bool canEdit;
-  final void Function(String account, {required bool readOnly}) onOpen;
-  final VoidCallback onNew;
-  final VoidCallback onSettings;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final search = useTextEditingController();
-    useListenable(search);
-    final text = search.text.trim();
-    final listing = ref.watch(vaultEntriesProvider(provider, text));
-    // What was listed last, while the next search is on its way.
-    final last = useRef<VaultListing?>(null);
-    if (listing.value case final value?) {
-      last.value = value;
-    }
-    final shown = last.value;
-    final readOnly = shown?.readOnly ?? false;
-
-    final background = theme.colorScheme.surfaceContainer;
-    // As the Disks card's: one list, capped, its search pinned above the
-    // rows rather than over them (the card has no room for it yet while it
-    // opens). The opened vault's Flexible bounds it by the screen too.
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: _maxHeight),
-      child: CustomScrollView(
-        shrinkWrap: true,
-        slivers: [
-          PinnedHeaderSliver(
-            child: Material(
-              color: background,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 4),
-                    child: Row(
-                      spacing: 4,
-                      children: [
-                        Expanded(
-                          child: SearchField(
-                            controller: search,
-                            autofocus: true,
-                          ),
-                        ),
-                        if (canEdit && !readOnly)
-                          IconButton(
-                            tooltip: l10n.vaultNewEntry,
-                            onPressed: onNew,
-                            icon: const ShellIcon(MdiIcons.plus),
-                          ),
-                        IconButton(
-                          tooltip: l10n.settings,
-                          onPressed: onSettings,
-                          icon: const ShellIcon(MdiIcons.cogOutline),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (listing.isLoading)
-                    const LinearProgressIndicator(minHeight: 2)
-                  else
-                    const SizedBox(height: 2),
-                  if (readOnly)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                      child: Text(
-                        l10n.vaultReadOnly,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          if (listing.hasError && !listing.isLoading)
-            SliverToBoxAdapter(child: _Message(l10n.vaultCannotRead))
-          else if (shown != null && shown.accounts.isEmpty)
-            SliverToBoxAdapter(child: _Message(l10n.vaultNoEntries))
-          else if (shown != null)
-            SliverList.list(
-              children: [
-                for (final account in shown.accounts)
-                  ListTile(
-                    key: ValueKey(account.id),
-                    contentPadding: _rowPadding,
-                    leading: VaultAccountIcon(account),
-                    title: Text(
-                      account.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: switch (_subtitle(account)) {
-                      '' => null,
-                      final subtitle => Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    },
-                    onTap: () => onOpen(account.id, readOnly: readOnly),
-                    // The row opens the entry's page; what it copies is in
-                    // a menu.
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 8,
-                      children: [
-                        VaultCopyMenu(provider: provider, account: account),
-                        const ShellIcon(MdiIcons.chevronRight),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// An entry's user name and site, beside its title.
-String _subtitle(VaultAccount account) {
-  final host = Uri.tryParse(account.url)?.host ?? '';
-  return [
-    if (account.userName.isNotEmpty) account.userName,
-    if (host.isNotEmpty) host else if (account.url.isNotEmpty) account.url,
-  ].join(' · ');
-}
-
-class _Message extends StatelessWidget {
-  const _Message(this.text);
+/// What a page says in place of its rows.
+class VaultMessage extends StatelessWidget {
+  const VaultMessage(this.text, {super.key});
 
   final String text;
 
@@ -232,9 +95,6 @@ class _Message extends StatelessWidget {
     );
   }
 }
-
-/// The most an opened vault's entries take before they scroll.
-const _maxHeight = 400.0;
 
 /// How long a button says what copying did.
 const _copiedFor = Duration(seconds: 3);
@@ -305,8 +165,8 @@ class _CopyButton extends HookWidget {
 
 /// The entry [account] of the vault [provider]: its fields, copied, its
 /// password shown on demand; changed or deleted unless [readOnly].
-class _Entry extends HookConsumerWidget {
-  const _Entry({
+class VaultEntryPage extends HookConsumerWidget {
+  const VaultEntryPage({
     super.key,
     required this.provider,
     required this.account,
@@ -390,7 +250,7 @@ class _Entry extends HookConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _PageHeader(
+        VaultPageHeader(
           title: value?.title ?? '',
           onBack: onBack,
           actions: [
@@ -409,12 +269,12 @@ class _Entry extends HookConsumerWidget {
           ],
         ),
         if (entry.hasError)
-          _Message(l10n.vaultCannotRead)
+          VaultMessage(l10n.vaultCannotRead)
         else if (value == null)
           const LinearProgressIndicator(minHeight: 2)
         else ...[
           ListTile(
-            contentPadding: _rowPadding,
+            contentPadding: vaultRowPadding,
             leading: const ShellIcon(MdiIcons.accountOutline),
             title: Text(
               value.userName.isEmpty ? l10n.vaultNoUserName : value.userName,
@@ -428,7 +288,7 @@ class _Entry extends HookConsumerWidget {
                   ),
           ),
           ListTile(
-            contentPadding: _rowPadding,
+            contentPadding: vaultRowPadding,
             leading: const ShellIcon(MdiIcons.keyOutline),
             title: Text(
               !value.hasPassword
@@ -464,7 +324,7 @@ class _Entry extends HookConsumerWidget {
           ),
           if (value.hasTotp)
             ListTile(
-              contentPadding: _rowPadding,
+              contentPadding: vaultRowPadding,
               leading: const ShellIcon(MdiIcons.twoFactorAuthentication),
               title: Text(l10n.vaultOneTimeCode),
               trailing: VaultCopyCodeButton(
@@ -473,10 +333,10 @@ class _Entry extends HookConsumerWidget {
               ),
             ),
           for (final url in value.urls)
-            VaultAddressTile(address: url, contentPadding: _rowPadding),
+            VaultAddressTile(address: url, contentPadding: vaultRowPadding),
           if (value.notes.isNotEmpty)
             ListTile(
-              contentPadding: _rowPadding,
+              contentPadding: vaultRowPadding,
               leading: const ShellIcon(MdiIcons.noteTextOutline),
               title: Text(value.notes),
             ),
@@ -521,8 +381,8 @@ class _Entry extends HookConsumerWidget {
 }
 
 /// Writes an entry of the vault [provider]: [entry], or a new one.
-class _EntryForm extends HookConsumerWidget {
-  const _EntryForm({
+class VaultEntryForm extends HookConsumerWidget {
+  const VaultEntryForm({
     super.key,
     required this.provider,
     required this.entry,
@@ -603,7 +463,7 @@ class _EntryForm extends HookConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _PageHeader(
+        VaultPageHeader(
           title: entry == null ? l10n.vaultNewEntry : l10n.vaultEditEntry,
           onBack: onBack,
         ),

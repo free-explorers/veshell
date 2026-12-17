@@ -13,12 +13,18 @@ steps:
   - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
   - settle: true
   - key: Meta+P
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  # The vault, selected first, is opened.
+  - key: Enter
   - wait_for: {find: type=VaultUnlockField, visible: true}
   - type: master
   - key: Enter
+  # Browsed: Alpha's carol is selected, after creating a login.
   - wait_for: {find: text=carol, visible: true}
+  - settle: true
   - key: Enter
-  - wait_for: {find: type=VaultAccountList, count: 0}
+  - wait_for: {find: type=VaultBrowser, count: 0}
   - wait: 1000
 expect:
   - client:

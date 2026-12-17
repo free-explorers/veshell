@@ -842,5 +842,5 @@
   "vaultAccountCount": "{count, plural, other{{count} hesap}}",
   "vaultProfiles": "Kasalar",
   "vaultProfilesDescription": "Bitwarden hesapları ve KeePass dosyaları",
-  "vaultManage": "Ayarlarda yönet"
+  "vaultShowEntry": "Girişi göster"
 }

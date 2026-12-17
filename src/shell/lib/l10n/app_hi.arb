@@ -843,5 +843,5 @@
   "vaultAccountCount": "{count, plural, =1{1 खाता} other{{count} खाते}}",
   "vaultProfiles": "वॉल्ट",
   "vaultProfilesDescription": "Bitwarden खाते और KeePass फ़ाइलें",
-  "vaultManage": "सेटिंग में प्रबंधित करें"
+  "vaultShowEntry": "प्रविष्टि दिखाएँ"
 }

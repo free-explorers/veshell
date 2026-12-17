@@ -842,5 +842,5 @@
   "vaultAccountCount": "{count, plural, =1{1 اکاؤنٹ} other{{count} اکاؤنٹس}}",
   "vaultProfiles": "والٹ",
   "vaultProfilesDescription": "Bitwarden اکاؤنٹس اور KeePass فائلیں",
-  "vaultManage": "ترتیبات میں منظم کریں"
+  "vaultShowEntry": "اندراج دکھائیں"
 }

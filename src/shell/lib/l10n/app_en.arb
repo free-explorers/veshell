@@ -1187,6 +1187,6 @@
   "@vaultProfiles": {"description": "Setting: the password managers the user added (Bitwarden accounts, KeePass files)"},
   "vaultProfilesDescription": "Bitwarden accounts and KeePass files",
   "@vaultProfilesDescription": {"description": "Setting description"},
-  "vaultManage": "Manage in the settings",
-  "@vaultManage": {"description": "Helm's Passwords card: opens the settings of the password managers added"}
+  "vaultShowEntry": "Show the entry",
+  "@vaultShowEntry": {"description": "Button beside a login in a list: opens the page of its vault entry"}
 }

@@ -1,8 +1,8 @@
-# A click in a page's login field shows the accounts below it, over the page,
-# which sees nothing of them: the arrows reach them rather than the page, and
-# Enter fills the page with the one selected. A field with suggestions of its
+# A click in a page's login field shows, below it, over the page, which sees
+# nothing of it, the way to the logins below the tab: the arrows reach it
+# rather than the page, and Enter opens them. A field with suggestions of its
 # own keeps them. The vault is the fake provider's, opened with `master`.
-name: Web shows the accounts below a page's login field
+name: Web offers the logins below a page's login field
 fixture: two-apps
 size: 1280x800
 via: compositor
@@ -24,20 +24,31 @@ steps:
   - wait_for: {find: text=Fill the login, visible: true}
   - screenshot: {compositor: true}
   - tap: text=Fill the login
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  # The vault, selected first, is opened.
+  - key: Enter
   - wait_for: {find: type=VaultUnlockField, visible: true}
   - type: master
   - key: Enter
   - wait_for: {find: text=bob, visible: true}
+  # Back to the vaults, then closed.
   - key: Escape
-  - wait_for: {find: type=VaultAccountList, count: 0}
-  # Open: the accounts themselves.
+  - wait: 300
+  - key: Escape
+  - wait_for: {find: type=VaultBrowser, count: 0}
+  # Open: the entry tells how many, and opens them from the keyboard too,
+  # the site's bob selected.
   - tap: {x: 238, y: 104}
-  - wait_for: {find: text=bob, visible: true}
+  - wait_for: {find: 'text=Accounts for this login: 1', visible: true}
   - screenshot: {compositor: true}
   - key: Arrow Down
   - wait: 300
   - key: Enter
-  - wait_for: {find: text=bob, count: 0}
+  - wait_for: {find: text=bob, visible: true}
+  - settle: true
+  - key: Enter
+  - wait_for: {find: type=VaultBrowser, count: 0}
   - wait: 1000
   # The page's own suggestions are left alone.
   - tap: {x: 238, y: 464}

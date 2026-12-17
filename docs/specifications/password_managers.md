@@ -131,20 +131,31 @@ is back on the vaults.
 The profile of a Bitwarden account being signed in to, which its provider
 needs, is not listed until it is signed in.
 
-The Helm's *Passwords* card (`vault_control.dart`) is there once a vault is
-added. A single vault is the card's header, its kind's icon in the accent
-colour as the other cards' are, and the whole card opens on it; several are
-rows, their icons grey, under the card's *Passwords* header, each opening on
-its own. Each is the vault's manager, its account or file below, and its
-button: a padlock while it is locked, else the arrow opening it. The vault
-opens (`vault_entries.dart`) as the manager's own application shows it, step
-by step:
+The vaults are shown the same wherever they are opened (`VaultBrowser`):
+in the Helm, below a tab, over a window. Each vault is a row
+(`VaultProfileItem`): its manager, its account or file below, and the Helm
+rows' tonal button, a padlock while it is locked, else an arrow down. Choosing it opens the vault: what opens
+it first (the master password, the sign-in form once a Bitwarden account is
+signed out), then the vault browsed. Its row stays above it, its arrow
+up, and choosing it again leads back to the vaults. Escape goes back too, then closes. Opened for a site or an
+application (*Account list*), the logins a vault has for it are below its
+row once it is open; nothing when it has none.
 
-- Its entries, searched, each with its user name and site. A row opens the
-  entry's page (an arrow at its end says so); its *Copy* button opens a menu
-  copying its user name, its password or its one-time code. *+* writes a new
-  one; the gear opens *Lock* and
-  *Manage in the settings*, which shows the vaults in the settings.
+The Helm's *Passwords* card (`vault_control.dart`) is there once a vault is
+added: the vaults' rows under its header, one vault as several. Choosing one
+raises the card over the screen, opened on that vault; its way back leads to
+the vaults, in the raised card, and a click outside lowers it.
+
+A vault is browsed as the manager's own application shows it, step by step:
+
+- Its entries, below a search that scrolls with them, each with its icon, its
+  title, its user name and site. *Create a login* comes first, then the
+  logins of the site or application it was opened for, highlighted, then
+  the others. Without one (the Helm), a row opens the entry's page (an arrow
+  at its end says so); with one, choosing a row fills it in, and an eye
+  beside opens its page. Each row's *Copy* button opens a menu copying its
+  user name, its password or its one-time code. The gear beside the search
+  opens *Lock*.
 - An entry's page: its user name, its password hidden, its sites and
   applications, shown as in the list below, and notes. The user name and the password are copied by the compositor
   ([Secrets](#secrets)); *Show password* gives the shell the password, at the
@@ -166,11 +177,11 @@ by step:
   secure random generator, each kind among them, those that look alike left
   out.
 
-A vault that is not open asks for what opens it instead: the master password
-field when it is locked, the sign-in form once a Bitwarden account is signed
-out; the way to its settings stays below. A vault written by its own
-application only (a KeePass file older than KDBX 4) is listed and read,
-never written: the row says so, without *+*, *Edit* or *Delete*.
+A vault written by its own application only (a KeePass file older than KDBX
+4) is listed and read, never written: the list says so, without *Create a
+login*, *Edit* or *Delete*. A vault that cannot be written lists the logins
+of what it was opened for alone. The vaults are added, and their files or
+accounts managed, in the settings.
 
 A row is named by its account's e-mail address (kept in the profile once
 signed in) or its file's name. Several accounts of Bitwarden, several files,
@@ -395,26 +406,25 @@ a login, when the page still asks a code on the same site: the code goes from
 the provider to the page, never to the shell. To build: a code split into a
 field per digit.
 
-A click in a login field (or Down in it) shows the site's accounts below the
-field, as browsers show their suggestions (`BrowserFieldLogins`). The shell
-draws them over the page, which sees nothing of them: the script only says
-where the field is, in the page's pixels with the size of its view, and the
-shell places them from that ratio, whatever the zoom.
+A click in a login field (or Down in it) shows below it the way to the
+logins below the tab (`BrowserFieldLogins`): *Fill the login*, with the
+number of accounts for the site when the vaults can tell it without asking
+the user. The shell draws it over the page, which sees nothing of it: the
+script only says where the field is, in the page's pixels with the size of
+its view, and the shell places it from that ratio, whatever the zoom.
 
 - Only on the user's click or key (`isTrusted`): a page giving the focus to
   its field shows nothing.
-- The keyboard stays in the field. While the accounts are shown, the script
-  takes Down, Up, Escape, and Enter once one is selected, and gives them to
-  the shell; the page does not see them. The other keys are the page's.
-- They go as the field loses the focus, is typed in, or leaves the view, as
-  one is chosen, and with Escape.
+- Only while a vault is open, or can be.
+- The keyboard stays in the field. While it is shown, the script takes Down,
+  Up, Escape, and Enter once it is selected, and gives them to the shell;
+  the page does not see them. The other keys are the page's.
+- It goes as the field loses the focus, is typed in, or leaves the view, as
+  it is chosen, and with Escape.
 - A field with suggestions of its own (`role=combobox`, `aria-autocomplete`,
-  `aria-haspopup`, a `list`) keeps them: the accounts are not shown there, and
-  they go once the page expands its own (`aria-expanded`). The tab's key
-  still opens them.
-- Only the accounts a vault gives without asking its user are listed. A
-  locked vault, or a provider whose `find` may ask something, offers *Fill
-  the login* instead, which opens the accounts below the tab.
+  `aria-haspopup`, a `list`) keeps them: nothing is shown there, and it goes
+  once the page expands its own (`aria-expanded`). The tab's key still opens
+  the logins.
 
 ### In the other applications
 
@@ -463,15 +473,12 @@ typed into the page's focused field as into another application's window
 the window's page is on, and types them only while it still is
 (`page_changed` otherwise).
 
-- With several vaults, the list starts with them: each its name, then its
-  account when it has a single one for the site, its number of accounts, or
-  its state (locked, signed out). The one with an account comes selected.
-  Choosing a vault with a single account fills it at once; any other opens
-  on its own: what opens it if it is locked, else its accounts and the
-  search. Back, or Escape, returns to the vaults, and Escape there closes
-  the list. With a single vault, the list is that vault's at once.
-- The accounts of the site or application come first, then the search.
-- A locked vault is opened there.
+- It lists the vaults (`VaultBrowser`), one as several: below each open
+  one, its accounts for the site or the application. The first of them comes
+  selected, else the first row: a locked vault is opened from the keyboard
+  at once. Choosing an account fills it; choosing a vault opens it, then
+  browses it, its accounts for the site first, after *Create a login*, the
+  others searched.
 - The arrows select, Enter fills. To build: the user name or the password
   alone.
 - An account's icon says what it is for, by its first address
@@ -490,16 +497,14 @@ the window's page is on, and types them only while it still is
   asks for it is filled with it (see *In Web*).
 - An entry's page (Helm, settings) has a row for its one-time code, copied
   the same way; it is not shown.
-- A vault that can be written and has no account for the site or the
-  application offers *Create a login*, as the list's last row (selected with
-  the arrows too), and so do the accounts below a page's field when no vault
-  has one (in the list below the tab, the vault's form opened at once). The
+- A vault that can be written offers *Create a login*, first when it is
+  browsed. The
   form (`VaultLoginForm`) asks a title (the site's host or the application's
   name), a user name and a password, which may be generated as in the Helm;
   *Save and fill* writes the entry with the site as its address, then fills
   it as if it had been chosen. A failed filling leaves the list, the new
   account in it.
-- An account found by search, whose entry does not name the site, offers
+- An account of another site, found by browsing the vault, offers
   once it filled the page to add the site to the entry: a notification below
   the tile's tab (*Add*, *Not now*), which waits for an answer. *Add* writes
   the entry with the site after its addresses, the rest kept as it is

@@ -842,5 +842,5 @@
   "vaultAccountCount": "{count, plural, other{{count} akun}}",
   "vaultProfiles": "Brankas",
   "vaultProfilesDescription": "Akun Bitwarden dan file KeePass",
-  "vaultManage": "Kelola di pengaturan"
+  "vaultShowEntry": "Tampilkan entri"
 }

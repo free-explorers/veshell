@@ -12,8 +12,8 @@ import 'package:shell/shared/util/no_retry.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
-import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/vault/widget/vault_address_list.dart';
+import 'package:shell/vault/widget/vault_browser.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 part 'vault_accounts.g.dart';
@@ -103,21 +103,6 @@ Future<int?> _windowAccountCount(
 @riverpod
 LayerLink vaultTabLink(Ref ref, ApplicationTileId tile) => LayerLink();
 
-/// The vault tile [tile]'s accounts list is asked to create a login in, by
-/// the accounts below a field that has none; null once the list took it.
-/// Kept until then: the list opens after the request.
-@Riverpod(keepAlive: true)
-class VaultNewLogin extends _$VaultNewLogin {
-  @override
-  String? build(ApplicationTileId tile) => null;
-
-  // A named method reads better at the call site than a setter.
-  // ignore: use_setters_to_change_properties
-  void ask(String provider) => state = provider;
-
-  void clear() => state = null;
-}
-
 /// Whether tile [tile] shows the accounts to type into its window.
 @riverpod
 class VaultWindowLoginList extends _$VaultWindowLoginList {
@@ -129,21 +114,6 @@ class VaultWindowLoginList extends _$VaultWindowLoginList {
   void hide() => state = false;
 
   void toggle() => state = !state;
-}
-
-/// The accounts of [provider] matching [text], none while the vault is not
-/// open.
-@Riverpod(retry: noRetry)
-Future<List<VaultAccount>> vaultSearch(
-  Ref ref,
-  String provider,
-  String text,
-) async {
-  if (!_isReady(ref, provider)) {
-    return const [];
-  }
-  await Future<void>.delayed(_searchDelay);
-  return ref.mounted ? VaultRequests.search(provider, text) : const [];
 }
 
 /// [provider]'s entries matching [text], as its own application lists
@@ -301,7 +271,6 @@ void _invalidateLists(void Function(ProviderOrFamily provider) invalidate) =>
     <ProviderOrFamily>[
       vaultEntriesProvider,
       vaultEntryProvider,
-      vaultSearchProvider,
       vaultPageAccountsProvider,
       vaultWindowAccountsProvider,
       vaultWindowAccountCountProvider,

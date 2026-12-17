@@ -19,15 +19,21 @@ steps:
   # Locked: a key without a number.
   - wait_for: {find: type=BrowserLoginButton, visible: true, timeout: 20000}
   - tap: type=BrowserLoginButton
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  # The vault, selected first, is opened.
+  - key: Enter
   - wait_for: {find: type=VaultUnlockField, visible: true}
   - type: wrong
   - key: Enter
   - wait_for: {find: text=Wrong password, visible: true}
   - type: master
   - key: Enter
+  # Browsed: the site's bob is selected, after creating a login.
   - wait_for: {find: text=bob, visible: true}
+  - settle: true
   - key: Enter
-  - wait_for: {find: type=VaultAccountList, count: 0}
+  - wait_for: {find: type=VaultBrowser, count: 0}
   - wait: 1000
 expect:
   - client:

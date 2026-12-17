@@ -12,11 +12,16 @@ steps:
   - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
   - settle: true
   - key: Meta+P
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  # The vault, selected first, is opened.
+  - key: Enter
   - wait_for: {find: type=VaultUnlockField, visible: true}
   - type: master
   - key: Enter
+  # Browsed: creating a login comes first, selected without one for Beta.
   - wait_for: {find: text=Create a login, visible: true}
-  - key: Arrow Down
+  - settle: true
   - key: Enter
   - wait_for: {find: type=VaultLoginForm, visible: true}
   - type: dan
@@ -24,7 +29,7 @@ steps:
   - type: p4ss
   - settle: true
   - key: Enter
-  - wait_for: {find: type=VaultAccountList, count: 0}
+  - wait_for: {find: type=VaultBrowser, count: 0}
   - wait: 1000
 expect:
   - client:

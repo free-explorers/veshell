@@ -842,5 +842,5 @@
   "vaultAccountCount": "{count, plural, other{계정 {count}개}}",
   "vaultProfiles": "보관함",
   "vaultProfilesDescription": "Bitwarden 계정 및 KeePass 파일",
-  "vaultManage": "설정에서 관리"
+  "vaultShowEntry": "항목 보기"
 }

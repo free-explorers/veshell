@@ -842,5 +842,5 @@
   "vaultAccountCount": "{count, plural, =1{حساب واحد} =2{حسابان} few{{count} حسابات} many{{count} حسابًا} other{{count} حساب}}",
   "vaultProfiles": "الخزائن",
   "vaultProfilesDescription": "حسابات Bitwarden وملفات KeePass",
-  "vaultManage": "الإدارة في الإعدادات"
+  "vaultShowEntry": "عرض الإدخال"
 }

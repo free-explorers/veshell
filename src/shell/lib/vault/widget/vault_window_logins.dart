@@ -11,8 +11,9 @@ import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
-import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/vault/widget/vault_address_list.dart';
+import 'package:shell/vault/widget/vault_browser.dart';
+import 'package:shell/vault/widget/vault_panel.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// The accounts to type into [window], the window of tile [tile] whose
@@ -70,30 +71,22 @@ class VaultWindowLogins extends HookConsumerWidget {
       windowFocus.requestFocus();
     }
 
-    final list = SizedBox(
-      width: VaultAccountList.width,
-      child: TapRegion(
-        groupId: _tapGroup(tile),
-        onTapOutside: (_) => hide(),
-        // Its tooltips float in an overlay of its own: one above the
-        // follower cannot place them, the follower being placed only once
-        // laid out.
-        child: Overlay.wrap(
-          alwaysSizeToContent: true,
-          clipBehavior: Clip.none,
-          child: VaultAccountList(
-            // Another application's accounts are another list.
-            key: ValueKey((window, address)),
-            tile: tile,
-            window: window,
-            // An application without its desktop file is in no entry: its
-            // accounts are searched for.
-            site: address ?? '',
-            siteName: name,
-            onType: windowFocus.requestFocus,
-            onClose: hide,
-          ),
+    final list = VaultPanel(
+      tapGroup: _tapGroup(tile),
+      onClose: hide,
+      child: VaultBrowser(
+        // Another application's logins are another list.
+        key: ValueKey((window, address)),
+        target: VaultTarget(
+          tile: tile,
+          window: window,
+          // An application without its desktop file is in no entry: its
+          // logins are searched for.
+          site: address ?? '',
+          siteName: name,
+          onType: windowFocus.requestFocus,
         ),
+        onClose: hide,
       ),
     );
     return OverlayPortal(

@@ -842,5 +842,5 @@
   "vaultAccountCount": "{count, plural, =1{1 cuenta} other{{count} cuentas}}",
   "vaultProfiles": "Bóvedas",
   "vaultProfilesDescription": "Cuentas de Bitwarden y archivos de KeePass",
-  "vaultManage": "Gestionar en los ajustes"
+  "vaultShowEntry": "Mostrar la entrada"
 }

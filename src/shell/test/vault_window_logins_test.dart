@@ -11,7 +11,7 @@ import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
-import 'package:shell/vault/widget/vault_account_list.dart';
+import 'package:shell/vault/widget/vault_browser.dart';
 import 'package:shell/vault/widget/vault_window_logins.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -78,10 +78,17 @@ class _Compositor {
         };
       case 'vault_window_accounts':
         return accounts;
-      case 'vault_search':
-        return [
-          {'id': '3', 'title': 'Other', 'userName': 'carol'},
-        ];
+      case 'vault_entries':
+        return {
+          'accounts': [
+            for (final account in [
+              ...accounts,
+              {'id': '3', 'title': 'Other', 'userName': 'carol'},
+            ])
+              if (account['userName']!.contains(arguments['text']! as String))
+                account,
+          ],
+        };
       case 'vault_entry':
         return {
           'id': arguments['account'],
@@ -226,7 +233,7 @@ void main() {
     expect(find.text('alice'), findsOneWidget);
     // Below the tab.
     expect(
-      tester.getTopLeft(find.byType(VaultAccountList)).dy,
+      tester.getTopLeft(find.byType(VaultBrowser)).dy,
       greaterThan(tester.getBottomLeft(key).dy),
     );
     // The key closes it again.
@@ -268,7 +275,8 @@ void main() {
             return await answer(call);
           },
         );
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    // The first of the application's is selected.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(compositor.call('vault_fill_window'), {
       'provider': 'fake',
@@ -286,6 +294,8 @@ void main() {
     tester,
   ) async {
     await show(tester);
+    await tester.tap(find.text('fake'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'car');
     await tester.pumpAndSettle();
     expect(find.text('carol'), findsOneWidget);
@@ -314,6 +324,8 @@ void main() {
   ) async {
     compositor.accounts = [];
     await show(tester);
+    await tester.tap(find.text('fake'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Create a login'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Alpha'), findsOneWidget);
@@ -334,7 +346,7 @@ void main() {
   ) async {
     await show(tester);
     compositor.fillError = 'focus_left';
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(
       find.text('The window lost the keyboard: the login may be typed in part'),
@@ -349,7 +361,13 @@ void main() {
   ) async {
     await show(tester, appId: 'unknown-bin');
     expect(compositor.methods, isNot(contains('vault_window_accounts')));
-    expect(find.text('No account for unknown-bin'), findsOneWidget);
+    // Nothing below the vault; browsed, its logins are searched.
+    expect(find.text('alice'), findsNothing);
+    await tester.tap(find.text('fake'));
+    await tester.pumpAndSettle();
+    expect(find.text('alice'), findsOneWidget);
+    // Not created for it: it has no address.
+    expect(find.text('Create a login'), findsNothing);
   });
 
   testWidgets('close on Escape, giving the window the keyboard back', (

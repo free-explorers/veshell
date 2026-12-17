@@ -1,7 +1,7 @@
-# With several vaults, Super+P starts with them: the one chosen opens (here
-# with `master`), Escape goes back to them, and a vault with a single account
-# for the application types it at once.
-name: Several vaults are chosen first
+# With several vaults, Super+P lists them: the one chosen opens (here with
+# `master`) and is browsed; Escape goes back to them, where the application's
+# account is below its vault, selected: Enter types it.
+name: Several vaults are listed, each with its logins
 fixture: two-apps
 size: 1280x800
 via: compositor
@@ -12,9 +12,10 @@ steps:
   - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
   - settle: true
   - key: Meta+P
-  - wait_for: {find: type=VaultAccountList, visible: true}
+  - wait_for: {find: type=VaultBrowser, visible: true}
   - wait: 1000
   - settle: true
+  - screenshot: {compositor: true}
   - key: Enter
   - wait_for: {find: type=VaultUnlockField, visible: true}
   - type: master
@@ -24,8 +25,9 @@ steps:
   - key: Escape
   - wait: 500
   - settle: true
+  - screenshot: {compositor: true}
   - key: Enter
-  - wait_for: {find: type=VaultAccountList, count: 0}
+  - wait_for: {find: type=VaultBrowser, count: 0}
   - wait: 1000
 expect:
   - client:

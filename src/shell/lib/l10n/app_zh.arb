@@ -842,5 +842,5 @@
   "vaultAccountCount": "{count, plural, other{{count} 个账户}}",
   "vaultProfiles": "密码库",
   "vaultProfilesDescription": "Bitwarden 账户和 KeePass 文件",
-  "vaultManage": "在设置中管理"
+  "vaultShowEntry": "显示条目"
 }

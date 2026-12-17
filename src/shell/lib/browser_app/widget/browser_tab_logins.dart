@@ -7,7 +7,8 @@ import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/panel_tab.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
-import 'package:shell/vault/widget/vault_account_list.dart';
+import 'package:shell/vault/widget/vault_browser.dart';
+import 'package:shell/vault/widget/vault_panel.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// What belongs to the list of [windowId]'s accounts: a click on the key
@@ -101,23 +102,14 @@ class BrowserTabLogins extends HookConsumerWidget {
           showWhenUnlinked: false,
           targetAnchor: Alignment.bottomLeft,
           offset: const Offset(0, 4),
-          child: SizedBox(
-            width: VaultAccountList.width,
-            child: TapRegion(
-              groupId: _tapGroup(windowId),
-              onTapOutside: (_) => hide(),
-              // Its tooltips float in an overlay of its own: one above the
-              // follower cannot place them, the follower being placed only
-              // once laid out.
-              child: Overlay.wrap(
-                alwaysSizeToContent: true,
-                clipBehavior: Clip.none,
-                child: VaultAccountList(
-                  tile: windowId,
-                  site: site,
-                  onClose: hide,
-                ),
-              ),
+          child: VaultPanel(
+            tapGroup: _tapGroup(windowId),
+            onClose: hide,
+            child: VaultBrowser(
+              // Another site's logins are another list.
+              key: ValueKey(site),
+              target: VaultTarget(tile: windowId, site: site),
+              onClose: hide,
             ),
           ),
         ),

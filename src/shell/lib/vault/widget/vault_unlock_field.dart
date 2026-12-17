@@ -1,11 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/form/password_field.dart';
-import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
@@ -87,40 +85,46 @@ class VaultUnlockField extends HookConsumerWidget {
             )
           : Text(l10n.lockScreenUnlock),
     );
+    // The vault's row, above it, says it is locked.
     if (unlock == VaultUnlock.manager) {
-      return ListTile(
-        leading: const ShellIcon(MdiIcons.lockOutline),
-        title: Text(l10n.vaultLocked(name)),
-        subtitle: message == null ? null : Text(message),
-        trailing: button,
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: message == null
+                  ? const SizedBox.shrink()
+                  : Text(
+                      message,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+            ),
+            button,
+          ],
+        ),
       );
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(l10n.vaultLocked(name)),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: PasswordField(
-                  controller: password,
-                  focusNode: focusNode,
-                  readOnly: isBusy.value,
-                  onSubmitted: (_) => submit(),
-                  labelText: l10n.vaultMasterPassword,
-                  errorText: message,
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Centred on the field, its error under it.
-              Padding(padding: const EdgeInsets.only(top: 8), child: button),
-            ],
+          Expanded(
+            child: PasswordField(
+              controller: password,
+              focusNode: focusNode,
+              readOnly: isBusy.value,
+              onSubmitted: (_) => submit(),
+              labelText: l10n.vaultMasterPassword,
+              errorText: message,
+            ),
           ),
+          const SizedBox(width: 8),
+          // Centred on the field, its error under it.
+          Padding(padding: const EdgeInsets.only(top: 8), child: button),
         ],
       ),
     );

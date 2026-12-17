@@ -843,5 +843,5 @@
   "vaultAccountCount": "{count, plural, =1{1 Konto} other{{count} Konten}}",
   "vaultProfiles": "Tresore",
   "vaultProfilesDescription": "Bitwarden-Konten und KeePass-Dateien",
-  "vaultManage": "In den Einstellungen verwalten"
+  "vaultShowEntry": "Eintrag anzeigen"
 }

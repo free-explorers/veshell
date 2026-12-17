@@ -9,17 +9,14 @@ import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/default_applications/provider/default_applications.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/vault/widget/vault_control.dart';
-import 'package:shell/overview/model/search_mode.dart';
-import 'package:shell/overview/provider/overview_search_text.dart';
-import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/settings/model/setting_property.dart';
-import 'package:shell/settings/provider/settings_editor_activation.dart';
 import 'package:shell/shared/widget/form/search_field.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/widget/settings/vault_profiles_editor.dart';
+import 'package:shell/vault/widget/vault_browser.dart';
 import 'package:shell/vault/widget/vault_password_generator.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
 
@@ -203,9 +200,9 @@ void main() {
     expect(find.text('Passwords'), findsNothing);
   });
 
-  testWidgets("a single vault is the card's only row", (tester) async {
+  testWidgets('a single vault is a row as well', (tester) async {
     await show(tester, profiles: const [_keePass]);
-    expect(find.text('Passwords'), findsNothing);
+    expect(find.text('Passwords'), findsOneWidget);
     expect(find.text('KeePass'), findsOneWidget);
     expect(find.text('Personal'), findsOneWidget);
     expect(find.byTooltip('Locked'), findsOneWidget);
@@ -214,35 +211,29 @@ void main() {
     expect(find.byType(VaultUnlockField), findsOneWidget);
   });
 
-  testWidgets('an opened KeePass vault is unlocked there, managed elsewhere', (
+  testWidgets('a vault chosen raises the card, which goes back to the vaults', (
     tester,
   ) async {
-    final container = await show(tester);
-    // As the settings' list does.
-    container
-      ..listen(settingsEditorActivationProvider('screen'), (_, _) {})
-      ..listen(overviewSearchTextProvider('screen'), (_, _) {});
-    expect(find.text('Passwords'), findsOneWidget);
-    expect(find.byTooltip('Add a password manager'), findsNothing);
+    await show(tester);
     expect(find.byType(VaultUnlockField), findsNothing);
     await tester.tap(find.text('Personal'));
     await tester.pumpAndSettle();
     expect(find.byType(VaultUnlockField), findsOneWidget);
-    // Its files in the settings, shown on the vaults.
-    expect(find.text('/vaults/Personal.kdbx'), findsNothing);
-    await tester.tap(find.text('Manage in the settings'));
+    expect(find.text('Manage in the settings'), findsNothing);
+    // Its row stays above it, its arrow up: the raised card's way back to
+    // its vaults.
+    expect(find.byTooltip('Back'), findsNothing);
+    expect(_icon(MdiIcons.chevronUp), findsOneWidget);
+    await tester.tap(find.text('Personal'));
     await tester.pumpAndSettle();
-    expect(
-      container.read(overviewStateProvider('screen')).searchMode,
-      SearchMode.settings,
-    );
-    expect(
-      container.read(settingsEditorActivationProvider('screen')),
-      vaultProfilesPath,
-    );
-    expect(container.read(overviewSearchTextProvider('screen')), 'Vaults');
-    // The row closed.
     expect(find.byType(VaultUnlockField), findsNothing);
+    expect(find.byType(VaultBrowser), findsOneWidget);
+    expect(find.text('bob@example.org'), findsOneWidget);
+    // Then the card is lowered again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(VaultBrowser), findsNothing);
+    expect(find.text('bob@example.org'), findsOneWidget);
   });
 
   /// Opens the KeePass vault's row, and the vault.
@@ -265,8 +256,10 @@ void main() {
     await show(tester);
     await unlock(tester);
     expect(find.byType(VaultUnlockField), findsNothing);
-    // Closed, unlocked: its arrow.
-    await tester.tap(_icon(MdiIcons.chevronUp));
+    // Back to the vaults, then lowered: unlocked, its arrow.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Locked'), findsNothing);
     expect(_icon(MdiIcons.chevronDown), findsNWidgets(2));
@@ -277,12 +270,26 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Lock'), findsOneWidget);
-    expect(find.text('Manage in the settings'), findsOneWidget);
+    expect(find.text('Manage in the settings'), findsNothing);
     expect(find.text('Remove'), findsNothing);
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('Lock'), findsNothing);
     expect(find.text('Example'), findsOneWidget);
+  });
+
+  testWidgets('the raised card is lowered by a click outside, from any page', (
+    tester,
+  ) async {
+    await show(tester);
+    await unlock(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(790, 590));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(VaultBrowser), findsNothing);
+    expect(find.text('Personal'), findsOneWidget);
   });
 
   testWidgets('an open vault lists its entries, each on a page of its own', (
@@ -384,8 +391,9 @@ void main() {
           .first,
     );
     expect(find.text('More 39'), findsOneWidget);
-    // Its search stays above the rows.
-    expect(find.byType(SearchField).hitTestable(), findsOneWidget);
+    // Its search scrolls with the rows; its row, the way back, stays.
+    expect(find.byType(SearchField).hitTestable(), findsNothing);
+    expect(find.text('Personal').hitTestable(), findsOneWidget);
   });
 
   testWidgets('an entry is written, its password generated, or deleted', (
@@ -437,7 +445,7 @@ void main() {
     expect(argumentsOf('vault_delete'), [
       {'provider': 'k1', 'account': 'e1'},
     ]);
-    expect(find.byTooltip('New entry'), findsOneWidget);
+    expect(find.text('Create a login'), findsOneWidget);
   });
 
   testWidgets('a new entry needs a title; left empty, it has no password', (
@@ -445,7 +453,7 @@ void main() {
   ) async {
     await show(tester);
     await unlock(tester);
-    await tester.tap(find.byTooltip('New entry'));
+    await tester.tap(find.text('Create a login'));
     await tester.pumpAndSettle();
     FilledButton save() =>
         tester.widget(find.widgetWithText(FilledButton, 'Save'));
@@ -499,7 +507,7 @@ void main() {
       find.text("Read only: this database's format is older than KDBX 4"),
       findsOneWidget,
     );
-    expect(find.byTooltip('New entry'), findsNothing);
+    expect(find.text('Create a login'), findsNothing);
     await tester.tap(find.text('Example'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Edit'), findsNothing);
@@ -511,7 +519,7 @@ void main() {
   ) async {
     await show(tester);
     await unlock(tester);
-    await tester.tap(find.byTooltip('New entry'));
+    await tester.tap(find.text('Create a login'));
     await tester.pumpAndSettle();
     String password() => tester
         .widget<TextField>(find.widgetWithText(TextField, 'Password'))

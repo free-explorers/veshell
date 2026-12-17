@@ -18,22 +18,29 @@ steps:
   - key: Enter
   - wait_for: {find: type=BrowserLoginButton, visible: true, timeout: 20000}
   - tap: type=BrowserLoginButton
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  # The vault, selected first, is opened.
+  - key: Enter
   - wait_for: {find: type=VaultUnlockField, visible: true}
   - type: master
   - key: Enter
   - wait_for: {find: text=bob, visible: true}
-  # Not the site's: found by search.
+  - wait_for: {find: type=SearchField, visible: true}
+  - settle: true
+  # Not the site's: found by browsing the vault, searched.
   - type: ali
     via: flutter
+  - wait_for: {find: text=bob, count: 0}
   - wait_for: {find: text=alice, visible: true}
   - key: Enter
-  - wait_for: {find: type=VaultAccountList, count: 0}
+  - wait_for: {find: type=VaultBrowser, count: 0}
   # Below the tab, in the shell's notifications.
   - wait_for: {find: key=notification-action-add, visible: true}
   - screenshot: {compositor: true}
   - tap: key=notification-action-add
   - wait_for: {find: key=notification-action-add, count: 0}
-  # The site has it now, without searching.
+  # The site has it now, below the vault.
   - tap: type=BrowserLoginButton
   - wait_for: {find: text=alice, visible: true}
   - wait_for: {find: text=bob, visible: true}

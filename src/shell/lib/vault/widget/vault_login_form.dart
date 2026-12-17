@@ -21,14 +21,11 @@ class VaultLoginForm extends HookConsumerWidget {
     required this.siteName,
     required this.onSaved,
     required this.onCancel,
-    this.header,
     super.key,
   });
 
   final String provider;
 
-  /// What comes above the form: the vault, among several.
-  final Widget? header;
   final String site;
   final String siteName;
   final ValueChanged<VaultEntry> onSaved;
@@ -97,17 +94,13 @@ class VaultLoginForm extends HookConsumerWidget {
       }
     }
 
-    final form = Padding(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          Text(
-            l10n.vaultCreateLogin,
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
           TextField(
             key: const ValueKey('title'),
             controller: title,
@@ -161,13 +154,5 @@ class VaultLoginForm extends HookConsumerWidget {
         ],
       ),
     );
-    return switch (header) {
-      final header? => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [header, form],
-      ),
-      null => form,
-    };
   }
 }

@@ -1,7 +1,7 @@
 # Into a field that speaks text-input (a GTK dialog's), the login is
 # committed whole: the user name to the field with the keyboard, Tab, then
 # the password to the field Tab leads to. The vault is the fake provider's,
-# opened with `master`; carol is found by searching.
+# opened with `master`; carol is found by searching it.
 name: Another application's fields get a login committed whole
 fixture: two-apps
 size: 1280x800
@@ -14,6 +14,10 @@ steps:
   - wait: 1000
   - settle: true
   - key: Meta+P
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  # The vault, selected first, is opened.
+  - key: Enter
   - wait_for: {find: type=VaultUnlockField, visible: true}
   - type: master
   - key: Enter
@@ -22,7 +26,7 @@ steps:
   - wait_for: {find: text=carol-password, count: 0}
   - wait_for: {find: text=Alpha, visible: true}
   - key: Enter
-  - wait_for: {find: type=VaultAccountList, count: 0}
+  - wait_for: {find: type=VaultBrowser, count: 0}
   - wait: 1000
   - screenshot: {compositor: true}
 expect:

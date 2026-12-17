@@ -1,7 +1,7 @@
-# A single vault is the Helm's Passwords card on its own row; it opens on the
-# vault, and its way to the settings shows the vaults there, where they are
-# added.
-name: A single vault is one row of the Helm, managed in the settings
+# A single vault is a row of the Helm's Passwords card, as several are: the
+# card rises on the vault chosen, opened there, and its way back leads to the
+# vaults, in the raised card.
+name: A single vault is one row of the Helm, raised on its own
 fixture: two-apps
 size: 1280x800
 settings: {passwordManagers: {profiles: [{id: fake, kind: fake}]}}
@@ -12,11 +12,17 @@ steps:
   - wait: 500
   - settle: true
   - screenshot: card
-  - tap: {type: VaultControl}
+  - tap: {type: VaultProfileItem}
   - wait_for: {find: type=VaultUnlockField, visible: true}
   - settle: true
   - screenshot: opened
-  - tap: {text: Manage in the settings}
-  - wait_for: {find: text=Add a password manager, visible: true}
+  - type: master
+    via: flutter
+  - key: Enter
+  - wait_for: {find: text=Create a login, visible: true}
   - settle: true
-  - screenshot: settings
+  - screenshot: browsed
+  - key: Escape
+  - wait_for: {find: type=VaultUnlockField, count: 0}
+  - settle: true
+  - screenshot: vaults

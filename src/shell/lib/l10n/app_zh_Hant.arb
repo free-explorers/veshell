@@ -842,5 +842,5 @@
   "vaultAccountCount": "{count, plural, other{{count} 個帳號}}",
   "vaultProfiles": "密碼庫",
   "vaultProfilesDescription": "Bitwarden 帳號和 KeePass 檔案",
-  "vaultManage": "在設定中管理"
+  "vaultShowEntry": "顯示項目"
 }

@@ -842,5 +842,5 @@
   "vaultAccountCount": "{count, plural, other{{count} tài khoản}}",
   "vaultProfiles": "Kho mật khẩu",
   "vaultProfilesDescription": "Tài khoản Bitwarden và tệp KeePass",
-  "vaultManage": "Quản lý trong cài đặt"
+  "vaultShowEntry": "Hiển thị mục"
 }

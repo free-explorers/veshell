@@ -7,8 +7,8 @@ import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/widget/browser_field_logins.dart';
-import 'package:shell/browser_app/widget/browser_tab_logins.dart';
 import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
+import 'package:shell/browser_app/widget/browser_tab_logins.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/notification/model/notification.serializable.dart';
 import 'package:shell/notification/provider/notification_channel.dart';
@@ -18,7 +18,7 @@ import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
-import 'package:shell/vault/widget/vault_account_list.dart';
+import 'package:shell/vault/widget/vault_browser.dart';
 import 'package:shell/vault/widget/vault_login_form.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
@@ -98,6 +98,9 @@ class _Compositor {
     switch (call.method) {
       case 'vault_status':
         return _vault(arguments['provider']);
+      case 'vault_lock':
+        status = 'locked';
+        return _vault();
       case 'vault_unlock':
         if (unlock == 'password' && arguments['password'] != 'master') {
           throw PlatformException(code: 'wrong_password');
@@ -112,6 +115,17 @@ class _Compositor {
           for (final account in accounts)
             {...account, 'hasTotp': withCode.contains(account['id'])},
         ];
+      case 'vault_entries':
+        final text = (arguments['text']! as String).toLowerCase();
+        return {
+          'accounts': [
+            for (final account in [...accounts, ...others])
+              if (account['userName']!.contains(text) ||
+                  account['title']!.toLowerCase().contains(text))
+                {...account, 'hasTotp': withCode.contains(account['id'])},
+          ],
+          'readOnly': false,
+        };
       case 'vault_search':
         return [
           for (final account in [...accounts, ...others])
@@ -234,46 +248,65 @@ void main() {
     expect(providers.read(browserLoginListProvider(_tile)), isFalse);
   });
 
-  group('the accounts', () {
+  /// The logins for the page, as its tab shows them.
+  Future<void> showBrowser(
+    WidgetTester tester,
+    ProviderContainer providers, {
+    VoidCallback? onClose,
+  }) async {
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: providers,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 400,
+              child: Material(
+                child: VaultBrowser(
+                  target: const VaultTarget(tile: _tile, site: _site),
+                  onClose: onClose,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  group('the logins', () {
     late int closed;
     late ProviderContainer providers;
 
     Future<void> show(WidgetTester tester) async {
       closed = 0;
       providers = container();
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: providers,
-          child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: VaultAccountList.width,
-                child: VaultAccountList(
-                  tile: _tile,
-                  site: _site,
-                  onClose: () => closed++,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
+      await showBrowser(tester, providers, onClose: () => closed++);
+    }
+
+    /// Opens the vault, to browse it.
+    Future<void> browse(WidgetTester tester) async {
+      await tester.tap(find.text('fake'));
       await tester.pumpAndSettle();
     }
 
     Map<Object?, Object?> filled() =>
         compositor.calls.singleWhere((call) => call.$1 == 'vault_fill_page').$2;
 
-    testWidgets('fill the page with the one selected', (tester) async {
+    testWidgets('are below their vault, the first selected', (tester) async {
       await show(tester);
+      expect(find.text('fake'), findsOneWidget);
       expect(find.text('alice'), findsOneWidget);
+      expect(find.text('bob'), findsOneWidget);
+      // Not asked for: the vault's other entries are browsed.
+      expect(find.text('carol'), findsNothing);
       expect(compositor.methods, isNot(contains('vault_fill_page')));
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pump();
-      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(filled(), {
         'provider': 'fake',
@@ -281,6 +314,21 @@ void main() {
         'account': '2',
         'origin': _site,
       });
+      expect(closed, 1);
+    });
+
+    testWidgets('show their entry, without filling', (tester) async {
+      await show(tester);
+      await tester.tap(find.byTooltip('Show the entry').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Her notes'), findsOneWidget);
+      expect(compositor.methods, isNot(contains('vault_fill_page')));
+      // Back to the logins, then closed.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('alice'), findsOneWidget);
+      expect(closed, 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       expect(closed, 1);
     });
 
@@ -338,11 +386,12 @@ void main() {
     testWidgets('without a code leave a code field alone', (tester) async {
       _Page.first = const BrowserPage(loginOrigin: _site, loginIsCode: true);
       await show(tester);
+      // Nothing below the vault.
       expect(find.text('alice'), findsNothing);
-      expect(
-        find.text('No account for example.org has a one-time code'),
-        findsOneWidget,
-      );
+      expect(find.text('Create a login'), findsNothing);
+      await browse(tester);
+      expect(find.text('alice'), findsNothing);
+      expect(find.text('carol'), findsNothing);
       expect(find.text('Create a login'), findsNothing);
     });
 
@@ -364,20 +413,55 @@ void main() {
       expect(_notices(providers), isEmpty);
     });
 
+    testWidgets("are browsed with the vault's others, first", (tester) async {
+      await show(tester);
+      await browse(tester);
+      // Its row stays above it, the way back.
+      expect(find.text('fake'), findsOneWidget);
+      final rows = [
+        for (final name in ['Create a login', 'alice', 'bob', 'carol'])
+          tester.getTopLeft(find.text(name)).dy,
+      ];
+      expect(rows, [...rows]..sort());
+      expect(find.byTooltip('Settings'), findsOneWidget);
+      expect(find.byTooltip('New entry'), findsNothing);
+      // The search selects the first of the page's: Enter fills it.
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(filled()['account'], '1');
+    });
+
     testWidgets('are searched', (tester) async {
       await show(tester);
+      await browse(tester);
       await tester.enterText(find.byType(TextField), 'bo');
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
       expect(find.text('alice'), findsNothing);
+      expect(find.text('Create a login'), findsNothing);
       await tester.tap(find.text('bob'));
       await tester.pumpAndSettle();
       expect(filled()['account'], '2');
+    });
+
+    testWidgets('searched fill the first found, Enter pressed at once', (
+      tester,
+    ) async {
+      await show(tester);
+      await browse(tester);
+      await tester.enterText(find.byType(TextField), 'car');
+      // Before the vault answered: the rows are still the last search's.
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(compositor.methods, isNot(contains('vault_fill_page')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+      expect(filled()['account'], '3');
     });
 
     testWidgets('come once the vault is opened', (tester) async {
       compositor.status = 'locked';
       await show(tester);
       expect(find.text('alice'), findsNothing);
+      await browse(tester);
       await tester.enterText(find.byType(TextField), 'wrong');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
@@ -386,6 +470,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(find.text('alice'), findsOneWidget);
+      expect(find.text('carol'), findsOneWidget);
       // Not left in the search.
       expect(find.text('master'), findsNothing);
     });
@@ -405,15 +490,28 @@ void main() {
       expect(closed, 1);
     });
 
+    testWidgets('a vault locked from its settings asks to open it again', (
+      tester,
+    ) async {
+      await show(tester);
+      await browse(tester);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Manage in the settings'), findsNothing);
+      await tester.tap(find.text('Lock'));
+      await tester.pumpAndSettle();
+      expect(compositor.methods, contains('vault_lock'));
+      expect(find.byType(VaultUnlockField), findsOneWidget);
+    });
+
     Future<void> fillFound(WidgetTester tester, String userName) async {
       await show(tester);
-      await tester.enterText(find.byType(TextField), userName.substring(0, 3));
-      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+      await browse(tester);
       await tester.tap(find.text(userName));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('found by search offer to add the site to their entry', (
+    testWidgets('of another site offer to add the site to their entry', (
       tester,
     ) async {
       await fillFound(tester, 'carol');
@@ -436,142 +534,67 @@ void main() {
       expect(_notices(providers), isEmpty);
     });
 
-    testWidgets('of a vault that cannot be written offer nothing', (
+    testWidgets('of a vault that cannot be written are its only ones', (
       tester,
     ) async {
       compositor.edit = false;
-      await fillFound(tester, 'carol');
-      expect(filled()['account'], '3');
-      expect(_notices(providers), isEmpty);
-    });
-  });
-
-  group('the accounts of several vaults', () {
-    late ProviderContainer providers;
-    var closed = 0;
-
-    Future<void> show(WidgetTester tester) async {
-      closed = 0;
-      providers = container(providers: const ['fake', 'other']);
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: providers,
-          child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: VaultAccountList.width,
-                child: VaultAccountList(
-                  tile: _tile,
-                  site: _site,
-                  onClose: () => closed++,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('start with the vaults, then show the one chosen', (
-      tester,
-    ) async {
-      compositor.locked = {'other'};
       await show(tester);
-      expect(find.text('fake'), findsOneWidget);
-      expect(find.text('2 accounts'), findsOneWidget);
-      expect(find.text('other'), findsOneWidget);
-      expect(find.text('Locked'), findsOneWidget);
-      expect(find.byType(TextField), findsNothing);
-      expect(find.text('alice'), findsNothing);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(find.text('alice'), findsOneWidget);
+      await browse(tester);
       expect(find.text('bob'), findsOneWidget);
-      expect(find.byTooltip('Back'), findsOneWidget);
-      expect(compositor.methods, isNot(contains('vault_fill_page')));
-
-      // Escape goes back to the vaults, then closes.
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.text('alice'), findsNothing);
-      expect(find.text('2 accounts'), findsOneWidget);
-      expect(closed, 0);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(find.byType(VaultUnlockField), findsOneWidget);
-      expect(find.text('alice'), findsNothing);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(closed, 1);
-    });
-
-    testWidgets('with a single account fill it once chosen', (tester) async {
-      compositor.accounts = [
-        {'id': '1', 'title': 'Example', 'userName': 'alice'},
-      ];
-      await show(tester);
-      // Each vault says the account it would fill.
-      expect(find.text('alice'), findsNWidgets(2));
-      await tester.tap(find.text('other'));
-      await tester.pumpAndSettle();
-      final filled = compositor.calls
-          .singleWhere((call) => call.$1 == 'vault_fill_page')
-          .$2;
-      expect(filled['provider'], 'other');
-      expect(filled['account'], '1');
-      expect(closed, 1);
+      expect(find.text('carol'), findsNothing);
+      expect(find.text('Create a login'), findsNothing);
+      expect(compositor.methods, isNot(contains('vault_entries')));
     });
   });
 
-  group('a site without an account', () {
+  testWidgets('the logins of several vaults are below each', (tester) async {
+    compositor.locked = {'other'};
+    var closed = 0;
+    final providers = container(providers: const ['fake', 'other']);
+    await showBrowser(tester, providers, onClose: () => closed++);
+    expect(find.text('fake'), findsOneWidget);
+    expect(find.text('other'), findsOneWidget);
+    expect(find.text('alice'), findsOneWidget);
+    expect(find.byTooltip('Locked'), findsOneWidget);
+
+    // The locked one is opened, then browsed.
+    await tester.tap(find.text('other'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VaultUnlockField), findsOneWidget);
+    expect(find.text('alice'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'master');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('carol'), findsOneWidget);
+
+    // Escape goes back to the vaults, then closes.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('alice'), findsNWidgets(2));
+    expect(closed, 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(closed, 1);
+  });
+
+  group('a site without a login', () {
     late ProviderContainer providers;
 
     Future<void> show(WidgetTester tester) async {
       compositor.accounts = [];
       providers = container();
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: providers,
-          child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: VaultAccountList.width,
-                child: VaultAccountList(
-                  tile: _tile,
-                  site: _site,
-                  onClose: () {},
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await showBrowser(tester, providers);
     }
 
-    testWidgets('offers to create a login, saved then filled', (tester) async {
+    testWidgets('offers to create one, saved then filled', (tester) async {
       await show(tester);
-      expect(find.text('No account for example.org'), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pump();
+      // Nothing below the vault: browsed, creating one comes first, selected.
+      expect(find.text('Create a login'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(find.byType(VaultLoginForm), findsOneWidget);
       expect(find.widgetWithText(TextField, 'example.org'), findsOneWidget);
-      // The search field it replaced had the keyboard.
       expect(
         tester
             .widget<TextField>(find.byKey(const ValueKey('userName')))
@@ -603,6 +626,8 @@ void main() {
 
     testWidgets('needs a password to save', (tester) async {
       await show(tester);
+      await tester.tap(find.text('fake'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Create a login'));
       await tester.pumpAndSettle();
       final save = find.widgetWithText(FilledButton, 'Save and fill');
@@ -610,14 +635,21 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('password')), 'p4ss');
       await tester.pump();
       expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      // Cancelled: back to the vault.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create a login'), findsOneWidget);
+      expect(find.byType(VaultLoginForm), findsNothing);
     });
 
-    testWidgets('of a vault that cannot be written offers nothing', (
+    testWidgets('in a vault that cannot be written offers nothing', (
       tester,
     ) async {
       compositor.edit = false;
       await show(tester);
-      expect(find.text('No account for example.org'), findsOneWidget);
+      await tester.tap(find.text('fake'));
+      await tester.pumpAndSettle();
+      expect(find.text('No entries'), findsOneWidget);
       expect(find.text('Create a login'), findsNothing);
     });
 
@@ -646,8 +678,11 @@ void main() {
           ),
         ),
       );
-      providers.read(vaultNewLoginProvider(_tile).notifier).ask('fake');
       providers.read(browserLoginListProvider(_tile).notifier).show();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('fake'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create a login'));
       await tester.pumpAndSettle();
       expect(find.byType(VaultLoginForm), findsOneWidget);
       await tester.longPress(find.byTooltip('Generate a password'));
@@ -655,11 +690,12 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Generate a password'), findsOneWidget);
     });
+  });
 
-    testWidgets('below a field opens the creation below the tab', (
-      tester,
-    ) async {
-      compositor.accounts = [];
+  group('below a login field', () {
+    late ProviderContainer providers;
+
+    Future<void> show(WidgetTester tester) async {
       providers = ProviderContainer(
         overrides: [
           vaultProfilesProvider.overrideWith(
@@ -683,10 +719,25 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Create a login'));
+    }
+
+    testWidgets('a single entry opens the logins below the tab', (
+      tester,
+    ) async {
+      await show(tester);
+      expect(find.text('Fill the login'), findsOneWidget);
+      expect(find.text('Accounts for this login: 2'), findsOneWidget);
+      expect(find.text('alice'), findsNothing);
+      await tester.tap(find.text('Fill the login'));
       await tester.pumpAndSettle();
       expect(providers.read(browserLoginListProvider(_tile)), isTrue);
-      expect(providers.read(vaultNewLoginProvider(_tile)), 'fake');
+      expect(providers.read(browserLoginFieldStateProvider(_tile)), isNull);
+    });
+
+    testWidgets('nothing without a vault that can be opened', (tester) async {
+      compositor.status = 'not_running';
+      await show(tester);
+      expect(find.text('Fill the login'), findsNothing);
     });
   });
 

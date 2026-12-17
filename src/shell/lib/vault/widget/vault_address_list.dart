@@ -9,7 +9,7 @@ import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
-import 'package:shell/vault/widget/vault_account_list.dart';
+import 'package:shell/vault/widget/vault_browser.dart';
 
 /// The prefix of an application's address in a vault: `app://<id>`, the id
 /// of its desktop file.
