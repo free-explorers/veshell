@@ -37,6 +37,7 @@ mod gamepad;
 mod gles_framebuffer_importer;
 mod idle;
 mod input_handling;
+mod input_method;
 mod keyboard;
 mod lock;
 mod media_player;

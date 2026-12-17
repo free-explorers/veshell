@@ -37,6 +37,7 @@ use smithay::wayland::dmabuf::DmabufState;
 use smithay::wayland::fractional_scale::FractionalScaleManagerState;
 use smithay::wayland::idle_inhibit::{IdleInhibitHandler, IdleInhibitManagerState};
 use smithay::wayland::idle_notify::{IdleNotifierHandler, IdleNotifierState};
+use smithay::wayland::input_method::InputMethodManagerState;
 use smithay::wayland::output::OutputHandler;
 use smithay::wayland::pointer_constraints::PointerConstraintsState;
 use smithay::wayland::pointer_gestures::PointerGesturesState;
@@ -57,6 +58,7 @@ use smithay::wayland::shm::{ShmHandler, ShmState};
 use smithay::wayland::socket::ListeningSocketSource;
 use smithay::wayland::text_input::{TextInputManagerState, TextInputSeat};
 use smithay::wayland::viewporter::{ViewportCachedState, ViewporterState};
+use smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState;
 use smithay::wayland::xdg_activation::{
     XdgActivationState, XdgActivationToken, XdgActivationTokenData,
 };
@@ -647,6 +649,17 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         // has the keyboard, and text inserted whole (see `crate::text_input`).
         TextInputManagerState::new::<Self>(&display_handle);
         seat.text_input().set_compositor_input_method(true);
+        // `zwp_input_method_v2`, and the virtual keyboard it types the keys it
+        // lets through with: IBus's or fcitx5's, which the fields' text then
+        // goes through (see `crate::input_method`).
+        let handle = display_handle.clone();
+        InputMethodManagerState::new::<Self, _>(&display_handle, move |client| {
+            crate::input_method::is_input_method(&handle, client)
+        });
+        let handle = display_handle.clone();
+        VirtualKeyboardManagerState::new::<Self, _>(&display_handle, move |client| {
+            crate::input_method::is_input_method(&handle, client)
+        });
         // Expose global only if backend supports relative motion events
         if BackendData::HAS_RELATIVE_MOTION {
             RelativePointerManagerState::new::<Self>(&display_handle);

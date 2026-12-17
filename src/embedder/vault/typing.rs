@@ -454,7 +454,9 @@ fn send_key<BackendData: Backend + 'static>(
     if let Some(((), mods_changed)) =
         keyboard.input_intercept(typing.source, state, keycode, key_state, |_, _, _| ())
     {
-        keyboard.input_forward(
+        // Never through an input method, which would read the login, or
+        // compose it.
+        keyboard.input_forward_bypassing_grab(
             state,
             keycode,
             key_state,
