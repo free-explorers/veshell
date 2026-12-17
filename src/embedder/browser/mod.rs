@@ -326,7 +326,7 @@ fn start_helper<BackendData: Backend + 'static>(
     // and the applications it starts inheriting them.
     let executable = match std::env::var_os(HELPER_ENV) {
         Some(helper) => helper.into(),
-        None => std::env::current_exe().map_err(|error| error.to_string())?,
+        None => crate::cli::own_executable(),
     };
     let (wayland, helper_wayland) = UnixStream::pair().map_err(|error| error.to_string())?;
     let (requests, helper_requests) = UnixStream::pair().map_err(|error| error.to_string())?;
