@@ -390,6 +390,7 @@ pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, til
             },
         );
     }
+    crate::vault::manager::page_closed(state, tile);
 }
 
 fn send<BackendData: Backend + 'static>(
@@ -562,6 +563,7 @@ fn handle_event<BackendData: Backend + 'static>(state: &mut State<BackendData>, 
         }
         Event::Closed { tile } => {
             state.browser.pages.remove(&tile);
+            crate::vault::manager::page_closed(state, &tile);
         }
         Event::NewTileRequested { tile, url } => {
             push(

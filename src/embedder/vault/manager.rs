@@ -437,6 +437,21 @@ pub fn filled<BackendData: Backend + 'static>(
     }
 }
 
+/// [tile]'s page closed with what it was filling: its script may never
+/// answer.
+pub fn page_closed<BackendData: Backend + 'static>(state: &mut State<BackendData>, tile: &str) {
+    let ids: Vec<u64> = state
+        .vaults
+        .fills
+        .iter()
+        .filter(|(_, fill)| matches!(&fill.into, Into::Page { tile: of, .. } if of == tile))
+        .map(|(id, _)| *id)
+        .collect();
+    for id in ids {
+        filled(state, id, false);
+    }
+}
+
 /// Web's helper ended with what it was filling.
 pub fn helper_stopped<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
     let ids: Vec<u64> = state.vaults.fills.keys().copied().collect();
@@ -784,7 +799,7 @@ fn answered<BackendData: Backend + 'static>(
             if state.is_locked() {
                 return refuse(&mut reply, "session_locked");
             }
-            let text = Arc::new(secret.expose().to_owned());
+            let text = Arc::new(Zeroizing::new(secret.expose().to_owned()));
             drop(secret);
             clipboard::set_native_clipboard_for(state, text, COPIED_FOR);
             reply.success(None);

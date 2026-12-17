@@ -19,6 +19,7 @@ use smithay::wayland::selection::data_device::{
 };
 use smithay::wayland::selection::SelectionTarget;
 use tracing::warn;
+use zeroize::Zeroizing;
 
 use crate::backend::Backend;
 use crate::state::State;
@@ -67,7 +68,7 @@ pub enum NativeSelection {
     Text(Arc<String>),
     /// A password copied from a vault: text, marked as a secret for the
     /// clipboard managers that keep a history.
-    Secret(Arc<String>),
+    Secret(Arc<Zeroizing<String>>),
     /// Files copied or cut in the shell: their `file://` URIs, and their
     /// paths for the clients that paste text.
     Files(Arc<CopiedFiles>),
@@ -165,7 +166,8 @@ impl NativeSelection {
     pub fn text(&self) -> Option<String> {
         match self {
             Self::Screenshot(_) => None,
-            Self::Text(text) | Self::Secret(text) => Some(text.to_string()),
+            Self::Text(text) => Some(text.to_string()),
+            Self::Secret(text) => Some(text.as_str().to_owned()),
             Self::Files(files) => Some(files.paths.join("\n")),
         }
     }
@@ -180,8 +182,12 @@ impl NativeSelection {
             {
                 Arc::from(png.as_slice())
             }
-            Self::Text(text) | Self::Secret(text) if TEXT_MIME_TYPES.contains(&mime_type) => {
-                Arc::from(text.as_bytes())
+            Self::Text(text) if TEXT_MIME_TYPES.contains(&mime_type) => Arc::from(text.as_bytes()),
+            // Written from the secret itself, never copied where it is not
+            // wiped.
+            Self::Secret(text) if TEXT_MIME_TYPES.contains(&mime_type) => {
+                write_in_background(fd, Bytes::Secret(text.clone()));
+                return true;
             }
             Self::Secret(_) if mime_type == PASSWORD_HINT_MIME => Arc::from(b"secret".as_slice()),
             Self::Files(files) => match mime_type {
@@ -195,15 +201,31 @@ impl NativeSelection {
             },
             _ => return false,
         };
-        write_in_background(fd, bytes);
+        write_in_background(fd, Bytes::Shared(bytes));
         true
+    }
+}
+
+/// What a selection writes to a client.
+enum Bytes {
+    Shared(Arc<[u8]>),
+    Secret(Arc<Zeroizing<String>>),
+}
+
+impl Bytes {
+    fn as_slice(&self) -> &[u8] {
+        match self {
+            Self::Shared(bytes) => bytes,
+            Self::Secret(text) => text.as_bytes(),
+        }
     }
 }
 
 /// Writes `bytes` to a client's pipe off the event loop: the client reads
 /// at its own pace, and the loop serving it must not wait for it.
-fn write_in_background(fd: OwnedFd, bytes: Arc<[u8]>) {
+fn write_in_background(fd: OwnedFd, bytes: Bytes) {
     thread::spawn(move || {
+        let bytes = bytes.as_slice();
         let mut file = std::fs::File::from(fd);
         let mut written = 0;
         while written < bytes.len() {
@@ -251,7 +273,7 @@ pub fn set_native_clipboard<BackendData: Backend + 'static>(
 /// [lifetime] if it is still there: a password copied from a vault.
 pub fn set_native_clipboard_for<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
-    text: Arc<String>,
+    text: Arc<Zeroizing<String>>,
     lifetime: Duration,
 ) {
     set_native_clipboard(state, NativeSelection::Secret(text.clone()));
@@ -555,7 +577,7 @@ mod tests {
 
     #[test]
     fn a_secret_is_text_marked_for_the_clipboard_managers() {
-        let secret = NativeSelection::Secret(Arc::new("hunter2".to_owned()));
+        let secret = NativeSelection::Secret(Arc::new(Zeroizing::new("hunter2".to_owned())));
         assert!(secret.mime_types().contains(&PASSWORD_HINT_MIME.to_owned()));
         let (reader, writer) = std::io::pipe().unwrap();
         assert!(secret.send("text/plain", OwnedFd::from(writer)));
