@@ -1,10 +1,8 @@
-import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
-import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -52,50 +50,22 @@ Future<BrowserLoginNotice?> browserLoginNotice(
   final providers = ref.watch(enabledVaultsProvider);
   final vaults = ref.watch(vaultsProvider);
   final isCode = ref.watch(browserLoginIsCodeProvider(windowId));
-  final results = await Future.wait([
-    for (final provider in providers)
-      _accounts(ref, windowId, provider, vaults[provider], isCode: isCode),
-  ]);
-  final accounts = results.fold(0, (sum, count) => sum + (count ?? 0));
-  if (accounts > 0) {
-    return (site: site, accounts: accounts);
-  }
-  return results.contains(null) ? (site: site, accounts: null) : null;
-}
-
-/// How many accounts of [provider] the page has, those with a one-time code
-/// when it asks one ([isCode]), or null when only the user can tell; none
-/// when its vault is of no use.
-Future<int?> _accounts(
-  Ref ref,
-  ApplicationTileId windowId,
-  String provider,
-  Vault? known, {
-  required bool isCode,
-}) async {
-  try {
-    // One not running may have been started since.
-    final vault = switch (known) {
-      Vault(status: VaultStatus.locked || VaultStatus.ready) => known,
-      _ => await ref.read(vaultsProvider.notifier).refresh(provider),
-    };
-    return switch (vault) {
-      Vault(status: VaultStatus.locked) ||
-      Vault(
-        status: VaultStatus.ready,
-        capabilities: VaultCapabilities(findMayAsk: true),
-      ) => null,
-      Vault(status: VaultStatus.ready) => (await VaultRequests.pageAccounts(
-        provider,
-        windowId,
-        asked: false,
-      )).where((account) => !isCode || account.hasTotp).length,
-      _ => 0,
-    };
-  } on PlatformException catch (error) {
-    // Nothing is told while the session is locked: the user can, later.
-    return error.code == 'session_locked' ? null : 0;
-  }
+  final accounts = sumVaultAccountCounts(
+    await Future.wait([
+      for (final provider in providers)
+        vaultAccountCount(
+          ref,
+          provider,
+          vaults[provider],
+          () async => (await VaultRequests.pageAccounts(
+            provider,
+            windowId,
+            asked: false,
+          )).where((account) => !isCode || account.hasTotp).length,
+        ),
+    ]),
+  );
+  return accounts == 0 ? null : (site: site, accounts: accounts);
 }
 
 /// Whether Browser tile [windowId] shows the accounts to fill its page's

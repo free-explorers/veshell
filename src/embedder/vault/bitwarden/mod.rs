@@ -160,36 +160,23 @@ impl Open {
     }
 }
 
-/// A synchronization done aside.
-/// A call to the server that failed, and the refresh token the server gave
-/// before it did: kept, as the one it replaces may no longer be valid.
-struct SessionError {
-    error: ApiError,
-    refresh: Option<Secret>,
+/// A call made with the session: its result, with the access token it was
+/// made with, and the refresh token the server gave instead of the last one,
+/// which is kept whatever the result, as the last one may be no longer valid.
+struct Session<T> {
+    rotated: Option<Secret>,
+    result: Result<(Secret, T), ApiError>,
 }
 
-impl From<ApiError> for SessionError {
-    fn from(error: ApiError) -> Self {
-        Self {
-            error,
-            refresh: None,
-        }
-    }
-}
-
-struct Synced {
-    access: Secret,
-    /// A refresh token the server gave instead of the last one.
-    refresh: Option<Secret>,
-    vault: Zeroizing<Vec<u8>>,
-}
+/// A synchronization, the vault as the server sends it.
+type Synced = Session<Zeroizing<Vec<u8>>>;
 
 pub struct Bitwarden {
     wake: Sender<Wake>,
     directory: PathBuf,
     connect: Connect,
     open: Option<Open>,
-    syncing: Option<Receiver<Result<Synced, SessionError>>>,
+    syncing: Option<Receiver<Synced>>,
     next_sync: Option<Instant>,
 }
 
@@ -310,7 +297,9 @@ impl Bitwarden {
         let spawned = std::thread::Builder::new()
             .name("bitwarden-sync".into())
             .spawn(move || {
-                let _ = done.send(synchronize(&*remote, access, &refresh));
+                let _ = done.send(with_session(&*remote, access, &refresh, |access| {
+                    remote.sync(access)
+                }));
                 let _ = wake.send(Wake::Tick);
             });
         if spawned.is_err() {
@@ -320,20 +309,15 @@ impl Bitwarden {
     }
 
     /// Takes a synchronization done aside.
-    fn synced(&mut self, result: Result<Synced, SessionError>) {
-        let result = result.map_err(|failed| {
-            if !matches!(failed.error, ApiError::Unauthorized) {
-                self.keep_refresh(failed.refresh);
-            }
-            failed.error
-        });
+    fn synced(&mut self, synced: Synced) {
+        let result = self.keep_session(synced);
         let Some(open) = &mut self.open else {
             return;
         };
         match result {
-            Ok(synced) => {
-                open.access = Some(synced.access);
-                let applied = apply_sync(open, synced.refresh.as_ref(), &synced.vault);
+            Ok((access, vault)) => {
+                open.access = Some(access);
+                let applied = apply_sync(open, &vault);
                 if let Err(error) = applied.and_then(|()| {
                     write_account(&self.directory, &open.file).map_err(|_| Error::Failed)
                 }) {
@@ -343,11 +327,7 @@ impl Bitwarden {
                 }
                 self.next_sync = Some(Instant::now() + SYNC_EVERY);
             }
-            Err(ApiError::Unauthorized) => {
-                eprintln!("veshell vault-provider bitwarden: the session ended, signed out");
-                let _ = self.forget();
-                let _ = self.wake.send(Wake::Status(Status::NotSignedIn));
-            }
+            Err(ApiError::Unauthorized) => self.signed_out(),
             Err(error) => {
                 eprintln!("veshell vault-provider bitwarden: synchronization failed: {error}");
                 open.access = None;
@@ -356,11 +336,22 @@ impl Bitwarden {
         }
     }
 
-    /// Keeps [refresh], a refresh token the server gave, in the account's
-    /// file.
-    fn keep_refresh(&mut self, refresh: Option<Secret>) {
-        let (Some(refresh), Some(open)) = (refresh, &mut self.open) else {
-            return;
+    /// The session ended on the server: signed out here too.
+    fn signed_out(&mut self) {
+        eprintln!("veshell vault-provider bitwarden: the session ended, signed out");
+        let _ = self.forget();
+        let _ = self.wake.send(Wake::Status(Status::NotSignedIn));
+    }
+
+    /// Keeps the refresh token [session] rotated in the account's file,
+    /// unless the session ended; answers its result.
+    fn keep_session<T>(&mut self, session: Session<T>) -> Result<(Secret, T), ApiError> {
+        let Session { rotated, result } = session;
+        if matches!(result, Err(ApiError::Unauthorized)) {
+            return result;
+        }
+        let (Some(refresh), Some(open)) = (rotated, &mut self.open) else {
+            return result;
         };
         let kept = open
             .keys
@@ -373,6 +364,7 @@ impl Bitwarden {
         if let Err(error) = kept {
             eprintln!("veshell vault-provider bitwarden: the session is not kept: {error}");
         }
+        result
     }
 
     fn accounts(&self, entries: impl Iterator<Item = Entry>) -> Vec<Account> {
@@ -411,92 +403,64 @@ impl Bitwarden {
         let changed = with_session(&*remote, open.access.clone(), &refresh, |access| {
             call(&*remote, access)
         });
-        let (access, fresh, value) = match changed {
+        let (access, value) = match self.keep_session(changed) {
             Ok(changed) => changed,
-            Err(SessionError {
-                error: ApiError::Unauthorized,
-                ..
-            }) => {
-                self.synced(Err(ApiError::Unauthorized.into()));
+            Err(ApiError::Unauthorized) => {
+                self.signed_out();
                 return Err(Error::Locked);
             }
-            Err(SessionError { error, refresh }) => {
-                self.keep_refresh(refresh);
+            Err(error) => {
                 // Changed elsewhere in the meantime, maybe: read it again.
                 self.next_sync = Some(Instant::now());
                 return Err(api_error(error));
             }
         };
+        let open = self.open.as_mut().ok_or(Error::Locked)?;
         open.access = Some(access.clone());
-        let refresh = match fresh {
-            Some(fresh) => {
-                open.file.refresh = open.keys.seal(fresh.expose()).map_err(vault_error)?;
-                if let Err(error) = write_account(&self.directory, &open.file) {
-                    eprintln!("veshell vault-provider bitwarden: the session is not kept: {error}");
-                }
-                fresh
-            }
-            None => refresh,
-        };
-        let synced = synchronize(&*remote, Some(access), &refresh);
+        let refresh = open.keys.unseal(&open.file.refresh).map_err(vault_error)?;
+        let synced = with_session(&*remote, Some(access), &refresh, |access| {
+            remote.sync(access)
+        });
         self.synced(synced);
         Ok(value)
     }
 }
 
-/// Synchronizes the vault: with a fresh access token if need be.
-fn synchronize(
-    remote: &dyn Remote,
-    access: Option<Secret>,
-    refresh: &Secret,
-) -> Result<Synced, SessionError> {
-    let (access, refresh, vault) =
-        with_session(remote, access, refresh, |access| remote.sync(access))?;
-    Ok(Synced {
-        access,
-        refresh,
-        vault,
-    })
-}
-
 /// [call] made with the session's access token [access], or a fresh one if
-/// there is none or it expired; the access token it was made with, and a
-/// refresh token the server gave instead of [refresh].
+/// there is none or it expired.
 fn with_session<T>(
     remote: &dyn Remote,
     access: Option<Secret>,
     refresh: &Secret,
     call: impl Fn(&Secret) -> Result<T, ApiError>,
-) -> Result<(Secret, Option<Secret>, T), SessionError> {
-    let (access, refreshed) = match access {
-        Some(access) => (access, None),
-        None => {
-            let tokens = remote.refresh(refresh)?;
-            (tokens.access, Some(tokens.refresh))
+) -> Session<T> {
+    let mut rotated = None;
+    let mut fresh_access = || -> Result<Secret, ApiError> {
+        let tokens = remote.refresh(refresh)?;
+        if tokens.refresh.is_some() {
+            rotated = tokens.refresh;
         }
+        Ok(tokens.access)
     };
-    match call(&access) {
-        Ok(value) => Ok((access, refreshed.flatten(), value)),
-        // The access token expired: once again with a fresh one.
-        Err(ApiError::Unauthorized) if refreshed.is_none() => {
-            let tokens = remote.refresh(refresh)?;
-            match call(&tokens.access) {
-                Ok(value) => Ok((tokens.access, tokens.refresh, value)),
-                Err(error) => Err(SessionError {
-                    error,
-                    refresh: tokens.refresh,
-                }),
+    let result = (|| {
+        let (access, refreshed) = match access {
+            Some(access) => (access, false),
+            None => (fresh_access()?, true),
+        };
+        match call(&access) {
+            // The access token expired: once again with a fresh one.
+            Err(ApiError::Unauthorized) if !refreshed => {
+                let access = fresh_access()?;
+                call(&access).map(|value| (access, value))
             }
+            result => result.map(|value| (access, value)),
         }
-        Err(error) => Err(SessionError {
-            error,
-            refresh: refreshed.flatten(),
-        }),
-    }
+    })();
+    Session { rotated, result }
 }
 
 /// Keeps a synchronization in [open], and in its file.
-fn apply_sync(open: &mut Open, refresh: Option<&Secret>, vault: &[u8]) -> Result<(), Error> {
+fn apply_sync(open: &mut Open, vault: &[u8]) -> Result<(), Error> {
     let raw: Value = serde_json::from_slice(vault).map_err(|_| Error::Failed)?;
     let lowered = lower_keys(raw.clone());
     if let Some(profile) = lowered.get("profile") {
@@ -506,23 +470,20 @@ fn apply_sync(open: &mut Open, refresh: Option<&Secret>, vault: &[u8]) -> Result
             open.file.user_key = key.to_owned();
         }
     }
-    if let Some(refresh) = refresh {
-        open.file.refresh = open.keys.seal(refresh.expose()).map_err(vault_error)?;
-    }
     open.file.vault = raw;
     read_vault(open, lowered);
     Ok(())
 }
 
 /// The entries and domains of a synchronization (its keys in lower case).
-fn read_vault(open: &mut Open, vault: Value) {
+fn read_vault(open: &mut Open, mut vault: Value) {
     if let Some(profile) = vault.get("profile") {
         if open.keys.add_account(profile).is_err() {
             eprintln!("veshell vault-provider bitwarden: the account's keys are unreadable");
         }
     }
-    open.ciphers = match vault.get("ciphers") {
-        Some(Value::Array(ciphers)) => ciphers.clone(),
+    open.ciphers = match vault.get_mut("ciphers").map(Value::take) {
+        Some(Value::Array(ciphers)) => ciphers,
         _ => Vec::new(),
     };
     let mut unreadable = 0;
@@ -755,7 +716,7 @@ impl Provider for Bitwarden {
         self.open(keys, file, remote);
         let open = self.open.as_mut().ok_or(Error::Failed)?;
         open.access = Some(tokens.access);
-        apply_sync(open, None, &vault)?;
+        apply_sync(open, &vault)?;
         write_account(&self.directory, &open.file).map_err(|error| {
             eprintln!("veshell vault-provider bitwarden: unable to keep the account: {error}");
             Error::Failed

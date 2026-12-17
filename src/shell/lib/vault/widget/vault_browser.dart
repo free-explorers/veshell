@@ -497,8 +497,10 @@ class VaultBrowser extends HookConsumerWidget {
             unlock: vault.capabilities?.unlock ?? VaultUnlock.password,
             autofocus: true,
           ),
-          Vault(status: VaultStatus.notSignedIn)
-              when profiles[provider]?.kind == 'bitwarden' =>
+          Vault(
+            status: VaultStatus.notSignedIn,
+            capabilities: VaultCapabilities(signIn: true),
+          ) =>
             SingleChildScrollView(
               child: VaultSignInForm(
                 key: ValueKey(provider),

@@ -14,6 +14,7 @@ import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vaults.dart';
 import 'package:shell/vault/widget/vault_address_list.dart';
 import 'package:shell/vault/widget/vault_copy_code_button.dart';
+import 'package:shell/vault/widget/vault_copy_feedback.dart';
 import 'package:shell/vault/widget/vault_password_generator.dart';
 
 /// A row's padding: its trailing button under the card header's, 16 from the
@@ -96,9 +97,6 @@ class VaultMessage extends StatelessWidget {
   }
 }
 
-/// How long a button says what copying did.
-const _copiedFor = Duration(seconds: 3);
-
 /// Puts an entry's [field] on the clipboard, through the compositor: the
 /// shell never sees it.
 class _CopyButton extends HookWidget {
@@ -115,50 +113,19 @@ class _CopyButton extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    // Copied (true), or not (false), a moment ago.
-    final done = useState<bool?>(null);
-    final timer = useRef<Timer?>(null);
-    useEffect(
-      () =>
-          () => timer.value?.cancel(),
-      const [],
-    );
-
-    Future<void> copy() async {
-      bool copied;
-      try {
-        await VaultRequests.copy(provider, account, field);
-        copied = true;
-      } on PlatformException {
-        copied = false;
-      }
-      if (!context.mounted) {
-        return;
-      }
-      done.value = copied;
-      timer.value?.cancel();
-      timer.value = Timer(_copiedFor, () {
-        if (context.mounted) {
-          done.value = null;
-        }
-      });
-    }
+    final feedback = useCopyFeedback();
 
     return IconButton(
-      tooltip: switch (done.value) {
-        true => l10n.vaultCopied,
-        false => l10n.vaultCannotRead,
-        null =>
-          field == VaultField.password
-              ? l10n.vaultCopyPassword
-              : l10n.vaultCopyUserName,
-      },
-      onPressed: copy,
-      icon: ShellIcon(switch (done.value) {
-        true => MdiIcons.check,
-        false => MdiIcons.alertCircleOutline,
-        null => MdiIcons.contentCopy,
-      }),
+      tooltip: copyFeedbackTooltip(
+        l10n,
+        feedback.done,
+        field == VaultField.password
+            ? l10n.vaultCopyPassword
+            : l10n.vaultCopyUserName,
+      ),
+      onPressed: () =>
+          feedback.copy(() => VaultRequests.copy(provider, account, field)),
+      icon: ShellIcon(copyFeedbackIcon(feedback.done, MdiIcons.contentCopy)),
     );
   }
 }

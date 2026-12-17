@@ -339,3 +339,44 @@ class VaultPasswordField extends _$VaultPasswordField {
   // ignore: avoid_setters_without_getters
   set window(MetaWindowId? window) => state = window;
 }
+
+/// How many accounts [provider] has for what [count] counts, asking its
+/// user nothing: null when only the user's action can tell (a locked vault,
+/// or a manager that may ask them something); none when its vault is of no
+/// use. [known] is what is known of the vault.
+Future<int?> vaultAccountCount(
+  Ref ref,
+  String provider,
+  Vault? known,
+  Future<int> Function() count,
+) async {
+  try {
+    // One not running may have been started since.
+    final vault = switch (known) {
+      Vault(status: VaultStatus.locked || VaultStatus.ready) => known,
+      _ => await ref.read(vaultsProvider.notifier).refresh(provider),
+    };
+    return switch (vault) {
+      Vault(status: VaultStatus.locked) ||
+      Vault(
+        status: VaultStatus.ready,
+        capabilities: VaultCapabilities(findMayAsk: true),
+      ) => null,
+      Vault(status: VaultStatus.ready) => await count(),
+      _ => 0,
+    };
+  } on PlatformException catch (error) {
+    // Nothing is told while the session is locked: the user can, later.
+    return error.code == 'session_locked' ? null : 0;
+  }
+}
+
+/// The accounts of several vaults, [counts]: null when none has one and
+/// one may only by the user's action.
+int? sumVaultAccountCounts(List<int?> counts) {
+  final accounts = counts.fold(0, (sum, count) => sum + (count ?? 0));
+  if (accounts > 0) {
+    return accounts;
+  }
+  return counts.contains(null) ? null : 0;
+}

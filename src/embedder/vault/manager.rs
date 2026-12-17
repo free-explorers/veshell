@@ -21,8 +21,8 @@ use tracing::{info, warn};
 use zeroize::Zeroizing;
 
 use super::contract::{
-    is_target, Answer, Capabilities, Error, Field, Message, Operation, Outcome, Request, Secret,
-    SignIn, Status, VERSION,
+    is_target, Account, Answer, Capabilities, Error, Field, Message, Operation, Outcome, Request,
+    Secret, SignIn, Status, VERSION,
 };
 use super::typing::{self, Typing};
 use super::{bitwarden, keepass_file};
@@ -440,21 +440,29 @@ pub fn filled<BackendData: Backend + 'static>(
 /// [tile]'s page closed with what it was filling: its script may never
 /// answer.
 pub fn page_closed<BackendData: Backend + 'static>(state: &mut State<BackendData>, tile: &str) {
-    let ids: Vec<u64> = state
-        .vaults
-        .fills
-        .iter()
-        .filter(|(_, fill)| matches!(&fill.into, Into::Page { tile: of, .. } if of == tile))
-        .map(|(id, _)| *id)
-        .collect();
-    for id in ids {
-        filled(state, id, false);
-    }
+    fail_fills(
+        state,
+        |fill| matches!(&fill.into, Into::Page { tile: of, .. } if of == tile),
+    );
 }
 
 /// Web's helper ended with what it was filling.
 pub fn helper_stopped<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
-    let ids: Vec<u64> = state.vaults.fills.keys().copied().collect();
+    fail_fills(state, |_| true);
+}
+
+/// Answers the fills [failed] picks as not done.
+fn fail_fills<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    failed: impl Fn(&Fill) -> bool,
+) {
+    let ids: Vec<u64> = state
+        .vaults
+        .fills
+        .iter()
+        .filter(|(_, fill)| failed(fill))
+        .map(|(id, _)| *id)
+        .collect();
     for id in ids {
         filled(state, id, false);
     }
@@ -652,7 +660,8 @@ fn stop_then<BackendData: Backend + 'static>(
     then: impl FnOnce() + Send + 'static,
 ) {
     let Some(running) = state.vaults.running.remove(provider) else {
-        then();
+        // Off the event loop, as once a process ended.
+        std::thread::spawn(then);
         return;
     };
     let Running {
@@ -750,34 +759,11 @@ fn answered<BackendData: Backend + 'static>(
         }
         (Then::Shell(mut reply), Outcome::Ok(Answer::Accounts(accounts))) => {
             reply.success(Some(Value::Array(
-                accounts
-                    .into_iter()
-                    .map(|account| {
-                        json!({
-                            "id": account.id,
-                            "title": account.title,
-                            "userName": account.user_name,
-                            "url": account.url,
-                            "hasTotp": account.has_totp,
-                        })
-                    })
-                    .collect(),
+                accounts.iter().map(account_json).collect(),
             )));
         }
         (Then::Shell(mut reply), Outcome::Ok(Answer::Listing(listing))) => {
-            let accounts: Vec<Value> = listing
-                .accounts
-                .into_iter()
-                .map(|account| {
-                    json!({
-                        "id": account.id,
-                        "title": account.title,
-                        "userName": account.user_name,
-                        "url": account.url,
-                        "hasTotp": account.has_totp,
-                    })
-                })
-                .collect();
+            let accounts: Vec<Value> = listing.accounts.iter().map(account_json).collect();
             reply.success(Some(json!({
                 "accounts": accounts,
                 "readOnly": listing.read_only,
@@ -946,6 +932,26 @@ fn notify<BackendData: Backend + 'static>(state: &mut State<BackendData>, provid
         running.and_then(|running| running.capabilities),
     );
     vault["provider"] = json!(provider);
+    tell_shell(state, "vault_changed", vault);
+}
+
+/// An account as the shell reads it.
+fn account_json(account: &Account) -> Value {
+    json!({
+        "id": account.id,
+        "title": account.title,
+        "userName": account.user_name,
+        "url": account.url,
+        "hasTotp": account.has_totp,
+    })
+}
+
+/// Tells the shell [method] on the vaults' channel.
+pub fn tell_shell<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    method: &str,
+    arguments: Value,
+) {
     let Some(engine) = state.flutter_engine.as_mut() else {
         return;
     };
@@ -954,7 +960,7 @@ fn notify<BackendData: Backend + 'static>(state: &mut State<BackendData>, provid
         CHANNEL.to_owned(),
         Rc::new(JsonMethodCodec::new()),
     )
-    .invoke_method("vault_changed", Some(Box::new(vault)), None);
+    .invoke_method(method, Some(Box::new(arguments)), None);
 }
 
 #[cfg(test)]

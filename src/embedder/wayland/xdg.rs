@@ -28,12 +28,11 @@ pub mod xdg {
         },
     };
     use tracing::{info, warn};
-    use uuid::Uuid;
 
     use crate::{
         flutter_engine::wayland_messages::MyRectangle,
         meta_window_state::{
-            meta_popup::{MetaPopup, MetaPopupCategory, MetaPopupPatch},
+            meta_popup::{MetaPopupCategory, MetaPopupPatch},
             meta_resize_edge::MetaResizeEdge,
             meta_window::MetaWindowPatch,
         },
@@ -159,14 +158,6 @@ pub mod xdg {
             let position = surface.with_pending_state(|state| state.geometry.loc)
                 + get_popup_toplevel_coords(&PopupKind::Xdg(surface.clone()));
 
-            let geometry = with_states(surface.wl_surface(), |surface_data| {
-                surface_data
-                    .cached_state
-                    .get::<SurfaceCachedState>()
-                    .current()
-                    .geometry
-                    .map(|geometry| geometry.into())
-            });
             // TODO: Revise this unwrap.
             // Wayland states that popups without parents can exist but I don't know in what case.
             let parent_surface_id = get_surface_id(&parent.unwrap());
@@ -182,78 +173,20 @@ pub mod xdg {
                         .map(|popup| popup.parent)
                 })
                 .expect("Popup parent has no root meta window");
-            let parent_relative = position;
-            let position = self
-                .meta_window_state
-                .popup_tile_position(&parent_meta_window_id, parent_relative)
-                .unwrap_or(parent_relative);
-
             info!(
                 target: "veshell::geometry",
                 surface_id,
                 parent_surface_id,
                 parent_meta_window_id = %parent_meta_window_id,
-                position = ?position,
-                geometry = ?geometry,
+                parent_relative = ?position,
                 "Creating popup with parent-box-relative position"
             );
-
-            let scale_ratio = {
-                self.meta_window_state
-                    .meta_windows
-                    .get_mut(&parent_meta_window_id)
-                    .unwrap()
-                    .scale_ratio
-            };
-
-            let meta_popup = self.create_meta_popup(MetaPopup {
-                id: Uuid::new_v4().hyphenated().to_string(),
-                category: MetaPopupCategory::Popup,
-                parent: parent_meta_window_id,
-                position: position.into(),
-                native_root: None,
-                parent_relative: Some(parent_relative.into()),
-                surface_id,
-                scale_ratio,
-                geometry,
-            });
-            self.meta_window_state
-                .meta_popup_id_per_surface_id
-                .insert(surface_id, meta_popup.id.clone());
-
-            compositor::add_post_commit_hook(
+            self.publish_popup(
                 surface.wl_surface(),
-                |state: &mut Self, _, surface| {
-                    let geometry = with_states(surface, |surface_data| {
-                        surface_data
-                            .cached_state
-                            .get::<SurfaceCachedState>()
-                            .current()
-                            .geometry
-                            .map(|geometry| geometry.into())
-                    });
-                    info!(
-                        target: "veshell::geometry",
-                        surface_id = get_surface_id(surface),
-                        geometry = ?geometry,
-                        "XDG popup geometry after commit"
-                    );
-                    if let Some(meta_popup_id) = state
-                        .meta_window_state
-                        .meta_popup_id_per_surface_id
-                        .get(&get_surface_id(surface))
-                        .cloned()
-                    {
-                        state.patch_meta_popup(
-                            MetaPopupPatch::UpdateGeometry {
-                                id: meta_popup_id.clone(),
-                                value: geometry,
-                            },
-                            true,
-                        );
-                        state.clamp_meta_popup_to_tile(&meta_popup_id);
-                    }
-                },
+                surface_id,
+                parent_meta_window_id,
+                position,
+                MetaPopupCategory::Popup,
             );
         }
 
@@ -390,29 +323,7 @@ pub mod xdg {
                 let geometry_loc = surface.with_pending_state(|state| state.geometry.loc);
                 let parent_relative =
                     geometry_loc + get_popup_toplevel_coords(&PopupKind::Xdg(surface.clone()));
-                if let Some(popup) = self.meta_window_state.meta_popups.get_mut(&meta_popup_id) {
-                    popup.parent_relative = Some(parent_relative.into());
-                }
-                let parent_meta_window_id = self
-                    .meta_window_state
-                    .meta_popups
-                    .get(&meta_popup_id)
-                    .map(|popup| popup.parent.clone());
-                let position = parent_meta_window_id
-                    .as_deref()
-                    .and_then(|parent| {
-                        self.meta_window_state
-                            .popup_tile_position(parent, parent_relative)
-                    })
-                    .unwrap_or(parent_relative);
-                self.patch_meta_popup(
-                    MetaPopupPatch::UpdatePosition {
-                        id: meta_popup_id.clone(),
-                        value: position.into(),
-                    },
-                    true,
-                );
-                self.clamp_meta_popup_to_tile(&meta_popup_id);
+                self.move_meta_popup(&meta_popup_id, parent_relative);
             }
             surface.send_repositioned(token);
             if let Err(err) = surface.send_configure() {

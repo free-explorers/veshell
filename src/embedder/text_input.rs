@@ -6,8 +6,6 @@
 //! The protocol gives where the field's cursor is to an input method client
 //! alone: the field is known by its window, not by its place in it.
 
-use std::rc::Rc;
-
 use serde_json::json;
 use smithay::reexports::wayland_protocols::wp::text_input::zv3::server::zwp_text_input_v3::{
     ContentHint, ContentPurpose,
@@ -16,13 +14,8 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::wayland::text_input::{TextInputActivation, TextInputSeat};
 
 use crate::backend::Backend;
-use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
-use crate::flutter_engine::platform_channels::method_channel::MethodChannel;
 use crate::state::State;
 use crate::wayland::wayland::get_surface_id;
-
-/// The channel the shell hears of the password field on.
-const CHANNEL: &str = "veshell/vault";
 
 /// The text field that has the keyboard, if a client said so.
 #[derive(Debug, Clone)]
@@ -75,6 +68,13 @@ impl<BackendData: Backend + 'static> TextInputActivation for State<BackendData> 
     }
 }
 
+/// The surface of the active field is gone, and the field with it.
+pub fn field_gone<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
+    if state.text_fields.active.take().is_some() {
+        notify(state);
+    }
+}
+
 /// The keyboard went to [focus]: a field elsewhere no longer has it.
 pub fn focus_changed<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
@@ -121,17 +121,5 @@ fn notify<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
         .filter(|field| field.is_secret())
         .and_then(|field| state.get_meta_window(get_surface_id(&field.surface)))
         .map(|window| window.id);
-    let Some(engine) = state.flutter_engine.as_mut() else {
-        return;
-    };
-    MethodChannel::new(
-        engine.binary_messenger.clone(),
-        CHANNEL.to_owned(),
-        Rc::new(JsonMethodCodec::new()),
-    )
-    .invoke_method(
-        "vault_password_field",
-        Some(Box::new(json!({ "window": window }))),
-        None,
-    );
+    crate::vault::manager::tell_shell(state, "vault_password_field", json!({ "window": window }));
 }

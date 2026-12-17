@@ -52,50 +52,22 @@ Future<List<VaultAccount>> vaultWindowAccounts(
 @riverpod
 Future<int?> vaultWindowAccountCount(Ref ref, String window, String app) async {
   final vaults = ref.watch(vaultsProvider);
-  final counts = await Future.wait([
-    for (final provider in ref.watch(enabledVaultsProvider))
-      _windowAccountCount(ref, provider, vaults[provider], window, app),
-  ]);
-  final accounts = counts.fold(0, (sum, count) => sum + (count ?? 0));
-  if (accounts > 0) {
-    return accounts;
-  }
-  return counts.contains(null) ? null : 0;
-}
-
-/// How many accounts of [provider] [app] has, or null when only the user
-/// can tell; none when its vault is of no use.
-Future<int?> _windowAccountCount(
-  Ref ref,
-  String provider,
-  Vault? known,
-  String window,
-  String app,
-) async {
-  try {
-    // One not running may have been started since.
-    final vault = switch (known) {
-      Vault(status: VaultStatus.locked || VaultStatus.ready) => known,
-      _ => await ref.read(vaultsProvider.notifier).refresh(provider),
-    };
-    return switch (vault) {
-      Vault(status: VaultStatus.locked) ||
-      Vault(
-        status: VaultStatus.ready,
-        capabilities: VaultCapabilities(findMayAsk: true),
-      ) => null,
-      Vault(status: VaultStatus.ready) => (await VaultRequests.windowAccounts(
-        provider,
-        window,
-        app: app,
-        asked: false,
-      )).length,
-      _ => 0,
-    };
-  } on PlatformException catch (error) {
-    // Nothing is told while the session is locked: the user can, later.
-    return error.code == 'session_locked' ? null : 0;
-  }
+  return sumVaultAccountCounts(
+    await Future.wait([
+      for (final provider in ref.watch(enabledVaultsProvider))
+        vaultAccountCount(
+          ref,
+          provider,
+          vaults[provider],
+          () async => (await VaultRequests.windowAccounts(
+            provider,
+            window,
+            app: app,
+            asked: false,
+          )).length,
+        ),
+    ]),
+  );
 }
 
 /// Where tile [tile]'s tab is, for the accounts to type into its window to

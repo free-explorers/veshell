@@ -286,7 +286,8 @@ pub struct EntryChange {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     pub title: String,
-    #[serde(default)]
+    /// `userName` as the shell writes it.
+    #[serde(default, alias = "userName")]
     pub user_name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password: Option<Secret>,

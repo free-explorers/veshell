@@ -612,6 +612,16 @@ pub mod wayland {
                     .surface_id
             });
 
+            // Its text field goes with it.
+            if self
+                .text_fields
+                .active
+                .as_ref()
+                .is_some_and(|field| &field.surface == _surface)
+            {
+                crate::text_input::field_gone(self);
+            }
+
             // A crashed client can destroy its surface without the role's
             // teardown running (an X11 window destroyed without an unmap, for
             // example). Remove the window/popup here as a backstop, before the

@@ -382,7 +382,7 @@ pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, til
         .browser
         .awaiting_window
         .retain(|waiting| waiting.tile != tile);
-    if state.browser.pages.remove(tile).is_some() {
+    if remove_page(state, tile) {
         let _ = send(
             state,
             &Request::Close {
@@ -390,7 +390,14 @@ pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, til
             },
         );
     }
+}
+
+/// Forgets [tile]'s page, and fails what it was filling: whether there was
+/// one.
+fn remove_page<BackendData: Backend + 'static>(state: &mut State<BackendData>, tile: &str) -> bool {
+    let removed = state.browser.pages.remove(tile).is_some();
     crate::vault::manager::page_closed(state, tile);
+    removed
 }
 
 fn send<BackendData: Backend + 'static>(
@@ -562,8 +569,7 @@ fn handle_event<BackendData: Backend + 'static>(state: &mut State<BackendData>, 
             push(state, "address_requested", json!({ "tileId": tile }));
         }
         Event::Closed { tile } => {
-            state.browser.pages.remove(&tile);
-            crate::vault::manager::page_closed(state, &tile);
+            remove_page(state, &tile);
         }
         Event::NewTileRequested { tile, url } => {
             push(

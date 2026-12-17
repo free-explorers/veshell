@@ -341,34 +341,11 @@ pub fn vault_save<BackendData: Backend + 'static>(
     data: &mut State<BackendData>,
 ) {
     #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Entry {
-        #[serde(default)]
-        id: Option<String>,
-        title: String,
-        #[serde(default)]
-        user_name: String,
-        #[serde(default)]
-        password: Option<Secret>,
-        #[serde(default)]
-        urls: Vec<String>,
-        #[serde(default)]
-        notes: String,
-    }
-    #[derive(Deserialize)]
     struct Payload {
         provider: String,
-        entry: Entry,
+        entry: EntryChange,
     }
     if let Some((Payload { provider, entry }, reply)) = arguments(&method_call, reply) {
-        let entry = EntryChange {
-            id: entry.id,
-            title: entry.title,
-            user_name: entry.user_name,
-            password: entry.password,
-            urls: entry.urls,
-            notes: entry.notes,
-        };
         manager::request(data, &provider, Operation::Save { entry }, reply);
     }
 }
