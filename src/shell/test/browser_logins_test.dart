@@ -85,6 +85,7 @@ class _Compositor {
     'capabilities': {
       'unlock': unlock,
       'lock': true,
+      'sync': true,
       'search': true,
       'totp': true,
       'find_may_ask': findMayAsk,
@@ -100,6 +101,8 @@ class _Compositor {
         return _vault(arguments['provider']);
       case 'vault_lock':
         status = 'locked';
+        return _vault();
+      case 'vault_sync':
         return _vault();
       case 'vault_unlock':
         if (unlock == 'password' && arguments['password'] != 'master') {
@@ -423,7 +426,7 @@ void main() {
           tester.getTopLeft(find.text(name)).dy,
       ];
       expect(rows, [...rows]..sort());
-      expect(find.byTooltip('Settings'), findsOneWidget);
+      expect(find.byTooltip('More'), findsOneWidget);
       expect(find.byTooltip('New entry'), findsNothing);
       // The search selects the first of the page's: Enter fills it.
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -490,18 +493,33 @@ void main() {
       expect(closed, 1);
     });
 
-    testWidgets('a vault locked from its settings asks to open it again', (
+    testWidgets('a vault locked from its menu asks to open it again', (
       tester,
     ) async {
       await show(tester);
       await browse(tester);
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(find.byTooltip('More'));
       await tester.pumpAndSettle();
-      expect(find.text('Manage in the settings'), findsNothing);
       await tester.tap(find.text('Lock'));
       await tester.pumpAndSettle();
       expect(compositor.methods, contains('vault_lock'));
       expect(find.byType(VaultUnlockField), findsOneWidget);
+    });
+
+    testWidgets('a vault synchronized from its menu is listed again', (
+      tester,
+    ) async {
+      await show(tester);
+      await browse(tester);
+      final listed = compositor.methods.where((m) => m == 'vault_entries');
+      final before = listed.length;
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Synchronize'));
+      await tester.pumpAndSettle();
+      expect(compositor.methods, contains('vault_sync'));
+      expect(listed.length, greaterThan(before));
+      expect(find.text('alice'), findsOneWidget);
     });
 
     Future<void> fillFound(WidgetTester tester, String userName) async {

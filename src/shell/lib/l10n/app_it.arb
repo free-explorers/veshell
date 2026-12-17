@@ -805,6 +805,7 @@
   "vaultGeneratePassword": "Genera una password",
   "vaultPasswordUnchanged": "Se lasciata vuota, la password resta invariata",
   "vaultCopy": "Copia",
+  "vaultSync": "Sincronizza",
   "vaultCopyUserName": "Copia il nome utente",
   "vaultCopyPassword": "Copia la password",
   "vaultCopied": "Copiato: verrà cancellato dagli appunti tra 30 secondi",

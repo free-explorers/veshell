@@ -1,6 +1,6 @@
 # A single vault is a row of the Helm's Passwords card, as several are: the
-# card rises on the vault chosen, opened there, and its way back leads to the
-# vaults, in the raised card.
+# card rises on the vault chosen, opened there, and is lowered once the vault
+# is closed, as Volume's rows are. Its menu offers Synchronize and Lock.
 name: A single vault is one row of the Helm, raised on its own
 fixture: two-apps
 size: 1280x800
@@ -22,7 +22,15 @@ steps:
   - wait_for: {find: text=Create a login, visible: true}
   - settle: true
   - screenshot: browsed
-  - key: Escape
-  - wait_for: {find: type=VaultUnlockField, count: 0}
+  - tap: {key: vault-menu}
+  - wait_for: {find: key=vault-sync, visible: true}
   - settle: true
-  - screenshot: vaults
+  - screenshot: menu
+  - tap: {key: vault-sync}
+  - wait_for: {find: key=vault-sync, count: 0}
+  - wait_for: {find: key=vault-menu, visible: true}
+  - settle: true
+  - tap: {key: vault-opened}
+  - wait_for: {find: type=VaultBrowser, count: 0}
+  - settle: true
+  - screenshot: lowered

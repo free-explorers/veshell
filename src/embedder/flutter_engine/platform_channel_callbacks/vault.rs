@@ -162,6 +162,18 @@ pub fn vault_lock<BackendData: Backend + 'static>(
     }
 }
 
+/// `{provider}`: synchronizes the open vault now; answers as
+/// [`vault_status`].
+pub fn vault_sync<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    if let Some((Vault { provider }, reply)) = arguments(&method_call, reply) {
+        manager::request(data, &provider, Operation::Sync, reply);
+    }
+}
+
 /// `{provider, tileId, asked}`: the accounts of the login the tile's page
 /// shows, `[{id, title, userName}]`; [asked] when the user did something for
 /// it.

@@ -25,6 +25,10 @@ pub trait Provider {
         Err(Error::Unsupported)
     }
 
+    fn sync(&mut self) -> Result<(), Error> {
+        Err(Error::Unsupported)
+    }
+
     fn search(&mut self, _text: &str) -> Result<Vec<Account>, Error> {
         Err(Error::Unsupported)
     }
@@ -208,6 +212,10 @@ fn answer(provider: &mut impl Provider, operation: Operation) -> Result<Answer, 
         Operation::Create { password } => provider.create(password).map(Answer::Status),
         Operation::Lock => {
             provider.lock()?;
+            Ok(Answer::Status(provider.status()))
+        }
+        Operation::Sync => {
+            provider.sync()?;
             Ok(Answer::Status(provider.status()))
         }
         Operation::Find { target } if !is_target(&target) => Err(Error::BadRequest),

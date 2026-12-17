@@ -805,6 +805,7 @@
   "vaultGeneratePassword": "生成密码",
   "vaultPasswordUnchanged": "留空则密码保持不变",
   "vaultCopy": "复制",
+  "vaultSync": "同步",
   "vaultCopyUserName": "复制用户名",
   "vaultCopyPassword": "复制密码",
   "vaultCopied": "已复制：30 秒后从剪贴板清除",

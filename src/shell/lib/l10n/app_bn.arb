@@ -805,6 +805,7 @@
   "vaultGeneratePassword": "পাসওয়ার্ড তৈরি করুন",
   "vaultPasswordUnchanged": "খালি রাখলে পাসওয়ার্ড একই থাকে",
   "vaultCopy": "কপি করুন",
+  "vaultSync": "সিঙ্ক করুন",
   "vaultCopyUserName": "ব্যবহারকারীর নাম কপি করুন",
   "vaultCopyPassword": "পাসওয়ার্ড কপি করুন",
   "vaultCopied": "কপি হয়েছে: ৩০ সেকেন্ডে ক্লিপবোর্ড থেকে মুছে যাবে",

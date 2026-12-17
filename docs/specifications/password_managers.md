@@ -81,6 +81,7 @@ Veshell's own providers are `veshell vault-provider NAME`:
 | `entry(id)` | An entry without its password: title, user name, addresses, notes, whether it has a password | no (`edit`) |
 | `save(entry)` | Writes an entry, a new one without an id, its password kept without one; answers it as `entry` | no (`edit`) |
 | `delete(id)` | Deletes an entry, to the vault's trash if it has one | no (`edit`) |
+| `sync` | Synchronizes the open vault with its manager now; answers the status once done | no |
 | `lock`, `totp` | As the manager allows | no |
 
 - A provider declares what it can do, and whether a `find` may make its
@@ -143,8 +144,9 @@ row once it is open; nothing when it has none.
 
 The Helm's *Passwords* card (`vault_control.dart`) is there once a vault is
 added: the vaults' rows under its header, one vault as several. Choosing one
-raises the card over the screen, opened on that vault; its way back leads to
-the vaults, in the raised card, and a click outside lowers it.
+raises the card over the screen, opened on that vault; closing the vault
+(its row, or Escape) lowers the card, as Volume's rows do, and so does a
+click outside.
 
 A vault is browsed as the manager's own application shows it, step by step:
 
@@ -154,8 +156,10 @@ A vault is browsed as the manager's own application shows it, step by step:
   the others. Without one (the Helm), a row opens the entry's page (an arrow
   at its end says so); with one, choosing a row fills it in, and an eye
   beside opens its page. Each row's *Copy* button opens a menu copying its
-  user name, its password or its one-time code. The gear beside the search
-  opens *Lock*.
+  user name, its password or its one-time code. The menu beside the search
+  (⋮) offers *Synchronize*, when the manager can (Bitwarden: its server, at
+  once; a KeePass file is read again by itself when it changes), and
+  *Lock*, which leads back to what opens the vault.
 - An entry's page: its user name, its password hidden, its sites and
   applications, shown as in the list below, and notes. The user name and the password are copied by the compositor
   ([Secrets](#secrets)); *Show password* gives the shell the password, at the
@@ -294,7 +298,9 @@ are not needed.
   it fails, and the vault is read again. A new entry is the user's own, in
   no folder. Entries sealed whole, and those of a collection the account only
   reads, are not written (`read_only`).
-- To build: synchronizing on demand from the list; the
+- *Synchronize* (the list's menu) synchronizes at once, or waits for the
+  synchronization under way, and lists the vault again.
+- To build: the
   organizations of a provider (a managed service's); a key derivation
   changed on another device.
 

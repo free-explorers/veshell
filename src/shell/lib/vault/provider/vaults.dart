@@ -46,6 +46,10 @@ abstract final class VaultRequests {
   static Future<Vault> lock(String provider) =>
       _vault('vault_lock', {'provider': provider});
 
+  /// Synchronizes the open vault with its manager now: answers once done.
+  static Future<Vault> sync(String provider) =>
+      _vault('vault_sync', {'provider': provider});
+
   /// Signs in to an account of [server] (its web address): with [step] once
   /// a [VaultSignIn] asked for it, each time with the master [password],
   /// given to the provider and kept nowhere.
@@ -270,6 +274,10 @@ class Vaults extends _$Vaults {
 
   Future<Vault> lock(String provider) =>
       _follow(provider, VaultRequests.lock(provider));
+
+  /// Synchronizes [provider]'s vault now; fails as [unlock].
+  Future<Vault> sync(String provider) =>
+      _follow(provider, VaultRequests.sync(provider));
 
   /// A step of signing in to [provider]'s account; once done, its vault is
   /// asked for again. Fails as [unlock].

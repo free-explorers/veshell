@@ -805,6 +805,7 @@
   "vaultGeneratePassword": "پاس ورڈ بنائیں",
   "vaultPasswordUnchanged": "خالی چھوڑنے پر پاس ورڈ وہی رہتا ہے",
   "vaultCopy": "کاپی کریں",
+  "vaultSync": "ہم آہنگ کریں",
   "vaultCopyUserName": "صارف نام کاپی کریں",
   "vaultCopyPassword": "پاس ورڈ کاپی کریں",
   "vaultCopied": "کاپی ہو گیا: 30 سیکنڈ میں کلپ بورڈ سے مٹا دیا جائے گا",

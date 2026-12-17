@@ -115,6 +115,7 @@ impl Provider for Fake {
             edit: true,
             create: false,
             lock: true,
+            sync: true,
             search: true,
             totp: true,
             find_may_ask: false,
@@ -140,6 +141,14 @@ impl Provider for Fake {
     fn lock(&mut self) -> Result<(), Error> {
         self.open = false;
         Ok(())
+    }
+
+    fn sync(&mut self) -> Result<(), Error> {
+        if self.open {
+            Ok(())
+        } else {
+            Err(Error::Locked)
+        }
     }
 
     fn find(&mut self, target: &str) -> Result<Vec<Account>, Error> {

@@ -805,6 +805,7 @@
   "vaultGeneratePassword": "Згенерувати пароль",
   "vaultPasswordUnchanged": "Якщо залишити порожнім, пароль не зміниться",
   "vaultCopy": "Копіювати",
+  "vaultSync": "Синхронізувати",
   "vaultCopyUserName": "Копіювати ім'я користувача",
   "vaultCopyPassword": "Копіювати пароль",
   "vaultCopied": "Скопійовано: буде видалено з буфера обміну через 30 секунд",

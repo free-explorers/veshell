@@ -805,6 +805,7 @@
   "vaultGeneratePassword": "Parola oluştur",
   "vaultPasswordUnchanged": "Boş bırakılırsa parola aynı kalır",
   "vaultCopy": "Kopyala",
+  "vaultSync": "Eşitle",
   "vaultCopyUserName": "Kullanıcı adını kopyala",
   "vaultCopyPassword": "Parolayı kopyala",
   "vaultCopied": "Kopyalandı: 30 saniye içinde panodan silinecek",

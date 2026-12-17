@@ -211,7 +211,7 @@ void main() {
     expect(find.byType(VaultUnlockField), findsOneWidget);
   });
 
-  testWidgets('a vault chosen raises the card, which goes back to the vaults', (
+  testWidgets('a vault chosen raises the card, lowered as it is closed', (
     tester,
   ) async {
     await show(tester);
@@ -220,20 +220,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(VaultUnlockField), findsOneWidget);
     expect(find.text('Manage in the settings'), findsNothing);
-    // Its row stays above it, its arrow up: the raised card's way back to
-    // its vaults.
+    // Its row stays above it, its arrow up: the way to lower the card, as
+    // Volume's rows do.
     expect(find.byTooltip('Back'), findsNothing);
     expect(_icon(MdiIcons.chevronUp), findsOneWidget);
     await tester.tap(find.text('Personal'));
     await tester.pumpAndSettle();
     expect(find.byType(VaultUnlockField), findsNothing);
-    expect(find.byType(VaultBrowser), findsOneWidget);
+    expect(find.byType(VaultBrowser), findsNothing);
     expect(find.text('bob@example.org'), findsOneWidget);
-    // Then the card is lowered again.
+    // Escape lowers it too.
+    await tester.tap(find.text('Personal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VaultBrowser), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(VaultBrowser), findsNothing);
-    expect(find.text('bob@example.org'), findsOneWidget);
   });
 
   /// Opens the KeePass vault's row, and the vault.
@@ -256,23 +258,20 @@ void main() {
     await show(tester);
     await unlock(tester);
     expect(find.byType(VaultUnlockField), findsNothing);
-    // Back to the vaults, then lowered: unlocked, its arrow.
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    // Lowered: unlocked, its arrow.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Locked'), findsNothing);
     expect(_icon(MdiIcons.chevronDown), findsNWidgets(2));
     await tester.tap(find.text('Personal'));
     await tester.pumpAndSettle();
-    // Its settings apart.
+    // Lock in its menu, apart.
     expect(find.text('Lock'), findsNothing);
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
     expect(find.text('Lock'), findsOneWidget);
-    expect(find.text('Manage in the settings'), findsNothing);
     expect(find.text('Remove'), findsNothing);
-    await tester.tap(find.byTooltip('Back'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Lock'), findsNothing);
     expect(find.text('Example'), findsOneWidget);
@@ -283,7 +282,7 @@ void main() {
   ) async {
     await show(tester);
     await unlock(tester);
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.text('Example'));
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(790, 590));
     await tester.pumpAndSettle();

@@ -48,6 +48,9 @@ abstract class VaultCapabilities with _$VaultCapabilities {
 
     /// The vault can be made from the shell (`vault_create`).
     @Default(false) bool create,
+
+    /// The vault is synchronized with its manager on demand (`vault_sync`).
+    @Default(false) bool sync,
   }) = _VaultCapabilities;
 
   factory VaultCapabilities.fromJson(Map<String, dynamic> json) =>

@@ -263,6 +263,7 @@ impl Provider for KeePassFile {
             edit: true,
             create: true,
             lock: true,
+            sync: false,
             search: true,
             totp: true,
             find_may_ask: false,

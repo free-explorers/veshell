@@ -125,6 +125,7 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "vault_unlock" => self::vault::vault_unlock(method_call, result, data),
             "vault_create" => self::vault::vault_create(method_call, result, data),
             "vault_lock" => self::vault::vault_lock(method_call, result, data),
+            "vault_sync" => self::vault::vault_sync(method_call, result, data),
             "vault_sign_in" => self::vault::vault_sign_in(method_call, result, data),
             "vault_sign_out" => self::vault::vault_sign_out(method_call, result, data),
             "vault_forget" => self::vault::vault_forget(method_call, result, data),

@@ -125,6 +125,15 @@ Future<VaultEntry> saveVaultEntry(
   }
 }
 
+/// Synchronizes [provider]'s vault now, then lists it again.
+Future<void> syncVault(WidgetRef ref, String provider) async {
+  try {
+    await ref.read(vaultsProvider.notifier).sync(provider);
+  } finally {
+    _changed(ref);
+  }
+}
+
 /// Deletes [account] from [provider]'s vault, then lists the vault again.
 Future<void> deleteVaultEntry(
   WidgetRef ref,

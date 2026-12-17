@@ -92,11 +92,6 @@ final class _CreatePage extends _Page {
   const _CreatePage(super.provider);
 }
 
-/// What manages the vault: locking it.
-final class _SettingsPage extends _Page {
-  const _SettingsPage(super.provider);
-}
-
 /// The user's password managers, the same wherever they are opened: each
 /// vault ([VaultProfileItem]), with its logins for the [target] below it once
 /// it is open. A vault chosen is opened (its master password, or its sign-in)
@@ -109,7 +104,7 @@ final class _SettingsPage extends _Page {
 ///
 /// The arrows select a row, Enter chooses it, Escape goes back, then closes
 /// ([onClose], also called once a login filled the target). It starts on
-/// [initialVault]'s page when given.
+/// [initialVault]'s page when given, and closes when that page does.
 class VaultBrowser extends HookConsumerWidget {
   const VaultBrowser({this.target, this.initialVault, this.onClose, super.key});
 
@@ -143,7 +138,6 @@ class VaultBrowser extends HookConsumerWidget {
     final selected = useState<int?>(null);
     final filling = useState<(String, String)?>(null);
     final message = useState<String?>(null);
-    final isBusy = useState(false);
     // What a vault listed last, shown while the next search is on its way.
     final lastListing = useRef<(String, VaultListing)?>(null);
     // Enter pressed while the vault is searched: chosen once it answered.
@@ -197,7 +191,7 @@ class VaultBrowser extends HookConsumerWidget {
     // Asked for rather than `autofocus`, which leaves the keyboard to the page
     // that has it. A form takes it by itself.
     useEffect(() {
-      if (page == null || page is _EntryPage || page is _SettingsPage) {
+      if (page == null || page is _EntryPage) {
         panelFocus.requestFocus();
       } else if (isBrowsing) {
         searchFocus.requestFocus();
@@ -218,7 +212,10 @@ class VaultBrowser extends HookConsumerWidget {
       if (page is _VaultPage) {
         search.clear();
       }
-      if (pages.value.isEmpty) {
+      // Opened on a vault (the Helm's), it closes with it, as Volume's rows
+      // do.
+      if (pages.value.isEmpty ||
+          (initialVault != null && pages.value.length == 1)) {
         onClose?.call();
       } else {
         pages.value = pages.value.sublist(0, pages.value.length - 1);
@@ -465,6 +462,7 @@ class VaultBrowser extends HookConsumerWidget {
       _VaultPage(:final provider) => (
         switch (profiles[provider]) {
           final profile? => VaultProfileItem(
+            key: const ValueKey('vault-opened'),
             profile: profile,
             vault: vaults[provider],
             isOpened: true,
@@ -485,7 +483,6 @@ class VaultBrowser extends HookConsumerWidget {
               search: search,
               searchFocus: searchFocus,
               onSubmitted: chooseSelected,
-              onSettings: () => open(_SettingsPage(provider)),
               loginRow: loginRow,
               createRow: canCreate(vault) ? createRow : null,
               lastListing: lastListing,
@@ -568,39 +565,6 @@ class VaultBrowser extends HookConsumerWidget {
         ),
       ),
       _CreatePage() => (null, const SizedBox.shrink()),
-      _SettingsPage(:final provider) => (
-        VaultPageHeader(title: l10n.settings, onBack: back),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ListTile(
-              contentPadding: vaultRowPadding,
-              leading: const ShellIcon(MdiIcons.lock),
-              title: Text(l10n.lock),
-              enabled:
-                  !isBusy.value &&
-                  vaults[provider]?.status == VaultStatus.ready,
-              onTap: () async {
-                isBusy.value = true;
-                try {
-                  await ref.read(vaultsProvider.notifier).lock(provider);
-                  // Back to what opens it again.
-                  if (context.mounted) {
-                    back();
-                  }
-                } on PlatformException {
-                  // Its state stays as it was, as the vault's row says.
-                } finally {
-                  if (context.mounted) {
-                    isBusy.value = false;
-                  }
-                }
-              },
-            ),
-          ],
-        ),
-      ),
     };
 
     void move(int by) {
@@ -752,7 +716,6 @@ class _BrowseSlivers {
     required this.search,
     required this.searchFocus,
     required this.onSubmitted,
-    required this.onSettings,
     required this.loginRow,
     required this.createRow,
     required this.lastListing,
@@ -768,7 +731,6 @@ class _BrowseSlivers {
   final TextEditingController search;
   final FocusNode searchFocus;
   final VoidCallback onSubmitted;
-  final VoidCallback onSettings;
   final Widget Function(
     String provider,
     VaultAccount account, {
@@ -823,11 +785,7 @@ class _BrowseSlivers {
                   onSubmitted: (_) => onSubmitted(),
                 ),
               ),
-              IconButton(
-                tooltip: l10n.settings,
-                onPressed: onSettings,
-                icon: const ShellIcon(MdiIcons.cog),
-              ),
+              _VaultMenu(provider: provider, vault: vault),
             ],
           ),
         ),
@@ -1078,4 +1036,81 @@ String vaultLoginSubtitle(VaultAccount account) {
     if (account.userName.isEmpty) '' else account.userName,
     if (host.isNotEmpty) host else if (account.url.isNotEmpty) account.url,
   ].where((part) => part.isNotEmpty).join(' · ');
+}
+
+/// What is done to the open vault [provider]: synchronizing it, when its
+/// manager can, and locking it, which leads back to what opens it.
+class _VaultMenu extends HookConsumerWidget {
+  const _VaultMenu({required this.provider, required this.vault});
+
+  final String provider;
+  final Vault vault;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final isSyncing = useState(false);
+    final canSync = vault.capabilities?.sync ?? false;
+    final canLock = vault.capabilities?.lock ?? false;
+    if (!canSync && !canLock) {
+      return const SizedBox.shrink();
+    }
+
+    Future<void> sync() async {
+      isSyncing.value = true;
+      try {
+        await syncVault(ref, provider);
+      } on PlatformException {
+        // Its state stays as it was, as the vault's row says.
+      } finally {
+        if (context.mounted) {
+          isSyncing.value = false;
+        }
+      }
+    }
+
+    Future<void> lock() async {
+      try {
+        await ref.read(vaultsProvider.notifier).lock(provider);
+      } on PlatformException {
+        // Its state stays as it was, as the vault's row says.
+      }
+    }
+
+    if (isSyncing.value) {
+      return const IconButton(
+        onPressed: null,
+        icon: SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    return PopupMenuButton<VoidCallback>(
+      key: const ValueKey('vault-menu'),
+      tooltip: l10n.more,
+      icon: const ShellIcon(MdiIcons.dotsVertical),
+      onSelected: (action) => action(),
+      itemBuilder: (context) => [
+        if (canSync)
+          PopupMenuItem(
+            key: const ValueKey('vault-sync'),
+            value: () => unawaited(sync()),
+            child: ListTile(
+              leading: const ShellIcon(MdiIcons.syncIcon),
+              title: Text(l10n.vaultSync),
+            ),
+          ),
+        if (canLock)
+          PopupMenuItem(
+            key: const ValueKey('vault-lock'),
+            value: () => unawaited(lock()),
+            child: ListTile(
+              leading: const ShellIcon(MdiIcons.lock),
+              title: Text(l10n.lock),
+            ),
+          ),
+      ],
+    );
+  }
 }

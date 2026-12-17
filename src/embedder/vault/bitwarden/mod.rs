@@ -308,11 +308,11 @@ impl Bitwarden {
         }
     }
 
-    /// Takes a synchronization done aside.
-    fn synced(&mut self, synced: Synced) {
+    /// Takes a synchronization done aside: whether it was.
+    fn synced(&mut self, synced: Synced) -> Result<(), Error> {
         let result = self.keep_session(synced);
         let Some(open) = &mut self.open else {
-            return;
+            return Err(Error::Locked);
         };
         match result {
             Ok((access, vault)) => {
@@ -326,14 +326,35 @@ impl Bitwarden {
                     );
                 }
                 self.next_sync = Some(Instant::now() + SYNC_EVERY);
+                Ok(())
             }
-            Err(ApiError::Unauthorized) => self.signed_out(),
+            Err(ApiError::Unauthorized) => {
+                self.signed_out();
+                Err(Error::Locked)
+            }
             Err(error) => {
                 eprintln!("veshell vault-provider bitwarden: synchronization failed: {error}");
                 open.access = None;
                 self.next_sync = Some(Instant::now() + SYNC_RETRY);
+                Err(api_error(error))
             }
         }
+    }
+
+    /// Synchronizes the vault now, or waits for the synchronization under
+    /// way.
+    fn sync_now(&mut self) -> Result<(), Error> {
+        self.opened()?;
+        if self.syncing.is_none() {
+            self.start_sync();
+        }
+        let synced = self
+            .syncing
+            .take()
+            .ok_or(Error::Failed)?
+            .recv()
+            .map_err(|_| Error::Failed)?;
+        self.synced(synced)
     }
 
     /// The session ended on the server: signed out here too.
@@ -394,7 +415,7 @@ impl Bitwarden {
         // A synchronization aside, older than the change, comes first.
         if let Some(syncing) = self.syncing.take() {
             if let Ok(result) = syncing.recv() {
-                self.synced(result);
+                let _ = self.synced(result);
             }
         }
         let open = self.open.as_mut().ok_or(Error::Locked)?;
@@ -421,7 +442,8 @@ impl Bitwarden {
         let synced = with_session(&*remote, Some(access), &refresh, |access| {
             remote.sync(access)
         });
-        self.synced(synced);
+        // The change is made: a failed synchronization is tried again later.
+        let _ = self.synced(synced);
         Ok(value)
     }
 }
@@ -636,6 +658,7 @@ impl Provider for Bitwarden {
             edit: true,
             create: false,
             lock: true,
+            sync: true,
             search: true,
             totp: true,
             find_may_ask: false,
@@ -915,6 +938,10 @@ impl Provider for Bitwarden {
         self.change(|remote, access| remote.delete_cipher(access, &id))
     }
 
+    fn sync(&mut self) -> Result<(), Error> {
+        self.sync_now()
+    }
+
     fn next_tick(&self) -> Option<Instant> {
         self.next_sync
     }
@@ -924,7 +951,8 @@ impl Provider for Bitwarden {
             match syncing.try_recv() {
                 Ok(result) => {
                     self.syncing = None;
-                    self.synced(result);
+                    // Told in the logs, and tried again later.
+                    let _ = self.synced(result);
                 }
                 Err(mpsc::TryRecvError::Empty) => return,
                 Err(mpsc::TryRecvError::Disconnected) => self.syncing = None,

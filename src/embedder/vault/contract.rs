@@ -73,6 +73,9 @@ pub enum Operation {
         password: Secret,
     },
     Lock,
+    /// Synchronizes the open vault with its manager now, when
+    /// [`Capabilities::sync`] says so. Answers the status once done.
+    Sync,
     /// The accounts of [target](is_target): an origin
     /// (`https://example.org`) or an application (`app://<application id>`).
     Find {
@@ -207,6 +210,10 @@ pub struct Capabilities {
     pub create: bool,
     #[serde(default)]
     pub lock: bool,
+    /// The vault is synchronized with its manager on demand
+    /// ([`Operation::Sync`]).
+    #[serde(default)]
+    pub sync: bool,
     #[serde(default)]
     pub search: bool,
     #[serde(default)]
