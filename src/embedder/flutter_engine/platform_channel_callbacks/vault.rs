@@ -17,6 +17,41 @@ struct Vault {
     provider: String,
 }
 
+/// Routes a `vault_*` request.
+pub fn vault<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    mut reply: Reply,
+    data: &mut State<BackendData>,
+) {
+    match method_call.method() {
+        "vault_configure" => vault_configure(method_call, reply, data),
+        "vault_status" => vault_status(method_call, reply, data),
+        "vault_unlock" => vault_unlock(method_call, reply, data),
+        "vault_create" => vault_create(method_call, reply, data),
+        "vault_sign_in" => vault_sign_in(method_call, reply, data),
+        "vault_sign_out" => vault_sign_out(method_call, reply, data),
+        "vault_forget" => vault_forget(method_call, reply, data),
+        "vault_lock" => vault_lock(method_call, reply, data),
+        "vault_sync" => vault_sync(method_call, reply, data),
+        "vault_page_accounts" => vault_page_accounts(method_call, reply, data),
+        "vault_search" => vault_search(method_call, reply, data),
+        "vault_fill_page" => vault_fill_page(method_call, reply, data),
+        "vault_window_accounts" => vault_window_accounts(method_call, reply, data),
+        "vault_fill_window" => vault_fill_window(method_call, reply, data),
+        "vault_entries" => vault_entries(method_call, reply, data),
+        "vault_entry" => vault_entry(method_call, reply, data),
+        "vault_save" => vault_save(method_call, reply, data),
+        "vault_delete" => vault_delete(method_call, reply, data),
+        "vault_copy" => vault_copy(method_call, reply, data),
+        "vault_reveal" => vault_reveal(method_call, reply, data),
+        method => reply.error(
+            "method_not_found".to_owned(),
+            format!("Method {method} not found"),
+            None,
+        ),
+    }
+}
+
 /// Answers [method_call]'s arguments and its reply, or refuses it.
 fn arguments<T: DeserializeOwned>(
     method_call: &MethodCall<serde_json::Value>,
@@ -40,7 +75,7 @@ fn arguments<T: DeserializeOwned>(
 
 /// `{providers, lockWithSession}`: the settings, sent as the shell starts and
 /// as they change.
-pub fn vault_configure<BackendData: Backend + 'static>(
+fn vault_configure<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -53,7 +88,7 @@ pub fn vault_configure<BackendData: Backend + 'static>(
 
 /// `{provider}`: answers `{status, capabilities}`, starting the provider if
 /// need be.
-pub fn vault_status<BackendData: Backend + 'static>(
+fn vault_status<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -64,7 +99,7 @@ pub fn vault_status<BackendData: Backend + 'static>(
 }
 
 /// `{provider, password?}`: opens the vault; answers as [`vault_status`].
-pub fn vault_unlock<BackendData: Backend + 'static>(
+fn vault_unlock<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -82,7 +117,7 @@ pub fn vault_unlock<BackendData: Backend + 'static>(
 
 /// `{provider, password}`: makes the vault, empty, opened with [password]
 /// (a new KeePass file); answers as [`vault_status`].
-pub fn vault_create<BackendData: Backend + 'static>(
+fn vault_create<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -102,7 +137,7 @@ pub fn vault_create<BackendData: Backend + 'static>(
 /// new_device_code, status?, methods?}`. [step] is the contract's
 /// (`{kind: send_email}`, `{kind: code, method, code}`,
 /// `{kind: new_device_code, code}`).
-pub fn vault_sign_in<BackendData: Backend + 'static>(
+fn vault_sign_in<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -128,7 +163,7 @@ pub fn vault_sign_in<BackendData: Backend + 'static>(
 }
 
 /// `{provider}`: forgets the account; answers as [`vault_status`].
-pub fn vault_sign_out<BackendData: Backend + 'static>(
+fn vault_sign_out<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -140,7 +175,7 @@ pub fn vault_sign_out<BackendData: Backend + 'static>(
 
 /// `{provider}`: forgets the profile the user removes, what its provider
 /// kept deleted.
-pub fn vault_forget<BackendData: Backend + 'static>(
+fn vault_forget<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -152,7 +187,7 @@ pub fn vault_forget<BackendData: Backend + 'static>(
 }
 
 /// `{provider}`: answers as [`vault_status`].
-pub fn vault_lock<BackendData: Backend + 'static>(
+fn vault_lock<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -164,7 +199,7 @@ pub fn vault_lock<BackendData: Backend + 'static>(
 
 /// `{provider}`: synchronizes the open vault now; answers as
 /// [`vault_status`].
-pub fn vault_sync<BackendData: Backend + 'static>(
+fn vault_sync<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -177,7 +212,7 @@ pub fn vault_sync<BackendData: Backend + 'static>(
 /// `{provider, tileId, asked}`: the accounts of the login the tile's page
 /// shows, `[{id, title, userName}]`; [asked] when the user did something for
 /// it.
-pub fn vault_page_accounts<BackendData: Backend + 'static>(
+fn vault_page_accounts<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -203,7 +238,7 @@ pub fn vault_page_accounts<BackendData: Backend + 'static>(
 
 /// `{provider, text}`: the accounts matching a text, as
 /// [`vault_page_accounts`].
-pub fn vault_search<BackendData: Backend + 'static>(
+fn vault_search<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -220,7 +255,7 @@ pub fn vault_search<BackendData: Backend + 'static>(
 
 /// `{provider, account, tileId, origin, isCode}`: fills the login the tile's
 /// page shows, if it is still on [origin], or the one-time code it asks.
-pub fn vault_fill_page<BackendData: Backend + 'static>(
+fn vault_fill_page<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -251,7 +286,7 @@ pub fn vault_fill_page<BackendData: Backend + 'static>(
 /// `{provider, windowId, app, asked}`: the accounts of the application of a
 /// window, [app] being `app://` and its desktop entry's id; as
 /// [`vault_page_accounts`].
-pub fn vault_window_accounts<BackendData: Backend + 'static>(
+fn vault_window_accounts<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -281,7 +316,7 @@ pub fn vault_window_accounts<BackendData: Backend + 'static>(
 /// key presses, once it has the keyboard; answers when they are all sent. A
 /// Web page's window must still be on [app], the site its accounts were
 /// listed for.
-pub fn vault_fill_window<BackendData: Backend + 'static>(
+fn vault_fill_window<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -310,7 +345,7 @@ pub fn vault_fill_window<BackendData: Backend + 'static>(
 /// `{provider, text}`: the entries matching a text, as the manager's own
 /// application lists them: `{accounts: [{id, title, userName, url}],
 /// readOnly}`.
-pub fn vault_entries<BackendData: Backend + 'static>(
+fn vault_entries<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -334,7 +369,7 @@ struct Account {
 
 /// `{provider, account}`: the entry, without its password: `{id, title,
 /// userName, urls, notes, hasPassword}`.
-pub fn vault_entry<BackendData: Backend + 'static>(
+fn vault_entry<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -347,7 +382,7 @@ pub fn vault_entry<BackendData: Backend + 'static>(
 /// `{provider, entry: {id?, title, userName, password?, urls, notes}}`:
 /// saves an entry, a new one without [id], its password unchanged without
 /// one; answers it as [`vault_entry`].
-pub fn vault_save<BackendData: Backend + 'static>(
+fn vault_save<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -364,7 +399,7 @@ pub fn vault_save<BackendData: Backend + 'static>(
 
 /// `{provider, account}`: deletes an entry (to the vault's trash, if it has
 /// one); answers as [`vault_status`].
-pub fn vault_delete<BackendData: Backend + 'static>(
+fn vault_delete<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -383,7 +418,7 @@ struct AccountField {
 
 /// `{provider, account, field: user_name|password}`: puts the field on the
 /// clipboard, taken away after a while; the shell never sees it.
-pub fn vault_copy<BackendData: Backend + 'static>(
+fn vault_copy<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,
@@ -401,7 +436,7 @@ pub fn vault_copy<BackendData: Backend + 'static>(
 
 /// `{provider, account, field}`: the field itself, which the user asked to
 /// see.
-pub fn vault_reveal<BackendData: Backend + 'static>(
+fn vault_reveal<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
     data: &mut State<BackendData>,

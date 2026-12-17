@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/file_explorer/provider/file_opener.dart';
 import 'package:shell/file_explorer/widget/files_drag.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -173,7 +173,15 @@ class _TerminalView extends HookConsumerWidget {
       }
     }
 
-    void openLink(TerminalLink link) => unawaited(openTerminalLink(link.uri));
+    // Over this tile, as the links of the other applications open.
+    void openLink(TerminalLink link) => unawaited(
+      ref
+          .read(fileOpenerProvider.notifier)
+          .openTarget(
+            link.uri,
+            from: ref.read(applicationTileStateProvider(windowId)).metaWindowId,
+          ),
+    );
 
     bool localKey(KeyEvent event) {
       final keyboard = HardwareKeyboard.instance;
@@ -526,26 +534,6 @@ class _TerminalView extends HookConsumerWidget {
         ],
       ),
     );
-  }
-}
-
-/// Opens [uri] with the user's default handler, as `xdg-open` (or `gio
-/// open`) does: a web page in the browser, a file in its application.
-Future<void> openTerminalLink(String uri) async {
-  for (final (executable, arguments) in [
-    ('xdg-open', [uri]),
-    ('gio', ['open', uri]),
-  ]) {
-    try {
-      await Process.start(
-        executable,
-        arguments,
-        mode: ProcessStartMode.detached,
-      );
-      return;
-    } on ProcessException {
-      continue;
-    }
   }
 }
 

@@ -12,7 +12,7 @@ part 'file_opener.g.dart';
 typedef ProcessStarter =
     Future<bool> Function(String executable, List<String> arguments);
 
-/// Opens files with the user's default handler.
+/// Opens files and links with the user's default handler.
 @Riverpod(keepAlive: true)
 class FileOpener extends _$FileOpener {
   @override
@@ -22,10 +22,17 @@ class FileOpener extends _$FileOpener {
   ///
   /// The window the handler opens shows over the tile of [from], the window
   /// the user opens it from, when given.
-  Future<bool> openFile(DirectoryPath path, {MetaWindowId? from}) async {
+  Future<bool> openFile(DirectoryPath path, {MetaWindowId? from}) =>
+      openTarget(path.path, from: from);
+
+  /// Opens [target], a path or a link, with the default handler; returns
+  /// whether a launcher started. The window the handler opens shows over the
+  /// tile of [from], when given: a link followed in a Terminal opens in Web
+  /// over the Terminal's tile when Web is the default browser.
+  Future<bool> openTarget(String target, {MetaWindowId? from}) async {
     final token = from == null ? null : await _openingToken(from);
     return openFileWithDefaultHandler(
-      path,
+      target,
       startProcess: (executable, arguments) => _startDetached(
         executable,
         arguments,
@@ -75,23 +82,23 @@ Map<String, String> openingEnvironment(String token) => {
   'DESKTOP_STARTUP_ID': token,
 };
 
-/// Opens [path] with `xdg-open`, falling back to `gio open` when `xdg-open` is
-/// not installed.
+/// Opens [target], a path or a link, with `xdg-open`, falling back to
+/// `gio open` when `xdg-open` is not installed.
 ///
 /// Returns whether a launcher was started; the launched handler itself is not
 /// waited on, so a slow application never blocks the shell.
 Future<bool> openFileWithDefaultHandler(
-  DirectoryPath path, {
+  String target, {
   required ProcessStarter startProcess,
 }) async {
-  if (await startProcess('xdg-open', [path.path])) {
+  if (await startProcess('xdg-open', [target])) {
     return true;
   }
-  if (await startProcess('gio', ['open', path.path])) {
+  if (await startProcess('gio', ['open', target])) {
     return true;
   }
   fileExplorerLog.warning(
-    'Neither xdg-open nor gio could be started to open ${path.path}',
+    'Neither xdg-open nor gio could be started to open $target',
   );
   return false;
 }

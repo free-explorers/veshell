@@ -8,7 +8,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::rc::Rc;
@@ -16,14 +16,13 @@ use std::rc::Rc;
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 use webkit6::prelude::*;
-use zeroize::Zeroizing;
 
 use super::asks::{self, Asks};
 use super::content_blocker::{ContentBlocker, PageBlocker};
 use super::downloads::{self, Downloads};
 use super::ipc::{self, CookiePolicy, Event, Labels, Navigation, PageState, Request, Settings};
 use super::logins::{self, LoginState};
-use super::page_icon::{IconLink, PageIcons};
+use super::page_icon::{self, IconLink, PageIcons};
 use super::sessions;
 
 /// A page: its window and its web view.
@@ -184,34 +183,28 @@ fn listen(helper: &Rc<Helper>, mut socket: UnixStream) {
     let _ = socket.set_nonblocking(true);
     let fd = socket.as_raw_fd();
     let helper = helper.clone();
-    let mut pending = Zeroizing::new(Vec::new());
+    let mut reader = ipc::LineReader::default();
     glib::unix_fd_add_local(
         fd,
         glib::IOCondition::IN | glib::IOCondition::HUP | glib::IOCondition::ERR,
         move |_, _| {
-            let mut buffer = [0u8; 4096];
-            loop {
-                match socket.read(&mut buffer) {
-                    Ok(0) => {
-                        let tiles: Vec<String> = helper.pages.borrow().keys().cloned().collect();
-                        for tile in tiles {
-                            helper.save_session(&tile);
-                        }
-                        helper.main_loop.quit();
-                        return glib::ControlFlow::Break;
+            match reader.read(&mut socket) {
+                ipc::Reading::Open => {}
+                ipc::Reading::Ended => {
+                    let tiles: Vec<String> = helper.pages.borrow().keys().cloned().collect();
+                    for tile in tiles {
+                        helper.save_session(&tile);
                     }
-                    Ok(read) => pending.extend_from_slice(&buffer[..read]),
-                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => break,
-                    Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
-                    Err(_) => {
-                        helper.main_loop.quit();
-                        return glib::ControlFlow::Break;
-                    }
+                    helper.main_loop.quit();
+                    return glib::ControlFlow::Break;
+                }
+                ipc::Reading::Failed => {
+                    helper.main_loop.quit();
+                    return glib::ControlFlow::Break;
                 }
             }
-            while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
-                let line: Zeroizing<Vec<u8>> = Zeroizing::new(pending.drain(..=end).collect());
-                match serde_json::from_slice::<Request>(&line) {
+            while let Some(request) = reader.next_message::<Request>() {
+                match request {
                     Ok(request) => handle(&helper, request),
                     // Without the error's text: it may quote a login.
                     Err(error) => {
@@ -516,10 +509,9 @@ impl Helper {
     }
 
     pub fn send(&self, event: &Event) {
-        let Ok(mut line) = serde_json::to_vec(event) else {
+        let Ok(line) = ipc::encode_line(event) else {
             return;
         };
-        line.push(b'\n');
         // The compositor going away ends the helper through the read side.
         let _ = self.events.borrow_mut().write_all(&line);
     }
@@ -598,17 +590,15 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
         &[],
     ));
     logins::add_script(&blocker.manager);
-    let view = if private {
-        webkit6::WebView::builder()
-            .network_session(&helper.private_session())
-            .user_content_manager(&blocker.manager)
-            .build()
+    let session = if private {
+        helper.private_session()
     } else {
-        webkit6::WebView::builder()
-            .network_session(&helper.session)
-            .user_content_manager(&blocker.manager)
-            .build()
+        helper.session.clone()
     };
+    let view = webkit6::WebView::builder()
+        .network_session(&session)
+        .user_content_manager(&blocker.manager)
+        .build();
     if let Some(settings) = WebViewExt::settings(&view) {
         settings.set_enable_smooth_scrolling(true);
     }
@@ -659,22 +649,17 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
             report();
         }
     });
-    view.connect_uri_notify({
-        let report = report.clone();
-        move |_| report()
-    });
-    view.connect_estimated_load_progress_notify({
-        let report = report.clone();
-        move |_| report()
-    });
-    view.connect_is_playing_audio_notify({
-        let report = report.clone();
-        move |_| report()
-    });
-    view.connect_is_loading_notify({
-        let report = report.clone();
-        move |_| report()
-    });
+    for property in [
+        "uri",
+        "estimated-load-progress",
+        "is-playing-audio",
+        "is-loading",
+    ] {
+        view.connect_notify_local(Some(property), {
+            let report = report.clone();
+            move |_, _| report()
+        });
+    }
     if let Some(history) = view.back_forward_list() {
         // Not bound by webkit6 (a raw pointer argument): connected by name.
         history.connect_local("changed", false, {
@@ -689,6 +674,19 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
     // says of itself.
     if !private {
         connect_page_meta(&view, &meta, &helper.icons, &report);
+        view.connect_favicon_notify({
+            let report = report.clone();
+            let favicon = favicon.clone();
+            move |view| {
+                *favicon.borrow_mut() = view
+                    .favicon()
+                    .and_then(|texture| {
+                        page_icon::save(texture.save_to_png_bytes().as_ref(), "png")
+                    })
+                    .unwrap_or_default();
+                report();
+            }
+        });
     }
     let weak = Rc::downgrade(helper);
     let field = {
@@ -715,20 +713,6 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
         }
     };
     logins::connect(&blocker.manager, &view, &login, &report, field, key);
-    view.connect_favicon_notify({
-        let report = report.clone();
-        let favicon = favicon.clone();
-        move |view| {
-            if private {
-                return;
-            }
-            *favicon.borrow_mut() = view
-                .favicon()
-                .and_then(|texture| save_favicon(&texture))
-                .unwrap_or_default();
-            report();
-        }
-    });
     view.connect_web_process_terminated({
         let report = report.clone();
         let has_crashed = has_crashed.clone();
@@ -933,26 +917,6 @@ fn connect_page_meta(
         }
         _ => {}
     });
-}
-
-/// Saves [texture] as a PNG in the user's cache, named after its content;
-/// answers its path.
-fn save_favicon(texture: &gdk::Texture) -> Option<String> {
-    use std::hash::{Hash, Hasher};
-
-    let png = texture.save_to_png_bytes();
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    png.as_ref().hash(&mut hasher);
-    let directory = glib::user_cache_dir().join("veshell").join("favicons");
-    let path = directory.join(format!("{:016x}.png", hasher.finish()));
-    if !path.exists() {
-        std::fs::create_dir_all(&directory).ok()?;
-        // Written aside, then moved: the shell never reads half a file.
-        let partial = path.with_extension("png.partial");
-        std::fs::write(&partial, png.as_ref()).ok()?;
-        std::fs::rename(&partial, &path).ok()?;
-    }
-    path.to_str().map(str::to_owned)
 }
 
 /// Where the pages a page asks for go.

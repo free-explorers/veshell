@@ -50,8 +50,8 @@ class TerminalRun {
 
   bool has(int flag) => flags & flag != 0;
 
-  /// The columns the run covers.
-  int get width => has(TerminalRunFlags.wide) ? 2 : _singleOrText;
+  /// The columns the run covers: the painter asks on every frame.
+  late final int width = has(TerminalRunFlags.wide) ? 2 : _singleOrText;
 
   int get _singleOrText {
     final runes = text.runes;

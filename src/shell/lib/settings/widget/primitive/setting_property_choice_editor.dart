@@ -46,6 +46,7 @@ class SettingPropertyChoiceEditor extends ConsumerWidget
     required this.choices,
     required this.defaultValue,
     required this.label,
+    this.leading,
     super.key,
   });
 
@@ -59,6 +60,9 @@ class SettingPropertyChoiceEditor extends ConsumerWidget
   final String defaultValue;
   final ChoiceLabel label;
 
+  /// What each choice shows before its label, if anything.
+  final Widget Function(String choice)? leading;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = currentChoice(ref, path, choices, defaultValue);
@@ -69,6 +73,7 @@ class SettingPropertyChoiceEditor extends ConsumerWidget
       children: [
         for (final choice in choices)
           ListTile(
+            leading: leading?.call(choice),
             title: Text(label(context.l10n, choice)),
             trailing: choice == current
                 ? const ShellIcon(MdiIcons.check)

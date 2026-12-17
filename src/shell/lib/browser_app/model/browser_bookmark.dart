@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shell/browser_app/model/browser_url.dart';
 
 /// A page kept for later, listed at the top of a new Browser page
 /// (`browser.bookmarks`).
@@ -35,6 +36,9 @@ class BrowserBookmark {
 
   /// The page's icon (a PNG in the user's cache), if it had one.
   final String favicon;
+
+  /// What names the bookmark: its title, else its address.
+  String get label => title.isNotEmpty ? title : browserDisplayUrl(url);
 
   Map<String, Object> toJson() => {
     'url': url,

@@ -1,16 +1,12 @@
-import 'dart:io';
-
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/display_path.dart';
 import 'package:shell/native_app/native_application.dart';
-import 'package:shell/native_app/widget/directory_input.dart';
 import 'package:shell/terminal_app/model/terminal_state.serializable.dart';
 import 'package:shell/terminal_app/provider/terminal_controller.dart';
 import 'package:shell/terminal_app/widget/terminal_app.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/application_tile_state.dart';
 
 /// Terminal, the shell's terminal emulator (see
 /// `docs/specifications/terminal.md`).
@@ -75,15 +71,7 @@ class TerminalApplication extends NativeApplication<TerminalNativeState> {
     ApplicationTileId windowId,
     TerminalNativeState state, {
     required Widget tileIcon,
-  }) => NativePlaceholder(
-    input: (maxWidth) => DirectoryInput(
-      text: title(state, context.l10n, home: Platform.environment['HOME']),
-      maxWidth: maxWidth,
-      onChanged: (cwd) => ref
-          .read(applicationTileStateProvider(windowId).notifier)
-          .updateNativeState(TerminalNativeState(cwd: cwd)),
-    ),
-  );
+  }) => directoryPlaceholder(context, ref, windowId, state);
 
   /// What it runs, as a window's title would name it.
   @override

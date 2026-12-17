@@ -297,16 +297,6 @@ fn dim_variant(named: NamedColor) -> NamedColor {
     }
 }
 
-/// The text of [row], one character per column (a wide character's spacer
-/// left out), for search and links.
-pub fn row_text(row: &Row<Cell>) -> String {
-    (0..row.len())
-        .map(|column| &row[Column(column)])
-        .filter(|cell| !cell.flags.contains(Flags::WIDE_CHAR_SPACER))
-        .map(|cell| cell.c)
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

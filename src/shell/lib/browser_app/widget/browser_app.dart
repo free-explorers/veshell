@@ -6,7 +6,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
-import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
@@ -125,7 +124,7 @@ class BrowserApp extends HookConsumerWidget {
 }
 
 /// The page's window in its tile, with what the shell draws over it.
-class BrowserWindowView extends HookConsumerWidget {
+class BrowserWindowView extends StatelessWidget {
   const BrowserWindowView({
     required this.windowId,
     required this.state,
@@ -142,7 +141,7 @@ class BrowserWindowView extends HookConsumerWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => _BrowserOverlays(
+  Widget build(BuildContext context) => _BrowserOverlays(
     windowId: windowId,
     state: state,
     focusNode: focusNode,
@@ -211,10 +210,7 @@ void browserGo(WidgetRef ref, ApplicationTileId windowId, String text) {
   if (state is! BrowserNativeState) {
     return;
   }
-  final url = browserUrlFor(
-    text,
-    engine: ref.read(browserSearchEngineProvider),
-  );
+  final url = browserUrlForTyped(ref, text);
   if (url.isEmpty) {
     return;
   }

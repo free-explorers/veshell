@@ -141,12 +141,11 @@ pub fn shell_invocation(
 
 /// Where fish keeps the history session [name].
 pub fn fish_history_file(name: &str) -> Option<PathBuf> {
-    let data_home = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
-        })?;
-    Some(data_home.join("fish").join(format!("{name}_history")))
+    Some(
+        crate::private_files::data_home()?
+            .join("fish")
+            .join(format!("{name}_history")),
+    )
 }
 
 #[cfg(test)]

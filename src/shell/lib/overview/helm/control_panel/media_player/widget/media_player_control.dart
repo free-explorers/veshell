@@ -15,6 +15,7 @@ import 'package:shell/shared/mpris/model/mpris_player.dart';
 import 'package:shell/shared/mpris/model/mpris_track.dart';
 import 'package:shell/shared/mpris/provider/mpris_manager.dart';
 import 'package:shell/shared/widget/horizontal_scrim.dart';
+import 'package:shell/shared/widget/play_pause_button.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_navigator.dart';
@@ -322,50 +323,25 @@ class _NowPlaying extends StatelessWidget {
   }
 }
 
-/// A large play/pause button: a rounded square while playing, a circle while
-/// paused, morphing between the two.
+/// The player's play/pause button, disabled while it cannot do what it shows.
 class _PlayPauseButton extends ConsumerWidget {
   const _PlayPauseButton({required this.player});
-
-  static const double _size = 56;
 
   final MprisPlayer player;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final playing = player.isPlaying;
     final enabled =
         player.canControl && (playing ? player.canPause : player.canPlay);
-    return Tooltip(
-      message: playing ? context.l10n.pause : context.l10n.play,
-      child: Material(
-        color: enabled
-            ? scheme.primary
-            : scheme.onSurface.withValues(alpha: 0.12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(playing ? 16 : _size / 2),
-        ),
-        clipBehavior: Clip.antiAlias,
-        animationDuration: const Duration(milliseconds: 250),
-        child: InkWell(
-          onTap: enabled
-              ? ref.read(mprisManagerProvider.notifier).playPause
-              : null,
-          child: SizedBox.square(
-            dimension: _size,
-            child: Center(
-              child: ShellIcon(
-                playing ? MdiIcons.pause : MdiIcons.play,
-                size: 32,
-                color: enabled
-                    ? scheme.onPrimary
-                    : scheme.onSurface.withValues(alpha: 0.38),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return PlayPauseButton(
+      isPlaying: playing,
+      onPressed: enabled
+          ? ref.read(mprisManagerProvider.notifier).playPause
+          : null,
+      size: 56,
+      iconSize: 32,
+      playingRadius: 16,
     );
   }
 }

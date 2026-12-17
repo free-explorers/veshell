@@ -179,6 +179,14 @@ fn tag<'a, T: gst::Tag<'a, TagType = &'a str>>(tags: &'a [gst::TagList]) -> Opti
 }
 
 fn write_poster(directory: &Path, sample: &gst::Sample) -> Result<String, String> {
+    let (width, height, pixels) = rgba_frame(sample)?;
+    let file = "poster.png";
+    write_png(&directory.join(file), width, height, &pixels)?;
+    Ok(file.to_owned())
+}
+
+/// The width, height and RGBA pixels of a frame of [rgba_video_sink].
+pub(crate) fn rgba_frame(sample: &gst::Sample) -> Result<(u32, u32, Vec<u8>), String> {
     let structure = sample
         .caps()
         .and_then(|caps| caps.structure(0).map(|s| s.to_owned()))
@@ -193,15 +201,12 @@ fn write_poster(directory: &Path, sample: &gst::Sample) -> Result<String, String
         .buffer()
         .ok_or_else(|| "the frame has no buffer".to_owned())?;
     let map = buffer.map_readable().map_err(|error| error.to_string())?;
-    let pixels = rgba_rows(map.as_slice(), width, height)?;
-    let file = "poster.png";
-    write_png(&directory.join(file), width, height, &pixels)?;
-    Ok(file.to_owned())
+    Ok((width, height, rgba_rows(map.as_slice(), width, height)?))
 }
 
 /// The RGBA pixels of a [width] by [height] frame in [data], without the row
 /// padding GStreamer may add.
-pub(crate) fn rgba_rows(data: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
+fn rgba_rows(data: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
     let row = width as usize * 4;
     if height == 0 || data.len() < row * height as usize {
         return Err("the frame is smaller than its caps".to_owned());
@@ -210,12 +215,11 @@ pub(crate) fn rgba_rows(data: &[u8], width: u32, height: u32) -> Result<Vec<u8>,
     if stride == row {
         return Ok(data[..row * height as usize].to_vec());
     }
-    Ok(data
-        .chunks(stride)
-        .take(height as usize)
-        .flat_map(|line| &line[..row])
-        .copied()
-        .collect())
+    let mut pixels = Vec::with_capacity(row * height as usize);
+    for line in data.chunks(stride).take(height as usize) {
+        pixels.extend_from_slice(&line[..row]);
+    }
+    Ok(pixels)
 }
 
 #[cfg(test)]

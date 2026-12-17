@@ -8,14 +8,15 @@ use std::path::{Path, PathBuf};
 
 use tracing::warn;
 
+use crate::private_files;
+
 fn directory() -> Option<PathBuf> {
-    let data_home = std::env::var_os("XDG_DATA_HOME")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
-        })?;
-    Some(data_home.join("veshell").join("browser").join("sessions"))
+    Some(
+        private_files::data_home()?
+            .join("veshell")
+            .join("browser")
+            .join("sessions"),
+    )
 }
 
 /// The file of tile [uuid] in [directory], refused for anything but a uuid.
@@ -44,23 +45,9 @@ pub fn save(uuid: &str, session: &[u8]) {
 }
 
 fn write(directory: &Path, path: &Path, session: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
-    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-
     // What was typed and visited is the user's alone.
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(directory)?;
-    let partial = path.with_extension("partial");
-    fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&partial)?
-        .write_all(session)?;
-    fs::rename(&partial, path)
+    private_files::create_private_directory(directory)?;
+    private_files::write_private(path, session)
 }
 
 /// Removes tile [uuid]'s history: the tile is gone, or forgot its page.
@@ -89,9 +76,7 @@ fn sweep(directory: &Path, persistence_directory: &Path) {
             continue;
         };
         if uuid::Uuid::parse_str(uuid).is_err()
-            || persistence_directory
-                .join(format!("persistent_window_{uuid}.json"))
-                .exists()
+            || private_files::tile_exists(persistence_directory, uuid)
         {
             continue;
         }

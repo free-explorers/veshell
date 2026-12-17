@@ -100,16 +100,7 @@ class _NewPage extends ConsumerWidget {
     // A private page's sites would not count: none is offered.
     final showsSites = topSites.isNotEmpty && !state.private;
 
-    void go(String text) {
-      final url = browserUrlFor(
-        text,
-        engine: ref.read(browserSearchEngineProvider),
-      );
-      if (url.isEmpty) {
-        return;
-      }
-      _setState(ref, windowId, state.copyWith(url: url, title: ''));
-    }
+    void go(String text) => browserGo(ref, windowId, text);
 
     return Column(
       children: [
@@ -272,12 +263,7 @@ class _Bookmarks extends ConsumerWidget {
             path: _bookmarkFavicon(ref, bookmark),
             size: 18,
           ),
-          label: Text(
-            bookmark.title.isNotEmpty
-                ? bookmark.title
-                : browserDisplayUrl(bookmark.url),
-            overflow: TextOverflow.ellipsis,
-          ),
+          label: Text(bookmark.label, overflow: TextOverflow.ellipsis),
           tooltip: bookmark.url,
           onPressed: () => onOpen(bookmark),
         ),
@@ -322,10 +308,7 @@ class _BookmarksPage extends HookConsumerWidget {
     final theme = Theme.of(context);
 
     void add() {
-      final url = browserUrlFor(
-        address.text,
-        engine: ref.read(browserSearchEngineProvider),
-      );
+      final url = browserUrlForTyped(ref, address.text);
       if (url.isEmpty) {
         return;
       }
@@ -433,9 +416,7 @@ class _BookmarksPage extends HookConsumerWidget {
                             ],
                           ),
                           title: Text(
-                            bookmark.title.isNotEmpty
-                                ? bookmark.title
-                                : browserDisplayUrl(bookmark.url),
+                            bookmark.label,
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(

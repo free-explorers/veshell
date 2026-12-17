@@ -19,12 +19,12 @@ pub mod page_icon;
 pub mod sessions;
 
 use std::collections::{HashMap, VecDeque};
-use std::io::{Read, Write};
+use std::io::Write;
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command};
-use std::rc::Rc;
+
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -34,11 +34,8 @@ use smithay::reexports::wayland_server::backend::DisconnectReason;
 use smithay::reexports::wayland_server::Client;
 use smithay::utils::{Logical, Size};
 use tracing::{info, warn};
-use zeroize::Zeroizing;
 
 use crate::backend::Backend;
-use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
-use crate::flutter_engine::platform_channels::method_channel::MethodChannel;
 use crate::state::State;
 use crate::vault::{
     contract::{is_target, Secret},
@@ -409,9 +406,8 @@ fn send<BackendData: Backend + 'static>(
         .helper
         .as_mut()
         .ok_or("the browser is not running")?;
-    // It may hold a login.
-    let mut line = Zeroizing::new(serde_json::to_vec(request).map_err(|error| error.to_string())?);
-    line.push(b'\n');
+    // It may hold a login: wiped once sent.
+    let line = ipc::encode_line(request).map_err(|error| error.to_string())?;
     helper
         .requests
         .write_all(&line)
@@ -475,33 +471,20 @@ fn start_helper<BackendData: Backend + 'static>(
     events
         .set_nonblocking(true)
         .map_err(|error| error.to_string())?;
-    let mut pending = Vec::new();
+    let mut reader = ipc::LineReader::default();
     state
         .loop_handle
         .insert_source(
             Generic::new(events, Interest::READ, Mode::Level),
             move |_, events, state: &mut State<BackendData>| {
-                let mut buffer = [0u8; 8192];
                 // Only read here.
                 let stream = unsafe { events.get_mut() };
-                loop {
-                    match stream.read(&mut buffer) {
-                        Ok(0) => {
-                            helper_stopped(state);
-                            return Ok(PostAction::Remove);
-                        }
-                        Ok(read) => pending.extend_from_slice(&buffer[..read]),
-                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => break,
-                        Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
-                        Err(_) => {
-                            helper_stopped(state);
-                            return Ok(PostAction::Remove);
-                        }
-                    }
+                if reader.read(stream) != ipc::Reading::Open {
+                    helper_stopped(state);
+                    return Ok(PostAction::Remove);
                 }
-                while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
-                    let line: Vec<u8> = pending.drain(..=end).collect();
-                    match serde_json::from_slice::<Event>(&line) {
+                while let Some(event) = reader.next_message::<Event>() {
+                    match event {
                         Ok(event) => handle_event(state, event),
                         Err(error) => warn!("Bad browser event: {error}"),
                     }
@@ -662,13 +645,7 @@ fn push<BackendData: Backend + 'static>(
     method: &str,
     payload: Value,
 ) {
-    let Some(engine) = state.flutter_engine.as_mut() else {
-        return;
-    };
-    MethodChannel::new(
-        engine.binary_messenger.clone(),
-        CHANNEL.to_owned(),
-        Rc::new(JsonMethodCodec::new()),
-    )
-    .invoke_method(method, Some(Box::new(payload)), None);
+    if let Some(engine) = state.flutter_engine.as_ref() {
+        engine.invoke_json(CHANNEL, method, payload);
+    }
 }

@@ -126,13 +126,27 @@ class PreviewCache {
     return directory;
   }
 
-  Future<void> _prune() async {
+  /// Removes the oldest entries beyond [maxEntries]. Asynchronous, and one
+  /// at a time per cache: a burst of new entries prunes once or twice, never
+  /// blocking a frame.
+  Future<void> _prune() {
+    if (_pruning.contains(root)) {
+      return Future.value();
+    }
+    _pruning.add(root);
+    return _pruneNow().whenComplete(() => _pruning.remove(root));
+  }
+
+  Future<void> _pruneNow() async {
     try {
-      final entries = [
-        for (final entity in Directory(root).listSync())
-          if (entity is Directory && !p.basename(entity.path).startsWith('.'))
-            (entity, entity.statSync().modified),
-      ];
+      final entries = <(Directory, DateTime)>[];
+      await for (final entity in Directory(root).list()) {
+        if (entity is Directory && !p.basename(entity.path).startsWith('.')) {
+          // Asynchronous on purpose: hundreds of stats would block a frame.
+          // ignore: avoid_slow_async_io
+          entries.add((entity, (await entity.stat()).modified));
+        }
+      }
       if (entries.length <= maxEntries) {
         return;
       }
@@ -145,6 +159,9 @@ class PreviewCache {
     }
   }
 }
+
+/// The caches being pruned, by root.
+final _pruning = <String>{};
 
 /// The 64-bit FNV-1a hash of [text], in hexadecimal.
 String _fnv1a64(String text) {

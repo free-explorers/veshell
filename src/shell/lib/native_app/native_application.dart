@@ -1,11 +1,15 @@
+import 'dart:io';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/default_applications/model/default_application.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.dart';
+import 'package:shell/native_app/widget/directory_input.dart';
 import 'package:shell/settings/model/setting_group.dart';
 import 'package:shell/shared/mpris/model/mpris_player.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 
 /// An application the shell draws itself, whose windows are tiles (see
 /// `docs/specifications/native_application.md`).
@@ -127,6 +131,24 @@ abstract class NativeApplication<S extends NativeState> {
     S state, {
     required Widget tileIcon,
   });
+
+  /// A [placeholder] that asks for a folder, for an application that opens
+  /// folders ([stateForDirectory]): the tile reopens on the one given.
+  @protected
+  NativePlaceholder directoryPlaceholder(
+    BuildContext context,
+    WidgetRef ref,
+    ApplicationTileId windowId,
+    S state,
+  ) => NativePlaceholder(
+    input: (maxWidth) => DirectoryInput(
+      text: title(state, context.l10n, home: Platform.environment['HOME']),
+      maxWidth: maxWidth,
+      onChanged: (path) => ref
+          .read(applicationTileStateProvider(windowId).notifier)
+          .updateNativeState(stateForDirectory(path)!),
+    ),
+  );
 
   // ---------------------------------------------------------------------------
   // Tab

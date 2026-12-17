@@ -8,9 +8,7 @@
 //! gone can no longer change it, and the compositor's texture of it outlives
 //! the client's buffer.
 
-use std::fs::{self, DirBuilder, OpenOptions};
-use std::io::Write;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use smithay::backend::allocator::Fourcc;
@@ -29,6 +27,7 @@ use tracing::{debug, warn};
 
 use super::{encode_png, window_render_scale, window_viewport};
 use crate::meta_window_state::meta_window::MetaWindow;
+use crate::private_files::{create_private_directory, tile_exists, write_private};
 use crate::{Backend, State};
 
 /// Directory of the previews, under the compositor's cache directory.
@@ -116,14 +115,7 @@ pub(crate) fn freeze_for_close<BackendData: Backend + 'static>(
         warn!("Unable to register the closing frame of meta window {meta_window_id}: {error}");
         return None;
     }
-    state
-        .texture_swapchains
-        .entry(texture_id)
-        .or_default()
-        .commit(texture);
-    let _ = state
-        .flutter_engine_mut()
-        .mark_external_texture_frame_available(texture_id);
+    state.publish_texture(texture_id, texture);
     state.retain_textures(vec![texture_id]);
     Some(texture_id)
 }
@@ -454,26 +446,11 @@ fn write_private_png(path: &Path, size: Size<i32, Physical>, pixels: &[u8]) -> R
     let parent = path
         .parent()
         .ok_or_else(|| format!("{} has no parent directory", path.display()))?;
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(parent)
+    create_private_directory(parent)
         .map_err(|error| format!("unable to create {}: {error}", parent.display()))?;
     let png = encode_png(size, pixels).map_err(|error| format!("unable to encode: {error}"))?;
-    let part = path.with_extension("png.part");
-    let written = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&part)
-        .and_then(|mut file| file.write_all(&png))
-        .and_then(|()| fs::rename(&part, path));
-    if let Err(error) = written {
-        let _ = fs::remove_file(&part);
-        return Err(format!("unable to write {}: {error}", path.display()));
-    }
-    Ok(())
+    write_private(path, &png)
+        .map_err(|error| format!("unable to write {}: {error}", path.display()))
 }
 
 /// Removes the previews of tiles that no longer exist: a tile whose state file
@@ -491,10 +468,7 @@ pub fn sweep_orphan_previews(cache_directory: &Path, persistence_directory: &Pat
             continue;
         };
         let uuid = name.split('.').next().unwrap_or_default();
-        let orphan = name.ends_with(".part")
-            || !persistence_directory
-                .join(format!("persistent_window_{uuid}.json"))
-                .exists();
+        let orphan = name.ends_with(".part") || !tile_exists(persistence_directory, uuid);
         if orphan {
             if let Err(error) = fs::remove_file(entry.path()) {
                 warn!("Unable to remove the stale preview {name}: {error}");

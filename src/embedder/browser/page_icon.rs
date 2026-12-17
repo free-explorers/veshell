@@ -244,7 +244,7 @@ fn data_url(url: &str) -> Option<Vec<u8>> {
 
 /// Saves [bytes] in the user's cache, next to the favicons, named after their
 /// content with [extension]; answers the path.
-fn save(bytes: &[u8], extension: &str) -> Option<String> {
+pub(super) fn save(bytes: &[u8], extension: &str) -> Option<String> {
     use std::hash::{Hash, Hasher};
 
     let mut hasher = std::collections::hash_map::DefaultHasher::new();

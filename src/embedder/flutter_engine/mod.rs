@@ -139,6 +139,17 @@ pub struct FlutterEngine<BackendData: Backend + 'static> {
 pub struct Baton(isize);
 
 impl<BackendData: Backend + 'static> FlutterEngine<BackendData> {
+    /// Calls [method] on the shell's JSON method channel [channel], without
+    /// waiting for an answer.
+    pub fn invoke_json(&self, channel: &str, method: &str, payload: serde_json::Value) {
+        MethodChannel::new(
+            self.binary_messenger.clone(),
+            channel.to_owned(),
+            Rc::new(JsonMethodCodec::new()),
+        )
+        .invoke_method(method, Some(Box::new(payload)), None);
+    }
+
     pub fn new(
         server_state: &mut State<BackendData>,
     ) -> Result<(Box<Self>, EmbedderChannels), Box<dyn std::error::Error>> {

@@ -7,6 +7,8 @@ use crate::flutter_engine::platform_channels::method_result::MethodResult;
 use crate::media_player;
 use crate::state::State;
 
+use super::{arguments, invalid_arguments};
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct OpenPayload {
@@ -25,29 +27,33 @@ struct PlayerPayload {
     volume: Option<f64>,
 }
 
-fn payload<T: for<'de> Deserialize<'de>>(method_call: &MethodCall<serde_json::Value>) -> Option<T> {
-    method_call
-        .arguments()
-        .cloned()
-        .and_then(|arguments| serde_json::from_value(arguments).ok())
-}
-
-fn invalid(mut result: Box<dyn MethodResult<serde_json::Value>>, method: &str) {
-    result.error(
-        "invalid_arguments".to_owned(),
-        format!("{method}: unexpected arguments"),
-        None,
-    );
-}
-
-/// Opens a file in a new player, paused: `{path}` → `{playerId, textureId}`.
-pub fn media_player_open<BackendData: Backend + 'static>(
+/// Routes a `media_player_*` request.
+pub fn media_player<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     mut result: Box<dyn MethodResult<serde_json::Value>>,
     data: &mut State<BackendData>,
 ) {
-    let Some(OpenPayload { path }) = payload(&method_call) else {
-        return invalid(result, "media_player_open");
+    match method_call.method() {
+        "media_player_open" => media_player_open(method_call, result, data),
+        "media_player_command" => media_player_command(method_call, result, data),
+        "media_player_state" => media_player_state(method_call, result, data),
+        "media_player_close" => media_player_close(method_call, result, data),
+        method => result.error(
+            "method_not_found".to_owned(),
+            format!("Method {method} not found"),
+            None,
+        ),
+    }
+}
+
+/// Opens a file in a new player, paused: `{path}` → `{playerId, textureId}`.
+fn media_player_open<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    mut result: Box<dyn MethodResult<serde_json::Value>>,
+    data: &mut State<BackendData>,
+) {
+    let Some(OpenPayload { path }) = arguments(&method_call) else {
+        return invalid_arguments(result, "media_player_open");
     };
     match media_player::open(data, std::path::Path::new(&path)) {
         Ok((player_id, texture_id)) => result.success(Some(json!({
@@ -59,7 +65,7 @@ pub fn media_player_open<BackendData: Backend + 'static>(
 }
 
 /// `{playerId, command: play|pause|seek|volume, positionMs?, volume?}`.
-pub fn media_player_command<BackendData: Backend + 'static>(
+fn media_player_command<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     mut result: Box<dyn MethodResult<serde_json::Value>>,
     data: &mut State<BackendData>,
@@ -69,9 +75,9 @@ pub fn media_player_command<BackendData: Backend + 'static>(
         command: Some(command),
         position_ms,
         volume,
-    }) = payload(&method_call)
+    }) = arguments(&method_call)
     else {
-        return invalid(result, "media_player_command");
+        return invalid_arguments(result, "media_player_command");
     };
     match media_player::command(data, player_id, &command, position_ms, volume) {
         Ok(()) => result.success(None),
@@ -80,13 +86,13 @@ pub fn media_player_command<BackendData: Backend + 'static>(
 }
 
 /// `{playerId}` → the player's state, or null once it is closed.
-pub fn media_player_state<BackendData: Backend + 'static>(
+fn media_player_state<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     mut result: Box<dyn MethodResult<serde_json::Value>>,
     data: &mut State<BackendData>,
 ) {
-    let Some(PlayerPayload { player_id, .. }) = payload(&method_call) else {
-        return invalid(result, "media_player_state");
+    let Some(PlayerPayload { player_id, .. }) = arguments(&method_call) else {
+        return invalid_arguments(result, "media_player_state");
     };
     let state = media_player::player_state(data, player_id)
         .and_then(|state| serde_json::to_value(state).ok());
@@ -94,13 +100,13 @@ pub fn media_player_state<BackendData: Backend + 'static>(
 }
 
 /// `{playerId}`: stops the player and releases its texture.
-pub fn media_player_close<BackendData: Backend + 'static>(
+fn media_player_close<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     mut result: Box<dyn MethodResult<serde_json::Value>>,
     data: &mut State<BackendData>,
 ) {
-    let Some(PlayerPayload { player_id, .. }) = payload(&method_call) else {
-        return invalid(result, "media_player_close");
+    let Some(PlayerPayload { player_id, .. }) = arguments(&method_call) else {
+        return invalid_arguments(result, "media_player_close");
     };
     media_player::close(data, player_id);
     result.success(None);

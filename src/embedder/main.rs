@@ -50,6 +50,7 @@ mod output_layout;
 mod pointer_constraints;
 mod portal;
 mod preview;
+mod private_files;
 // `veshell-probe`'s control socket: debug builds only.
 #[cfg(debug_assertions)]
 mod probe;
