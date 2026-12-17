@@ -804,6 +804,7 @@
   "vaultNotes": "Catatan",
   "vaultGeneratePassword": "Buat kata sandi",
   "vaultPasswordUnchanged": "Jika dibiarkan kosong, kata sandi tidak berubah",
+  "vaultCopy": "Salin",
   "vaultCopyUserName": "Salin nama pengguna",
   "vaultCopyPassword": "Salin kata sandi",
   "vaultCopied": "Disalin: dihapus dari papan klip dalam 30 detik",

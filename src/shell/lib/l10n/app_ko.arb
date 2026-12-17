@@ -804,6 +804,7 @@
   "vaultNotes": "메모",
   "vaultGeneratePassword": "비밀번호 생성",
   "vaultPasswordUnchanged": "비워 두면 비밀번호가 바뀌지 않습니다",
+  "vaultCopy": "복사",
   "vaultCopyUserName": "사용자 이름 복사",
   "vaultCopyPassword": "비밀번호 복사",
   "vaultCopied": "복사됨: 30초 후 클립보드에서 지워집니다",

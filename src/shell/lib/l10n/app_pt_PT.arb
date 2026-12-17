@@ -804,6 +804,7 @@
   "vaultNotes": "Notas",
   "vaultGeneratePassword": "Gerar uma palavra-passe",
   "vaultPasswordUnchanged": "Se ficar vazia, a palavra-passe não muda",
+  "vaultCopy": "Copiar",
   "vaultCopyUserName": "Copiar o nome de utilizador",
   "vaultCopyPassword": "Copiar a palavra-passe",
   "vaultCopied": "Copiado: será apagado da área de transferência dentro de 30 segundos",

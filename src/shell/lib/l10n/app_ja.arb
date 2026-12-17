@@ -804,6 +804,7 @@
   "vaultNotes": "メモ",
   "vaultGeneratePassword": "パスワードを生成",
   "vaultPasswordUnchanged": "空欄のままにするとパスワードは変わりません",
+  "vaultCopy": "コピー",
   "vaultCopyUserName": "ユーザー名をコピー",
   "vaultCopyPassword": "パスワードをコピー",
   "vaultCopied": "コピーしました: 30 秒後にクリップボードから消去されます",

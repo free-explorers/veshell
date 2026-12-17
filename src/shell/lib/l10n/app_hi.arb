@@ -805,6 +805,7 @@
   "vaultNotes": "नोट्स",
   "vaultGeneratePassword": "पासवर्ड बनाएँ",
   "vaultPasswordUnchanged": "खाली छोड़ने पर पासवर्ड वही रहता है",
+  "vaultCopy": "कॉपी करें",
   "vaultCopyUserName": "उपयोगकर्ता नाम कॉपी करें",
   "vaultCopyPassword": "पासवर्ड कॉपी करें",
   "vaultCopied": "कॉपी हुआ: 30 सेकंड में क्लिपबोर्ड से मिटा दिया जाएगा",

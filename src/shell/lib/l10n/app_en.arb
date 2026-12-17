@@ -1111,6 +1111,8 @@
   "@vaultGeneratePassword": {"description": "Button filling the password field with a new random password"},
   "vaultPasswordUnchanged": "Left empty, the password stays as it is",
   "@vaultPasswordUnchanged": {"description": "Hint of the password field when changing an entry: left empty, its password is kept"},
+  "vaultCopy": "Copy",
+  "@vaultCopy": {"description": "Button opening what of a vault entry can be copied: its user name, password or one-time code"},
   "vaultCopyUserName": "Copy the user name",
   "@vaultCopyUserName": {"description": "Button putting the entry's user name on the clipboard"},
   "vaultCopyPassword": "Copy the password",

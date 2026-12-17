@@ -100,60 +100,77 @@ class _Entries extends HookConsumerWidget {
     final shown = last.value;
     final readOnly = shown?.readOnly ?? false;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 4),
-          child: Row(
-            spacing: 4,
-            children: [
-              Expanded(child: SearchField(controller: search, autofocus: true)),
-              if (canEdit && !readOnly)
-                IconButton(
-                  tooltip: l10n.vaultNewEntry,
-                  onPressed: onNew,
-                  icon: const ShellIcon(MdiIcons.plus),
-                ),
-              IconButton(
-                tooltip: l10n.settings,
-                onPressed: onSettings,
-                icon: const ShellIcon(MdiIcons.cogOutline),
-              ),
-            ],
-          ),
-        ),
-        if (listing.isLoading)
-          const LinearProgressIndicator(minHeight: 2)
-        else
-          const SizedBox(height: 2),
-        if (readOnly)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Text(
-              l10n.vaultReadOnly,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+    final background = theme.colorScheme.surfaceContainer;
+    // As the Disks card's: one list, capped, its search pinned above the
+    // rows rather than over them (the card has no room for it yet while it
+    // opens). The opened vault's Flexible bounds it by the screen too.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: _maxHeight),
+      child: CustomScrollView(
+        shrinkWrap: true,
+        slivers: [
+          PinnedHeaderSliver(
+            child: Material(
+              color: background,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 4),
+                    child: Row(
+                      spacing: 4,
+                      children: [
+                        Expanded(
+                          child: SearchField(
+                            controller: search,
+                            autofocus: true,
+                          ),
+                        ),
+                        if (canEdit && !readOnly)
+                          IconButton(
+                            tooltip: l10n.vaultNewEntry,
+                            onPressed: onNew,
+                            icon: const ShellIcon(MdiIcons.plus),
+                          ),
+                        IconButton(
+                          tooltip: l10n.settings,
+                          onPressed: onSettings,
+                          icon: const ShellIcon(MdiIcons.cogOutline),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (listing.isLoading)
+                    const LinearProgressIndicator(minHeight: 2)
+                  else
+                    const SizedBox(height: 2),
+                  if (readOnly)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                      child: Text(
+                        l10n.vaultReadOnly,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-        if (listing.hasError && !listing.isLoading)
-          _Message(l10n.vaultCannotRead)
-        else if (shown != null && shown.accounts.isEmpty)
-          _Message(l10n.vaultNoEntries)
-        else if (shown != null)
-          // As the Disks card's: a long vault scrolls below its search.
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: _maxHeight),
-            child: ListView(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
+          if (listing.hasError && !listing.isLoading)
+            SliverToBoxAdapter(child: _Message(l10n.vaultCannotRead))
+          else if (shown != null && shown.accounts.isEmpty)
+            SliverToBoxAdapter(child: _Message(l10n.vaultNoEntries))
+          else if (shown != null)
+            SliverList.list(
               children: [
                 for (final account in shown.accounts)
                   ListTile(
                     key: ValueKey(account.id),
                     contentPadding: _rowPadding,
+                    leading: VaultAccountIcon(account),
                     title: Text(
                       account.title,
                       maxLines: 1,
@@ -168,16 +185,21 @@ class _Entries extends HookConsumerWidget {
                       ),
                     },
                     onTap: () => onOpen(account.id, readOnly: readOnly),
-                    trailing: _CopyButton(
-                      provider: provider,
-                      account: account.id,
-                      field: VaultField.password,
+                    // The row opens the entry's page; what it copies is in
+                    // a menu.
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        VaultCopyMenu(provider: provider, account: account),
+                        const ShellIcon(MdiIcons.chevronRight),
+                      ],
                     ),
                   ),
               ],
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

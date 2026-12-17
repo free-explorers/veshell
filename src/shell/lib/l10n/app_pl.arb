@@ -804,6 +804,7 @@
   "vaultNotes": "Notatki",
   "vaultGeneratePassword": "Wygeneruj hasło",
   "vaultPasswordUnchanged": "Jeśli pozostanie puste, hasło się nie zmieni",
+  "vaultCopy": "Kopiuj",
   "vaultCopyUserName": "Kopiuj nazwę użytkownika",
   "vaultCopyPassword": "Kopiuj hasło",
   "vaultCopied": "Skopiowano: zostanie usunięte ze schowka za 30 sekund",

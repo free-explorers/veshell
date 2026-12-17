@@ -20,8 +20,10 @@ import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
 import 'package:shell/vault/widget/settings/vault_profiles_editor.dart';
+import 'package:shell/vault/widget/vault_account_icon.dart';
 import 'package:shell/vault/widget/vault_address_list.dart';
 import 'package:shell/vault/widget/vault_copy_code_button.dart';
+import 'package:shell/vault/widget/vault_copy_menu.dart';
 import 'package:shell/vault/widget/vault_password_generator.dart';
 import 'package:shell/vault/widget/vault_sign_in_form.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
@@ -63,6 +65,12 @@ class VaultControl extends HookConsumerWidget {
       return null;
     }, [ids]);
     final isSingle = profiles.length == 1;
+    if (isSingle) {
+      return _SingleProfileCard(
+        profiles.single.id,
+        key: ValueKey(profiles.single.id),
+      );
+    }
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -70,18 +78,13 @@ class VaultControl extends HookConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!isSingle)
-            HelmCardHeader(
-              icon: const ShellIcon(MdiIcons.keyVariant),
-              title: context.l10n.passwords,
-            ),
+          HelmCardHeader(
+            icon: const ShellIcon(MdiIcons.keyVariant),
+            title: context.l10n.passwords,
+          ),
           for (final profile in profiles)
-            _ProfileRow(
-              profile.id,
-              isHeader: isSingle,
-              key: ValueKey(profile.id),
-            ),
-          if (!isSingle && profiles.isNotEmpty) const SizedBox(height: 8),
+            _ProfileRow(profile.id, key: ValueKey(profile.id)),
+          if (profiles.isNotEmpty) const SizedBox(height: 8),
         ],
       ),
     );
@@ -92,17 +95,47 @@ class VaultControl extends HookConsumerWidget {
 /// edge (a Material 3 list tile leaves 24).
 const _rowPadding = EdgeInsetsDirectional.symmetric(horizontal: 16);
 
+/// The only vault: the card is its header, and opens itself on what manages
+/// it, raised over the screen as a vault's row would be.
+class _SingleProfileCard extends StatelessWidget {
+  const _SingleProfileCard(this.id, {super.key});
+
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    // The opened card is a route over the screen: its screen given again.
+    final screenId = CurrentScreenId.maybeOf(context);
+    return ExpandableContainer(
+      builder: (context, {required isExpanded}) {
+        final card = Card(
+          elevation: isExpanded ? 3 : null,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ProfileTile(id, isHeader: true, isExpanded: isExpanded),
+              if (isExpanded) _ProfileDetails(id),
+            ],
+          ),
+        );
+        return screenId == null
+            ? card
+            : CurrentScreenId(screenId: screenId, child: card);
+      },
+    );
+  }
+}
+
 /// A vault: its name and state, opened on what manages it.
 ///
 /// The opened row is built apart from the card: what it shows watches the
 /// vault itself, by its [id].
 class _ProfileRow extends StatelessWidget {
-  const _ProfileRow(this.id, {required this.isHeader, super.key});
+  const _ProfileRow(this.id, {super.key});
 
   final String id;
-
-  /// The card's only row: its header.
-  final bool isHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +147,7 @@ class _ProfileRow extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ProfileTile(id, isHeader: isHeader, isExpanded: isExpanded),
+            _ProfileTile(id, isHeader: false, isExpanded: isExpanded),
             if (isExpanded) _ProfileDetails(id),
           ],
         );
@@ -328,11 +361,15 @@ class _ProfileDetails extends HookConsumerWidget {
       ],
     };
     // Flexible: a direct child of the opened row's column. A shade lighter
-    // than the opened card; a Material, so the rows' ink paints on it.
+    // than the opened card; a Material, so the rows' ink paints on it. The
+    // entries scroll on their own, under their search: not in a list.
     return Flexible(
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainer,
-        child: ListView(shrinkWrap: true, children: children),
+        child: switch (children) {
+          [final _Entries entries] => entries,
+          _ => ListView(shrinkWrap: true, children: children),
+        },
       ),
     );
   }

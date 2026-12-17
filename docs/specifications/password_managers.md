@@ -133,14 +133,17 @@ needs, is not listed until it is signed in.
 
 The Helm's *Passwords* card (`vault_control.dart`) is there once a vault is
 added. A single vault is the card's header, its kind's icon in the accent
-colour as the other cards' are; several are rows, their icons grey, under
-the card's *Passwords* header. Each is the vault's name and its button: a
-padlock while it is locked, else the arrow opening it. A row opens on its
-vault (`vault_entries.dart`), as the manager's own application shows it,
-step by step in the row:
+colour as the other cards' are, and the whole card opens on it; several are
+rows, their icons grey, under the card's *Passwords* header, each opening on
+its own. Each is the vault's manager, its account or file below, and its
+button: a padlock while it is locked, else the arrow opening it. The vault
+opens (`vault_entries.dart`) as the manager's own application shows it, step
+by step:
 
-- Its entries, searched, each with its user name and site, and a button
-  copying its password. *+* writes a new one; the gear opens *Lock* and
+- Its entries, searched, each with its user name and site. A row opens the
+  entry's page (an arrow at its end says so); its *Copy* button opens a menu
+  copying its user name, its password or its one-time code. *+* writes a new
+  one; the gear opens *Lock* and
   *Manage in the settings*, which shows the vaults in the settings.
 - An entry's page: its user name, its password hidden, its sites and
   applications, shown as in the list below, and notes. The user name and the password are copied by the compositor
@@ -468,7 +471,8 @@ for a window in gaming mode, nor the shell's own applications but Web.
   (`VaultAccountIcon`): an application's icon, a generic one while it is not
   installed; a site's once visited in Web (the icon Web keeps with the sites
   it offers on a new page, on this machine: nothing is fetched for the list),
-  else the default browser's; an account's for any other entry.
+  else the default browser's; an account's for any other entry. The Helm's
+  entries show it too.
 - An account with a one-time code has a button copying it (*Copy the
   one-time code*), without filling: the user copies it once the page or the
   application asks for it. Filling does not copy it, since the site may not

@@ -804,6 +804,7 @@
   "vaultNotes": "ملاحظات",
   "vaultGeneratePassword": "إنشاء كلمة مرور",
   "vaultPasswordUnchanged": "إذا تُركت فارغة، تبقى كلمة المرور كما هي",
+  "vaultCopy": "نسخ",
   "vaultCopyUserName": "نسخ اسم المستخدم",
   "vaultCopyPassword": "نسخ كلمة المرور",
   "vaultCopied": "تم النسخ: سيُمسح من الحافظة بعد 30 ثانية",

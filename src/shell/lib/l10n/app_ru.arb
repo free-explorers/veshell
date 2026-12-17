@@ -804,6 +804,7 @@
   "vaultNotes": "Заметки",
   "vaultGeneratePassword": "Сгенерировать пароль",
   "vaultPasswordUnchanged": "Если оставить пустым, пароль не изменится",
+  "vaultCopy": "Копировать",
   "vaultCopyUserName": "Копировать имя пользователя",
   "vaultCopyPassword": "Копировать пароль",
   "vaultCopied": "Скопировано: будет удалено из буфера обмена через 30 секунд",

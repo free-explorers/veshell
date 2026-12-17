@@ -804,6 +804,7 @@
   "vaultNotes": "Notlar",
   "vaultGeneratePassword": "Parola oluştur",
   "vaultPasswordUnchanged": "Boş bırakılırsa parola aynı kalır",
+  "vaultCopy": "Kopyala",
   "vaultCopyUserName": "Kullanıcı adını kopyala",
   "vaultCopyPassword": "Parolayı kopyala",
   "vaultCopied": "Kopyalandı: 30 saniye içinde panodan silinecek",

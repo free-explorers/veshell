@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
+import 'package:shell/default_applications/provider/default_applications.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/vault/widget/vault_control.dart';
 import 'package:shell/overview/model/search_mode.dart';
@@ -14,6 +15,7 @@ import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/settings/model/setting_property.dart';
 import 'package:shell/settings/provider/settings_editor_activation.dart';
+import 'package:shell/shared/widget/form/search_field.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
@@ -155,6 +157,8 @@ void main() {
         vaultProfilesProvider.overrideWith(() => _Profiles(profiles)),
         vaultLockWithSessionProvider.overrideWithValue(false),
         vaultHomeProvider.overrideWithValue(home.path),
+        // As the settings say without a choice of the user's.
+        defaultApplicationIdProvider.overrideWith((ref, role) => role.nativeId),
         // Not this machine's applications.
         appDrawerDesktopEntriesProvider.overrideWith((ref) async => const []),
       ],
@@ -332,6 +336,26 @@ void main() {
     expect(find.text('alice · example.org'), findsOneWidget);
   });
 
+  testWidgets("an entry's row copies from a menu, and opens its page", (
+    tester,
+  ) async {
+    await show(tester);
+    await unlock(tester);
+    expect(_icon(MdiIcons.chevronRight), findsWidgets);
+    await tester.tap(find.byTooltip('Copy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy the password'), findsOneWidget);
+    // It has no code.
+    expect(find.text('Copy the one-time code'), findsNothing);
+    await tester.tap(find.text('Copy the user name'));
+    await tester.pumpAndSettle();
+    expect(argumentsOf('vault_copy'), [
+      {'provider': 'k1', 'account': 'e1', 'field': 'user_name'},
+    ]);
+    // Copying opened nothing.
+    expect(find.text('Her notes'), findsNothing);
+  });
+
   testWidgets('a long vault scrolls below its search', (tester) async {
     moreEntries = 40;
     await show(tester);
@@ -340,7 +364,10 @@ void main() {
     // found once, before its first rows scroll away.
     final list = find.byWidget(
       find
-          .ancestor(of: find.text('More 0'), matching: find.byType(ListView))
+          .ancestor(
+            of: find.text('More 0'),
+            matching: find.byType(CustomScrollView),
+          )
           .first
           .evaluate()
           .single
@@ -351,9 +378,14 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('More 39'),
       200,
-      scrollable: find.descendant(of: list, matching: find.byType(Scrollable)),
+      // The list's own, not its search field's.
+      scrollable: find
+          .descendant(of: list, matching: find.byType(Scrollable))
+          .first,
     );
     expect(find.text('More 39'), findsOneWidget);
+    // Its search stays above the rows.
+    expect(find.byType(SearchField).hitTestable(), findsOneWidget);
   });
 
   testWidgets('an entry is written, its password generated, or deleted', (

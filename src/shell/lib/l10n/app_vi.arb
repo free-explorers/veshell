@@ -804,6 +804,7 @@
   "vaultNotes": "Ghi chú",
   "vaultGeneratePassword": "Tạo mật khẩu",
   "vaultPasswordUnchanged": "Nếu để trống, mật khẩu giữ nguyên",
+  "vaultCopy": "Sao chép",
   "vaultCopyUserName": "Sao chép tên người dùng",
   "vaultCopyPassword": "Sao chép mật khẩu",
   "vaultCopied": "Đã sao chép: sẽ bị xóa khỏi bảng nhớ tạm sau 30 giây",
