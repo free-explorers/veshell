@@ -120,10 +120,12 @@ abstract final class VaultRequests {
     String provider,
     String window, {
     required String account,
+    required String app,
   }) => _channel.invokeMethod<void>('vault_fill_window', {
     'provider': provider,
     'windowId': window,
     'account': account,
+    'app': app,
   });
 
   /// [provider]'s entries matching [text], as its own application lists

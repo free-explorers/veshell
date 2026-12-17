@@ -141,8 +141,13 @@ enum Into {
     /// [tile]'s page, filled by Web's helper, if it still shows [origin]: the
     /// site the user chose the account for.
     Page { tile: String, origin: String },
-    /// Another application's window, as key presses.
-    Window { window: String },
+    /// Another application's window, as key presses; or a Web page's that
+    /// shows no login the page's script found, while it is still on [page],
+    /// the site the user chose the account for.
+    Window {
+        window: String,
+        page: Option<String>,
+    },
 }
 
 /// Why a request is refused before any provider sees it, if it is: while the
@@ -307,7 +312,8 @@ pub fn fill<BackendData: Backend + 'static>(
 }
 
 /// The accounts of [app] (`app://` and its desktop entry's id), the
-/// application of [window], as [`accounts_of_page`].
+/// application of [window], as [`accounts_of_page`]; or, for a Web page's
+/// window, of its site, which [app] is then.
 pub fn accounts_of_window<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     provider: &str,
@@ -316,7 +322,9 @@ pub fn accounts_of_window<BackendData: Backend + 'static>(
     asked: bool,
     mut reply: Reply,
 ) {
-    if !app.starts_with("app://") || !is_target(app) {
+    let page = window_page_origin(state, window);
+    let is_page_site = page.as_deref() == Some(app);
+    if !(app.starts_with("app://") && page.is_none() || is_page_site) || !is_target(app) {
         return refuse(&mut reply, "no_login");
     }
     if window_surface(state, window).is_none() {
@@ -329,16 +337,23 @@ pub fn accounts_of_window<BackendData: Backend + 'static>(
     request(state, provider, Operation::Find { target }, reply);
 }
 
-/// Types [account]'s login into [window], once it has the keyboard back.
+/// Types [account]'s login into [window], once it has the keyboard back. A
+/// Web page's window must still be on [app], the site the accounts were
+/// listed for.
 pub fn fill_window<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     provider: &str,
     account: &str,
     window: &str,
+    app: &str,
     mut reply: Reply,
 ) {
     if window_surface(state, window).is_none() {
         return refuse(&mut reply, "window_closed");
+    }
+    let page = window_page_origin(state, window);
+    if page.as_ref().is_some_and(|origin| origin != app) {
+        return refuse(&mut reply, "page_changed");
     }
     if state.vaults.typing {
         return refuse(&mut reply, "busy");
@@ -352,11 +367,21 @@ pub fn fill_window<BackendData: Backend + 'static>(
         account: account.to_owned(),
         into: Into::Window {
             window: window.to_owned(),
+            page,
         },
         is_protected: false,
         reply,
     };
     send(state, provider, operation, Then::FillUserName(fill));
+}
+
+/// The site of the Web page [window] shows, when it is a page's window.
+fn window_page_origin<BackendData: Backend + 'static>(
+    state: &State<BackendData>,
+    window: &str,
+) -> Option<String> {
+    let meta_window = state.meta_window_state.meta_windows.get(window)?;
+    state.browser.page_origin(meta_window.native_tile.as_ref()?)
 }
 
 /// The surface of the meta window [window].
@@ -785,7 +810,11 @@ fn give<BackendData: Backend + 'static>(
     }
     let (tile, origin) = match &fill.into {
         Into::Page { tile, origin } => (tile.clone(), origin.clone()),
-        Into::Window { window } => {
+        Into::Window { window, page } => {
+            // The page may have gone to another site since.
+            if page.is_some() && window_page_origin(state, window) != *page {
+                return refuse(&mut fill.reply, "page_changed");
+            }
             let window = window.clone();
             return type_into(state, fill, &window, user_name, password);
         }

@@ -252,8 +252,10 @@ pub fn vault_window_accounts<BackendData: Backend + 'static>(
     }
 }
 
-/// `{provider, account, windowId}`: types the login into the window as key
-/// presses, once it has the keyboard; answers when they are all sent.
+/// `{provider, account, windowId, app}`: types the login into the window as
+/// key presses, once it has the keyboard; answers when they are all sent. A
+/// Web page's window must still be on [app], the site its accounts were
+/// listed for.
 pub fn vault_fill_window<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
@@ -265,6 +267,8 @@ pub fn vault_fill_window<BackendData: Backend + 'static>(
         provider: String,
         account: String,
         window_id: String,
+        #[serde(default)]
+        app: String,
     }
     if let Some((payload, reply)) = arguments::<Payload>(&method_call, reply) {
         manager::fill_window(
@@ -272,6 +276,7 @@ pub fn vault_fill_window<BackendData: Backend + 'static>(
             &payload.provider,
             &payload.account,
             &payload.window_id,
+            &payload.app,
             reply,
         );
     }

@@ -1,0 +1,14 @@
+<!doctype html>
+<title>Plain</title>
+<!-- Two fields the logins' script does not take for a login: neither a
+     password nor a user name it is told of. -->
+<input name="first" autofocus>
+<input name="second">
+<script>
+  // Tells the scenario, through the server's log, what each field holds as
+  // it is typed in.
+  const tell = (what) => fetch(`told-${what}`);
+  for (const input of document.querySelectorAll('input')) {
+    input.addEventListener('input', () => tell(`${input.name}-${input.value}`));
+  }
+</script>

@@ -40,7 +40,10 @@ use crate::backend::Backend;
 use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
 use crate::flutter_engine::platform_channels::method_channel::MethodChannel;
 use crate::state::State;
-use crate::vault::{contract::Secret, manager as vaults};
+use crate::vault::{
+    contract::{is_target, Secret},
+    manager as vaults,
+};
 use ipc::{
     Answer, DownloadState, DownloadStatus, Event, Labels, Navigation, PageState, Request, Settings,
 };
@@ -128,6 +131,13 @@ impl Browser {
             .get(tile)
             .map(|page| page.login_origin.as_str())
             .filter(|origin| !origin.is_empty())
+    }
+
+    /// The site (`https://example.org`) of the page [tile] shows, if it is
+    /// one a vault may have accounts for.
+    pub fn page_origin(&self, tile: &str) -> Option<String> {
+        let uri = url::Url::parse(&self.pages.get(tile)?.uri).ok()?;
+        Some(uri.origin().ascii_serialization()).filter(|origin| is_target(origin))
     }
 
     /// Whether the login [tile]'s page shows asks a one-time code.

@@ -13,9 +13,22 @@ import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/vault/widget/vault_window_logins.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/model/window_properties.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 
 const _tile = ApplicationTileId('tile');
+
+/// Another application's tile: not a Web page, never private.
+class _Tile extends ApplicationTileState {
+  @override
+  ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
+    windowId: windowId,
+    properties: const WindowProperties(appId: 'org.example.Mail'),
+  );
+}
+
 const _window = 'window-1';
 
 class _Entry extends LocalizedDesktopEntryForId {
@@ -118,6 +131,7 @@ void main() {
         vaultLockWithSessionProvider.overrideWithValue(false),
         localizedDesktopEntryForIdProvider(appId).overrideWith(_Entry.new),
         platformManagerProvider.overrideWithValue(const Stream.empty()),
+        applicationTileStateProvider(_tile).overrideWith(_Tile.new),
       ],
     );
     addTearDown(providers.dispose);
@@ -260,6 +274,8 @@ void main() {
       'provider': 'fake',
       'windowId': _window,
       'account': '1',
+      // What the accounts were listed for: checked again for a Web page.
+      'app': 'app://alpha',
     });
     expect(hadKeyboard, isTrue);
     expect(shown(), isFalse);

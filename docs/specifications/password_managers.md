@@ -456,6 +456,13 @@ application is the desktop file the window's id resolves to, `app://<id>`;
 one without a desktop file has no account of its own, only the search. Not
 for a window in gaming mode, nor the shell's own applications but Web.
 
+The shortcut opens the list in Web even when the page shows no login its
+script found: the accounts are those of the page's site, and the one chosen is
+typed into the page's focused field as into another application's window
+(`NativeApplication.loginSite`). The compositor lists them only for the site
+the window's page is on, and types them only while it still is
+(`page_changed` otherwise).
+
 - With several vaults, the list starts with them: each its name, then its
   account when it has a single one for the site, its number of accounts, or
   its state (locked, signed out). The one with an account comes selected.
@@ -473,8 +480,9 @@ for a window in gaming mode, nor the shell's own applications but Web.
   it offers on a new page, on this machine: nothing is fetched for the list),
   else the default browser's; an account's for any other entry. The Helm's
   entries show it too.
-- An account with a one-time code has a button copying it (*Copy the
-  one-time code*), without filling: the user copies it once the page or the
+- Each account has a *Copy* button opening a menu (`VaultCopyMenu`, as in
+  the Helm): its user name, its password, its one-time code when it has one,
+  copied without filling. The user copies the code once the page or the
   application asks for it. Filling does not copy it, since the site may not
   ask for it (a device it already knows), and the clipboard would be lost for
   nothing. The code goes from the provider to the clipboard through the

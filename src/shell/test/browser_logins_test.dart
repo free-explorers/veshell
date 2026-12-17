@@ -289,8 +289,13 @@ void main() {
     ) async {
       compositor.withCode = {'2'};
       await show(tester);
-      expect(find.byKey(const ValueKey('vault-copy-code')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('vault-copy-code')));
+      // Each row copies from a menu of its own: bob's, the second.
+      expect(find.byTooltip('Copy'), findsNWidgets(2));
+      await tester.tap(find.byTooltip('Copy').at(1));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy the user name'), findsOneWidget);
+      expect(find.text('Copy the password'), findsOneWidget);
+      await tester.tap(find.text('Copy the one-time code'));
       await tester.pumpAndSettle();
       expect(compositor.methods, isNot(contains('vault_fill_page')));
       expect(
@@ -343,11 +348,19 @@ void main() {
 
     testWidgets('copy no code of one without', (tester) async {
       await show(tester);
-      expect(find.byKey(const ValueKey('vault-copy-code')), findsNothing);
+      await tester.tap(find.byTooltip('Copy').at(1));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy the one-time code'), findsNothing);
+      await tester.tap(find.text('Copy the password'));
+      await tester.pumpAndSettle();
+      expect(
+        compositor.calls.where((call) => call.$1 == 'vault_copy').single.$2,
+        {'provider': 'fake', 'account': '2', 'field': 'password'},
+      );
+      await tester.pump(const Duration(seconds: 3));
       await tester.tap(find.text('bob'));
       await tester.pumpAndSettle();
       expect(filled()['account'], '2');
-      expect(compositor.methods, isNot(contains('vault_copy')));
       expect(_notices(providers), isEmpty);
     });
 

@@ -1,0 +1,34 @@
+# A page showing no login the script finds still has its site's accounts on
+# the shortcut: the one chosen is typed into the page's focused field as into
+# another application's window, the user name, Tab, then the password. The
+# vault is the fake provider's, opened with `master`; its bob is localhost's.
+name: Web types a login into a page without a login form
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings: {passwordManagers: {profiles: [{id: fake, kind: fake}]}}
+steps:
+  - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - type: Web
+  - wait_for: {find: text=Web, visible: true}
+  - key: Enter
+  - wait_for: {find: text=Search or enter an address, visible: true}
+  - type: 'http://localhost:18732/plain.html'
+    via: flutter
+  - key: Enter
+  - wait: 3000
+  # No login found: no key in the tab.
+  - wait_for: {find: type=BrowserLoginButton, count: 0}
+  - key: Meta+P
+  - wait_for: {find: type=VaultUnlockField, visible: true}
+  - type: master
+  - key: Enter
+  - wait_for: {find: text=bob, visible: true}
+  - screenshot: {compositor: true}
+  - key: Enter
+  - wait_for: {find: type=VaultAccountList, count: 0}
+  - wait: 1500
+expect:
+  - client:
+      - told-first-bob
+      - told-second-bob-password

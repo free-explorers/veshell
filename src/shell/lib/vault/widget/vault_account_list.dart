@@ -17,7 +17,7 @@ import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
 import 'package:shell/vault/widget/vault_account_icon.dart';
-import 'package:shell/vault/widget/vault_copy_code_button.dart';
+import 'package:shell/vault/widget/vault_copy_menu.dart';
 import 'package:shell/vault/widget/vault_login_form.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -205,10 +205,11 @@ class VaultAccountList extends HookConsumerWidget {
       // Found by search rather than for the site: once it filled the page,
       // the user is offered to add the site to the entry.
       final capabilities = vaults[provider]?.capabilities;
-      // A private page's site is not written anywhere.
-      final isPrivate =
-          window == null &&
-          ref.read(browserAsksProvider.notifier).isPrivate(tile.uuid);
+      // A private page's site is not written anywhere, its login typed in
+      // or not.
+      final isPrivate = ref
+          .read(browserAsksProvider.notifier)
+          .isPrivate(tile.uuid);
       final isFound =
           !isNew &&
               !isCode &&
@@ -227,7 +228,12 @@ class VaultAccountList extends HookConsumerWidget {
       try {
         if (window case final window?) {
           onType?.call();
-          await VaultRequests.fillWindow(provider, window, account: account.id);
+          await VaultRequests.fillWindow(
+            provider,
+            window,
+            account: account.id,
+            app: site,
+          );
         } else {
           await VaultRequests.fillPage(
             provider,
@@ -367,13 +373,7 @@ class VaultAccountList extends HookConsumerWidget {
               isSelected: index++ == current,
               isBusy: filling.value == (provider, account.id),
               onTap: () => unawaited(fill(provider, account)),
-              onCopyCode: account.hasTotp
-                  ? () => VaultRequests.copy(
-                      provider,
-                      account.id,
-                      VaultField.totp,
-                    )
-                  : null,
+              provider: provider,
             ),
           if (canCreate(provider))
             ListTile(
@@ -628,7 +628,7 @@ class _AccountRow extends StatelessWidget {
     required this.isSelected,
     required this.isBusy,
     required this.onTap,
-    this.onCopyCode,
+    required this.provider,
     super.key,
   });
 
@@ -637,8 +637,8 @@ class _AccountRow extends StatelessWidget {
   final bool isBusy;
   final VoidCallback onTap;
 
-  /// Copies the account's one-time code, when it has one.
-  final Future<void> Function()? onCopyCode;
+  /// The vault of [account], which its copy menu copies from.
+  final String provider;
 
   @override
   Widget build(BuildContext context) {
@@ -660,9 +660,8 @@ class _AccountRow extends StatelessWidget {
               dimension: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : onCopyCode == null
-          ? null
-          : VaultCopyCodeButton(onCopy: onCopyCode!),
+          // Its user name, password or code, copied without filling.
+          : VaultCopyMenu(provider: provider, account: account),
       onTap: onTap,
     );
   }

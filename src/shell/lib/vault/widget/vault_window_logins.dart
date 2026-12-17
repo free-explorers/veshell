@@ -16,21 +16,27 @@ import 'package:shell/vault/widget/vault_address_list.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// The accounts to type into [window], the window of tile [tile] whose
-/// application is [appId], shown over it once asked for
-/// ([VaultWindowLoginList]). [windowFocus] is the window's focus node: it gets
-/// the keyboard back when the list closes, and before a login is typed.
+/// application is [appId], or a Web page's of [site], shown over it once
+/// asked for ([VaultWindowLoginList]). [windowFocus] is the window's focus
+/// node: it gets the keyboard back when the list closes, and before a login
+/// is typed.
 class VaultWindowLogins extends HookConsumerWidget {
   const VaultWindowLogins({
     required this.tile,
     required this.window,
     required this.appId,
     required this.windowFocus,
+    this.site,
     super.key,
   });
 
   final ApplicationTileId tile;
   final MetaWindowId window;
   final String? appId;
+
+  /// The site of the page [window] shows, whose accounts are listed rather
+  /// than its application's.
+  final String? site;
   final FocusNode windowFocus;
 
   @override
@@ -50,11 +56,14 @@ class VaultWindowLogins extends HookConsumerWidget {
       return null;
     }, [shown]);
     final appId = this.appId;
-    final entry = appId == null || appId.isEmpty
+    final site = this.site;
+    final entry = site != null || appId == null || appId.isEmpty
         ? null
         : ref.watch(localizedDesktopEntryForIdProvider(appId)).value;
-    final address = entry == null ? null : vaultAppAddress(entry);
-    final name = entry?.entries[DesktopEntryKey.name.string] ?? appId ?? '';
+    final address = site ?? (entry == null ? null : vaultAppAddress(entry));
+    final name = site != null
+        ? vaultSiteLabel(site)
+        : entry?.entries[DesktopEntryKey.name.string] ?? appId ?? '';
 
     void hide() {
       ref.read(vaultWindowLoginListProvider(tile).notifier).hide();

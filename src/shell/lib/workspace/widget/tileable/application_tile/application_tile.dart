@@ -428,12 +428,14 @@ class ApplicationTileable extends Tileable {
         : primaryFocusNode;
 
     // The shortcut: a native application lists its own logins (Web, its
-    // page's); another window, its application's.
+    // page's); another window, its application's; a page without a login
+    // its script found, its site's, typed in as into another window.
+    final loginSite = app?.loginSite(ref, windowId);
     void fillLogin() {
       if (app != null && app.fillLogin(ref, windowId)) {
         return;
       }
-      if (app == null && loginWindow != null) {
+      if ((app == null || loginSite != null) && loginWindow != null) {
         ref.read(vaultWindowLoginListProvider(windowId).notifier).show();
       }
     }
@@ -535,6 +537,7 @@ class ApplicationTileable extends Tileable {
                                   tile: windowId,
                                   window: loginWindow,
                                   appId: window.properties.appId,
+                                  site: loginSite,
                                   windowFocus: loginFocus,
                                 ),
                             ],
@@ -761,9 +764,12 @@ class ApplicationTileable extends Tileable {
             ),
           ),
         );
-        return nativeTab?.wrap?.call(tab) ??
-            // Another application's accounts attach below it.
-            (app == null ? VaultTabAnchor(tile: windowId, child: tab) : tab);
+        // The accounts typed into its window attach below it: another
+        // application's, a page's without a login found.
+        return VaultTabAnchor(
+          tile: windowId,
+          child: nativeTab?.wrap?.call(tab) ?? tab,
+        );
       },
     );
   }

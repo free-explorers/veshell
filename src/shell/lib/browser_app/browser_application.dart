@@ -338,6 +338,25 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     return true;
   }
 
+  /// The site of the page, for its accounts to be typed in when the page's
+  /// script found no login in it: one a vault may have accounts for
+  /// (`https`, `http` for `localhost`).
+  @override
+  String? loginSite(WidgetRef ref, ApplicationTileId windowId) {
+    final uri = Uri.tryParse(
+      ref.watch(
+            browserPageStateProvider(windowId).select((page) => page?.uri),
+          ) ??
+          '',
+    );
+    final isSite =
+        uri != null &&
+        uri.host.isNotEmpty &&
+        (uri.isScheme('https') ||
+            uri.isScheme('http') && uri.host == 'localhost');
+    return isSite ? uri.origin : null;
+  }
+
   /// The pages follow the Web settings: the compositor keeps them for the
   /// helper. What they ask, notify and play reaches the shell whether their
   /// tile is shown or not.
