@@ -464,6 +464,11 @@ for a window in gaming mode, nor the shell's own applications but Web.
 - A locked vault is opened there.
 - The arrows select, Enter fills. To build: the user name or the password
   alone.
+- An account's icon says what it is for, by its first address
+  (`VaultAccountIcon`): an application's icon, a generic one while it is not
+  installed; a site's once visited in Web (the icon Web keeps with the sites
+  it offers on a new page, on this machine: nothing is fetched for the list),
+  else the default browser's; an account's for any other entry.
 - An account with a one-time code has a button copying it (*Copy the
   one-time code*), without filling: the user copies it once the page or the
   application asks for it. Filling does not copy it, since the site may not

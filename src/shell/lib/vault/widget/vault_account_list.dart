@@ -16,6 +16,7 @@ import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
+import 'package:shell/vault/widget/vault_account_icon.dart';
 import 'package:shell/vault/widget/vault_copy_code_button.dart';
 import 'package:shell/vault/widget/vault_login_form.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
@@ -647,7 +648,7 @@ class _AccountRow extends StatelessWidget {
     return ListTile(
       selected: isSelected,
       selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
-      leading: const ShellIcon(MdiIcons.accountKey),
+      leading: VaultAccountIcon(account),
       title: Text(userName, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         account.title,

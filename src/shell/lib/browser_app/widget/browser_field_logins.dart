@@ -17,6 +17,7 @@ import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
+import 'package:shell/vault/widget/vault_account_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// A choice of the accounts below a login field.
@@ -312,23 +313,27 @@ class _List extends StatelessWidget {
     _Choice choice, {
     required bool isSelected,
   }) {
-    final (icon, title, subtitle) = switch (choice) {
+    final (Widget icon, title, subtitle) = switch (choice) {
       _Account(:final account) => (
-        MdiIcons.accountKey,
+        VaultAccountIcon(account),
         account.userName.isEmpty ? l10n.vaultNoUserName : account.userName,
         account.title,
       ),
       _More(:final provider?, :final locked) => (
-        MdiIcons.keyVariant,
+        const ShellIcon(MdiIcons.keyVariant),
         l10n.vaultFillLogin,
         switch (names[provider] ?? '') {
           final name when locked => l10n.vaultLocked(name),
           final name => name,
         },
       ),
-      _More() => (MdiIcons.keyVariant, l10n.vaultFillLogin, null),
+      _More() => (
+        const ShellIcon(MdiIcons.keyVariant),
+        l10n.vaultFillLogin,
+        null,
+      ),
       _Create(:final provider) => (
-        MdiIcons.accountPlusOutline,
+        const ShellIcon(MdiIcons.accountPlusOutline),
         l10n.vaultCreateLogin,
         provider == null || names.length < 2 ? null : names[provider],
       ),
@@ -338,7 +343,7 @@ class _List extends StatelessWidget {
       dense: true,
       selected: isSelected,
       selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
-      leading: ShellIcon(icon),
+      leading: icon,
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: subtitle == null
           ? null
