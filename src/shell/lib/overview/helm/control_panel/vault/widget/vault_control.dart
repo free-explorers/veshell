@@ -8,6 +8,7 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/widget/card_header.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/widget/expandable_container.dart';
+import 'package:shell/shared/widget/expandable_row.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
@@ -22,9 +23,10 @@ Widget? vaultSection(WidgetRef ref) {
   return hasVault ? const VaultControl() : null;
 }
 
-/// The vaults the user added, one row each, under the card's header. The
-/// card rises over the screen on the vault chosen ([VaultBrowser]), opened
-/// then browsed; its way back leads to the vaults again.
+/// The vaults the user added, one row each, under the card's header. A row
+/// opens alone as a card of its own on its vault ([ExpandableRow], as
+/// Volume's rows do), opened then browsed ([VaultBrowser]); closing the
+/// vault closes it, the rest of the card staying where it is.
 class VaultControl extends HookConsumerWidget {
   const VaultControl({super.key});
 
@@ -49,66 +51,45 @@ class VaultControl extends HookConsumerWidget {
       }
       return null;
     }, [ids]);
-    // The vault the raised card starts on.
-    final opened = useRef<String?>(null);
-    // The raised card is a route over the screen: its screen given again.
+    // The opened row is a route over the screen: its screen given again.
     final screenId = CurrentScreenId.maybeOf(context);
 
-    return ExpandableContainer(
-      builder: (context, {required isExpanded}) {
-        final container = ExpandableContainer.of(context);
-        final column = Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            HelmCardHeader(
-              icon: const ShellIcon(MdiIcons.keyVariant),
-              title: context.l10n.passwords,
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HelmCardHeader(
+            icon: const ShellIcon(MdiIcons.keyVariant),
+            title: context.l10n.passwords,
+          ),
+          for (final profile in profiles)
+            ExpandableRow(
+              key: ValueKey(profile.id),
+              builder: (context, {required isExpanded}) {
+                final container = ExpandableContainer.of(context);
+                if (!isExpanded) {
+                  return VaultProfileItem(
+                    profile: profile,
+                    vault: vaults[profile.id],
+                    onTap: container.expand,
+                  );
+                }
+                final browser = VaultBrowser(
+                  initialVault: profile.id,
+                  onClose: container.collapse,
+                  // A shade lighter than the opened row.
+                  bodyColor: Theme.of(context).colorScheme.surfaceContainer,
+                );
+                return screenId == null
+                    ? browser
+                    : CurrentScreenId(screenId: screenId, child: browser);
+              },
             ),
-            if (isExpanded)
-              // A shade lighter than the raised card; a Material, so the
-              // rows' ink paints on it.
-              Flexible(
-                child: Material(
-                  color: Theme.of(context).colorScheme.surfaceContainer,
-                  child: VaultBrowser(
-                    key: ValueKey(opened.value),
-                    initialVault: opened.value,
-                    onClose: container.collapse,
-                  ),
-                ),
-              )
-            else ...[
-              for (final profile in profiles)
-                VaultProfileItem(
-                  key: ValueKey(profile.id),
-                  profile: profile,
-                  vault: vaults[profile.id],
-                  onTap: () {
-                    opened.value = profile.id;
-                    container.expand();
-                  },
-                ),
-              const SizedBox(height: 8),
-            ],
-          ],
-        );
-        final card = Card(
-          elevation: isExpanded ? 3 : null,
-          clipBehavior: Clip.antiAlias,
-          child: isExpanded
-              ? column
-              // Lowered, it flies back from the raised card's size, which
-              // may be smaller: clipped, rather than overflowing.
-              : SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  child: column,
-                ),
-        );
-        return screenId == null
-            ? card
-            : CurrentScreenId(screenId: screenId, child: card);
-      },
+          const SizedBox(height: 8),
+        ],
+      ),
     );
   }
 }

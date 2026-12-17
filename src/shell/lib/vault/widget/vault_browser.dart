@@ -106,11 +106,21 @@ final class _CreatePage extends _Page {
 /// ([onClose], also called once a login filled the target). It starts on
 /// [initialVault]'s page when given, and closes when that page does.
 class VaultBrowser extends HookConsumerWidget {
-  const VaultBrowser({this.target, this.initialVault, this.onClose, super.key});
+  const VaultBrowser({
+    this.target,
+    this.initialVault,
+    this.onClose,
+    this.bodyColor,
+    super.key,
+  });
 
   final VaultTarget? target;
   final String? initialVault;
   final VoidCallback? onClose;
+
+  /// What the page below its row is painted on, when it stands out from the
+  /// row's (the Helm's opened row).
+  final Color? bodyColor;
 
   /// How tall its lists get before they scroll.
   static const double maxListHeight = 400;
@@ -625,10 +635,10 @@ class VaultBrowser extends HookConsumerWidget {
               // Squeezed while the Helm's card rises: what is not a list
               // scrolls too.
               Flexible(
-                child: switch (body) {
+                child: _onColor(bodyColor, switch (body) {
                   ConstrainedBox() || SingleChildScrollView() => body,
                   _ => SingleChildScrollView(child: body),
-                },
+                }),
               ),
               if (message.value case final message?)
                 Padding(
@@ -1114,3 +1124,7 @@ class _VaultMenu extends HookConsumerWidget {
     );
   }
 }
+
+/// [child] on [color], a Material so that its rows' ink paints on it.
+Widget _onColor(Color? color, Widget child) =>
+    color == null ? child : Material(color: color, child: child);

@@ -144,9 +144,10 @@ row once it is open; nothing when it has none.
 
 The Helm's *Passwords* card (`vault_control.dart`) is there once a vault is
 added: the vaults' rows under its header, one vault as several. Choosing one
-raises the card over the screen, opened on that vault; closing the vault
-(its row, or Escape) lowers the card, as Volume's rows do, and so does a
-click outside.
+opens that row alone as a card of its own over the screen, on the vault, as
+Volume's rows open (`ExpandableRow`), the rest of the card staying where it
+is; closing the vault (its row, or Escape) closes it, and so does a click
+outside.
 
 A vault is browsed as the manager's own application shows it, step by step:
 
