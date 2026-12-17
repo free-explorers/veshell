@@ -13,7 +13,6 @@ import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
 import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/vault/widget/vault_address_list.dart';
-import 'package:shell/vault/widget/vault_site_card.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// The accounts to type into [window], the window of tile [tile] whose
@@ -56,20 +55,6 @@ class VaultWindowLogins extends HookConsumerWidget {
         : ref.watch(localizedDesktopEntryForIdProvider(appId)).value;
     final address = entry == null ? null : vaultAppAddress(entry);
     final name = entry?.entries[DesktopEntryKey.name.string] ?? appId ?? '';
-    final offer = ref.watch(vaultSiteOfferStateProvider(tile));
-    // The entry found by search that typed the login may take the
-    // application.
-    final card = !shown && offer != null && offer.site == address
-        ? Align(
-            alignment: Alignment.topCenter,
-            child: VaultSiteCard(
-              key: ValueKey(offer),
-              windowId: tile,
-              offer: offer,
-              siteName: name,
-            ),
-          )
-        : const SizedBox.shrink();
 
     void hide() {
       ref.read(vaultWindowLoginListProvider(tile).notifier).hide();
@@ -120,7 +105,7 @@ class VaultWindowLogins extends HookConsumerWidget {
                 child: list,
               ),
             ),
-      child: card,
+      child: const SizedBox.shrink(),
     );
   }
 }

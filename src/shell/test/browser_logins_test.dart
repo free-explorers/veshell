@@ -1,23 +1,30 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide Notification;
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
+import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/widget/browser_field_logins.dart';
 import 'package:shell/browser_app/widget/browser_tab_logins.dart';
 import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/notification/model/notification.serializable.dart';
+import 'package:shell/notification/provider/notification_channel.dart';
+import 'package:shell/notification/provider/system_notification_manager.dart';
+import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
 import 'package:shell/vault/widget/vault_account_list.dart';
 import 'package:shell/vault/widget/vault_login_form.dart';
-import 'package:shell/vault/widget/vault_site_card.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/model/window_properties.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 
 const _tile = ApplicationTileId('tile');
 const _site = 'https://example.org';
@@ -30,6 +37,18 @@ class _Page extends BrowserPageState {
   // Set by the tests.
   // ignore: use_setters_to_change_properties
   void show(BrowserPage page) => state = page;
+}
+
+/// A Web tile, private when [_Tile.private].
+class _Tile extends ApplicationTileState {
+  static bool private = false;
+
+  @override
+  ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
+    windowId: windowId,
+    properties: const WindowProperties(appId: 'web', title: 'Web'),
+    source: TileSource.native(state: BrowserNativeState(private: private)),
+  );
 }
 
 /// The compositor, with one vault.
@@ -50,6 +69,9 @@ class _Compositor {
     {'id': '3', 'title': 'Other', 'userName': 'carol'},
   ];
   bool edit = true;
+
+  /// The accounts with a one-time code.
+  Set<String> withCode = {};
   String? fillError;
   String? saveError;
   final calls = <(String, Map<Object?, Object?>)>[];
@@ -84,7 +106,10 @@ class _Compositor {
         if (findMayAsk && arguments['asked'] != true) {
           throw PlatformException(code: 'may_ask');
         }
-        return accounts;
+        return [
+          for (final account in accounts)
+            {...account, 'hasTotp': withCode.contains(account['id'])},
+        ];
       case 'vault_search':
         return [
           for (final account in [...accounts, ...others])
@@ -121,6 +146,7 @@ void main() {
 
   setUp(() {
     compositor = _Compositor();
+    _Tile.private = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('platform', JSONMethodCodec()),
@@ -138,6 +164,8 @@ void main() {
         ),
         vaultLockWithSessionProvider.overrideWithValue(false),
         browserPageStateProvider(_tile).overrideWith(_Page.new),
+        platformManagerProvider.overrideWithValue(const Stream.empty()),
+        applicationTileStateProvider(_tile).overrideWith(_Tile.new),
       ],
     );
     addTearDown(container.dispose);
@@ -201,8 +229,7 @@ void main() {
 
     Future<void> show(WidgetTester tester) async {
       closed = 0;
-      providers = container()
-        ..listen(vaultSiteOfferStateProvider(_tile), (_, _) {});
+      providers = container();
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: providers,
@@ -244,6 +271,42 @@ void main() {
         'origin': _site,
       });
       expect(closed, 1);
+    });
+
+    testWidgets('copy the code of one with a code, without filling', (
+      tester,
+    ) async {
+      compositor.withCode = {'2'};
+      await show(tester);
+      expect(find.byKey(const ValueKey('vault-copy-code')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('vault-copy-code')));
+      await tester.pumpAndSettle();
+      expect(compositor.methods, isNot(contains('vault_fill_page')));
+      expect(
+        compositor.calls.where((call) => call.$1 == 'vault_copy').single.$2,
+        {'provider': 'fake', 'account': '2', 'field': 'totp'},
+      );
+      await tester.pump(const Duration(seconds: 3));
+
+      // Filling does not copy it: the site may not ask for it.
+      await tester.tap(find.text('bob'));
+      await tester.pumpAndSettle();
+      expect(filled()['account'], '2');
+      expect(
+        compositor.methods.where((method) => method == 'vault_copy'),
+        hasLength(1),
+      );
+      expect(_notices(providers), isEmpty);
+    });
+
+    testWidgets('copy no code of one without', (tester) async {
+      await show(tester);
+      expect(find.byKey(const ValueKey('vault-copy-code')), findsNothing);
+      await tester.tap(find.text('bob'));
+      await tester.pumpAndSettle();
+      expect(filled()['account'], '2');
+      expect(compositor.methods, isNot(contains('vault_copy')));
+      expect(_notices(providers), isEmpty);
     });
 
     testWidgets('are searched', (tester) async {
@@ -300,18 +363,22 @@ void main() {
     ) async {
       await fillFound(tester, 'carol');
       expect(filled()['account'], '3');
-      expect(providers.read(vaultSiteOfferStateProvider(_tile)), (
-        provider: 'fake',
-        account: '3',
-        title: 'Other',
-        site: _site,
-      ));
+      final notice = _notices(providers).single.dbusNotification;
+      expect(notice.summary, 'Add example.org to “Other”?');
+      expect(notice.actions, ['not-now', 'Not now', 'add', 'Add']);
+    });
+
+    testWidgets('of a private page offer nothing', (tester) async {
+      _Tile.private = true;
+      await fillFound(tester, 'carol');
+      expect(filled()['account'], '3');
+      expect(_notices(providers), isEmpty);
     });
 
     testWidgets('the site has already offer nothing', (tester) async {
       await fillFound(tester, 'alice');
       expect(filled()['account'], '1');
-      expect(providers.read(vaultSiteOfferStateProvider(_tile)), isNull);
+      expect(_notices(providers), isEmpty);
     });
 
     testWidgets('of a vault that cannot be written offer nothing', (
@@ -320,7 +387,7 @@ void main() {
       compositor.edit = false;
       await fillFound(tester, 'carol');
       expect(filled()['account'], '3');
-      expect(providers.read(vaultSiteOfferStateProvider(_tile)), isNull);
+      expect(_notices(providers), isEmpty);
     });
   });
 
@@ -572,32 +639,30 @@ void main() {
     const offer = (provider: 'fake', account: '3', title: 'Other', site: _site);
     late ProviderContainer providers;
 
-    Future<void> show(WidgetTester tester) async {
-      providers = container()
-        ..listen(vaultSiteOfferStateProvider(_tile), (_, _) {});
-      providers.read(vaultSiteOfferStateProvider(_tile).notifier).offer(offer);
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: providers,
-          child: const MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Material(
-              child: VaultSiteCard(windowId: _tile, offer: offer),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+    void show() {
+      providers = container();
+      addTearDown(providers.dispose);
+      providers.read(vaultNoticesProvider.notifier).offerSite(_tile, offer);
     }
 
-    testWidgets('adds it to the entry, kept as it is otherwise', (
-      tester,
-    ) async {
-      await show(tester);
-      expect(find.text('Add example.org to “Other”?'), findsOneWidget);
-      await tester.tap(find.text('Add'));
-      await tester.pumpAndSettle();
+    Future<void> answer(String action) async {
+      providers
+          .read(systemNotificationManagerProvider.notifier)
+          .act(_notices(providers).single.id, action);
+      await pumpEventQueue();
+    }
+
+    test('is below the tab, waiting for an answer', () async {
+      show();
+      final notice = _notices(providers).single;
+      expect(notice.targetWindowId, _tile);
+      expect(notice.dbusNotification.summary, 'Add example.org to “Other”?');
+      expect(notice.dbusNotification.expireTimeout, 0);
+    });
+
+    test('adds it to the entry, kept as it is otherwise', () async {
+      show();
+      await answer('add');
       final saved = compositor.calls.singleWhere(
         (call) => call.$1 == 'vault_save',
       );
@@ -611,29 +676,43 @@ void main() {
           'notes': 'Her notes',
         },
       });
-      expect(providers.read(vaultSiteOfferStateProvider(_tile)), isNull);
+      expect(_notices(providers), isEmpty);
     });
 
-    testWidgets('goes when declined, writing nothing', (tester) async {
-      await show(tester);
-      await tester.tap(find.text('Not now'));
-      await tester.pump();
-      expect(providers.read(vaultSiteOfferStateProvider(_tile)), isNull);
+    test('goes when declined, writing nothing', () async {
+      show();
+      await answer('not-now');
+      expect(_notices(providers), isEmpty);
       expect(compositor.methods, isNot(contains('vault_save')));
     });
 
-    testWidgets('stays, saying why, when the entry cannot be written', (
-      tester,
-    ) async {
+    test('goes when closed, writing nothing', () async {
+      show();
+      providers
+          .read(systemNotificationManagerProvider.notifier)
+          .dismiss(
+            _notices(providers).single.id,
+            windowNotificationChannel(_tile),
+          );
+      expect(_notices(providers), isEmpty);
+      expect(compositor.methods, isNot(contains('vault_save')));
+    });
+
+    test('comes back, saying why, when the entry cannot be written', () async {
       compositor.saveError = 'read_only';
-      await show(tester);
-      await tester.tap(find.text('Add'));
-      await tester.pumpAndSettle();
-      expect(find.text('This entry cannot be changed here'), findsOneWidget);
-      expect(providers.read(vaultSiteOfferStateProvider(_tile)), offer);
+      show();
+      await answer('add');
+      final notice = _notices(providers).single.dbusNotification;
+      expect(notice.body, 'This entry cannot be changed here');
+      expect(notice.actions, contains('add'));
     });
   });
 }
+
+/// What the shell says below tile [_tile]'s tab.
+List<Notification> _notices(ProviderContainer providers) => providers
+    .read(notificationChannelProvider(windowNotificationChannel(_tile)))
+    .toList();
 
 /// The vaults the user added.
 class _Field extends BrowserLoginFieldState {

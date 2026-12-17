@@ -6,6 +6,7 @@ import 'package:shell/notification/model/notification.serializable.dart'
 import 'package:shell/notification/model/system_notification_category.dart';
 import 'package:shell/notification/provider/notification_channel.dart';
 import 'package:shell/notification/provider/notification_manager.dart';
+import 'package:shell/notification/provider/system_notification_manager.dart';
 import 'package:shell/notification/widget/notification.dart';
 import 'package:shell/theme/provider/theme.dart';
 
@@ -124,8 +125,8 @@ class NotificationArea extends HookConsumerWidget {
           notification.dbusNotification.hints.category,
         );
     void removePopup() => ref
-        .read(notificationChannelProvider(channel).notifier)
-        .remove(notification.id);
+        .read(systemNotificationManagerProvider.notifier)
+        .dismiss(notification.id, channel);
 
     return Card(
       // Keyed: an expanded entry keeps its state as others come and go.
@@ -147,7 +148,9 @@ class NotificationArea extends HookConsumerWidget {
       child: NotificationWidget(
         notification: notification,
         onAction: isSystem
-            ? null
+            ? (actionKey) => ref
+                  .read(systemNotificationManagerProvider.notifier)
+                  .act(notification.id, actionKey)
             : (actionKey) {
                 ref
                     .read(notificationManagerProvider.notifier)

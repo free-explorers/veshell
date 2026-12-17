@@ -5,6 +5,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/notification/provider/notification_channel.dart';
+import 'package:shell/notification/provider/system_notification_manager.dart';
+import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/vault/model/vault_profile.serializable.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
@@ -114,6 +117,7 @@ void main() {
         vaultProfilesProvider.overrideWith(_Profiles.new),
         vaultLockWithSessionProvider.overrideWithValue(false),
         localizedDesktopEntryForIdProvider(appId).overrideWith(_Entry.new),
+        platformManagerProvider.overrideWithValue(const Stream.empty()),
       ],
     );
     addTearDown(providers.dispose);
@@ -272,16 +276,21 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(compositor.call('vault_fill_window')['account'], '3');
-    expect(find.text('Add Alpha to “Other”?'), findsOneWidget);
+    // Below the tile's tab, in the shell's notifications.
+    final channel = windowNotificationChannel(_tile);
+    final notice = providers.read(notificationChannelProvider(channel)).single;
+    expect(notice.dbusNotification.summary, 'Add Alpha to “Other”?');
     expect(
-      find.text('Its account will be offered in this application.'),
-      findsOneWidget,
+      notice.dbusNotification.body,
+      'Its account will be offered in this application.',
     );
-    await tester.tap(find.byType(FilledButton));
+    providers
+        .read(systemNotificationManagerProvider.notifier)
+        .act(notice.id, 'add');
     await tester.pumpAndSettle();
     final saved = compositor.call('vault_save')['entry']! as Map;
     expect(saved['urls'], ['app://alpha']);
-    expect(find.text('Add Alpha to “Other”?'), findsNothing);
+    expect(providers.read(notificationChannelProvider(channel)), isEmpty);
   });
 
   testWidgets('without an account offer to create one, typed once saved', (

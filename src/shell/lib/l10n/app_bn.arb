@@ -806,6 +806,8 @@
   "vaultCopyUserName": "ব্যবহারকারীর নাম কপি করুন",
   "vaultCopyPassword": "পাসওয়ার্ড কপি করুন",
   "vaultCopied": "কপি হয়েছে: ৩০ সেকেন্ডে ক্লিপবোর্ড থেকে মুছে যাবে",
+  "vaultOneTimeCode": "একবার ব্যবহারযোগ্য কোড",
+  "vaultCopyCode": "একবার ব্যবহারযোগ্য কোড কপি করুন",
   "vaultNoEntries": "কোনো এন্ট্রি নেই",
   "vaultReadOnly": "শুধু পড়ার জন্য: এই ডেটাবেসের ফরম্যাট KDBX 4-এর চেয়ে পুরনো",
   "vaultDeleteEntry": "এই এন্ট্রি মুছবেন?",

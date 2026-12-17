@@ -806,6 +806,8 @@
   "vaultCopyUserName": "Salin nama pengguna",
   "vaultCopyPassword": "Salin kata sandi",
   "vaultCopied": "Disalin: dihapus dari papan klip dalam 30 detik",
+  "vaultOneTimeCode": "Kode sekali pakai",
+  "vaultCopyCode": "Salin kode sekali pakai",
   "vaultNoEntries": "Tidak ada entri",
   "vaultReadOnly": "Hanya baca: format basis data ini lebih lama dari KDBX 4",
   "vaultDeleteEntry": "Hapus entri ini?",

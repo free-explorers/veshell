@@ -806,6 +806,8 @@
   "vaultCopyUserName": "Sao chép tên người dùng",
   "vaultCopyPassword": "Sao chép mật khẩu",
   "vaultCopied": "Đã sao chép: sẽ bị xóa khỏi bảng nhớ tạm sau 30 giây",
+  "vaultOneTimeCode": "Mã dùng một lần",
+  "vaultCopyCode": "Sao chép mã dùng một lần",
   "vaultNoEntries": "Không có mục nào",
   "vaultReadOnly": "Chỉ đọc: định dạng của cơ sở dữ liệu này cũ hơn KDBX 4",
   "vaultDeleteEntry": "Xóa mục này?",

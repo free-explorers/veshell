@@ -6,6 +6,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/browser_app/provider/browser_asks.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
@@ -14,6 +15,7 @@ import 'package:shell/vault/model/vault_provider.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
+import 'package:shell/vault/widget/vault_copy_code_button.dart';
 import 'package:shell/vault/widget/vault_login_form.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -196,8 +198,13 @@ class VaultAccountList extends HookConsumerWidget {
       // Found by search rather than for the site: once it filled the page,
       // the user is offered to add the site to the entry.
       final capabilities = vaults[provider]?.capabilities;
+      // A private page's site is not written anywhere.
+      final isPrivate =
+          window == null &&
+          ref.read(browserAsksProvider.notifier).isPrivate(tile.uuid);
       final isFound =
           !isNew &&
+              !isPrivate &&
               text.isNotEmpty &&
               site.isNotEmpty &&
               (capabilities?.search ?? false) &&
@@ -207,6 +214,8 @@ class VaultAccountList extends HookConsumerWidget {
               onError: (Object _) => false,
             )
           : Future.value(false);
+      // Said below the tab, after the list closed.
+      final notices = ref.read(vaultNoticesProvider.notifier);
       try {
         if (window case final window?) {
           onType?.call();
@@ -219,16 +228,15 @@ class VaultAccountList extends HookConsumerWidget {
             origin: site,
           );
         }
-        final offers = await isFound;
+        if (await isFound) {
+          notices.offerSite(tile, (
+            provider: provider,
+            account: account.id,
+            title: account.title,
+            site: site,
+          ), siteName: siteName);
+        }
         if (context.mounted) {
-          if (offers) {
-            ref.read(vaultSiteOfferStateProvider(tile).notifier).offer((
-              provider: provider,
-              account: account.id,
-              title: account.title,
-              site: site,
-            ));
-          }
           filling.value = null;
           onClose();
         }
@@ -348,6 +356,13 @@ class VaultAccountList extends HookConsumerWidget {
               isSelected: index++ == current,
               isBusy: filling.value == (provider, account.id),
               onTap: () => unawaited(fill(provider, account)),
+              onCopyCode: account.hasTotp
+                  ? () => VaultRequests.copy(
+                      provider,
+                      account.id,
+                      VaultField.totp,
+                    )
+                  : null,
             ),
           if (canCreate(provider))
             ListTile(
@@ -583,6 +598,7 @@ class _AccountRow extends StatelessWidget {
     required this.isSelected,
     required this.isBusy,
     required this.onTap,
+    this.onCopyCode,
     super.key,
   });
 
@@ -590,6 +606,9 @@ class _AccountRow extends StatelessWidget {
   final bool isSelected;
   final bool isBusy;
   final VoidCallback onTap;
+
+  /// Copies the account's one-time code, when it has one.
+  final Future<void> Function()? onCopyCode;
 
   @override
   Widget build(BuildContext context) {
@@ -611,7 +630,9 @@ class _AccountRow extends StatelessWidget {
               dimension: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : null,
+          : onCopyCode == null
+          ? null
+          : VaultCopyCodeButton(onCopy: onCopyCode!),
       onTap: onTap,
     );
   }

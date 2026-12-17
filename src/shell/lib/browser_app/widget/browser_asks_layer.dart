@@ -3,19 +3,14 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/model/browser_ask.serializable.dart';
 import 'package:shell/browser_app/provider/browser_asks.dart';
-import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/widget/browser_ask_menu.dart';
 import 'package:shell/browser_app/widget/browser_permission_card.dart';
 import 'package:shell/browser_app/widget/browser_question.dart';
-import 'package:shell/vault/provider/vault_accounts.dart';
-import 'package:shell/vault/widget/vault_site_card.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 /// What Web tile [windowId]'s page asks, over the page (see
 /// `docs/specifications/browser.md`): one question at a time, which the page
-/// waits for; beside it, the permission it would like, and its menu or list;
-/// the site to add to the entry found by search that filled it, after the
-/// permission.
+/// waits for; beside it, the permission it would like, and its menu or list.
 ///
 /// [focusNode] is the tile's: the page has the keyboard while it has.
 class BrowserAsksLayer extends ConsumerWidget {
@@ -50,11 +45,6 @@ class BrowserAsksLayer extends ConsumerWidget {
     final permission = asks
         .where((asked) => asked.ask is BrowserPermissionAsk)
         .firstOrNull;
-    // A private page's site is not written anywhere.
-    final siteOffer =
-        ref.read(browserAsksProvider.notifier).isPrivate(windowId.uuid)
-        ? null
-        : ref.watch(vaultSiteOfferStateProvider(windowId));
     final menu = asks
         .where(
           (asked) =>
@@ -70,18 +60,6 @@ class BrowserAsksLayer extends ConsumerWidget {
             key: ValueKey(menu.id),
             asked: menu,
             focusNode: focusNode,
-          ),
-        if (siteOffer != null && permission == null)
-          Align(
-            alignment: Alignment.topCenter,
-            child: VaultSiteCard(
-              key: ValueKey(siteOffer),
-              windowId: windowId,
-              offer: siteOffer,
-              // The tab's key counts it now.
-              onAdded: () =>
-                  ref.invalidate(browserLoginNoticeProvider(windowId)),
-            ),
           ),
         if (permission != null)
           _OverDialogs(

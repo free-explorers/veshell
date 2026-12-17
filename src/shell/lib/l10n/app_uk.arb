@@ -806,6 +806,8 @@
   "vaultCopyUserName": "Копіювати ім'я користувача",
   "vaultCopyPassword": "Копіювати пароль",
   "vaultCopied": "Скопійовано: буде видалено з буфера обміну через 30 секунд",
+  "vaultOneTimeCode": "Одноразовий код",
+  "vaultCopyCode": "Скопіювати одноразовий код",
   "vaultNoEntries": "Немає записів",
   "vaultReadOnly": "Лише читання: формат цієї бази старший за KDBX 4",
   "vaultDeleteEntry": "Видалити цей запис?",

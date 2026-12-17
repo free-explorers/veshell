@@ -673,6 +673,7 @@ fn answered<BackendData: Backend + 'static>(
                             "title": account.title,
                             "userName": account.user_name,
                             "url": account.url,
+                            "hasTotp": account.has_totp,
                         })
                     })
                     .collect(),
@@ -688,6 +689,7 @@ fn answered<BackendData: Backend + 'static>(
                         "title": account.title,
                         "userName": account.user_name,
                         "url": account.url,
+                        "hasTotp": account.has_totp,
                     })
                 })
                 .collect();
@@ -704,6 +706,7 @@ fn answered<BackendData: Backend + 'static>(
                 "urls": entry.urls,
                 "notes": entry.notes,
                 "hasPassword": entry.has_password,
+                "hasTotp": entry.has_totp,
             })));
         }
         (Then::Copy(mut reply), Outcome::Ok(Answer::Secret(secret))) => {

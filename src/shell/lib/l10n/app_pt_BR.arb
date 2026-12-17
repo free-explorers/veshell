@@ -806,6 +806,8 @@
   "vaultCopyUserName": "Copiar o nome de usuário",
   "vaultCopyPassword": "Copiar a senha",
   "vaultCopied": "Copiado: será apagado da área de transferência em 30 segundos",
+  "vaultOneTimeCode": "Código de uso único",
+  "vaultCopyCode": "Copiar o código de uso único",
   "vaultNoEntries": "Nenhuma entrada",
   "vaultReadOnly": "Somente leitura: o formato deste banco de dados é anterior ao KDBX 4",
   "vaultDeleteEntry": "Excluir esta entrada?",

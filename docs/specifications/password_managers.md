@@ -452,8 +452,17 @@ for a window in gaming mode, nor the shell's own applications but Web.
   the list. With a single vault, the list is that vault's at once.
 - The accounts of the site or application come first, then the search.
 - A locked vault is opened there.
-- The arrows select, Enter fills. To build: the user name, the password or the
-  one-time code alone.
+- The arrows select, Enter fills. To build: the user name or the password
+  alone.
+- An account with a one-time code has a button copying it (*Copy the
+  one-time code*), without filling: the user copies it once the page or the
+  application asks for it. Filling does not copy it, since the site may not
+  ask for it (a device it already knows), and the clipboard would be lost for
+  nothing. The code goes from the provider to the clipboard through the
+  compositor, as a copied password does, never to the shell. To build: the
+  code offered where a page asks for it.
+- An entry's page (Helm, settings) has a row for its one-time code, copied
+  the same way; it is not shown.
 - A vault that can be written and has no account for the site or the
   application offers *Create a login*, as the list's last row (selected with
   the arrows too), and so do the accounts below a page's field when no vault
@@ -464,13 +473,17 @@ for a window in gaming mode, nor the shell's own applications but Web.
   it as if it had been chosen. A failed filling leaves the list, the new
   account in it.
 - An account found by search, whose entry does not name the site, offers
-  once it filled the page to add the site to the entry: a card over the page
-  (*Add*, *Not now*) that the page goes on under, until answered. *Add*
-  writes the entry with the site after its addresses, the rest kept as it is
-  (`addVaultEntrySite`); the site is then offered its account at once. Not
-  for a private page, nor for a vault that cannot be written; a vault read
-  only here says so on the card. The same for an application: a card over
-  its window, its `app://<id>` added.
+  once it filled the page to add the site to the entry: a notification below
+  the tile's tab (*Add*, *Not now*), which waits for an answer. *Add* writes
+  the entry with the site after its addresses, the rest kept as it is
+  (`VaultNotices`); the site is then offered its account at once. Not for a
+  private page, nor for a vault that cannot be written; a write refused (a
+  vault read only here) comes back saying why. The same for an application,
+  its `app://<id>` added.
+- What a login says below a tab is one of the shell's own notifications
+  (`SystemNotificationManager.showForTile`): in the tab's popups, as a
+  client's notification is when its tile is out of view, kept in no history,
+  one of each kind per tile.
 
 ## Filling
 

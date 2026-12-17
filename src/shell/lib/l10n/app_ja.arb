@@ -806,6 +806,8 @@
   "vaultCopyUserName": "ユーザー名をコピー",
   "vaultCopyPassword": "パスワードをコピー",
   "vaultCopied": "コピーしました: 30 秒後にクリップボードから消去されます",
+  "vaultOneTimeCode": "ワンタイムコード",
+  "vaultCopyCode": "ワンタイムコードをコピー",
   "vaultNoEntries": "エントリがありません",
   "vaultReadOnly": "読み取り専用: このデータベースの形式は KDBX 4 より古いです",
   "vaultDeleteEntry": "このエントリを削除しますか?",

@@ -806,6 +806,8 @@
   "vaultCopyUserName": "نسخ اسم المستخدم",
   "vaultCopyPassword": "نسخ كلمة المرور",
   "vaultCopied": "تم النسخ: سيُمسح من الحافظة بعد 30 ثانية",
+  "vaultOneTimeCode": "رمز لمرة واحدة",
+  "vaultCopyCode": "نسخ الرمز لمرة واحدة",
   "vaultNoEntries": "لا توجد إدخالات",
   "vaultReadOnly": "للقراءة فقط: تنسيق قاعدة البيانات هذه أقدم من KDBX 4",
   "vaultDeleteEntry": "حذف هذا الإدخال؟",

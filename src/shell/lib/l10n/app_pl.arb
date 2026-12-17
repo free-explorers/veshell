@@ -806,6 +806,8 @@
   "vaultCopyUserName": "Kopiuj nazwę użytkownika",
   "vaultCopyPassword": "Kopiuj hasło",
   "vaultCopied": "Skopiowano: zostanie usunięte ze schowka za 30 sekund",
+  "vaultOneTimeCode": "Kod jednorazowy",
+  "vaultCopyCode": "Kopiuj kod jednorazowy",
   "vaultNoEntries": "Brak wpisów",
   "vaultReadOnly": "Tylko do odczytu: format tej bazy jest starszy niż KDBX 4",
   "vaultDeleteEntry": "Usunąć ten wpis?",

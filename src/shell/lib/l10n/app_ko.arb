@@ -806,6 +806,8 @@
   "vaultCopyUserName": "사용자 이름 복사",
   "vaultCopyPassword": "비밀번호 복사",
   "vaultCopied": "복사됨: 30초 후 클립보드에서 지워집니다",
+  "vaultOneTimeCode": "일회용 코드",
+  "vaultCopyCode": "일회용 코드 복사",
   "vaultNoEntries": "항목 없음",
   "vaultReadOnly": "읽기 전용: 이 데이터베이스 형식은 KDBX 4보다 오래되었습니다",
   "vaultDeleteEntry": "이 항목을 삭제할까요?",

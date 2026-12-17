@@ -806,6 +806,8 @@
   "vaultCopyUserName": "صارف نام کاپی کریں",
   "vaultCopyPassword": "پاس ورڈ کاپی کریں",
   "vaultCopied": "کاپی ہو گیا: 30 سیکنڈ میں کلپ بورڈ سے مٹا دیا جائے گا",
+  "vaultOneTimeCode": "ایک بار استعمال ہونے والا کوڈ",
+  "vaultCopyCode": "ایک بار استعمال ہونے والا کوڈ کاپی کریں",
   "vaultNoEntries": "کوئی اندراج نہیں",
   "vaultReadOnly": "صرف پڑھنے کے لیے: اس ڈیٹابیس کا فارمیٹ KDBX 4 سے پرانا ہے",
   "vaultDeleteEntry": "یہ اندراج حذف کریں؟",

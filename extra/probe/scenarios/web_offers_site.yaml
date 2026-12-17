@@ -1,6 +1,6 @@
 # An account found by search fills a page of a site its entry does not name:
-# a card over the page offers to add the site to the entry, and once added,
-# the site is offered the account at once. The vault is the fake provider's,
+# a notification below the tab offers to add the site to the entry, and once
+# added, the site is offered the account at once. The vault is the fake provider's,
 # opened with `master`; its entry `Example` (alice) is example.org's.
 name: Web offers to add the site to the entry found by search
 fixture: two-apps
@@ -28,11 +28,11 @@ steps:
   - wait_for: {find: text=alice, visible: true}
   - key: Enter
   - wait_for: {find: type=VaultAccountList, count: 0}
-  - wait_for: {find: type=VaultSiteCard, visible: true}
+  # Below the tab, in the shell's notifications.
+  - wait_for: {find: key=notification-action-add, visible: true}
   - screenshot: {compositor: true}
-  # The button, not the title, which says "Add" too.
-  - tap: type=FilledButton
-  - wait_for: {find: type=VaultSiteCard, count: 0}
+  - tap: key=notification-action-add
+  - wait_for: {find: key=notification-action-add, count: 0}
   # The site has it now, without searching.
   - tap: type=BrowserLoginButton
   - wait_for: {find: text=alice, visible: true}

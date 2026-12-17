@@ -1,11 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/browser_app/provider/browser_logins.dart';
+import 'package:shell/l10n/l10n.dart';
+import 'package:shell/notification/model/system_notification_category.dart';
+import 'package:shell/notification/provider/system_notification_manager.dart';
 import 'package:shell/shared/util/no_retry.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
+import 'package:shell/vault/widget/vault_account_list.dart';
+import 'package:shell/vault/widget/vault_address_list.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 
 part 'vault_accounts.g.dart';
@@ -188,31 +196,6 @@ Future<void> deleteVaultEntry(
   }
 }
 
-/// Adds [site] to [provider]'s entry [account], kept as it is otherwise,
-/// then lists the vault again; nothing when the entry has it already.
-Future<void> addVaultEntrySite(
-  WidgetRef ref,
-  String provider,
-  String account,
-  String site,
-) async {
-  final entry = await VaultRequests.entry(provider, account);
-  if (entry.urls.any((url) => url.toLowerCase() == site.toLowerCase())) {
-    return;
-  }
-  await saveVaultEntry(
-    ref,
-    provider,
-    VaultEntryChange(
-      id: entry.id,
-      title: entry.title,
-      userName: entry.userName,
-      urls: [...entry.urls, site],
-      notes: entry.notes,
-    ),
-  );
-}
-
 /// An entry found by search that filled a page of `site`, which the entry
 /// does not name: the user is offered to add it.
 typedef VaultSiteOffer = ({
@@ -222,27 +205,109 @@ typedef VaultSiteOffer = ({
   String site,
 });
 
-/// The site tile [tile] offers to add to an entry, once one found by search
-/// filled its page; null once answered.
-@riverpod
-class VaultSiteOfferState extends _$VaultSiteOfferState {
+/// What a login that filled a tile says below its tab, in the shell's own
+/// notifications: the site to add to its entry.
+@Riverpod(keepAlive: true)
+class VaultNotices extends _$VaultNotices {
+  static const _siteKey = 'vault-site';
+  static const _add = 'add';
+  static const _notNow = 'not-now';
+
   @override
-  VaultSiteOffer? build(ApplicationTileId tile) => null;
+  void build() {}
 
-  // A named method reads better at the call site than a setter.
-  // ignore: use_setters_to_change_properties
-  void offer(VaultSiteOffer offer) => state = offer;
+  SystemNotificationManager get _notices =>
+      ref.read(systemNotificationManagerProvider.notifier);
 
-  void dismiss() => state = null;
+  AppLocalizations get _l10n => ref.read(shellLocalizationsProvider);
+
+  /// Offers to add [offer]'s site to its entry, once the entry filled tile
+  /// [tile]: it waits for an answer. [siteName] is what the user calls the
+  /// site, when not its address: an application's name.
+  void offerSite(
+    ApplicationTileId tile,
+    VaultSiteOffer offer, {
+    String? siteName,
+    String? error,
+  }) {
+    final l10n = _l10n;
+    _notices.showForTile(
+      tile,
+      key: _siteKey,
+      summary: l10n.vaultAddSite(
+        siteName ?? vaultSiteLabel(offer.site),
+        offer.title,
+      ),
+      body:
+          error ??
+          (vaultAddressApp(offer.site) == null
+              ? l10n.vaultAddSiteDetail
+              : l10n.vaultAddAppDetail),
+      category: systemVaultSiteCategory,
+      actions: [
+        (key: _notNow, label: l10n.notNow),
+        (key: _add, label: l10n.add),
+      ],
+      onAction: (action) {
+        if (action == _add) {
+          unawaited(_addSite(tile, offer, siteName));
+        }
+      },
+    );
+  }
+
+  /// Writes the entry with the site after its addresses, the rest kept as it
+  /// is; offered again with what failed.
+  Future<void> _addSite(
+    ApplicationTileId tile,
+    VaultSiteOffer offer,
+    String? siteName,
+  ) async {
+    try {
+      final entry = await VaultRequests.entry(offer.provider, offer.account);
+      final site = offer.site.toLowerCase();
+      if (!entry.urls.any((url) => url.toLowerCase() == site)) {
+        await VaultRequests.save(
+          offer.provider,
+          VaultEntryChange(
+            id: entry.id,
+            title: entry.title,
+            userName: entry.userName,
+            urls: [...entry.urls, offer.site],
+            notes: entry.notes,
+          ),
+        );
+      }
+    } on PlatformException catch (exception) {
+      offerSite(
+        tile,
+        offer,
+        siteName: siteName,
+        error: switch (VaultError.byCode(exception.code)) {
+          VaultError.readOnly => _l10n.vaultEntryReadOnly,
+          _ => _l10n.vaultCannotSave,
+        },
+      );
+    } finally {
+      // The site is offered its account at once.
+      _invalidateLists(ref.invalidate);
+    }
+  }
 }
 
-void _changed(WidgetRef ref) => ref
-  ..invalidate(vaultEntriesProvider)
-  ..invalidate(vaultEntryProvider)
-  ..invalidate(vaultSearchProvider)
-  ..invalidate(vaultPageAccountsProvider)
-  ..invalidate(vaultWindowAccountsProvider)
-  ..invalidate(vaultWindowAccountCountProvider);
+void _changed(WidgetRef ref) => _invalidateLists(ref.invalidate);
+
+void _invalidateLists(void Function(ProviderOrFamily provider) invalidate) =>
+    <ProviderOrFamily>[
+      vaultEntriesProvider,
+      vaultEntryProvider,
+      vaultSearchProvider,
+      vaultPageAccountsProvider,
+      vaultWindowAccountsProvider,
+      vaultWindowAccountCountProvider,
+      // Web's tab counts the accounts of the page.
+      browserLoginNoticeProvider,
+    ].forEach(invalidate);
 
 bool _isReady(Ref ref, String provider) => ref.watch(
   vaultsProvider.select(

@@ -807,6 +807,8 @@
   "vaultCopyUserName": "Benutzernamen kopieren",
   "vaultCopyPassword": "Passwort kopieren",
   "vaultCopied": "Kopiert: wird in 30 Sekunden aus der Zwischenablage gelöscht",
+  "vaultOneTimeCode": "Einmalcode",
+  "vaultCopyCode": "Einmalcode kopieren",
   "vaultNoEntries": "Keine Einträge",
   "vaultReadOnly": "Schreibgeschützt: Das Format dieser Datenbank ist älter als KDBX 4",
   "vaultDeleteEntry": "Diesen Eintrag löschen?",

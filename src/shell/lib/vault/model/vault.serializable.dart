@@ -75,6 +75,9 @@ abstract class VaultAccount with _$VaultAccount {
 
     /// Its main web address, if it has one.
     @Default('') String url,
+
+    /// It has a one-time code, which only the clipboard gets.
+    @Default(false) bool hasTotp,
   }) = _VaultAccount;
 
   factory VaultAccount.fromJson(Map<String, dynamic> json) =>
@@ -111,6 +114,9 @@ abstract class VaultEntry with _$VaultEntry {
     /// It has a password, which only the clipboard gets, or the user asking
     /// to see it.
     @Default(false) bool hasPassword,
+
+    /// It has a one-time code, which only the clipboard gets.
+    @Default(false) bool hasTotp,
   }) = _VaultEntry;
 
   factory VaultEntry.fromJson(Map<String, dynamic> json) =>
@@ -149,7 +155,10 @@ class VaultEntryChange {
 /// A field of an entry, copied or shown.
 enum VaultField {
   userName('user_name'),
-  password('password');
+  password('password'),
+
+  /// The one-time code of the moment.
+  totp('totp');
 
   const VaultField(this.code);
 

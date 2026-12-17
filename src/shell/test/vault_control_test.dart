@@ -116,6 +116,7 @@ void main() {
                 'urls': ['https://example.org/login'],
                 'notes': 'Her notes',
                 'hasPassword': true,
+                'hasTotp': true,
               },
               'vault_save' => {
                 ...((call.arguments as Map)['entry'] as Map),
@@ -307,6 +308,17 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 3));
     expect(find.byTooltip('Copy the password'), findsOneWidget);
+
+    // Its one-time code, copied by the compositor alone.
+    expect(find.text('One-time code'), findsOneWidget);
+    await tester.tap(find.byTooltip('Copy the one-time code'));
+    await tester.pump();
+    expect(argumentsOf('vault_copy').last, {
+      'provider': 'k1',
+      'account': 'e1',
+      'field': 'totp',
+    });
+    await tester.pump(const Duration(seconds: 3));
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();

@@ -806,6 +806,8 @@
   "vaultCopyUserName": "複製使用者名稱",
   "vaultCopyPassword": "複製密碼",
   "vaultCopied": "已複製：30 秒後從剪貼簿清除",
+  "vaultOneTimeCode": "一次性驗證碼",
+  "vaultCopyCode": "複製一次性驗證碼",
   "vaultNoEntries": "沒有項目",
   "vaultReadOnly": "唯讀：此資料庫的格式早於 KDBX 4",
   "vaultDeleteEntry": "刪除此項目？",

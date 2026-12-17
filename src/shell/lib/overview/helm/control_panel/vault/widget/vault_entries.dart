@@ -427,6 +427,16 @@ class _Entry extends HookConsumerWidget {
                     ],
                   ),
           ),
+          if (value.hasTotp)
+            ListTile(
+              contentPadding: _rowPadding,
+              leading: const ShellIcon(MdiIcons.twoFactorAuthentication),
+              title: Text(l10n.vaultOneTimeCode),
+              trailing: VaultCopyCodeButton(
+                onCopy: () =>
+                    VaultRequests.copy(provider, account, VaultField.totp),
+              ),
+            ),
           for (final url in value.urls)
             VaultAddressTile(address: url, contentPadding: _rowPadding),
           if (value.notes.isNotEmpty)

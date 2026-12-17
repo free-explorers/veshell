@@ -806,6 +806,8 @@
   "vaultCopyUserName": "Kullanıcı adını kopyala",
   "vaultCopyPassword": "Parolayı kopyala",
   "vaultCopied": "Kopyalandı: 30 saniye içinde panodan silinecek",
+  "vaultOneTimeCode": "Tek kullanımlık kod",
+  "vaultCopyCode": "Tek kullanımlık kodu kopyala",
   "vaultNoEntries": "Kayıt yok",
   "vaultReadOnly": "Salt okunur: bu veritabanının biçimi KDBX 4'ten eski",
   "vaultDeleteEntry": "Bu kayıt silinsin mi?",

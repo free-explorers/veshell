@@ -21,6 +21,7 @@ import 'package:shell/vault/provider/vault_settings.dart';
 import 'package:shell/vault/provider/vaults.dart';
 import 'package:shell/vault/widget/settings/vault_profiles_editor.dart';
 import 'package:shell/vault/widget/vault_address_list.dart';
+import 'package:shell/vault/widget/vault_copy_code_button.dart';
 import 'package:shell/vault/widget/vault_password_generator.dart';
 import 'package:shell/vault/widget/vault_sign_in_form.dart';
 import 'package:shell/vault/widget/vault_unlock_field.dart';
