@@ -314,7 +314,7 @@ class _List extends StatelessWidget {
   }) {
     final (icon, title, subtitle) = switch (choice) {
       _Account(:final account) => (
-        MdiIcons.accountKeyOutline,
+        MdiIcons.accountKey,
         account.userName.isEmpty ? l10n.vaultNoUserName : account.userName,
         account.title,
       ),

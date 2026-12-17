@@ -647,7 +647,7 @@ class _AccountRow extends StatelessWidget {
     return ListTile(
       selected: isSelected,
       selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
-      leading: const ShellIcon(MdiIcons.accountKeyOutline),
+      leading: const ShellIcon(MdiIcons.accountKey),
       title: Text(userName, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         account.title,
