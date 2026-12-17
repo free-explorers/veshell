@@ -37,6 +37,7 @@ mod gamepad;
 mod gles_framebuffer_importer;
 mod idle;
 mod input_handling;
+mod input_method;
 mod keyboard;
 mod lock;
 mod media_player;
@@ -58,9 +59,11 @@ mod surface_pacing;
 mod system_tray;
 mod terminal;
 mod termination;
+mod text_input;
 mod texture_swap_chain;
 mod touch;
 mod touch_swipe;
+mod vault;
 mod wayland;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -95,6 +98,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Action::Browser => {
             // Nothing else of the compositor: the process is a GTK client.
             std::process::exit(browser::helper::run());
+        }
+        Action::VaultProvider { name } => {
+            // Nothing else of the compositor: this process holds secrets.
+            std::process::exit(vault::run(&name));
         }
         Action::Open { app, targets } => {
             // Only hands [targets] to the session that is running.

@@ -59,7 +59,7 @@ class VeshellTheme extends _$VeshellTheme {
       ),
     );
 
-    return _applyClickableCursors(_applyCardTheme(theme));
+    return _applyClickableCursors(_applyFormTheme(_applyCardTheme(theme)));
   }
 
   /// Shows the pointing hand over every clickable Material control.
@@ -88,6 +88,17 @@ class VeshellTheme extends _$VeshellTheme {
       tabBarTheme: theme.tabBarTheme.copyWith(mouseCursor: clickable),
     );
   }
+
+  /// The text fields and the dropdowns are filled (Material 3's filled
+  /// fields), as `docs/design/form_elements.md` says; a field set in a bar or
+  /// a row says `filled: false`, a search field is a `SearchField`.
+  ThemeData _applyFormTheme(ThemeData theme) => theme.copyWith(
+    inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+      filled: true,
+      errorMaxLines: 3,
+      helperMaxLines: 3,
+    ),
+  );
 
   ThemeData _applyCardTheme(ThemeData theme) {
     return theme.copyWith(

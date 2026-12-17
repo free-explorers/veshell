@@ -14,6 +14,7 @@ pub mod content_blocker;
 pub mod downloads;
 pub mod helper;
 pub mod ipc;
+pub mod logins;
 pub mod page_icon;
 pub mod sessions;
 
@@ -33,11 +34,16 @@ use smithay::reexports::wayland_server::backend::DisconnectReason;
 use smithay::reexports::wayland_server::Client;
 use smithay::utils::{Logical, Size};
 use tracing::{info, warn};
+use zeroize::Zeroizing;
 
 use crate::backend::Backend;
 use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
 use crate::flutter_engine::platform_channels::method_channel::MethodChannel;
 use crate::state::State;
+use crate::vault::{
+    contract::{is_target, Secret},
+    manager as vaults,
+};
 use ipc::{
     Answer, DownloadState, DownloadStatus, Event, Labels, Navigation, PageState, Request, Settings,
 };
@@ -117,6 +123,26 @@ impl Browser {
     /// Whether [tile]'s page is private.
     pub fn is_private(&self, tile: &str) -> bool {
         self.private_tiles.contains(tile)
+    }
+
+    /// The site whose login [tile]'s page shows, if it shows one.
+    pub fn login_origin(&self, tile: &str) -> Option<&str> {
+        self.pages
+            .get(tile)
+            .map(|page| page.login_origin.as_str())
+            .filter(|origin| !origin.is_empty())
+    }
+
+    /// The site (`https://example.org`) of the page [tile] shows, if it is
+    /// one a vault may have accounts for.
+    pub fn page_origin(&self, tile: &str) -> Option<String> {
+        let uri = url::Url::parse(&self.pages.get(tile)?.uri).ok()?;
+        Some(uri.origin().ascii_serialization()).filter(|origin| is_target(origin))
+    }
+
+    /// Whether the login [tile]'s page shows asks a one-time code.
+    pub fn login_is_code(&self, tile: &str) -> bool {
+        self.pages.get(tile).is_some_and(|page| page.login_is_code)
     }
 }
 
@@ -249,6 +275,73 @@ pub fn cancel_download<BackendData: Backend + 'static>(
     send(state, &Request::CancelDownload { id })
 }
 
+/// Gives a login to [tile]'s page, if it still shows one of [origin];
+/// [`vaults::filled`] is told under [id].
+pub fn fill_login<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    id: u64,
+    tile: &str,
+    origin: &str,
+    user_name: Secret,
+    password: Option<Secret>,
+) -> Result<(), String> {
+    if state.browser.login_origin(tile) != Some(origin) || state.browser.login_is_code(tile) {
+        return Err("the page shows no login of this site".into());
+    }
+    send(
+        state,
+        &Request::FillLogin {
+            id,
+            tile: tile.to_owned(),
+            origin: origin.to_owned(),
+            user_name,
+            password,
+        },
+    )
+}
+
+/// Gives a one-time code to [tile]'s page, if it still asks one for
+/// [origin]; [`vaults::filled`] is told under [id].
+pub fn fill_code<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    id: u64,
+    tile: &str,
+    origin: &str,
+    code: Secret,
+) -> Result<(), String> {
+    if state.browser.login_origin(tile) != Some(origin) || !state.browser.login_is_code(tile) {
+        return Err("the page asks no code of this site".into());
+    }
+    send(
+        state,
+        &Request::FillCode {
+            id,
+            tile: tile.to_owned(),
+            origin: origin.to_owned(),
+            code,
+        },
+    )
+}
+
+/// Whether the shell shows its list of accounts below the login field of
+/// [tile]'s page; moot once the page is gone.
+pub fn login_list<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    tile: &str,
+    shown: bool,
+) -> Result<(), String> {
+    if !state.browser.pages.contains_key(tile) {
+        return Ok(());
+    }
+    send(
+        state,
+        &Request::LoginList {
+            tile: tile.to_owned(),
+            shown,
+        },
+    )
+}
+
 /// Removes [tile]'s back and forward history. The helper does while it runs:
 /// it saves the history of a page that closes, which may be under way.
 pub fn forget<BackendData: Backend + 'static>(
@@ -289,7 +382,7 @@ pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, til
         .browser
         .awaiting_window
         .retain(|waiting| waiting.tile != tile);
-    if state.browser.pages.remove(tile).is_some() {
+    if remove_page(state, tile) {
         let _ = send(
             state,
             &Request::Close {
@@ -297,6 +390,14 @@ pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, til
             },
         );
     }
+}
+
+/// Forgets [tile]'s page, and fails what it was filling: whether there was
+/// one.
+fn remove_page<BackendData: Backend + 'static>(state: &mut State<BackendData>, tile: &str) -> bool {
+    let removed = state.browser.pages.remove(tile).is_some();
+    crate::vault::manager::page_closed(state, tile);
+    removed
 }
 
 fn send<BackendData: Backend + 'static>(
@@ -308,7 +409,8 @@ fn send<BackendData: Backend + 'static>(
         .helper
         .as_mut()
         .ok_or("the browser is not running")?;
-    let mut line = serde_json::to_vec(request).map_err(|error| error.to_string())?;
+    // It may hold a login.
+    let mut line = Zeroizing::new(serde_json::to_vec(request).map_err(|error| error.to_string())?);
     line.push(b'\n');
     helper
         .requests
@@ -433,11 +535,14 @@ fn helper_stopped<BackendData: Backend + 'static>(state: &mut State<BackendData>
         let _ = helper.child.wait();
     });
     state.browser.awaiting_window.clear();
+    vaults::helper_stopped(state);
     let pages: Vec<(String, PageState)> = state.browser.pages.drain().collect();
     for (tile, mut page) in pages {
         page.has_crashed = true;
         page.is_loading = false;
         page.is_playing_audio = false;
+        page.login_origin.clear();
+        page.login_is_code = false;
         notify_page(state, &tile, &page);
     }
     // What it was downloading ends with it.
@@ -464,7 +569,7 @@ fn handle_event<BackendData: Backend + 'static>(state: &mut State<BackendData>, 
             push(state, "address_requested", json!({ "tileId": tile }));
         }
         Event::Closed { tile } => {
-            state.browser.pages.remove(&tile);
+            remove_page(state, &tile);
         }
         Event::NewTileRequested { tile, url } => {
             push(
@@ -508,6 +613,17 @@ fn handle_event<BackendData: Backend + 'static>(state: &mut State<BackendData>, 
             } else {
                 state.browser.downloads.remove(&download.id);
             }
+        }
+        Event::LoginFilled { id, filled } => vaults::filled(state, id, filled),
+        Event::LoginField { tile, field } => {
+            push(
+                state,
+                "login_field",
+                json!({ "tileId": tile, "field": field }),
+            );
+        }
+        Event::LoginKey { tile, key } => {
+            push(state, "login_key", json!({ "tileId": tile, "key": key }));
         }
         Event::NotificationClosed { tile, id } => push(
             state,

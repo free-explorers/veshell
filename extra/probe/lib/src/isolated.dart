@@ -230,12 +230,15 @@ void prepareIsolatedRoot(String root, {String systemShare = '/usr/share'}) {
 /// the developer's screen, and the same size on every machine, which
 /// reference frames need. Otherwise it is a window of the developer's
 /// session, sized by its compositor.
+///
+/// [settings] are its user's, over the default ones.
 Future<IsolatedInstance> startIsolatedInstance({
   required String repositoryRoot,
   String fixture = defaultFixture,
   bool headless = true,
   bool profile = false,
   ({int width, int height}) size = defaultHeadlessSize,
+  Map<String, Object?> settings = const {},
   Duration timeout = const Duration(seconds: 90),
 }) => _withInstanceLock(
   repositoryRoot,
@@ -245,6 +248,7 @@ Future<IsolatedInstance> startIsolatedInstance({
     headless: headless,
     profile: profile,
     size: size,
+    settings: settings,
     timeout: timeout,
   ),
 );
@@ -275,6 +279,7 @@ Future<IsolatedInstance> _startIsolatedInstance({
   required bool headless,
   required bool profile,
   required ({int width, int height}) size,
+  required Map<String, Object?> settings,
   required Duration timeout,
 }) async {
   if (runningIsolatedInstance(repositoryRoot) case final running?) {
@@ -316,6 +321,11 @@ Future<IsolatedInstance> _startIsolatedInstance({
   final owned = _OwnedProcesses(root);
   try {
     prepareIsolatedRoot(root);
+    if (settings.isNotEmpty) {
+      File(
+        p.join(root, 'config', 'settings.json'),
+      ).writeAsStringSync(jsonEncode(settings));
+    }
     var environment = isolatedEnvironment(
       base: Platform.environment,
       root: root,

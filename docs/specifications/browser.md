@@ -272,7 +272,12 @@ need, selected or not, open or closed. A longer title is cut (it shows whole on
 hover). Only a tab squeezed narrower than its buttons grows to show them while
 selected, then shrinks back.
 
-The tab's menu (right click or long press) starts with *Bookmark this page*
+A page showing a login has a key in its tab when the user's password manager
+may fill it (see [Password managers](password_managers.md)), before the
+downloads; the tab's menu then starts with *Fill the login*. A click in the
+login field shows the accounts below it.
+
+The tab's menu (right click or long press) goes on with *Bookmark this page*
 (`BrowserBookmarkMenuItem`): the page's address, title and icon go to the
 end of the bookmarks; on a page already kept it is *Remove bookmark*. A new
 page has neither. The ad blocker's entry follows it
@@ -468,9 +473,11 @@ the tile's page, or when the page calls `window.close`.
 - `ipc.rs`: one JSON object per line. Requests: open, load, navigate
   (back, forward, reload, stop), block ads or not, close, configure (the shell's settings and the sites'
   permissions), answer a question, a notification opened or dismissed, forget
-  a tile. Events: the page's state, the address entry asked for, a page closed
+  a tile, fill a login, the accounts shown below the login field or not.
+  Events: the page's state, the address entry asked for, a page closed
   by its window, a page asked for in a new tile, a question, a notification,
-  and either one withdrawn. Pages are named by their
+  and either one withdrawn, where the login field the user clicked in is, a
+  key pressed in it for the accounts. Pages are named by their
   tile's uuid.
 - Windows and tiles are paired in order: the helper creates the pages'
   windows in the order it is asked, and the compositor gives each new
@@ -479,6 +486,8 @@ the tile's page, or when the page calls `window.close`.
   app id `veshell.browser` whatever GTK sets.
 - `asks.rs` holds what the pages ask until it is answered; `sessions.rs` keeps
   their back and forward history.
+- `logins.rs` finds the login a page shows, says where its field is when the
+  user clicks in it, and fills it.
 - `helper.rs` is the helper: GTK 4 and WebKitGTK on its own main loop. It
   ends when the compositor's socket closes; the compositor sees it end when
   its socket does.

@@ -23,14 +23,19 @@ import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/util/keyboard_hold.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/ellipsized_text.dart';
+import 'package:shell/shared/widget/panel_tab.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/shortcut_manager/model/system_intents.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
+import 'package:shell/vault/provider/vault_accounts.dart';
+import 'package:shell/vault/widget/vault_window_logins.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
+import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/immersive_windows.dart';
 import 'package:shell/window/provider/selected_dialog_for_window.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
@@ -411,6 +416,30 @@ class ApplicationTileable extends Tileable {
     // once when it ends: the morph has grown into it.
     final idleLink = useMemoized(LayerLink.new);
 
+    // The window a login is typed into: the dialog the tile's focus drives,
+    // if one is open. Neither a game nor a native application's own content.
+    final loginWindow =
+        window.displayMode == DisplayMode.game ||
+            (app != null && tileContent.shows != TileShows.window)
+        ? null
+        : selectedDialogMetaWindow ?? metaWindowId;
+    final loginFocus = window.displayMode == DisplayMode.floating
+        ? floatingFocusNode
+        : primaryFocusNode;
+
+    // The shortcut: a native application lists its own logins (Web, its
+    // page's); another window, its application's; a page without a login
+    // its script found, its site's, typed in as into another window.
+    final loginSite = app?.loginSite(ref, windowId);
+    void fillLogin() {
+      if (app != null && app.fillLogin(ref, windowId)) {
+        return;
+      }
+      if ((app == null || loginSite != null) && loginWindow != null) {
+        ref.read(vaultWindowLoginListProvider(windowId).notifier).show();
+      }
+    }
+
     final immersiveWindows = ref.watch(immersiveWindowsProvider);
     final dialogWindowIds = ref.watch(dialogSetForWindowProvider(windowId));
     final popupMetaWindowIds = visiblePopupMetaWindowIds(
@@ -490,7 +519,30 @@ class ApplicationTileable extends Tileable {
                         // stay out of the area in game mode (the overlay must not
                         // be covered). Floating tiles bypass it entirely and
                         // float every native child instead.
-                        child: RepaintBoundary(key: frameKey, child: area),
+                        child: Actions(
+                          actions: {
+                            FillLoginIntent: CallbackAction<FillLoginIntent>(
+                              onInvoke: (_) {
+                                fillLogin();
+                                return null;
+                              },
+                            ),
+                          },
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              RepaintBoundary(key: frameKey, child: area),
+                              if (loginWindow case final loginWindow?)
+                                VaultWindowLogins(
+                                  tile: windowId,
+                                  window: loginWindow,
+                                  appId: window.properties.appId,
+                                  site: loginSite,
+                                  windowFocus: loginFocus,
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -547,6 +599,16 @@ class ApplicationTileable extends Tileable {
     // A native application's long work (a copy, a page loading) rings the
     // icon.
     final progress = app?.progress(ref, windowId);
+    // The windows a login may be typed into: the tile's, and its dialogs'.
+    final loginWindows = <MetaWindowId>{
+      if (app == null &&
+          metaWindowId != null &&
+          window.displayMode != DisplayMode.game) ...{
+        metaWindowId,
+        for (final dialog in ref.watch(dialogSetForWindowProvider(windowId)))
+          ref.watch(dialogWindowStateProvider(dialog)).metaWindowId,
+      },
+    };
     final nativeTab = app?.tab(
       ref,
       windowId,
@@ -626,6 +688,16 @@ class ApplicationTileable extends Tileable {
                         ),
                         ?nativeTab?.action?.call(null),
                         const SizedBox(width: 8),
+                        // Another application's password field: its
+                        // accounts, as Web's key shows a page's. As wide as
+                        // the tab's other buttons.
+                        if (app == null && loginWindows.isNotEmpty)
+                          VaultWindowLoginButton(
+                            tile: windowId,
+                            windows: loginWindows,
+                            appId: window.properties.appId,
+                            width: 32,
+                          ),
                         if (isRecording)
                           SizedBox(
                             width: 32,
@@ -642,7 +714,10 @@ class ApplicationTileable extends Tileable {
                                       .stop(session);
                                 }
                               },
-                              icon: const ShellIcon(MdiIcons.stopCircleOutline),
+                              icon: const ShellIcon(
+                                MdiIcons.stopCircleOutline,
+                                size: tabIconSize,
+                              ),
                             ),
                           ),
                         // The selected tab offers the display modes: a tile
@@ -667,7 +742,7 @@ class ApplicationTileable extends Tileable {
                           child: isSelected || isHoverState.value
                               ? IconButton(
                                   visualDensity: VisualDensity.compact,
-                                  iconSize: 16,
+                                  iconSize: tabIconSize,
                                   onPressed: () {
                                     ref
                                         .read(
@@ -689,7 +764,12 @@ class ApplicationTileable extends Tileable {
             ),
           ),
         );
-        return nativeTab?.wrap?.call(tab) ?? tab;
+        // The accounts typed into its window attach below it: another
+        // application's, a page's without a login found.
+        return VaultTabAnchor(
+          tile: windowId,
+          child: nativeTab?.wrap?.call(tab) ?? tab,
+        );
       },
     );
   }

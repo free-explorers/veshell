@@ -52,7 +52,8 @@ class ScreenCastIndicatorBar extends HookConsumerWidget {
                         : context.l10n.sharingSource(stream.sourceLabel),
                   ),
                   const SizedBox(width: 16),
-                  ElevatedButton(
+                  // The bar's one action.
+                  FilledButton.tonal(
                     onPressed: () => ref
                         .read(screenCastIndicatorProvider.notifier)
                         .stop(stream.sessionHandle),

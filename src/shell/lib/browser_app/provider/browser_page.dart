@@ -55,6 +55,16 @@ abstract final class BrowserPages {
   static Future<void> load(ApplicationTileId tile, String url) => _channel
       .invokeMethod<void>('browser_load', {'tileId': tile.uuid, 'url': url});
 
+  /// Whether the accounts are [shown] below the login field of [tile]'s page:
+  /// its script then gives them the arrows, Enter and Escape.
+  static Future<void> loginList(
+    ApplicationTileId tile, {
+    required bool shown,
+  }) => _channel.invokeMethod<void>('browser_login_list', {
+    'tileId': tile.uuid,
+    'shown': shown,
+  });
+
   static Future<void> back(ApplicationTileId tile) => _navigate(tile, 'back');
 
   static Future<void> forward(ApplicationTileId tile) =>

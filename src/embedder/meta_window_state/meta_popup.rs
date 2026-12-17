@@ -1,6 +1,10 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, Rectangle, Size};
+use smithay::wayland::compositor::{self, with_states};
+use smithay::wayland::shell::xdg::SurfaceCachedState;
+use uuid::Uuid;
 
 use crate::{
     backend::Backend,
@@ -107,7 +111,81 @@ pub enum MetaPopupPatch {
     UpdateGrabbed { id: String, value: bool },
 }
 
+/// The window geometry [surface] committed last.
+pub fn committed_geometry(surface: &WlSurface) -> Option<MyRectangle<i32, Logical>> {
+    with_states(surface, |surface_data| {
+        surface_data
+            .cached_state
+            .get::<SurfaceCachedState>()
+            .current()
+            .geometry
+            .map(Into::into)
+    })
+}
+
+/// Marks a surface whose popup geometry is followed.
+struct PopupGeometryFollowed;
+
 impl<BackendData: Backend + 'static> State<BackendData> {
+    /// Shows the client surface [surface_id] (its role's [surface]) as a
+    /// popup of the window [parent], at [parent_relative] in its box.
+    pub fn publish_popup(
+        &mut self,
+        surface: &WlSurface,
+        surface_id: u64,
+        parent: String,
+        parent_relative: Point<i32, Logical>,
+        category: MetaPopupCategory,
+    ) -> MetaPopup {
+        let position = self
+            .meta_window_state
+            .popup_tile_position(&parent, parent_relative)
+            .unwrap_or(parent_relative);
+        let scale_ratio = self
+            .meta_window_state
+            .meta_windows
+            .get(&parent)
+            .map_or(1.0, |window| window.scale_ratio);
+        let meta_popup = self.create_meta_popup(MetaPopup {
+            id: Uuid::new_v4().hyphenated().to_string(),
+            category,
+            parent,
+            position: position.into(),
+            native_root: None,
+            parent_relative: Some(parent_relative.into()),
+            surface_id,
+            scale_ratio,
+            geometry: committed_geometry(surface),
+        });
+        self.meta_window_state
+            .meta_popup_id_per_surface_id
+            .insert(surface_id, meta_popup.id.clone());
+        follow_popup_geometry::<BackendData>(surface);
+        meta_popup
+    }
+
+    /// Moves the popup [meta_popup_id] to [parent_relative] in its window's
+    /// box.
+    pub fn move_meta_popup(&mut self, meta_popup_id: &str, parent_relative: Point<i32, Logical>) {
+        let Some(popup) = self.meta_window_state.meta_popups.get_mut(meta_popup_id) else {
+            return;
+        };
+        popup.parent_relative = Some(parent_relative.into());
+        let parent = popup.parent.clone();
+        let position = self
+            .meta_window_state
+            .popup_tile_position(&parent, parent_relative)
+            .unwrap_or(parent_relative);
+        self.patch_meta_popup(
+            MetaPopupPatch::UpdatePosition {
+                id: meta_popup_id.to_owned(),
+                value: position.into(),
+            },
+            true,
+        );
+        self.clamp_meta_popup_to_tile(meta_popup_id);
+    }
+
     pub fn create_meta_popup(&mut self, meta_popup: MetaPopup) -> MetaPopup {
         tracing::info!(
             target: "veshell::geometry",
@@ -380,6 +458,44 @@ fn clamped_popup_position(
         surface_x.clamp(0, max_x) + offset.x,
         surface_y.clamp(0, max_y) + offset.y,
     ))
+}
+
+/// Follows the geometry [surface] commits while it is a popup, once however
+/// often it is shown.
+fn follow_popup_geometry<BackendData: Backend + 'static>(surface: &WlSurface) {
+    let followed = with_states(surface, |surface_data| {
+        !surface_data
+            .data_map
+            .insert_if_missing(|| PopupGeometryFollowed)
+    });
+    if followed {
+        return;
+    }
+    compositor::add_post_commit_hook(surface, |state: &mut State<BackendData>, _, surface| {
+        let geometry = committed_geometry(surface);
+        tracing::info!(
+            target: "veshell::geometry",
+            surface_id = crate::wayland::wayland::get_surface_id(surface),
+            geometry = ?geometry,
+            "Popup geometry after commit"
+        );
+        let Some(meta_popup_id) = state
+            .meta_window_state
+            .meta_popup_id_per_surface_id
+            .get(&crate::wayland::wayland::get_surface_id(surface))
+            .cloned()
+        else {
+            return;
+        };
+        state.patch_meta_popup(
+            MetaPopupPatch::UpdateGeometry {
+                id: meta_popup_id.clone(),
+                value: geometry,
+            },
+            true,
+        );
+        state.clamp_meta_popup_to_tile(&meta_popup_id);
+    });
 }
 
 #[cfg(test)]

@@ -452,6 +452,22 @@ expect:
       );
     });
 
+    test('read the settings of their instance', () {
+      expect(Scenario.load(write('steps: []').path).settings, isEmpty);
+      expect(
+        Scenario.load(
+          write('settings: {files: {showHidden: true}}').path,
+        ).settings,
+        {
+          'files': {'showHidden': true},
+        },
+      );
+      expect(
+        () => Scenario.load(write('settings: 3').path),
+        throwsA(isA<ProbeError>()),
+      );
+    });
+
     test('read their size and reject what is not a scenario', () {
       expect(Scenario.load(write('size: 800x600').path).size, (
         width: 800,

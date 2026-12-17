@@ -10,6 +10,7 @@ import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_asks.dart';
 import 'package:shell/browser_app/provider/browser_downloads.dart';
+import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_media.dart';
 import 'package:shell/browser_app/provider/browser_notifications.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
@@ -22,6 +23,7 @@ import 'package:shell/browser_app/widget/browser_permissions_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_placeholder.dart';
 import 'package:shell/browser_app/widget/browser_save_page_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
+import 'package:shell/browser_app/widget/browser_tab_logins.dart';
 import 'package:shell/browser_app/widget/browser_tab_navigation.dart';
 import 'package:shell/browser_app/widget/settings/cookie_policy_editor.dart';
 import 'package:shell/browser_app/widget/settings/search_engine_editor.dart';
@@ -275,12 +277,19 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     labelWidth: state.url.isEmpty ? null : BrowserTabNavigation.width,
     action:
         isSelected &&
-            ref.watch(
-              browserDownloadsProvider.select(
-                (downloads) => downloads.containsKey(windowId),
-              ),
-            )
-        ? (color) => BrowserDownloadsButton(windowId: windowId, color: color)
+            (ref.watch(
+                  browserDownloadsProvider.select(
+                    (downloads) => downloads.containsKey(windowId),
+                  ),
+                ) ||
+                ref.watch(browserLoginSiteProvider(windowId)).isNotEmpty)
+        ? (color) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BrowserLoginButton(windowId: windowId, color: color),
+              BrowserDownloadsButton(windowId: windowId, color: color),
+            ],
+          )
         : null,
     wrap: (tab) => BrowserEndedDownloadNotice(
       windowId: windowId,
@@ -288,29 +297,65 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     ),
   );
 
-  /// The address entry, below the tab.
+  /// The address entry and the accounts to fill a login with, below the tab.
   @override
-  Widget? overlay(NativeTile tile, BrowserNativeState state) =>
-      BrowserTabAddressEntry(windowId: tile.windowId);
+  Widget? overlay(NativeTile tile, BrowserNativeState state) => Stack(
+    children: [
+      BrowserTabAddressEntry(windowId: tile.windowId),
+      BrowserTabLogins(windowId: tile.windowId),
+    ],
+  );
 
-  /// The page, as a bookmark and as a file, whether the tile blocks ads, and what its site
-  /// was allowed.
+  /// The login its page shows, the page as a bookmark and as a file, whether
+  /// the tile blocks ads, and what its site was allowed.
   @override
   List<Widget> menuItems(
     ApplicationTileId windowId,
     BrowserNativeState state,
   ) => [
+    BrowserFillLoginMenuItem(windowId: windowId),
     BrowserBookmarkMenuItem(windowId: windowId),
     BrowserSavePageMenuItem(windowId: windowId),
     BrowserBlockAdsMenuItem(windowId: windowId),
     BrowserPermissionsMenuItem(windowId: windowId),
   ];
 
-  /// A tile left closes its address entry: it does not wait for the tile to
-  /// be selected again.
+  /// A tile left closes its address entry and its accounts: they do not wait
+  /// for the tile to be selected again.
   @override
-  void onDeselected(WidgetRef ref, ApplicationTileId windowId) =>
-      ref.read(browserAddressEntryProvider(windowId).notifier).hide();
+  void onDeselected(WidgetRef ref, ApplicationTileId windowId) {
+    ref.read(browserAddressEntryProvider(windowId).notifier).hide();
+    ref.read(browserLoginListProvider(windowId).notifier).hide();
+  }
+
+  /// The page's login, announced or not, as its tab menu opens it.
+  @override
+  bool fillLogin(WidgetRef ref, ApplicationTileId windowId) {
+    if (ref.read(browserLoginSiteProvider(windowId)).isEmpty) {
+      return false;
+    }
+    ref.read(browserLoginListProvider(windowId).notifier).show();
+    return true;
+  }
+
+  /// The site of the page, for its accounts to be typed in when the page's
+  /// script found no login in it: one a vault may have accounts for
+  /// (`https`, `http` for `localhost`).
+  @override
+  String? loginSite(WidgetRef ref, ApplicationTileId windowId) {
+    final uri = Uri.tryParse(
+      ref.watch(
+            browserPageStateProvider(windowId).select((page) => page?.uri),
+          ) ??
+          '',
+    );
+    final isSite =
+        uri != null &&
+        uri.host.isNotEmpty &&
+        (uri.isScheme('https') ||
+            uri.isScheme('http') && uri.host == 'localhost');
+    return isSite ? uri.origin : null;
+  }
 
   /// The pages follow the Web settings: the compositor keeps them for the
   /// helper. What they ask, notify and play reaches the shell whether their

@@ -10,6 +10,7 @@ import 'package:shell/overview/helm/control_panel/display/widget/display_control
 import 'package:shell/overview/helm/control_panel/media_player/widget/media_player_control.dart';
 import 'package:shell/overview/helm/control_panel/network/widget/network_control.dart';
 import 'package:shell/overview/helm/control_panel/system_tray/widget/system_tray_control.dart';
+import 'package:shell/overview/helm/control_panel/vault/widget/vault_control.dart';
 import 'package:shell/overview/helm/control_panel/widget/session_controls.dart';
 import 'package:shell/overview/helm/monitoring_panel/widget/monitoring_panel.dart';
 import 'package:shell/overview/helm/notification_panel/widget/notification_panel.dart';
@@ -94,7 +95,9 @@ class _ThreeColumnLayout extends StatelessWidget {
         const SizedBox(width: panelGap),
         Expanded(
           child: _column(
-            const PanelColumn(sections: [systemTraySection, monitoringSection]),
+            const PanelColumn(
+              sections: [vaultSection, systemTraySection, monitoringSection],
+            ),
           ),
         ),
         const SizedBox(width: panelGap),
@@ -117,6 +120,7 @@ class _MergedLayout extends StatelessWidget {
               footer: SessionControls(),
               sections: [
                 mediaPlayerSection,
+                vaultSection,
                 systemTraySection,
                 displaySection,
                 _audioSection,
@@ -223,6 +227,7 @@ class _TabbedLayout extends ConsumerWidget {
                     const PanelColumn(
                       sections: [
                         mediaPlayerSection,
+                        vaultSection,
                         systemTraySection,
                         displaySection,
                         _audioSection,

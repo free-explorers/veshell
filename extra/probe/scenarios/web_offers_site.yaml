@@ -1,0 +1,50 @@
+# An account found by search fills a page of a site its entry does not name:
+# a notification below the tab offers to add the site to the entry, and once
+# added, the site is offered the account at once. The vault is the fake provider's,
+# opened with `master`; its entry `Example` (alice) is example.org's.
+name: Web offers to add the site to the entry found by search
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings: {passwordManagers: {profiles: [{id: fake, kind: fake}]}}
+steps:
+  - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - type: Web
+  - wait_for: {find: text=Web, visible: true}
+  - key: Enter
+  - wait_for: {find: text=Search or enter an address, visible: true}
+  - type: 'http://localhost:18732/login.html'
+    via: flutter
+  - key: Enter
+  - wait_for: {find: type=BrowserLoginButton, visible: true, timeout: 20000}
+  - tap: type=BrowserLoginButton
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  # The vault, selected first, is opened.
+  - key: Enter
+  - wait_for: {find: type=VaultUnlockField, visible: true}
+  - type: master
+  - key: Enter
+  - wait_for: {find: text=bob, visible: true}
+  - wait_for: {find: type=SearchField, visible: true}
+  - settle: true
+  # Not the site's: found by browsing the vault, searched.
+  - type: ali
+    via: flutter
+  - wait_for: {find: text=bob, count: 0}
+  - wait_for: {find: text=alice, visible: true}
+  - key: Enter
+  - wait_for: {find: type=VaultBrowser, count: 0}
+  # Below the tab, in the shell's notifications.
+  - wait_for: {find: key=notification-action-add, visible: true}
+  - screenshot: {compositor: true}
+  - tap: key=notification-action-add
+  - wait_for: {find: key=notification-action-add, count: 0}
+  # The site has it now, below the vault.
+  - tap: type=BrowserLoginButton
+  - wait_for: {find: text=alice, visible: true}
+  - wait_for: {find: text=bob, visible: true}
+expect:
+  - client:
+      - told-user-alice
+      - told-password-alice-password

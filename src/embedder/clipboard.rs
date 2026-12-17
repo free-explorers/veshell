@@ -14,11 +14,12 @@ use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::{Interest, Mode, PostAction, RegistrationToken};
 use smithay::wayland::selection::data_device::{
-    current_data_device_selection_userdata, request_data_device_client_selection,
-    set_data_device_selection, SelectionRequestError,
+    clear_data_device_selection, current_data_device_selection_userdata,
+    request_data_device_client_selection, set_data_device_selection, SelectionRequestError,
 };
 use smithay::wayland::selection::SelectionTarget;
 use tracing::warn;
+use zeroize::Zeroizing;
 
 use crate::backend::Backend;
 use crate::state::State;
@@ -54,6 +55,10 @@ const MAX_PASTE_BYTES: usize = 16 * 1024 * 1024;
 /// How long a paste waits for the owner of the clipboard to write it.
 const PASTE_TIMEOUT: Duration = Duration::from_secs(2);
 
+/// Marks a secret for the clipboard managers (KDE's Klipper, and those
+/// following it): `secret`, kept out of their history.
+const PASSWORD_HINT_MIME: &str = "x-kde-passwordManagerHint";
+
 /// A clipboard payload the compositor owns and serves itself.
 #[derive(Debug, Clone)]
 pub enum NativeSelection {
@@ -61,6 +66,9 @@ pub enum NativeSelection {
     Screenshot(Arc<Vec<u8>>),
     /// Text copied in the shell.
     Text(Arc<String>),
+    /// A password copied from a vault: text, marked as a secret for the
+    /// clipboard managers that keep a history.
+    Secret(Arc<Zeroizing<String>>),
     /// Files copied or cut in the shell: their `file://` URIs, and their
     /// paths for the clients that paste text.
     Files(Arc<CopiedFiles>),
@@ -137,6 +145,11 @@ impl NativeSelection {
                 .iter()
                 .map(|&mime| mime.to_owned())
                 .collect(),
+            Self::Secret(_) => TEXT_MIME_TYPES
+                .iter()
+                .chain([&PASSWORD_HINT_MIME])
+                .map(|&mime| mime.to_owned())
+                .collect(),
             Self::Files(files) => {
                 let mut types = vec![GNOME_COPIED_FILES_MIME.to_owned(), URI_LIST_MIME.to_owned()];
                 if files.cut {
@@ -154,6 +167,7 @@ impl NativeSelection {
         match self {
             Self::Screenshot(_) => None,
             Self::Text(text) => Some(text.to_string()),
+            Self::Secret(text) => Some(text.as_str().to_owned()),
             Self::Files(files) => Some(files.paths.join("\n")),
         }
     }
@@ -169,6 +183,13 @@ impl NativeSelection {
                 Arc::from(png.as_slice())
             }
             Self::Text(text) if TEXT_MIME_TYPES.contains(&mime_type) => Arc::from(text.as_bytes()),
+            // Written from the secret itself, never copied where it is not
+            // wiped.
+            Self::Secret(text) if TEXT_MIME_TYPES.contains(&mime_type) => {
+                write_in_background(fd, Bytes::Secret(text.clone()));
+                return true;
+            }
+            Self::Secret(_) if mime_type == PASSWORD_HINT_MIME => Arc::from(b"secret".as_slice()),
             Self::Files(files) => match mime_type {
                 GNOME_COPIED_FILES_MIME => Arc::from(files.gnome_copied_files().as_bytes()),
                 URI_LIST_MIME => Arc::from(files.uri_list().as_bytes()),
@@ -180,15 +201,31 @@ impl NativeSelection {
             },
             _ => return false,
         };
-        write_in_background(fd, bytes);
+        write_in_background(fd, Bytes::Shared(bytes));
         true
+    }
+}
+
+/// What a selection writes to a client.
+enum Bytes {
+    Shared(Arc<[u8]>),
+    Secret(Arc<Zeroizing<String>>),
+}
+
+impl Bytes {
+    fn as_slice(&self) -> &[u8] {
+        match self {
+            Self::Shared(bytes) => bytes,
+            Self::Secret(text) => text.as_bytes(),
+        }
     }
 }
 
 /// Writes `bytes` to a client's pipe off the event loop: the client reads
 /// at its own pace, and the loop serving it must not wait for it.
-fn write_in_background(fd: OwnedFd, bytes: Arc<[u8]>) {
+fn write_in_background(fd: OwnedFd, bytes: Bytes) {
     thread::spawn(move || {
+        let bytes = bytes.as_slice();
         let mut file = std::fs::File::from(fd);
         let mut written = 0;
         while written < bytes.len() {
@@ -230,6 +267,51 @@ pub fn set_native_clipboard<BackendData: Backend + 'static>(
         mime_types,
         Some(selection),
     );
+}
+
+/// Puts the secret [text] on the clipboard, and takes it away after
+/// [lifetime] if it is still there: a password copied from a vault.
+pub fn set_native_clipboard_for<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    text: Arc<Zeroizing<String>>,
+    lifetime: Duration,
+) {
+    set_native_clipboard(state, NativeSelection::Secret(text.clone()));
+    let cleared =
+        state
+            .loop_handle
+            .insert_source(Timer::from_duration(lifetime), move |_, _, state| {
+                let still_there =
+                    current_data_device_selection_userdata(&state.seat).is_some_and(|selection| {
+                        matches!(
+                            selection.as_ref(),
+                            Some(NativeSelection::Secret(current)) if Arc::ptr_eq(current, &text)
+                        )
+                    });
+                if still_there {
+                    clear_native_clipboard(state);
+                }
+                TimeoutAction::Drop
+            });
+    if cleared.is_err() {
+        // Never left there for good.
+        clear_native_clipboard(state);
+    }
+}
+
+/// Empties the clipboard, for Wayland and X11 clients alike.
+fn clear_native_clipboard<BackendData: Backend + 'static>(state: &mut State<BackendData>) {
+    if let Some(xwm) = state
+        .xwayland_state
+        .as_mut()
+        .and_then(|state| state.xwm.as_mut())
+    {
+        if let Err(error) = xwm.new_selection(SelectionTarget::Clipboard, None) {
+            warn!(?error, "Failed to clear the clipboard of Xwayland");
+        }
+    }
+    state.clipboard_mime_types.clear();
+    clear_data_device_selection(&state.display_handle, &state.seat);
 }
 
 /// Whether the clipboard offers text.
@@ -491,6 +573,18 @@ mod tests {
             assert!(selection.send(mime_type, OwnedFd::from(writer)));
             assert_eq!(read_all(reader), "héllo".as_bytes(), "{mime_type}");
         }
+    }
+
+    #[test]
+    fn a_secret_is_text_marked_for_the_clipboard_managers() {
+        let secret = NativeSelection::Secret(Arc::new(Zeroizing::new("hunter2".to_owned())));
+        assert!(secret.mime_types().contains(&PASSWORD_HINT_MIME.to_owned()));
+        let (reader, writer) = std::io::pipe().unwrap();
+        assert!(secret.send("text/plain", OwnedFd::from(writer)));
+        assert_eq!(read_all(reader), b"hunter2");
+        let (reader, writer) = std::io::pipe().unwrap();
+        assert!(secret.send(PASSWORD_HINT_MIME, OwnedFd::from(writer)));
+        assert_eq!(read_all(reader), b"secret");
     }
 
     #[test]

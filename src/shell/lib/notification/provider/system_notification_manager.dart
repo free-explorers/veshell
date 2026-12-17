@@ -9,6 +9,7 @@ import 'package:shell/platform/model/event/brightness_changed/brightness_changed
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
 
 part 'system_notification_manager.g.dart';
 
@@ -24,6 +25,16 @@ const systemOsdDuration = Duration(seconds: 2);
 /// expire on its own: it stays until dismissed (the D-Bus `0` timeout).
 const systemBatteryLowDuration = Duration(seconds: 8);
 
+/// A button of a notice about a tile ([SystemNotificationManager.showForTile]).
+typedef SystemNotificationAction = ({String key, String label});
+
+/// What a notice about a tile tells of its answer.
+typedef _TileNotice = ({
+  String channel,
+  void Function(String action)? onAction,
+  void Function()? onDismissed,
+});
+
 /// Shows the shell's own transient notifications — volume, brightness and
 /// battery — the same way a D-Bus notification is shown: as an anchored popup
 /// that disappears on its own. They are synthesized (`isSynthetic`), so they
@@ -33,6 +44,10 @@ const systemBatteryLowDuration = Duration(seconds: 8);
 /// replaces the live popup in place. The popup is always pushed to the focused
 /// screen's channel; if focus moved since the last popup, the previous one is
 /// torn down first.
+///
+/// It also shows what the shell says about a tile, below its tab
+/// ([showForTile]): a login's one-time code copied, the site to add to the
+/// entry that filled it.
 @Riverpod(keepAlive: true)
 class SystemNotificationManager extends _$SystemNotificationManager {
   /// Channel currently hosting each kind's popup, so the previous popup can be
@@ -43,6 +58,12 @@ class SystemNotificationManager extends _$SystemNotificationManager {
   /// positive ids `NotificationManager` assigns to real notifications.
   final _idByKind = <SystemNotificationKind, int>{};
   int _nextId = -1;
+
+  /// Stable id per notice about a tile, by its tile and key.
+  final _idByTileNotice = <(ApplicationTileId, String), int>{};
+
+  /// The notices about a tile on screen, by id.
+  final _tileNotices = <int, _TileNotice>{};
 
   @override
   void build() {
@@ -108,13 +129,80 @@ class SystemNotificationManager extends _$SystemNotificationManager {
     );
   }
 
+  /// Shows a notice about tile [tile] below its tab, replacing the one of the
+  /// same [key] there. [actions] are its buttons: [onAction] is told the one
+  /// pressed, [onDismissed] that it went unanswered (closed, or expired after
+  /// [timeout]; never without one). Answered, it goes away.
+  void showForTile(
+    ApplicationTileId tile, {
+    required String key,
+    required String summary,
+    required String category,
+    String body = '',
+    Duration? timeout,
+    List<SystemNotificationAction> actions = const [],
+    void Function(String action)? onAction,
+    void Function()? onDismissed,
+  }) {
+    final channel = windowNotificationChannel(tile);
+    final id = _idByTileNotice.putIfAbsent((tile, key), () => _nextId--);
+    _tileNotices[id] = (
+      channel: channel,
+      onAction: onAction,
+      onDismissed: onDismissed,
+    );
+    final notification = Notification(
+      id: id,
+      appId: null,
+      dbusNotification: DbusNotification(
+        pid: null,
+        appName: ref.read(shellLocalizationsProvider).system,
+        replacesId: 0,
+        appIcon: '',
+        summary: summary,
+        body: body,
+        actions: [
+          for (final action in actions) ...[action.key, action.label],
+        ],
+        hints: NotificationHints(category: category),
+        expireTimeout: timeout?.inMilliseconds ?? 0,
+      ),
+      createdAt: DateTime.now(),
+      targetWindowId: tile,
+      isSynthetic: true,
+    );
+    ref
+        .notificationChannelNotifier(channel)
+        .add(
+          notification,
+          timeout: timeout,
+          onExpire: () => _tileNotices.remove(id)?.onDismissed?.call(),
+        );
+  }
+
+  /// The button [action] of the notice [id] was pressed.
+  void act(int id, String action) {
+    final notice = _tileNotices.remove(id);
+    if (notice == null) {
+      return;
+    }
+    ref.notificationChannelNotifier(notice.channel).remove(id);
+    notice.onAction?.call(action);
+  }
+
+  /// The notice [id], on the popups of [channel], was closed.
+  void dismiss(int id, String channel) {
+    ref.notificationChannelNotifier(channel).remove(id);
+    _tileNotices.remove(id)?.onDismissed?.call();
+  }
+
   void _show(
     SystemNotificationKind kind, {
     required String summary,
     required String body,
     required String category,
-    required int value,
     required Duration? timeout,
+    int? value,
   }) {
     final screenId = ref.read(placementScreenProvider);
     if (screenId == null) {

@@ -1,0 +1,36 @@
+# Into a field that speaks text-input (a GTK dialog's), the login is
+# committed whole: the user name to the field with the keyboard, Tab, then
+# the password to the field Tab leads to. The vault is the fake provider's,
+# opened with `master`; carol is found by searching it.
+name: Another application's fields get a login committed whole
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings: {passwordManagers: {profiles: [{id: fake, kind: fake}]}}
+steps:
+  - wait_for: {find: text=Beta, visible: true}
+  - client: zenity --password --username
+  - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
+  - wait: 1000
+  - settle: true
+  - key: Meta+P
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  # The vault, selected first, is opened.
+  - key: Enter
+  - wait_for: {find: type=VaultUnlockField, visible: true}
+  - type: master
+  - key: Enter
+  - wait: 1000
+  - type: carol
+  - wait_for: {find: text=carol-password, count: 0}
+  - wait_for: {find: text=Alpha, visible: true}
+  - key: Enter
+  - wait_for: {find: type=VaultBrowser, count: 0}
+  - wait: 1000
+  - screenshot: {compositor: true}
+expect:
+  - client:
+      - "zwp_text_input_v3[#@]\\d+.commit_string\\(\"carol\"\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 15, 1\\)"
+      - "zwp_text_input_v3[#@]\\d+.commit_string\\(\"carol-password\"\\)"

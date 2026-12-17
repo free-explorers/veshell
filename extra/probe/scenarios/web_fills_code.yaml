@@ -1,0 +1,40 @@
+# A page asking a one-time code is offered the accounts that have one: the
+# site's own have none, so the code is that of an account found by search
+# (`alice`, whose code the fake provider says is 123456). The vault is the fake
+# provider's, opened with `master`.
+name: Web fills the one-time code a page asks
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings: {passwordManagers: {profiles: [{id: fake, kind: fake}]}}
+steps:
+  - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - type: Web
+  - wait_for: {find: text=Web, visible: true}
+  - key: Enter
+  - wait_for: {find: text=Search or enter an address, visible: true}
+  - type: 'http://localhost:18732/code.html'
+    via: flutter
+  - key: Enter
+  - wait_for: {find: type=BrowserLoginButton, visible: true, timeout: 20000}
+  - tap: type=BrowserLoginButton
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  # The vault, selected first, is opened.
+  - key: Enter
+  - wait_for: {find: type=VaultUnlockField, visible: true}
+  - type: master
+  - key: Enter
+  # Browsed: the site's account, bob, has no code; alice is searched.
+  - wait_for: {find: type=SearchField, visible: true}
+  - wait_for: {find: text=bob, count: 0}
+  - settle: true
+  - type: ali
+    via: flutter
+  - wait_for: {find: text=alice, visible: true}
+  - screenshot: {compositor: true}
+  - key: Enter
+  - wait_for: {find: type=VaultBrowser, count: 0}
+expect:
+  - client:
+      - told-code-123456

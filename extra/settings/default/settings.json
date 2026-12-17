@@ -26,6 +26,7 @@
                 "toggleKeyboardLayout": ["super+space"],
                 "lockSession": ["super+l"],
                 "toggleKeyPresses": ["super+k"],
+                "fillLogin": ["super+p"],
                 "toggleOverview": []
             },
             "media": {
@@ -106,6 +107,10 @@
         "blockAds": true,
         "askDownloadLocation": false,
         "bookmarks": []
+    },
+    "passwordManagers": {
+        "profiles": [],
+        "lockWithSession": false
     },
     "files": {
         "showHidden": false,

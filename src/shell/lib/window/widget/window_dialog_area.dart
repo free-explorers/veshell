@@ -683,7 +683,7 @@ class _PillActionButton extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: ShellIcon(icon, size: 16),
+      icon: ShellIcon(icon, size: tabIconSize),
     );
   }
 }

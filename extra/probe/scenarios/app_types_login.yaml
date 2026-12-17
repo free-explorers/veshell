@@ -1,0 +1,38 @@
+# The shortcut lists the accounts of the application whose window has the
+# keyboard; the one chosen is typed into it as key presses: the user name,
+# Tab, then the password, never Enter. The vault is the fake provider's,
+# opened with `master`; its carol is Alpha's (`app://probe-alpha`).
+name: Another application gets a login as key presses
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings: {passwordManagers: {profiles: [{id: fake, kind: fake}]}}
+steps:
+  - wait_for: {find: text=Beta, visible: true}
+  - client: foot --app-id=probe-alpha cat
+  - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
+  - settle: true
+  - key: Meta+P
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  # The vault, selected first, is opened.
+  - key: Enter
+  - wait_for: {find: type=VaultUnlockField, visible: true}
+  - type: master
+  - key: Enter
+  # Browsed: Alpha's carol is selected, after creating a login.
+  - wait_for: {find: text=carol, visible: true}
+  - settle: true
+  - key: Enter
+  - wait_for: {find: type=VaultBrowser, count: 0}
+  - wait: 1000
+expect:
+  - client:
+      # c, a, r, o, l, Tab, then the password's c (evdev codes).
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 46, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 30, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 19, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 24, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 38, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 15, 1\\)"
+      - "wl_keyboard[#@]\\d+.key\\(\\d+, \\d+, 46, 1\\)"

@@ -49,7 +49,7 @@ class ScreenshotPromptPicker extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  OutlinedButton(
+                  TextButton(
                     onPressed: () =>
                         ref.read(screenshotPromptProvider.notifier).cancel(),
                     child: Text(context.l10n.deny),

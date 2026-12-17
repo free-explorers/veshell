@@ -112,14 +112,14 @@ class ScreenCastConsentPicker extends HookConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  ElevatedButton(
+                  TextButton(
                     onPressed: ref
                         .read(screenCastConsentProvider.notifier)
                         .cancel,
                     child: Text(context.l10n.cancel),
                   ),
                   const SizedBox(width: 8),
-                  ElevatedButton(
+                  FilledButton(
                     onPressed: approvedSource == null
                         ? null
                         : () => ref

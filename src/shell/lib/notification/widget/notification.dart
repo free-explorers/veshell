@@ -96,6 +96,7 @@ class _NotificationWidgetState extends State<NotificationWidget> {
       systemVolumeMutedCategory => MdiIcons.volumeOff,
       systemBrightnessCategory => MdiIcons.brightness6,
       systemBatteryCategory => MdiIcons.batteryAlert,
+      systemVaultSiteCategory => MdiIcons.keyPlus,
       _ => null,
     };
     final progressValue = hints.value;
@@ -251,6 +252,7 @@ class _NotificationWidgetState extends State<NotificationWidget> {
               children: [
                 for (final action in buttons)
                   TextButton(
+                    key: ValueKey('notification-action-${action.key}'),
                     onPressed: () => onAction!(action.key),
                     child: Text(action.label),
                   ),

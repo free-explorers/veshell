@@ -49,6 +49,7 @@ mod system_tray_activation_token;
 mod system_tray_ready;
 mod terminal;
 mod touch_down;
+mod vault;
 mod window_preview;
 
 use self::activate_window::activate_window;
@@ -115,9 +116,32 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "browser_cancel_download" => {
                 self::browser::browser_cancel_download(method_call, result, data)
             }
+            "browser_login_list" => self::browser::browser_login_list(method_call, result, data),
             "browser_forget" => self::browser::browser_forget(method_call, result, data),
             "browser_close" => self::browser::browser_close(method_call, result, data),
             "browser_configure" => self::browser::browser_configure(method_call, result, data),
+            "vault_configure" => self::vault::vault_configure(method_call, result, data),
+            "vault_status" => self::vault::vault_status(method_call, result, data),
+            "vault_unlock" => self::vault::vault_unlock(method_call, result, data),
+            "vault_create" => self::vault::vault_create(method_call, result, data),
+            "vault_lock" => self::vault::vault_lock(method_call, result, data),
+            "vault_sync" => self::vault::vault_sync(method_call, result, data),
+            "vault_sign_in" => self::vault::vault_sign_in(method_call, result, data),
+            "vault_sign_out" => self::vault::vault_sign_out(method_call, result, data),
+            "vault_forget" => self::vault::vault_forget(method_call, result, data),
+            "vault_page_accounts" => self::vault::vault_page_accounts(method_call, result, data),
+            "vault_search" => self::vault::vault_search(method_call, result, data),
+            "vault_fill_page" => self::vault::vault_fill_page(method_call, result, data),
+            "vault_window_accounts" => {
+                self::vault::vault_window_accounts(method_call, result, data)
+            }
+            "vault_fill_window" => self::vault::vault_fill_window(method_call, result, data),
+            "vault_entries" => self::vault::vault_entries(method_call, result, data),
+            "vault_entry" => self::vault::vault_entry(method_call, result, data),
+            "vault_save" => self::vault::vault_save(method_call, result, data),
+            "vault_delete" => self::vault::vault_delete(method_call, result, data),
+            "vault_copy" => self::vault::vault_copy(method_call, result, data),
+            "vault_reveal" => self::vault::vault_reveal(method_call, result, data),
             "surface_visibility" => {
                 self::surface_visibility::surface_visibility(method_call, result, data)
             }

@@ -1,0 +1,29 @@
+<!doctype html>
+<title>Login</title>
+<style>
+  body { margin: 0; }
+  input { position: absolute; left: 40px; width: 300px; height: 32px; }
+  [name=user] { top: 40px; }
+  [name=password] { top: 100px; }
+  [name=email] { top: 400px; }
+</style>
+<form>
+  <input name="user">
+  <input name="password" type="password">
+</form>
+<form>
+  <input name="email" type="email" role="combobox" aria-autocomplete="list" autocomplete="username">
+</form>
+<script>
+  // Tells the scenario, through the server's log, what the page was given, and
+  // the keys it saw.
+  const tell = (what) => fetch(`told-${what}`);
+  for (const form of document.forms) {
+    form.addEventListener('change', ({ target }) => tell(`${target.name}-${target.value}`));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      tell('submitted');
+    });
+  }
+  addEventListener('keydown', ({ key }) => tell(`key-${key}`));
+</script>

@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::vault::contract::Secret;
+
 /// The environment variable naming the helper's end of the socket.
 pub const SOCKET_FD_ENV: &str = "VESHELL_BROWSER_SOCKET";
 
@@ -57,6 +59,32 @@ pub enum Request {
     /// Cancels a download ([`Event::Download`]).
     CancelDownload {
         id: String,
+    },
+    /// Fills the login the page shows ([`PageState::login_origin`]), if it is
+    /// still on [origin]: answered by [`Event::LoginFilled`].
+    FillLogin {
+        id: u64,
+        tile: String,
+        origin: String,
+        user_name: Secret,
+        /// Nothing when the vault keeps it to itself.
+        password: Option<Secret>,
+    },
+    /// Fills the one-time code field the page shows
+    /// ([`PageState::login_is_code`]), if it is still on [origin]: answered by
+    /// [`Event::LoginFilled`].
+    FillCode {
+        id: u64,
+        tile: String,
+        origin: String,
+        code: Secret,
+    },
+    /// Whether the shell shows its list of accounts below the page's login
+    /// field ([`Event::LoginField`]): the page's script then takes the keys
+    /// it needs ([`Event::LoginKey`]).
+    LoginList {
+        tile: String,
+        shown: bool,
     },
     /// Removes the tile's back and forward history.
     Forget {
@@ -188,11 +216,49 @@ pub enum Event {
         tile: String,
         download: DownloadState,
     },
+    /// Whether the page was given the login of [`Request::FillLogin`], or
+    /// the code of [`Request::FillCode`].
+    LoginFilled {
+        id: u64,
+        filled: bool,
+    },
+    /// Where the login field the user clicked in is, for the shell's list
+    /// below it; nothing once it lost the focus, was typed in, or shows the
+    /// page's own suggestions.
+    LoginField {
+        tile: String,
+        field: Option<LoginField>,
+    },
+    /// A key the user pressed in the login field for the shell's list.
+    LoginKey {
+        tile: String,
+        key: LoginKey,
+    },
     /// The page closed its notification [id].
     NotificationClosed {
         tile: String,
         id: u64,
     },
+}
+
+/// A login field's place in its page's window, in the window's logical
+/// pixels: the shell places its list below it from the window's corner.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct LoginField {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// The keys of the shell's list below a login field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoginKey {
+    Down,
+    Up,
+    Enter,
+    Escape,
 }
 
 /// A file a page downloads.
@@ -370,11 +436,28 @@ pub struct PageState {
     /// What the names of the pages' media players start with on the session
     /// bus, after `org.mpris.MediaPlayer2.`.
     pub player: String,
+    /// The site (`https://example.org`) whose page shows a login to fill;
+    /// empty otherwise.
+    pub login_origin: String,
+    /// The login asks a one-time code, not a user name and a password.
+    pub login_is_code: bool,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_login_key_is_a_tagged_line() {
+        let event = Event::LoginKey {
+            tile: "t".into(),
+            key: LoginKey::Down,
+        };
+        assert_eq!(
+            serde_json::to_string(&event).unwrap(),
+            r#"{"type":"login_key","tile":"t","key":"down"}"#
+        );
+    }
 
     #[test]
     fn requests_are_tagged_lines() {
@@ -444,6 +527,30 @@ mod tests {
         let settings: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(settings.cookies, CookiePolicy::NoThirdParty);
         assert!(settings.block_ads);
+    }
+
+    #[test]
+    fn debug_never_shows_a_login() {
+        let request = Request::FillLogin {
+            id: 1,
+            tile: "t".into(),
+            origin: "https://a.org".into(),
+            user_name: Secret::new("alice"),
+            password: Some(Secret::new("hunter2")),
+        };
+        let shown = format!("{request:?}");
+        assert!(!shown.contains("hunter2") && !shown.contains("alice"));
+        let line = serde_json::to_string(&request).unwrap();
+        assert_eq!(serde_json::from_str::<Request>(&line).unwrap(), request);
+        let request = Request::FillCode {
+            id: 2,
+            tile: "t".into(),
+            origin: "https://a.org".into(),
+            code: Secret::new("287082"),
+        };
+        assert!(!format!("{request:?}").contains("287082"));
+        let line = serde_json::to_string(&request).unwrap();
+        assert_eq!(serde_json::from_str::<Request>(&line).unwrap(), request);
     }
 
     #[test]

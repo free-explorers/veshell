@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -18,6 +19,7 @@ import 'package:shell/platform/model/event/brightness_changed/brightness_changed
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:upower/upower.dart';
 
 import 'support/finders.dart';
@@ -179,6 +181,73 @@ void main() {
       );
       expect(notification.dbusNotification.hints.value, 0);
       expect(notification.dbusNotification.body, 'Muted');
+    });
+
+    group('about a tile', () {
+      const tile = ApplicationTileId('tile');
+      final channel = windowNotificationChannel(tile);
+      late List<String> told;
+
+      SystemNotificationManager show({Duration? timeout}) {
+        told = [];
+        return container.read(systemNotificationManagerProvider.notifier)
+          ..showForTile(
+            tile,
+            key: 'offer',
+            summary: 'Add it?',
+            category: systemVaultSiteCategory,
+            timeout: timeout,
+            actions: const [(key: 'add', label: 'Add')],
+            onAction: (action) => told.add(action),
+            onDismissed: () => told.add('dismissed'),
+          );
+      }
+
+      model.Notification shown() =>
+          container.read(notificationChannelProvider(channel)).single;
+
+      test('shows below its tab, with its buttons', () {
+        show();
+        final notification = shown();
+        expect(notification.isSynthetic, isTrue);
+        expect(notification.targetWindowId, tile);
+        expect(notification.dbusNotification.actions, ['add', 'Add']);
+        expect(notification.dbusNotification.hints.value, isNull);
+        expect(container.read(notificationChannelProvider(_screenId)), isEmpty);
+      });
+
+      test('replaces the one of the same key', () {
+        show();
+        final id = shown().id;
+        show();
+        expect(shown().id, id);
+      });
+
+      test('tells the button pressed, and goes', () {
+        show().act(shown().id, 'add');
+        expect(told, ['add']);
+        expect(container.read(notificationChannelProvider(channel)), isEmpty);
+      });
+
+      test('tells it was closed unanswered', () {
+        show().dismiss(shown().id, channel);
+        expect(told, ['dismissed']);
+        expect(container.read(notificationChannelProvider(channel)), isEmpty);
+      });
+
+      test('tells it expired unanswered', () {
+        fakeAsync((async) {
+          show(timeout: const Duration(seconds: 6));
+          final link = container.listen(
+            notificationChannelProvider(channel),
+            (_, _) {},
+          );
+          async.elapse(const Duration(seconds: 7));
+          expect(told, ['dismissed']);
+          expect(container.read(notificationChannelProvider(channel)), isEmpty);
+          link.close();
+        });
+      });
     });
 
     test('re-showing the same kind replaces its popup in place', () {

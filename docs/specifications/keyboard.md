@@ -156,6 +156,10 @@ different contexts; that model, its contexts and its defaults are specified in
 default; a lone Super keeps doing so. Such a chord acts once per press, however
 long it is held, and, as Super does, on the screen under the pointer.
 
+`system.fillLogin` (`Super+P`) lists the password managers' accounts for the
+window or the page that has the keyboard, handled by its tile (see
+[Password managers](password_managers.md)).
+
 ## Super key
 
 The shell's own gestures hang on Super: a lone tap toggles the overview,
@@ -254,6 +258,48 @@ sequence type nothing, a completed sequence types its result, and a sequence
 that matches nothing is dropped, as in GTK. Dead keys (`dead_acute`, from
 `us(altgr-intl)` for instance) go through the same compose table. A change of
 text field drops a sequence in progress.
+
+## Input methods
+
+An application that speaks `zwp_text_input_v3` (GTK 4, Qt 6) types through
+the compositor: a toolkit takes the protocol as soon as a compositor offers
+it, rather than reaching IBus or fcitx itself. The compositor relays it to
+the input method, which connects with `zwp_input_method_v2` and types the
+keys it does not compose with a `zwp_virtual_keyboard_v1` of its own
+(`src/embedder/input_method.rs`); IBus (`ibus-wayland`) and fcitx5 speak
+both. Without one, the compositor is the fields' input method itself, for
+the password managers (see `password_managers.md`).
+
+- Only a known input method, `ibus-wayland` or `fcitx5`, outside a Flatpak
+  or snap sandbox, sees the two globals: either reads and types keys for
+  any window.
+- An input method grabs the keyboard, but only the keys of the field that
+  took it reach it: a text field active in the window with the keyboard,
+  and not a password's, in gaming mode too. Any other key goes to the
+  window as if there were none: an input method may keep its grab once its
+  field is gone.
+- The logins the compositor types never go through it.
+- The keys it lets through, from its own virtual keyboard, go straight to
+  the window, around its grab; another virtual keyboard's are refused, as
+  are keys with a keymap other than the seat's.
+- Its candidates are a popup of its own, shown as a tooltip of the window
+  below the field's cursor, and moved with it.
+- Keys still reach the shell first: its hotkeys and its own fields are
+  served before any input method.
+- No key is logged at a level kept by default: what is typed, a password
+  included, never reaches the logs.
+
+Known limits:
+
+- A process of the user's in a sandbox other than Flatpak or snap (bwrap,
+  firejail, a container) may run under one of the two names, and be an
+  input method. The user's own processes are trusted: the sandboxes that
+  may not will be told apart once they speak `wp_security_context_v1`.
+- The keys typed between Tab and the application telling of its password
+  field, a few milliseconds, still go through the input method: holding
+  every key after a Tab would slow all typing.
+- A field that becomes a password's while already active is not told
+  apart: smithay tells of a field's purpose only as it is enabled.
 
 ## Showing the key presses
 

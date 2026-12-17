@@ -1,0 +1,12 @@
+<!doctype html>
+<title>Code</title>
+<form>
+  <label>Code from your application <input name="code" autocomplete="one-time-code" inputmode="numeric"></label>
+</form>
+<script>
+  // Tells the scenario, through the server's log, what the page was given.
+  const tell = (what) => fetch(`told-${what}`);
+  const form = document.forms[0];
+  form.addEventListener('change', ({ target }) => tell(`${target.name}-${target.value}`));
+  form.addEventListener('submit', () => tell('submitted'));
+</script>

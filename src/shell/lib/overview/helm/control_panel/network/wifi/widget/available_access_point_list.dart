@@ -16,6 +16,7 @@ import 'package:shell/overview/helm/control_panel/network/wifi/widget/access_poi
 import 'package:shell/shared/nm/provider/nm_client.dart';
 import 'package:shell/shared/nm/provider/nm_device.dart';
 import 'package:shell/shared/widget/expandable_container.dart';
+import 'package:shell/shared/widget/form/password_field.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// The networks a wireless device has in range, under its opened row; the
@@ -315,7 +316,6 @@ class _PasswordRow extends HookWidget {
     final l10n = context.l10n;
     final controller = useTextEditingController();
     final password = useValueListenable(controller).text;
-    final isObscured = useState(true);
     final isValid = isValidPassword(security, password);
     void submit() {
       final text = controller.text;
@@ -328,26 +328,14 @@ class _PasswordRow extends HookWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: TextField(
+            child: PasswordField(
               controller: controller,
-              obscureText: isObscured.value,
               autofocus: true,
               onSubmitted: (_) => submit(),
-              decoration: InputDecoration(
-                hintText: l10n.password,
-                helperText: security == WifiSecurity.psk
-                    ? l10n.wifiPasswordRule
-                    : null,
-                suffixIcon: IconButton(
-                  tooltip: isObscured.value
-                      ? l10n.showPassword
-                      : l10n.hidePassword,
-                  icon: ShellIcon(
-                    isObscured.value ? MdiIcons.eye : MdiIcons.eyeOff,
-                  ),
-                  onPressed: () => isObscured.value = !isObscured.value,
-                ),
-              ),
+              hintText: l10n.password,
+              helperText: security == WifiSecurity.psk
+                  ? l10n.wifiPasswordRule
+                  : null,
             ),
           ),
           const SizedBox(width: 16),

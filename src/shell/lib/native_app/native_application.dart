@@ -162,6 +162,15 @@ abstract class NativeApplication<S extends NativeState> {
   /// The tile is no longer the selected one.
   void onDeselected(WidgetRef ref, ApplicationTileId windowId) {}
 
+  /// Lists the accounts to fill a login of tile [windowId] with, as the
+  /// shortcut asks; false when the application has no login to fill.
+  bool fillLogin(WidgetRef ref, ApplicationTileId windowId) => false;
+
+  /// The site whose accounts the shortcut lists for tile [windowId] when
+  /// [fillLogin] found no login, typed into its window as another
+  /// application's are; null for none. Watched while the tile is built.
+  String? loginSite(WidgetRef ref, ApplicationTileId windowId) => null;
+
   // ---------------------------------------------------------------------------
   // Lifecycle
   // ---------------------------------------------------------------------------

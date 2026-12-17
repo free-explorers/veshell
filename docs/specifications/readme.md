@@ -38,6 +38,7 @@ answer. Each service specification records its exact split.
 - [Touchscreen](/specifications/touch.md)
 - [Clipboard](/specifications/clipboard.md)
 - [Lock screen](/specifications/lock_screen.md)
+- [Password managers](/specifications/password_managers.md)
 - [Navigation and actions](/specifications/navigation.md)
   - [Tile grab](/specifications/tile_grab.md)
 - [Default applications](/specifications/default_applications.md)

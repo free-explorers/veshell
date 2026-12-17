@@ -5,12 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer.dart';
 import 'package:shell/application/provider/app_launch_history.dart';
 import 'package:shell/l10n/l10n.dart';
-import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/shared/widget/form/search_field.dart';
 import 'package:shell/shortcut_manager/model/super_key.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_grid.dart';
@@ -440,10 +439,11 @@ class _AppDrawerTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return TextField(
+    return SearchField(
       controller: controller,
       focusNode: focusNode,
+      hintText: context.l10n.searchApps,
+      fillColor: Theme.of(context).colorScheme.surface,
       // The keyboard leaving and coming back (another screen or tile taking it
       // for a moment) must not leave the search selected, for the next key to
       // replace.
@@ -453,33 +453,7 @@ class _AppDrawerTextField extends StatelessWidget {
       // Without it `Enter` also unfocuses the field, taking the keyboard out
       // of the launcher (say, on a search matching nothing).
       onEditingComplete: () {},
-      decoration: InputDecoration(
-        prefixIcon: const Padding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 0),
-          child: ShellIcon(MdiIcons.magnify),
-        ),
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                child: IconButton(
-                  tooltip: context.l10n.clearSearch,
-                  onPressed: onClear,
-                  icon: const ShellIcon(MdiIcons.close),
-                ),
-              ),
-        hintText: context.l10n.searchApps,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24),
-          borderSide: BorderSide.none,
-        ),
-        filled: true,
-        fillColor: colorScheme.surface,
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24),
-          borderSide: BorderSide(color: colorScheme.primary, width: 2),
-        ),
-      ),
+      onClear: onClear,
     );
   }
 }

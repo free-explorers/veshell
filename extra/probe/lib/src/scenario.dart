@@ -25,6 +25,7 @@ class Scenario {
     required this.file,
     required this.fixture,
     required this.size,
+    required this.settings,
     required this.via,
     required this.steps,
     required this.expectations,
@@ -71,6 +72,11 @@ class Scenario {
       file: file,
       fixture: document['fixture'] as String? ?? defaultFixture,
       size: size,
+      settings: switch (document['settings']) {
+        null => const {},
+        final Map<String, Object?> settings => settings,
+        final other => throw ProbeError('settings is a map, not $other'),
+      },
       via: document['via'] as String?,
       steps: list(document['steps'], 'steps'),
       expectations: list(document['expect'], 'expect'),
@@ -81,6 +87,9 @@ class Scenario {
   final String file;
   final String fixture;
   final ({int width, int height}) size;
+
+  /// The shell's settings (`settings.json`) that differ from the default ones.
+  final Map<String, Object?> settings;
 
   /// How the steps' input is delivered (`compositor` or `flutter`); the
   /// probe's default when null.
@@ -127,6 +136,7 @@ Future<Map<String, Object?>> runScenario(
     repositoryRoot: root,
     fixture: scenario.fixture,
     size: scenario.size,
+    settings: scenario.settings,
   );
   try {
     final probe = await session.probe(url: instance.url);

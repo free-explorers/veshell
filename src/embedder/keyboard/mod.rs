@@ -6,8 +6,7 @@ use smithay::backend::input::{InputTime, KeyState};
 use smithay::input::keyboard::{KeyboardSource, ModifiersState};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::RegistrationToken;
-use smithay::utils::SERIAL_COUNTER;
-use tracing::{debug, error, info, warn};
+use tracing::{debug, error, trace, warn};
 use xkbcommon::xkb::{Keycode, Keysym};
 
 use crate::backend::Backend;
@@ -484,7 +483,9 @@ fn process_key_event<BackendData: Backend + 'static>(
         return None;
     };
 
-    info!(
+    // Never at a level kept by default: it would log what is typed,
+    // passwords included.
+    trace!(
         ?state,
         mods = ?mods,
         keysym = ::xkbcommon::xkb::keysym_get_name(keysym),
@@ -509,14 +510,7 @@ fn process_key_event<BackendData: Backend + 'static>(
     }
 
     if data.gaming_input_active() {
-        keyboard.input_forward(
-            data,
-            key_code,
-            state,
-            SERIAL_COUNTER.next_serial(),
-            time,
-            mods_changed,
-        );
+        crate::input_method::forward_key(data, key_code, state, time, mods_changed);
         // Remember what the client was handed so the grab can hand it back:
         // leaving gaming mode must replay a release for every key still held.
         match state {
@@ -620,11 +614,10 @@ pub(crate) fn release_game_mode_forwarded_keys<BackendData: Backend + 'static>(
         ) else {
             continue;
         };
-        keyboard.input_forward(
+        crate::input_method::forward_key(
             data,
             key_code,
             KeyState::Released,
-            SERIAL_COUNTER.next_serial(),
             InputTime::now(),
             mods_changed,
         );
@@ -868,11 +861,11 @@ fn apply_flutter_answer<BackendData: Backend + 'static>(
     let keyboard = data.keyboard.clone();
     let held = keyboard.pressed_keys();
     for client_event in data.super_key_forwarding.resolve(event, handled, &held) {
-        keyboard.input_forward(
+        // A password field's keys never go through the input method.
+        crate::input_method::forward_key(
             data,
             client_event.key_code,
             client_event.state,
-            SERIAL_COUNTER.next_serial(),
             client_event.time,
             client_event.mods_changed,
         );

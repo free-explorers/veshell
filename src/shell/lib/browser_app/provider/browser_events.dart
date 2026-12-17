@@ -50,6 +50,8 @@ BrowserEvent? _decode(MethodCall call) {
     'notification_closed' => BrowserNotificationClosedMessage.fromJson(
       arguments,
     ),
+    'login_field' => BrowserLoginFieldMessage.fromJson(arguments),
+    'login_key' => BrowserLoginKeyMessage.fromJson(arguments),
     _ => null,
   };
 }

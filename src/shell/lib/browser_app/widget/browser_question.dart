@@ -6,6 +6,7 @@ import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_asks.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/widget/form/password_field.dart';
 import 'package:shell/shared/widget/tile_question.dart';
 
 /// A question the page waits for: `alert`, `confirm`, `prompt`, leaving it,
@@ -107,7 +108,6 @@ class BrowserQuestion extends HookConsumerWidget {
             TextField(
               controller: text,
               focusNode: first,
-              decoration: const InputDecoration(border: OutlineInputBorder()),
               onSubmitted: (_) => accept(),
             ),
           ],
@@ -143,20 +143,13 @@ class BrowserQuestion extends HookConsumerWidget {
                 controller: text,
                 focusNode: first,
                 autocorrect: false,
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  labelText: l10n.browserUserName,
-                ),
+                decoration: InputDecoration(labelText: l10n.browserUserName),
                 onSubmitted: (_) => passwordFocus.requestFocus(),
               ),
-              TextField(
+              PasswordField(
                 controller: password,
                 focusNode: passwordFocus,
-                obscureText: true,
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  labelText: l10n.password,
-                ),
+                labelText: l10n.password,
                 onSubmitted: (_) => accept(),
               ),
             ],
