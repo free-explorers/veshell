@@ -432,7 +432,9 @@ Through `zwp_text_input_v3` (`src/embedder/text_input.rs`), with which a
 client tells the compositor that the focused field is a password. The
 compositor is the input method of every client that speaks it (smithay's
 `set_compositor_input_method`): the clients still read the keyboard as
-before, and the compositor may insert text into their field.
+before, and the compositor may insert text into their field. A user's input
+method (IBus, fcitx5) is relayed to them alongside (see `keyboard.md`), and
+never reads a password field's keys nor the logins typed.
 
 While the password field of a tile's window, or of its dialog, has the
 keyboard (purpose `password` or `pin`), the tile's tab shows the key as
