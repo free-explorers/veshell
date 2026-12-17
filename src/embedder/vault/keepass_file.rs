@@ -22,6 +22,7 @@ use ::keepass::db::{CustomDataItem, CustomDataValue, EntryId, EntryRef, GroupRef
 use ::keepass::error::DatabaseOpenError;
 use ::keepass::{Database, DatabaseKey, DatabaseVersion};
 use base64::prelude::{Engine, BASE64_STANDARD};
+use zeroize::Zeroizing;
 
 use super::contract::{
     Account, Capabilities, EntryChange, EntryDetails, Error, Field, Listing, Secret, Status,
@@ -29,6 +30,7 @@ use super::contract::{
 };
 use super::matching::{self, keepass as rules, Target};
 use super::provider::Provider;
+use super::totp::Totp;
 
 /// The environment variable naming the database file.
 pub const DATABASE_ENV: &str = "VESHELL_KEEPASS_DATABASE";
@@ -83,6 +85,8 @@ struct Login {
     url: String,
     additional: Vec<String>,
     omit_www: bool,
+    /// Its `otp` attribute is a one-time code's.
+    has_totp: bool,
 }
 
 impl Login {
@@ -164,6 +168,7 @@ impl KeePassFile {
                 title: login.title.clone(),
                 user_name: login.user_name.clone(),
                 url: login.urls().next().unwrap_or_default().to_owned(),
+                has_totp: login.has_totp,
             })
             .collect()
     }
@@ -259,7 +264,7 @@ impl Provider for KeePassFile {
             create: true,
             lock: true,
             search: true,
-            totp: false,
+            totp: true,
             find_may_ask: false,
         }
     }
@@ -366,6 +371,7 @@ impl Provider for KeePassFile {
             urls: login.urls().map(str::to_owned).collect(),
             notes: field("Notes"),
             has_password: !field("Password").is_empty(),
+            has_totp: login.has_totp,
         })
     }
 
@@ -512,7 +518,13 @@ impl Provider for KeePassFile {
                     &entries,
                 )))
             }
-            Field::Totp => Err(Error::Unsupported),
+            Field::Totp => {
+                let entries = entries_by_id(&open.database);
+                let entry = entries.get(account).ok_or(Error::NotFound)?;
+                let kept = Zeroizing::new(resolve(entry.get("otp").unwrap_or_default(), &entries));
+                let totp = Totp::parse(&kept).ok_or(Error::NotFound)?;
+                Ok(Secret::new(totp.now()))
+            }
         }
     }
 
@@ -684,6 +696,7 @@ fn logins(database: &Database, for_browser: bool) -> Vec<Login> {
             url,
             additional,
             omit_www: inherited(&groups, |group| group.omit_www),
+            has_totp: Totp::parse(&Zeroizing::new(field("otp"))).is_some(),
         });
     }
     logins

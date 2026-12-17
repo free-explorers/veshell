@@ -87,6 +87,13 @@ Veshell's own providers are `veshell vault-provider NAME`:
   manager ask the user something. The shell shows only what is possible.
 - `find` and `search` never answer a secret. A provider whose manager returns
   passwords with its lists keeps them to itself.
+- An account and an entry say whether they have a one-time code
+  (`has_totp`). The provider computes it (`vault/totp.rs`, RFC 6238) when
+  `get` asks for it; the secret it comes from never leaves the provider. An
+  entry keeps it as an `otpauth://totp/…` address (KeePassXC's `otp`
+  attribute, Bitwarden's `totp` field), a base32 secret alone (Bitwarden),
+  or Steam's (`steam://…`, `encoder=steam`). To build: KeePassXC's former
+  attributes (`TOTP Seed`), and writing a code to an entry.
 - A target is an HTTPS origin (`https://example.org`; `http` for `localhost`
   only), or an application, `app://<application id>`. Any other is refused.
 - Each vault the user added is a **profile** (an id the shell makes, a kind:
@@ -173,8 +180,8 @@ chosen.
 
 KeePassXC itself is not reached: its files are read as a KeePass file. What
 its browser integration did beyond reading and writing entries is to build
-here: hardware keys (challenge-response, which the `keepass` crate reads),
-one-time codes, and saving a login from a page.
+here: hardware keys (challenge-response, which the `keepass` crate reads)
+and saving a login from a page; its one-time codes are read.
 
 ## Matching an address
 
@@ -273,7 +280,7 @@ are not needed.
   it fails, and the vault is read again. A new entry is the user's own, in
   no folder. Entries sealed whole, and those of a collection the account only
   reads, are not written (`read_only`).
-- To build: one-time codes; synchronizing on demand from the list; the
+- To build: synchronizing on demand from the list; the
   organizations of a provider (a managed service's); a key derivation
   changed on another device.
 

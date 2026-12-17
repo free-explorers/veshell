@@ -20,6 +20,7 @@ use serde_json::{json, Map, Value};
 use super::api::lower_keys;
 use crate::vault::contract::Secret;
 use crate::vault::matching::bitwarden::UriMatch;
+use crate::vault::totp::Totp;
 
 mod slots {
     use bitwarden_crypto::key_slot_ids;
@@ -97,6 +98,8 @@ pub struct Entry {
     pub uris: Vec<(String, Option<UriMatch>)>,
     /// The vault asks for the master password again before giving it.
     pub reprompt: bool,
+    /// It has a one-time code.
+    pub has_totp: bool,
 }
 
 /// A login, as its application shows it, without its password.
@@ -107,6 +110,7 @@ pub struct Details {
     pub uris: Vec<String>,
     pub notes: String,
     pub has_password: bool,
+    pub has_totp: bool,
 }
 
 /// A login as the user wrote it: its password unchanged without one.
@@ -123,6 +127,17 @@ pub struct Written<'a> {
 pub struct Secrets {
     pub user_name: Option<Secret>,
     pub password: Option<Secret>,
+    /// What computes its one-time codes, as the entry keeps it.
+    pub totp: Option<Secret>,
+}
+
+impl Secrets {
+    /// It has a one-time code that Veshell can compute.
+    fn has_totp(&self) -> bool {
+        self.totp
+            .as_ref()
+            .is_some_and(|totp| Totp::parse(totp.expose()).is_some())
+    }
 }
 
 /// The keys of an open vault.
@@ -222,6 +237,7 @@ impl Keys {
         let opened = self.open_cipher(cipher)?;
         Ok(Some(Entry {
             id: text(cipher, "id").ok_or(VaultError::Unreadable)?,
+            has_totp: opened.secrets.has_totp(),
             name: opened.name,
             user_name: opened
                 .secrets
@@ -248,6 +264,7 @@ impl Keys {
         }
         let opened = self.open_cipher(cipher)?;
         Ok(Details {
+            has_totp: opened.secrets.has_totp(),
             name: opened.name,
             user_name: opened
                 .secrets
@@ -481,6 +498,7 @@ fn open_fields(
     let field = |name: &str| login.and_then(|login| login.get(name));
     let user_name = decrypt(field("username"))?.map(Secret::new);
     let password = decrypt(field("password"))?.map(Secret::new);
+    let totp = decrypt(field("totp"))?.map(Secret::new);
     let mut uris = Vec::new();
     for uri in field("uris")
         .and_then(Value::as_array)
@@ -498,6 +516,7 @@ fn open_fields(
         secrets: Secrets {
             user_name,
             password,
+            totp,
         },
     })
 }
@@ -547,6 +566,7 @@ fn open_sealed(
         secrets: Secrets {
             user_name: login.username.map(Secret::new),
             password: login.password,
+            totp: login.totp,
         },
     })
 }
@@ -584,6 +604,8 @@ enum TypeData {
 struct LoginData {
     username: Option<String>,
     password: Option<Secret>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    totp: Option<Secret>,
     #[serde(default)]
     uris: Vec<UriData>,
 }
@@ -721,6 +743,7 @@ pub mod tests {
                 user_name: "alice".into(),
                 uris: vec![("https://example.org/login".into(), None)],
                 reprompt: false,
+                has_totp: false,
             }
         );
         let secrets = keys.secrets(&cipher).unwrap();
@@ -818,6 +841,7 @@ pub mod tests {
             type_data: TypeData::Login(LoginData {
                 username: Some("carol".into()),
                 password: Some(Secret::new("carol-password")),
+                totp: Some(Secret::new("gezd gnbv gy3t qojq gezd gnbv gy3t qojq")),
                 uris: vec![UriData {
                     uri: Some("https://carol.example".into()),
                     r#match: Some(3),
@@ -847,10 +871,11 @@ pub mod tests {
             entry.uris,
             [("https://carol.example".to_owned(), Some(UriMatch::Exact))]
         );
-        assert_eq!(
-            keys.secrets(&cipher).unwrap().password.unwrap().expose(),
-            "carol-password"
-        );
+        assert!(entry.has_totp);
+        let secrets = keys.secrets(&cipher).unwrap();
+        assert_eq!(secrets.password.unwrap().expose(), "carol-password");
+        let totp = Totp::parse(secrets.totp.unwrap().expose()).unwrap();
+        assert_eq!(totp.at(59), "287082");
         // Data of an entry field by field is not taken for a sealed one.
         let fields = json!({"id": "4", "type": 1, "data": "{\"name\":\"x\"}"});
         assert!(sealed(&fields).is_none());

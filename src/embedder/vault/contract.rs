@@ -245,6 +245,9 @@ pub struct Account {
     /// Its first address, if it has one.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub url: String,
+    /// It has a one-time code, which `get` gives.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub has_totp: bool,
 }
 
 /// The entries `entries` found, and whether the vault can be changed here.
@@ -271,6 +274,9 @@ pub struct EntryDetails {
     /// It has a password, which `get` gives.
     #[serde(default)]
     pub has_password: bool,
+    /// It has a one-time code, which `get` gives.
+    #[serde(default)]
+    pub has_totp: bool,
 }
 
 /// An entry as the user wrote it: a new one without [id](Self::id), its

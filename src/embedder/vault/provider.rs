@@ -284,6 +284,7 @@ pub mod tests {
             title: "Example".into(),
             user_name: "alice".into(),
             url: "https://example.org".into(),
+            has_totp: true,
         };
         assert_eq!(
             outcomes(&messages),

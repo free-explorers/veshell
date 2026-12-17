@@ -14,6 +14,8 @@ struct Entry {
     password: String,
     targets: Vec<String>,
     notes: String,
+    /// Its one-time code, the same at every moment.
+    totp: Option<&'static str>,
 }
 
 impl Entry {
@@ -25,6 +27,7 @@ impl Entry {
             password: format!("{user_name}-password"),
             targets: vec![target.into()],
             notes: String::new(),
+            totp: None,
         }
     }
 
@@ -34,6 +37,7 @@ impl Entry {
             title: self.title.clone(),
             user_name: self.user_name.clone(),
             url: self.targets.first().cloned().unwrap_or_default(),
+            has_totp: self.totp.is_some(),
         }
     }
 
@@ -45,6 +49,7 @@ impl Entry {
             urls: self.targets.clone(),
             notes: self.notes.clone(),
             has_password: !self.password.is_empty(),
+            has_totp: self.totp.is_some(),
         }
     }
 
@@ -67,7 +72,10 @@ impl Default for Fake {
         Self {
             open: false,
             entries: vec![
-                Entry::new("1", "Example", "alice", "https://example.org"),
+                Entry {
+                    totp: Some("123456"),
+                    ..Entry::new("1", "Example", "alice", "https://example.org")
+                },
                 Entry::new("2", "Local", "bob", "http://localhost"),
                 Entry::new("3", "Alpha", "carol", "app://probe-alpha"),
             ],
@@ -193,7 +201,7 @@ impl Provider for Fake {
         Ok(Secret::new(match field {
             Field::UserName => entry.user_name.as_str(),
             Field::Password => entry.password.as_str(),
-            Field::Totp => "123456",
+            Field::Totp => entry.totp.ok_or(Error::NotFound)?,
         }))
     }
 }

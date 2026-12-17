@@ -69,6 +69,11 @@ fn database() -> Database {
         entry.set_unprotected("UserName", "bob");
         entry.set_protected("Password", "bob-password");
         entry.set_unprotected("KP2A_URL", "https://m.example.org");
+        // As KeePassXC writes a one-time code.
+        entry.set_protected(
+            "otp",
+            "otpauth://totp/Example:bob?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&period=30&digits=6",
+        );
     }
     {
         let mut entry = root.add_entry();
@@ -203,10 +208,15 @@ fn secrets_are_given_one_at_a_time() {
         provider.get(&alice.id, Field::UserName).unwrap().expose(),
         "alice"
     );
-    assert_eq!(
-        provider.get(&alice.id, Field::Totp),
-        Err(Error::Unsupported)
-    );
+    // Without a one-time code; with one, the code of the moment.
+    assert!(!alice.has_totp);
+    assert_eq!(provider.get(&alice.id, Field::Totp), Err(Error::NotFound));
+    let bob = &provider.search("bob").unwrap()[0];
+    assert!(bob.has_totp);
+    assert!(provider.entry(&bob.id).unwrap().has_totp);
+    let code = provider.get(&bob.id, Field::Totp).unwrap();
+    assert_eq!(code.expose().len(), 6);
+    assert!(code.expose().bytes().all(|byte| byte.is_ascii_digit()));
     assert_eq!(
         provider.get("nobody", Field::Password),
         Err(Error::NotFound)

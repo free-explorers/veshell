@@ -38,6 +38,7 @@ use super::contract::{
 };
 use super::matching::{self, bitwarden::UriMatch, Target};
 use super::provider::{Provider, Wake};
+use super::totp::Totp;
 
 /// How often an open vault is synchronized.
 const SYNC_EVERY: Duration = Duration::from_secs(5 * 60);
@@ -344,6 +345,7 @@ impl Bitwarden {
                     .next()
                     .map(|(uri, _)| uri)
                     .unwrap_or_default(),
+                has_totp: entry.has_totp,
             })
             .collect()
     }
@@ -620,7 +622,7 @@ impl Provider for Bitwarden {
             create: false,
             lock: true,
             search: true,
-            totp: false,
+            totp: true,
             find_may_ask: false,
         }
     }
@@ -788,7 +790,17 @@ impl Provider for Bitwarden {
                 .map_err(vault_error)?
                 .password
                 .ok_or(Error::NotFound),
-            Field::Totp => Err(Error::Unsupported),
+            Field::Totp if entry.reprompt => Err(Error::Protected),
+            Field::Totp => {
+                let kept = open
+                    .keys
+                    .secrets(cipher)
+                    .map_err(vault_error)?
+                    .totp
+                    .ok_or(Error::NotFound)?;
+                let totp = Totp::parse(kept.expose()).ok_or(Error::NotFound)?;
+                Ok(Secret::new(totp.now()))
+            }
         }
     }
 
@@ -812,6 +824,7 @@ impl Provider for Bitwarden {
             urls: details.uris,
             notes: details.notes,
             has_password: details.has_password,
+            has_totp: details.has_totp,
         })
     }
 
@@ -827,6 +840,8 @@ impl Provider for Bitwarden {
             .map(|url| url.trim().to_owned())
             .filter(|url| !url.is_empty())
             .collect();
+        // The code is kept as it was: Veshell does not write it.
+        let mut has_totp = false;
         let raw = match &change.id {
             Some(id) => {
                 let id = cipher_id(id)?;
@@ -840,6 +855,7 @@ impl Provider for Bitwarden {
                 if unchanged {
                     return Ok(current);
                 }
+                has_totp = current.has_totp;
                 Some(raw)
             }
             None => None,
@@ -871,6 +887,7 @@ impl Provider for Bitwarden {
                 has_password: change
                     .password
                     .is_some_and(|password| !password.expose().is_empty()),
+                has_totp,
             })
         })
     }

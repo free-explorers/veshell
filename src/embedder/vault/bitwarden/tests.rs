@@ -518,6 +518,7 @@ fn entries_are_listed_then_written_on_the_server() {
             urls: vec!["https://dana.example".into()],
             notes: String::new(),
             has_password: true,
+            has_totp: false,
         })
     );
 

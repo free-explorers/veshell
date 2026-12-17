@@ -123,9 +123,12 @@ ruzstd = "0.9.1"
 lzma-rust2 = { version = "0.26.0", default-features = false, features = ["std", "xz"] }
 sevenz-rust2 = { version = "0.27.0", default-features = false }
 image = { version = "0.25.10", default-features = false, features = ["tiff", "tga"] }
-# The password managers' providers (src/embedder/vault): base64 and secrets
-# cleared from memory.
+# The password managers' providers (src/embedder/vault): base64, secrets
+# cleared from memory; one-time codes (src/embedder/vault/totp.rs): their
+# secrets in base32, and HMAC from ring, which rustls already brings.
 base64 = "0.22.1"
+data-encoding = "2.11.1"
+ring = "0.17.14"
 zeroize = { version = "1.9.2", features = ["serde"] }
 # Matching an address to a vault's entries (src/embedder/vault/matching.rs):
 # the public suffix list built in, addresses parsed as browsers do, and
