@@ -979,10 +979,8 @@ class VaultProfileItem extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               onPressed: onTap,
               color: Theme.of(context).colorScheme.primary,
-              // Larger than their arrows: it has no circle.
               icon: const ShellIcon(MdiIcons.lock),
-              iconSize: 24,
-              style: IconButton.styleFrom(padding: const EdgeInsets.all(2)),
+              style: IconButton.styleFrom(padding: EdgeInsets.zero),
             )
           : IconButton.filledTonal(
               tooltip: vaultStateLabel(context.l10n, profile, status),
@@ -991,8 +989,8 @@ class VaultProfileItem extends StatelessWidget {
               icon: ShellIcon(
                 isOpened ? MdiIcons.chevronUp : MdiIcons.chevronDown,
               ),
-              iconSize: 20,
-              style: IconButton.styleFrom(padding: const EdgeInsets.all(4)),
+              // As the Volume card's.
+              style: IconButton.styleFrom(padding: EdgeInsets.zero),
             ),
       onTap: onTap,
     );
