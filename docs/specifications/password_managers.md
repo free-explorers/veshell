@@ -382,6 +382,16 @@ name's alone where the page says it is one (`autocomplete=username`), for the
 sites asking for it first. Fields to choose a new password in are not one. A
 field inside a web component is found once it has the focus.
 
+Without either, a page asking a one-time code shows a login too, of another
+kind (`loginIsCode`): a field the page says is one (`autocomplete=one-time-code`)
+or names so (`otp`, `2fa`, `mfa`, `one-time` in its name or id). Its accounts
+are those with a code: the badge counts them, the list shows them alone,
+without *Create a login* nor the offer of adding the site, and the one chosen
+fills the field with its code (`fillCode`). The compositor fills it as it does
+a login, when the page still asks a code on the same site: the code goes from
+the provider to the page, never to the shell. To build: a code split into a
+field per digit.
+
 A click in a login field (or Down in it) shows the site's accounts below the
 field, as browsers show their suggestions (`BrowserFieldLogins`). The shell
 draws them over the page, which sees nothing of them: the script only says
@@ -459,8 +469,8 @@ for a window in gaming mode, nor the shell's own applications but Web.
   application asks for it. Filling does not copy it, since the site may not
   ask for it (a device it already knows), and the clipboard would be lost for
   nothing. The code goes from the provider to the clipboard through the
-  compositor, as a copied password does, never to the shell. To build: the
-  code offered where a page asks for it.
+  compositor, as a copied password does, never to the shell. A page that
+  asks for it is filled with it (see *In Web*).
 - An entry's page (Helm, settings) has a row for its one-time code, copied
   the same way; it is not shown.
 - A vault that can be written and has no account for the site or the

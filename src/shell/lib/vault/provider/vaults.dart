@@ -91,11 +91,13 @@ abstract final class VaultRequests {
     ApplicationTileId tile, {
     required String account,
     required String origin,
+    bool isCode = false,
   }) => _channel.invokeMethod<void>('vault_fill_page', {
     'provider': provider,
     'tileId': tile.uuid,
     'account': account,
     'origin': origin,
+    if (isCode) 'isCode': true,
   });
 
   /// The accounts of [app] (`app://` and its desktop file's id), the

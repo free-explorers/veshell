@@ -744,6 +744,7 @@
   "vaultProtected": "{name} 不提供此密碼：請從該應用程式填寫",
   "vaultPageChanged": "頁面上已沒有可填寫的登入資訊",
   "vaultNoAccount": "沒有 {site} 的帳號",
+  "vaultNoCodeAccount": "{site} 的帳號都沒有一次性驗證碼",
   "vaultNoMatch": "找不到帳號",
   "vaultNoUserName": "無使用者名稱",
   "vaultSignIn": "登入",

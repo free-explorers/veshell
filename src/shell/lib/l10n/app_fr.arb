@@ -744,6 +744,7 @@
   "vaultProtected": "{name} garde ce mot de passe : remplissez-le depuis l’application",
   "vaultPageChanged": "La page n’a plus d’identifiants à remplir",
   "vaultNoAccount": "Aucun compte pour {site}",
+  "vaultNoCodeAccount": "Aucun compte pour {site} n’a de code à usage unique",
   "vaultNoMatch": "Aucun compte trouvé",
   "vaultNoUserName": "Sans nom d’utilisateur",
   "vaultSignIn": "Se connecter",

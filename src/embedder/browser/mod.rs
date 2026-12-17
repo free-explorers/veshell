@@ -129,6 +129,11 @@ impl Browser {
             .map(|page| page.login_origin.as_str())
             .filter(|origin| !origin.is_empty())
     }
+
+    /// Whether the login [tile]'s page shows asks a one-time code.
+    pub fn login_is_code(&self, tile: &str) -> bool {
+        self.pages.get(tile).is_some_and(|page| page.login_is_code)
+    }
 }
 
 /// Opens [tile]'s page on [url], [private] or not, blocking ads or not
@@ -270,7 +275,7 @@ pub fn fill_login<BackendData: Backend + 'static>(
     user_name: Secret,
     password: Option<Secret>,
 ) -> Result<(), String> {
-    if state.browser.login_origin(tile) != Some(origin) {
+    if state.browser.login_origin(tile) != Some(origin) || state.browser.login_is_code(tile) {
         return Err("the page shows no login of this site".into());
     }
     send(
@@ -281,6 +286,29 @@ pub fn fill_login<BackendData: Backend + 'static>(
             origin: origin.to_owned(),
             user_name,
             password,
+        },
+    )
+}
+
+/// Gives a one-time code to [tile]'s page, if it still asks one for
+/// [origin]; [`vaults::filled`] is told under [id].
+pub fn fill_code<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    id: u64,
+    tile: &str,
+    origin: &str,
+    code: Secret,
+) -> Result<(), String> {
+    if state.browser.login_origin(tile) != Some(origin) || !state.browser.login_is_code(tile) {
+        return Err("the page asks no code of this site".into());
+    }
+    send(
+        state,
+        &Request::FillCode {
+            id,
+            tile: tile.to_owned(),
+            origin: origin.to_owned(),
+            code,
         },
     )
 }
@@ -496,6 +524,7 @@ fn helper_stopped<BackendData: Backend + 'static>(state: &mut State<BackendData>
         page.is_loading = false;
         page.is_playing_audio = false;
         page.login_origin.clear();
+        page.login_is_code = false;
         notify_page(state, &tile, &page);
     }
     // What it was downloading ends with it.

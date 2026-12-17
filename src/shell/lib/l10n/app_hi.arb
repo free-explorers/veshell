@@ -745,6 +745,7 @@
   "vaultProtected": "{name} यह पासवर्ड नहीं देता: इसे वहीं से भरें",
   "vaultPageChanged": "पेज पर अब भरने के लिए कोई लॉगिन नहीं है",
   "vaultNoAccount": "{site} के लिए कोई खाता नहीं",
+  "vaultNoCodeAccount": "{site} के किसी खाते में एक-बार का कोड नहीं है",
   "vaultNoMatch": "कोई खाता नहीं मिला",
   "vaultNoUserName": "कोई उपयोगकर्ता नाम नहीं",
   "vaultSignIn": "साइन इन करें",

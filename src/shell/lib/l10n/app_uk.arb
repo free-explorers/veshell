@@ -744,6 +744,7 @@
   "vaultProtected": "{name} не видає цей пароль: заповніть його звідти",
   "vaultPageChanged": "На сторінці більше немає форми входу",
   "vaultNoAccount": "Немає облікового запису для {site}",
+  "vaultNoCodeAccount": "Жоден обліковий запис для {site} не має одноразового коду",
   "vaultNoMatch": "Облікових записів не знайдено",
   "vaultNoUserName": "Без імені користувача",
   "vaultSignIn": "Увійти",

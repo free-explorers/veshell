@@ -43,6 +43,7 @@ abstract class BrowserPage with _$BrowserPage {
     /// The site (`https://example.org`) whose page shows a login to fill;
     /// empty otherwise.
     @Default('') String loginOrigin,
+    @Default(false) bool loginIsCode,
   }) = _BrowserPage;
 
   factory BrowserPage.fromJson(Map<String, dynamic> json) =>

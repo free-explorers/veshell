@@ -744,6 +744,7 @@
   "vaultProtected": "{name}이(가) 이 비밀번호를 내주지 않습니다. 그곳에서 채우세요",
   "vaultPageChanged": "이 페이지에 더 이상 채울 로그인이 없음",
   "vaultNoAccount": "{site}의 계정 없음",
+  "vaultNoCodeAccount": "{site}의 계정에 일회용 코드가 없음",
   "vaultNoMatch": "계정을 찾을 수 없음",
   "vaultNoUserName": "사용자 이름 없음",
   "vaultSignIn": "로그인",

@@ -193,8 +193,8 @@ pub fn vault_search<BackendData: Backend + 'static>(
     }
 }
 
-/// `{provider, account, tileId, origin}`: fills the login the tile's page
-/// shows, if it is still on [origin].
+/// `{provider, account, tileId, origin, isCode}`: fills the login the tile's
+/// page shows, if it is still on [origin], or the one-time code it asks.
 pub fn vault_fill_page<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     reply: Reply,
@@ -207,6 +207,8 @@ pub fn vault_fill_page<BackendData: Backend + 'static>(
         account: String,
         tile_id: String,
         origin: String,
+        #[serde(default)]
+        is_code: bool,
     }
     if let Some((payload, reply)) = arguments::<Payload>(&method_call, reply) {
         manager::fill(
@@ -215,6 +217,7 @@ pub fn vault_fill_page<BackendData: Backend + 'static>(
             &payload.account,
             &payload.tile_id,
             &payload.origin,
+            payload.is_code,
             reply,
         );
     }

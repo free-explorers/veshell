@@ -115,6 +115,8 @@ enum Then {
     /// The user name of a login to fill, then its password.
     FillUserName(Fill),
     FillPassword(Fill, Secret),
+    /// The one-time code a page asks.
+    FillCode(Fill),
     /// A field to put on the clipboard: the shell never sees it.
     Copy(Reply),
     /// A field the user asked to see, given to the shell.
@@ -260,23 +262,31 @@ pub fn reveal<BackendData: Backend + 'static>(
     send(state, provider, operation, Then::Reveal(reply));
 }
 
-/// Fills the login of [tile]'s page with [account].
+/// Fills the login of [tile]'s page with [account], or the one-time code it
+/// asks ([is_code]).
 pub fn fill<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     provider: &str,
     account: &str,
     tile: &str,
     origin: &str,
+    is_code: bool,
     mut reply: Reply,
 ) {
-    // The shell says which site it listed the accounts for: another page may
-    // have come since.
-    if page_target(state, tile).as_deref() != Some(origin) {
+    // The shell says which site, and which login, it listed the accounts for:
+    // another page may have come since.
+    if page_target(state, tile).as_deref() != Some(origin)
+        || state.browser.login_is_code(tile) != is_code
+    {
         return refuse(&mut reply, "page_changed");
     }
     let operation = Operation::Get {
         account: account.to_owned(),
-        field: Field::UserName,
+        field: if is_code {
+            Field::Totp
+        } else {
+            Field::UserName
+        },
     };
     let fill = Fill {
         provider: provider.to_owned(),
@@ -288,7 +298,12 @@ pub fn fill<BackendData: Backend + 'static>(
         is_protected: false,
         reply,
     };
-    send(state, provider, operation, Then::FillUserName(fill));
+    let then = if is_code {
+        Then::FillCode(fill)
+    } else {
+        Then::FillUserName(fill)
+    };
+    send(state, provider, operation, then);
 }
 
 /// The accounts of [app] (`app://` and its desktop entry's id), the
@@ -593,9 +608,9 @@ fn fail(then: Then, code: &str) {
         Then::Shell(mut reply) | Then::Copy(mut reply) | Then::Reveal(mut reply) => {
             refuse(&mut reply, code)
         }
-        Then::FillUserName(mut fill) | Then::FillPassword(mut fill, _) => {
-            refuse(&mut fill.reply, code)
-        }
+        Then::FillUserName(mut fill)
+        | Then::FillPassword(mut fill, _)
+        | Then::FillCode(mut fill) => refuse(&mut fill.reply, code),
     }
 }
 
@@ -748,6 +763,9 @@ fn answered<BackendData: Backend + 'static>(
             };
             give(state, fill, user_name, None);
         }
+        (Then::FillCode(fill), Outcome::Ok(Answer::Secret(code))) => {
+            give_code(state, fill, code);
+        }
         (then, Outcome::Error(error)) => fail(then, &name(error)),
         // An answer of another kind, a secret the shell would get included.
         (then, _) => fail(then, &name(Error::Failed)),
@@ -776,6 +794,28 @@ fn give<BackendData: Backend + 'static>(
     let id = state.vaults.last_id;
     state.vaults.fills.insert(id, fill);
     if browser::fill_login(state, id, &tile, &origin, user_name, password).is_err() {
+        filled(state, id, false);
+    }
+}
+
+/// Gives a one-time code to the page it was chosen for, unless the session
+/// locked meanwhile.
+fn give_code<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    mut fill: Fill,
+    code: Secret,
+) {
+    if state.is_locked() {
+        return refuse(&mut fill.reply, "session_locked");
+    }
+    let Into::Page { tile, origin } = &fill.into else {
+        return refuse(&mut fill.reply, &name(Error::Failed));
+    };
+    let (tile, origin) = (tile.clone(), origin.clone());
+    state.vaults.last_id += 1;
+    let id = state.vaults.last_id;
+    state.vaults.fills.insert(id, fill);
+    if browser::fill_code(state, id, &tile, &origin, code).is_err() {
         filled(state, id, false);
     }
 }

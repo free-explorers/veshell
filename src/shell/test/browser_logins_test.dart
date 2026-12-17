@@ -30,9 +30,11 @@ const _tile = ApplicationTileId('tile');
 const _site = 'https://example.org';
 
 class _Page extends BrowserPageState {
+  /// The page the tests start with.
+  static BrowserPage first = const BrowserPage(loginOrigin: _site);
+
   @override
-  BrowserPage? build(ApplicationTileId windowId) =>
-      const BrowserPage(loginOrigin: _site);
+  BrowserPage? build(ApplicationTileId windowId) => first;
 
   // Set by the tests.
   // ignore: use_setters_to_change_properties
@@ -147,6 +149,7 @@ void main() {
   setUp(() {
     compositor = _Compositor();
     _Tile.private = false;
+    _Page.first = const BrowserPage(loginOrigin: _site);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('platform', JSONMethodCodec()),
@@ -202,6 +205,14 @@ void main() {
       compositor.accounts = [];
       expect(await notice(container()), isNull);
       compositor.status = 'not_installed';
+      expect(await notice(container()), isNull);
+    });
+
+    test('how many have a code, when its page asks one', () async {
+      _Page.first = const BrowserPage(loginOrigin: _site, loginIsCode: true);
+      compositor.withCode = {'2'};
+      expect(await notice(container()), (site: _site, accounts: 1));
+      compositor.withCode = {};
       expect(await notice(container()), isNull);
     });
 
@@ -297,6 +308,37 @@ void main() {
         hasLength(1),
       );
       expect(_notices(providers), isEmpty);
+    });
+
+    testWidgets('with a code fill the field a page asks it in', (tester) async {
+      _Page.first = const BrowserPage(loginOrigin: _site, loginIsCode: true);
+      compositor.withCode = {'2'};
+      await show(tester);
+      expect(find.text('alice'), findsNothing);
+      expect(find.text('Create a login'), findsNothing);
+      await tester.tap(find.text('bob'));
+      await tester.pumpAndSettle();
+      expect(filled(), {
+        'provider': 'fake',
+        'tileId': 'tile',
+        'account': '2',
+        'origin': _site,
+        'isCode': true,
+      });
+      expect(closed, 1);
+      // Nothing to add to its entry: it was not asked for.
+      expect(_notices(providers), isEmpty);
+    });
+
+    testWidgets('without a code leave a code field alone', (tester) async {
+      _Page.first = const BrowserPage(loginOrigin: _site, loginIsCode: true);
+      await show(tester);
+      expect(find.text('alice'), findsNothing);
+      expect(
+        find.text('No account for example.org has a one-time code'),
+        findsOneWidget,
+      );
+      expect(find.text('Create a login'), findsNothing);
     });
 
     testWidgets('copy no code of one without', (tester) async {

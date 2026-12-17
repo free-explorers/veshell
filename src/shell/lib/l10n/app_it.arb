@@ -744,6 +744,7 @@
   "vaultProtected": "{name} conserva questa password: compilala da lì",
   "vaultPageChanged": "La pagina non ha più un accesso da compilare",
   "vaultNoAccount": "Nessun account per {site}",
+  "vaultNoCodeAccount": "Nessun account per {site} ha un codice monouso",
   "vaultNoMatch": "Nessun account trovato",
   "vaultNoUserName": "Nessun nome utente",
   "vaultSignIn": "Accedi",

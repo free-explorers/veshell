@@ -991,6 +991,8 @@
   "@vaultPageChanged": {"description": "Web: a login could not be filled"},
   "vaultNoAccount": "No account for {site}",
   "@vaultNoAccount": {"description": "No account for a web site", "placeholders": {"site": {"type": "String"}}},
+  "vaultNoCodeAccount": "No account for {site} has a one-time code",
+  "@vaultNoCodeAccount": {"description": "No account for a web site has a one-time code", "placeholders": {"site": {"type": "String"}}},
   "vaultNoMatch": "No account found",
   "@vaultNoMatch": {"description": "No account matches the search"},
   "vaultNoUserName": "No user name",

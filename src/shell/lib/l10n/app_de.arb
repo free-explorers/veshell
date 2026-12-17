@@ -745,6 +745,7 @@
   "vaultProtected": "{name} behält dieses Passwort: dort ausfüllen",
   "vaultPageChanged": "Die Seite hat keine auszufüllende Anmeldung mehr",
   "vaultNoAccount": "Kein Konto für {site}",
+  "vaultNoCodeAccount": "Kein Konto für {site} hat einen Einmalcode",
   "vaultNoMatch": "Kein Konto gefunden",
   "vaultNoUserName": "Kein Benutzername",
   "vaultSignIn": "Anmelden",

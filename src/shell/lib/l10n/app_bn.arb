@@ -744,6 +744,7 @@
   "vaultProtected": "{name} এই পাসওয়ার্ড দেয় না: সেখান থেকে পূরণ করুন",
   "vaultPageChanged": "পৃষ্ঠায় আর পূরণ করার মতো লগইন নেই",
   "vaultNoAccount": "{site}-এর কোনো অ্যাকাউন্ট নেই",
+  "vaultNoCodeAccount": "{site}-এর কোনো অ্যাকাউন্টে এককালীন কোড নেই",
   "vaultNoMatch": "কোনো অ্যাকাউন্ট পাওয়া যায়নি",
   "vaultNoUserName": "ব্যবহারকারীর নাম নেই",
   "vaultSignIn": "সাইন ইন করুন",

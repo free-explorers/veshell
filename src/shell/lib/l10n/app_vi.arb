@@ -744,6 +744,7 @@
   "vaultProtected": "{name} giữ mật khẩu này: hãy điền từ đó",
   "vaultPageChanged": "Trang không còn phần đăng nhập để điền",
   "vaultNoAccount": "Không có tài khoản cho {site}",
+  "vaultNoCodeAccount": "Không tài khoản nào cho {site} có mã dùng một lần",
   "vaultNoMatch": "Không tìm thấy tài khoản",
   "vaultNoUserName": "Không có tên người dùng",
   "vaultSignIn": "Đăng nhập",

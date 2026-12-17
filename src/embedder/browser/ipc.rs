@@ -70,6 +70,15 @@ pub enum Request {
         /// Nothing when the vault keeps it to itself.
         password: Option<Secret>,
     },
+    /// Fills the one-time code field the page shows
+    /// ([`PageState::login_is_code`]), if it is still on [origin]: answered by
+    /// [`Event::LoginFilled`].
+    FillCode {
+        id: u64,
+        tile: String,
+        origin: String,
+        code: Secret,
+    },
     /// Whether the shell shows its list of accounts below the page's login
     /// field ([`Event::LoginField`]): the page's script then takes the keys
     /// it needs ([`Event::LoginKey`]).
@@ -207,7 +216,8 @@ pub enum Event {
         tile: String,
         download: DownloadState,
     },
-    /// Whether the page was given the login of [`Request::FillLogin`].
+    /// Whether the page was given the login of [`Request::FillLogin`], or
+    /// the code of [`Request::FillCode`].
     LoginFilled {
         id: u64,
         filled: bool,
@@ -429,6 +439,8 @@ pub struct PageState {
     /// The site (`https://example.org`) whose page shows a login to fill;
     /// empty otherwise.
     pub login_origin: String,
+    /// The login asks a one-time code, not a user name and a password.
+    pub login_is_code: bool,
 }
 
 #[cfg(test)]
@@ -528,6 +540,15 @@ mod tests {
         };
         let shown = format!("{request:?}");
         assert!(!shown.contains("hunter2") && !shown.contains("alice"));
+        let line = serde_json::to_string(&request).unwrap();
+        assert_eq!(serde_json::from_str::<Request>(&line).unwrap(), request);
+        let request = Request::FillCode {
+            id: 2,
+            tile: "t".into(),
+            origin: "https://a.org".into(),
+            code: Secret::new("287082"),
+        };
+        assert!(!format!("{request:?}").contains("287082"));
         let line = serde_json::to_string(&request).unwrap();
         assert_eq!(serde_json::from_str::<Request>(&line).unwrap(), request);
     }

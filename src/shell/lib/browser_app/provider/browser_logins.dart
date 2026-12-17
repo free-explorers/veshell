@@ -23,6 +23,16 @@ String browserLoginSite(Ref ref, ApplicationTileId windowId) =>
         ).select((page) => page?.loginOrigin ?? ''),
       );
 
+/// Whether the login Browser tile `windowId`'s page shows asks a one-time
+/// code, not a user name and a password: only the accounts that have one are
+/// offered, to fill it.
+@riverpod
+bool browserLoginIsCode(Ref ref, ApplicationTileId windowId) => ref.watch(
+  browserPageStateProvider(
+    windowId,
+  ).select((page) => page?.loginIsCode ?? false),
+);
+
 /// What a page's tab says of its login: on [site], how many accounts there
 /// are, or null while only the user's action can tell (a locked vault, or a
 /// manager that may ask them something).
@@ -41,9 +51,10 @@ Future<BrowserLoginNotice?> browserLoginNotice(
   }
   final providers = ref.watch(enabledVaultsProvider);
   final vaults = ref.watch(vaultsProvider);
+  final isCode = ref.watch(browserLoginIsCodeProvider(windowId));
   final results = await Future.wait([
     for (final provider in providers)
-      _accounts(ref, windowId, provider, vaults[provider]),
+      _accounts(ref, windowId, provider, vaults[provider], isCode: isCode),
   ]);
   final accounts = results.fold(0, (sum, count) => sum + (count ?? 0));
   if (accounts > 0) {
@@ -52,14 +63,16 @@ Future<BrowserLoginNotice?> browserLoginNotice(
   return results.contains(null) ? (site: site, accounts: null) : null;
 }
 
-/// How many accounts of [provider] the page has, or null when only the user
-/// can tell; none when its vault is of no use.
+/// How many accounts of [provider] the page has, those with a one-time code
+/// when it asks one ([isCode]), or null when only the user can tell; none
+/// when its vault is of no use.
 Future<int?> _accounts(
   Ref ref,
   ApplicationTileId windowId,
   String provider,
-  Vault? known,
-) async {
+  Vault? known, {
+  required bool isCode,
+}) async {
   try {
     // One not running may have been started since.
     final vault = switch (known) {
@@ -76,7 +89,7 @@ Future<int?> _accounts(
         provider,
         windowId,
         asked: false,
-      )).length,
+      )).where((account) => !isCode || account.hasTotp).length,
       _ => 0,
     };
   } on PlatformException catch (error) {

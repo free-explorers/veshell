@@ -744,6 +744,7 @@
   "vaultProtected": "{name} bu parolayı saklıyor: oradan doldurun",
   "vaultPageChanged": "Sayfada artık doldurulacak oturum açma alanı yok",
   "vaultNoAccount": "{site} için hesap yok",
+  "vaultNoCodeAccount": "{site} için tek kullanımlık kodu olan hesap yok",
   "vaultNoMatch": "Hesap bulunamadı",
   "vaultNoUserName": "Kullanıcı adı yok",
   "vaultSignIn": "Oturum aç",

@@ -7,6 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/provider/browser_asks.dart';
+import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
@@ -80,6 +81,9 @@ class VaultAccountList extends HookConsumerWidget {
     final opened = useState<String?>(null);
     final vaultSelected = useState<int?>(null);
     final asked = ref.watch(vaultNewLoginProvider(tile));
+    // The page asks a one-time code: the accounts that have one fill it.
+    final isCode =
+        window == null && ref.watch(browserLoginIsCodeProvider(tile));
     useEffect(() {
       if (asked != null) {
         opened.value = asked;
@@ -145,10 +149,12 @@ class VaultAccountList extends HookConsumerWidget {
             provider,
             text,
             canSearch: vaults[provider]?.capabilities?.search ?? false,
+            isCode: isCode,
           ),
     };
     // A vault that has no account for the site offers to create one.
     bool canCreate(String provider) =>
+        !isCode &&
         text.isEmpty &&
         site.isNotEmpty &&
         (vaults[provider]?.capabilities?.edit ?? false) &&
@@ -204,6 +210,7 @@ class VaultAccountList extends HookConsumerWidget {
           ref.read(browserAsksProvider.notifier).isPrivate(tile.uuid);
       final isFound =
           !isNew &&
+              !isCode &&
               !isPrivate &&
               text.isNotEmpty &&
               site.isNotEmpty &&
@@ -226,6 +233,7 @@ class VaultAccountList extends HookConsumerWidget {
             tile,
             account: account.id,
             origin: site,
+            isCode: isCode,
           );
         }
         if (await isFound) {
@@ -343,11 +351,13 @@ class VaultAccountList extends HookConsumerWidget {
         children: [
           if (matches.isEmpty)
             ListTile(
-              title: Text(
-                text.isEmpty
-                    ? l10n.vaultNoAccount(siteName ?? vaultSiteLabel(site))
-                    : l10n.vaultNoMatch,
-              ),
+              title: Text(switch ((text.isEmpty, isCode)) {
+                (true, false) => l10n.vaultNoAccount(
+                  siteName ?? vaultSiteLabel(site),
+                ),
+                (true, true) => l10n.vaultNoCodeAccount(vaultSiteLabel(site)),
+                (false, _) => l10n.vaultNoMatch,
+              }),
             ),
           for (final account in matches)
             _AccountRow(
@@ -517,8 +527,27 @@ class VaultAccountList extends HookConsumerWidget {
   }
 
   /// What [provider] has for the page, or for [text]: searched by the
-  /// manager when it can, else among the page's.
+  /// manager when it can, else among the page's; only those with a one-time
+  /// code when the page asks one ([isCode]).
   AsyncValue<List<VaultAccount>> _accounts(
+    WidgetRef ref,
+    String provider,
+    String text, {
+    required bool canSearch,
+    required bool isCode,
+  }) {
+    final found = _found(ref, provider, text, canSearch: canSearch);
+    return isCode
+        ? found.whenData(
+            (accounts) => [
+              for (final account in accounts)
+                if (account.hasTotp) account,
+            ],
+          )
+        : found;
+  }
+
+  AsyncValue<List<VaultAccount>> _found(
     WidgetRef ref,
     String provider,
     String text, {

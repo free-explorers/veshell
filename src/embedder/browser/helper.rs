@@ -22,7 +22,7 @@ use super::asks::{self, Asks};
 use super::content_blocker::{ContentBlocker, PageBlocker};
 use super::downloads::{self, Downloads};
 use super::ipc::{self, CookiePolicy, Event, Labels, Navigation, PageState, Request, Settings};
-use super::logins::{self, LoginOrigin};
+use super::logins::{self, LoginState};
 use super::page_icon::{IconLink, PageIcons};
 use super::sessions;
 
@@ -38,7 +38,7 @@ struct Page {
     drawn: Rc<std::cell::Cell<bool>>,
     favicon: Rc<RefCell<String>>,
     meta: Rc<RefCell<PageMeta>>,
-    login: LoginOrigin,
+    login: LoginState,
 }
 
 /// What a loaded page says of itself (see [`PageState`]).
@@ -295,6 +295,28 @@ fn handle(helper: &Rc<Helper>, request: Request) {
                 None => done(false),
             }
         }
+        Request::FillCode {
+            id,
+            tile,
+            origin,
+            code,
+        } => {
+            let view = helper
+                .pages
+                .borrow()
+                .get(&tile)
+                .map(|page| page.view.clone());
+            let weak = Rc::downgrade(helper);
+            let done = move |filled| {
+                if let Some(helper) = weak.upgrade() {
+                    helper.send(&Event::LoginFilled { id, filled });
+                }
+            };
+            match view {
+                Some(view) => logins::fill_code(&view, &origin, &code, done),
+                None => done(false),
+            }
+        }
         Request::LoginList { tile, shown } => {
             if let Some(page) = helper.pages.borrow().get(&tile) {
                 logins::set_list(&page.view, shown);
@@ -548,7 +570,8 @@ impl Helper {
             icon: meta.icon,
             is_playing_audio: view.is_playing_audio(),
             player: media_player_name().to_owned(),
-            login_origin: page.login.borrow().clone(),
+            login_origin: page.login.borrow().origin.clone(),
+            login_is_code: page.login.borrow().is_code,
         };
         drop(pages);
         self.send(&Event::Page {
@@ -612,7 +635,7 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
     let has_crashed = Rc::new(RefCell::new(false));
     let favicon = Rc::new(RefCell::new(String::new()));
     let meta = Rc::new(RefCell::new(PageMeta::default()));
-    let login = LoginOrigin::default();
+    let login = LoginState::default();
 
     let weak = Rc::downgrade(helper);
     let report = {

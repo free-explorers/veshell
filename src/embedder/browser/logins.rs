@@ -1,5 +1,6 @@
 //! The logins of the pages (see `docs/specifications/password_managers.md`):
-//! a script finds the one a page shows, and fills it with what the user chose.
+//! a script finds the one a page shows, and fills it with what the user chose;
+//! or the field a page asks a login's one-time code in.
 //!
 //! It runs in a script world of its own, in the page's main frame. The page
 //! sees neither the script nor what it says, and can ask it nothing: no
@@ -20,8 +21,9 @@ use crate::vault::contract::{is_target, Secret};
 /// ([`asks::WORLD`]).
 const WORLD: &str = "veshell-logins";
 
-/// What the script says the login's site on, each time the page starts or
-/// stops showing one.
+/// What the script says of the login a page shows, each time it starts or
+/// stops showing one: its site, and whether it asks a one-time code
+/// ([`PageLogin`]).
 const MESSAGE: &str = "login";
 
 /// The fields are searched again as the page changes, at most this often (in
@@ -30,7 +32,9 @@ const MESSAGE: &str = "login";
 ///
 /// A login is a visible password field which is not one to choose a new
 /// password in, with the text field before it; or, for the sites asking for
-/// the user name first, the field the page says it is.
+/// the user name first, the field the page says it is; or, without either, a
+/// field for a one-time code: the page says it is (`one-time-code`), or names
+/// it so.
 const SCRIPT: &str = r#"{
   const DELAY = 300;
   const SHADOW_ROOTS = new Set();
@@ -41,13 +45,18 @@ const SCRIPT: &str = r#"{
     !input.disabled && !input.readOnly && input.getClientRects().length > 0 &&
     getComputedStyle(input).visibility === 'visible';
   const isText = (input) => ['text', 'email', 'tel'].includes(input.type);
+  const isCode = (input) =>
+    ['text', 'tel', 'number', 'password'].includes(input.type) &&
+    (tokens(input).includes('one-time-code') ||
+      /otp|2fa|mfa|one.?time/i.test(`${input.name} ${input.id}`));
 
   const loginIn = (root) => {
     const inputs = [...root.querySelectorAll('input')].filter(
-      (input) => (input.type === 'password' || isText(input)) && isUsable(input));
+      (input) => (input.type === 'password' || input.type === 'number' || isText(input)) &&
+        isUsable(input));
     const siblings = (input) => inputs.filter((other) => other.form === input.form);
     const passwords = inputs.filter((input) => {
-      if (input.type !== 'password' || /new-password|one-time-code/.test(tokens(input).join(' '))) {
+      if (input.type !== 'password' || tokens(input).includes('new-password') || isCode(input)) {
         return false;
       }
       if (tokens(input).includes('current-password')) {
@@ -62,13 +71,17 @@ const SCRIPT: &str = r#"{
       passwords.find((input) => tokens(input).includes('current-password')) ||
       passwords[0];
     if (!password) {
+      const code = inputs.find(isCode);
+      if (code) {
+        return { code };
+      }
       const userName = inputs.find(
         (input) => isText(input) && tokens(input).includes('username'));
       return userName && { userName };
     }
     const near = siblings(password);
     const before = near.slice(0, near.indexOf(password)).filter(
-      (input) => isText(input) && !tokens(input).includes('one-time-code'));
+      (input) => isText(input) && !isCode(input));
     const userName = before.find((input) => tokens(input).includes('username')) || before.at(-1);
     return { userName, password };
   };
@@ -104,14 +117,17 @@ const SCRIPT: &str = r#"{
     timer ??= setTimeout(() => {
       timer = undefined;
       if (!followsAttributes &&
-          document.querySelector('input[type=password], input[autocomplete~=username i]')) {
+          document.querySelector(
+            'input[type=password], input[autocomplete~=username i], ' +
+            'input[autocomplete~=one-time-code i]')) {
         followsAttributes = true;
         observe();
       }
-      const origin = login() ? self.origin : '';
-      if (origin !== said) {
-        said = origin;
-        webkit.messageHandlers.login.postMessage(origin);
+      const found = login();
+      const text = found ? JSON.stringify({ origin: self.origin, code: !!found.code }) : '';
+      if (text !== said) {
+        said = text;
+        webkit.messageHandlers.login.postMessage(text);
       }
     }, DELAY);
   };
@@ -161,7 +177,7 @@ const SCRIPT: &str = r#"{
   const isLoginField = (input) => {
     const found = login();
     return input instanceof HTMLInputElement && !hasOwnList(input) &&
-      (input === found?.userName || input === found?.password);
+      (input === found?.userName || input === found?.password || input === found?.code);
   };
   const sayField = () => {
     frame = undefined;
@@ -283,6 +299,13 @@ const SCRIPT: &str = r#"{
     }
     return filled;
   };
+  globalThis.fillCode = (origin, code) => {
+    const field = self.origin === origin && login()?.code;
+    if (field) {
+      fill(field, code);
+    }
+    return !!field;
+  };
 }"#;
 
 /// What the script says of the login field the user is in, each time it
@@ -293,8 +316,17 @@ const FIELD_MESSAGE: &str = "loginField";
 /// the shell's list is shown below it.
 const KEY_MESSAGE: &str = "loginKey";
 
-/// The site of the login a page shows; empty while it shows none.
-pub type LoginOrigin = Rc<RefCell<String>>;
+/// The login a page shows: its site, empty while it shows none, and whether
+/// it asks a one-time code rather than a user name and a password.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
+pub struct PageLogin {
+    pub origin: String,
+    #[serde(rename = "code")]
+    pub is_code: bool,
+}
+
+/// The login a page shows, as the script last said it.
+pub type LoginState = Rc<RefCell<PageLogin>>;
 
 /// Adds the script to the pages of [manager].
 pub fn add_script(manager: &webkit6::UserContentManager) {
@@ -317,7 +349,7 @@ pub fn add_script(manager: &webkit6::UserContentManager) {
 pub fn connect(
     manager: &webkit6::UserContentManager,
     view: &webkit6::WebView,
-    login: &LoginOrigin,
+    login: &LoginState,
     report: &(impl Fn() + Clone + 'static),
     field: impl Fn(Option<LoginField>) + Clone + 'static,
     key: impl Fn(LoginKey) + 'static,
@@ -332,7 +364,7 @@ pub fn connect(
             };
             // Only for a login the page is known to show, of WebKit's site.
             let place = Some(value.to_str().to_string())
-                .filter(|_| !login.borrow().is_empty())
+                .filter(|_| !login.borrow().origin.is_empty())
                 .and_then(|text| serde_json::from_str::<PageField>(&text).ok())
                 .and_then(|place| place.in_view(view.width(), view.height()));
             field(place);
@@ -348,7 +380,7 @@ pub fn connect(
                 "escape" => LoginKey::Escape,
                 _ => return,
             };
-            if !login.borrow().is_empty() {
+            if !login.borrow().origin.is_empty() {
                 key(pressed);
             }
         }
@@ -362,12 +394,10 @@ pub fn connect(
                 return;
             };
             // The site is WebKit's: what the script says only counts for it.
-            let origin = value.to_str().to_string();
-            let known = if is_target(&origin) && origin == asks::origin(&view) {
-                origin
-            } else {
-                String::new()
-            };
+            let known = serde_json::from_str::<PageLogin>(&value.to_str())
+                .ok()
+                .filter(|said| is_target(&said.origin) && said.origin == asks::origin(&view))
+                .unwrap_or_default();
             if login.replace(known.clone()) != known {
                 report();
             }
@@ -379,7 +409,7 @@ pub fn connect(
         move |_, event| {
             if event == webkit6::LoadEvent::Committed {
                 field(None);
-                if !login.take().is_empty() {
+                if !login.take().origin.is_empty() {
                     report();
                 }
             }
@@ -472,6 +502,31 @@ pub fn fill(
     view.grab_focus();
     view.call_async_javascript_function(
         "return globalThis.fillLogin?.(origin, userName, password) ?? false;",
+        Some(&arguments.end()),
+        Some(WORLD),
+        None,
+        None::<&gtk4::gio::Cancellable>,
+        move |result| done(result.is_ok_and(|filled| filled.to_boolean())),
+    );
+}
+
+/// Fills the one-time code field [view] shows, if it is on [origin], as
+/// [`fill`] does a login.
+pub fn fill_code(
+    view: &webkit6::WebView,
+    origin: &str,
+    code: &Secret,
+    done: impl FnOnce(bool) + 'static,
+) {
+    if !is_target(origin) || asks::origin(view) != origin {
+        return done(false);
+    }
+    let arguments = glib::VariantDict::new(None);
+    arguments.insert("origin", origin);
+    arguments.insert("code", code.expose());
+    view.grab_focus();
+    view.call_async_javascript_function(
+        "return globalThis.fillCode?.(origin, code) ?? false;",
         Some(&arguments.end()),
         Some(WORLD),
         None,
