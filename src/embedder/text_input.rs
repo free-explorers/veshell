@@ -11,6 +11,7 @@ use smithay::reexports::wayland_protocols::wp::text_input::zv3::server::zwp_text
     ContentHint, ContentPurpose,
 };
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::wayland::seat::WaylandFocus;
 use smithay::wayland::text_input::{TextInputActivation, TextInputSeat};
 
 use crate::backend::Backend;
@@ -52,6 +53,17 @@ impl<BackendData: Backend + 'static> TextInputActivation for State<BackendData> 
         let Some(surface) = self.seat.text_input().focus() else {
             return;
         };
+        // A field activated just before its window lost the keyboard is
+        // heard after it: it has the keyboard no longer.
+        let has_keyboard = self
+            .seat
+            .get_keyboard()
+            .and_then(|keyboard| keyboard.current_focus())
+            .and_then(|focus| focus.wl_surface().map(|focus| focus.into_owned()))
+            .is_some_and(|focus| focus == surface);
+        if !has_keyboard {
+            return;
+        }
         self.text_fields.activations += 1;
         self.text_fields.active = Some(TextField {
             surface,
