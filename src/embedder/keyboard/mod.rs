@@ -6,7 +6,7 @@ use smithay::backend::input::{InputTime, KeyState};
 use smithay::input::keyboard::{KeyboardSource, ModifiersState};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::RegistrationToken;
-use tracing::{debug, error, info, warn};
+use tracing::{debug, error, trace, warn};
 use xkbcommon::xkb::{Keycode, Keysym};
 
 use crate::backend::Backend;
@@ -483,7 +483,9 @@ fn process_key_event<BackendData: Backend + 'static>(
         return None;
     };
 
-    info!(
+    // Never at a level kept by default: it would log what is typed,
+    // passwords included.
+    trace!(
         ?state,
         mods = ?mods,
         keysym = ::xkbcommon::xkb::keysym_get_name(keysym),
