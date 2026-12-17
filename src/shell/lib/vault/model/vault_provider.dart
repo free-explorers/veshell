@@ -21,16 +21,18 @@ String vaultName(VaultProfile? profile) {
   if (profile == null) {
     return '';
   }
-  return switch (profile.kind) {
-        'bitwarden' => profile.email,
-        'keepass' => switch (profile.database) {
-          final database? => p.basenameWithoutExtension(database),
-          null => null,
-        },
-        _ => null,
-      } ??
-      vaultKindName(profile.kind);
+  return vaultAccountName(profile) ?? vaultKindName(profile.kind);
 }
+
+/// [profile]'s account (Bitwarden) or file (KeePass), if it has one yet.
+String? vaultAccountName(VaultProfile profile) => switch (profile.kind) {
+  'bitwarden' => profile.email,
+  'keepass' => switch (profile.database) {
+    final database? => p.basenameWithoutExtension(database),
+    null => null,
+  },
+  _ => null,
+};
 
 /// [profile]'s vault in words.
 String vaultStatusLabel(

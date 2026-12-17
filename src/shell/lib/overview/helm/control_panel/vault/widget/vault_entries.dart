@@ -143,30 +143,40 @@ class _Entries extends HookConsumerWidget {
         else if (shown != null && shown.accounts.isEmpty)
           _Message(l10n.vaultNoEntries)
         else if (shown != null)
-          for (final account in shown.accounts)
-            ListTile(
-              key: ValueKey(account.id),
-              contentPadding: _rowPadding,
-              title: Text(
-                account.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: switch (_subtitle(account)) {
-                '' => null,
-                final subtitle => Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              },
-              onTap: () => onOpen(account.id, readOnly: readOnly),
-              trailing: _CopyButton(
-                provider: provider,
-                account: account.id,
-                field: VaultField.password,
-              ),
+          // As the Disks card's: a long vault scrolls below its search.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: _maxHeight),
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              children: [
+                for (final account in shown.accounts)
+                  ListTile(
+                    key: ValueKey(account.id),
+                    contentPadding: _rowPadding,
+                    title: Text(
+                      account.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: switch (_subtitle(account)) {
+                      '' => null,
+                      final subtitle => Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    },
+                    onTap: () => onOpen(account.id, readOnly: readOnly),
+                    trailing: _CopyButton(
+                      provider: provider,
+                      account: account.id,
+                      field: VaultField.password,
+                    ),
+                  ),
+              ],
             ),
+          ),
       ],
     );
   }
@@ -200,6 +210,9 @@ class _Message extends StatelessWidget {
     );
   }
 }
+
+/// The most an opened vault's entries take before they scroll.
+const _maxHeight = 400.0;
 
 /// How long a button says what copying did.
 const _copiedFor = Duration(seconds: 3);

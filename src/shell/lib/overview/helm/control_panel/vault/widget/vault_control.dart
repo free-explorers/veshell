@@ -126,8 +126,9 @@ class _ProfileRow extends StatelessWidget {
   }
 }
 
-/// The vault [id]'s name, and a padlock while it is locked: the card's
-/// header ([isHeader]), its icon in the accent colour, or one of its rows.
+/// The vault [id]'s manager, its account or file below, and a padlock while
+/// it is locked: the card's header ([isHeader]), its icon in the accent
+/// colour, or one of its rows.
 class _ProfileTile extends ConsumerWidget {
   const _ProfileTile(
     this.id, {
@@ -168,12 +169,21 @@ class _ProfileTile extends ConsumerWidget {
       style: IconButton.styleFrom(padding: const EdgeInsets.all(4)),
     );
     final icon = ShellIcon(vaultKindIcon(profile.kind));
+    final account = vaultAccountName(profile);
     if (isHeader) {
       return InkWell(
         onTap: toggle,
         child: HelmCardHeader(
           icon: icon,
-          title: vaultName(profile),
+          title: vaultKindName(profile.kind),
+          subtitle: account == null
+              ? null
+              : Text(
+                  account,
+                  style: Theme.of(context).textTheme.labelSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
           trailing: button,
         ),
       );
@@ -183,10 +193,13 @@ class _ProfileTile extends ConsumerWidget {
       contentPadding: _rowPadding,
       leading: icon,
       title: Text(
-        vaultName(profile),
+        vaultKindName(profile.kind),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
+      subtitle: account == null
+          ? null
+          : Text(account, maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: toggle,
       trailing: button,
     );

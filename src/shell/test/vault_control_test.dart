@@ -68,11 +68,14 @@ void main() {
   late String? createFails;
   // The KeePass file's format is older than KDBX 4.
   late bool readOnly;
+  // How many entries the vault lists past the first.
+  late int moreEntries;
 
   setUp(() {
     calls = [];
     createFails = null;
     readOnly = false;
+    moreEntries = 0;
     home = Directory.systemTemp.createTempSync('vault_control_test');
     Directory('${home.path}/Documents').createSync();
     addTearDown(() => home.deleteSync(recursive: true));
@@ -106,6 +109,8 @@ void main() {
                     'userName': 'alice',
                     'url': 'https://example.org/login',
                   },
+                  for (var index = 0; index < moreEntries; index++)
+                    {'id': 'm$index', 'title': 'More $index', 'userName': ''},
                 ],
                 'readOnly': readOnly,
               },
@@ -176,11 +181,12 @@ void main() {
     return container;
   }
 
-  testWidgets('each vault is a row, named by its file or its account', (
-    tester,
-  ) async {
+  testWidgets('each vault is a row, named by its manager, then its file or '
+      'its account', (tester) async {
     await show(tester);
+    expect(find.text('KeePass'), findsOneWidget);
     expect(find.text('Personal'), findsOneWidget);
+    expect(find.text('Bitwarden'), findsOneWidget);
     expect(find.text('bob@example.org'), findsOneWidget);
     // A padlock on the locked one alone, in place of its arrow.
     expect(find.byTooltip('Locked'), findsOneWidget);
@@ -196,6 +202,7 @@ void main() {
   testWidgets("a single vault is the card's only row", (tester) async {
     await show(tester, profiles: const [_keePass]);
     expect(find.text('Passwords'), findsNothing);
+    expect(find.text('KeePass'), findsOneWidget);
     expect(find.text('Personal'), findsOneWidget);
     expect(find.byTooltip('Locked'), findsOneWidget);
     await tester.tap(find.text('Personal'));
@@ -323,6 +330,30 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
     expect(find.text('alice · example.org'), findsOneWidget);
+  });
+
+  testWidgets('a long vault scrolls below its search', (tester) async {
+    moreEntries = 40;
+    await show(tester);
+    await unlock(tester);
+    // The opened row is over the screen, apart from the card; its list
+    // found once, before its first rows scroll away.
+    final list = find.byWidget(
+      find
+          .ancestor(of: find.text('More 0'), matching: find.byType(ListView))
+          .first
+          .evaluate()
+          .single
+          .widget,
+    );
+    expect(tester.getSize(list).height, lessThanOrEqualTo(400));
+    expect(find.text('More 39'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('More 39'),
+      200,
+      scrollable: find.descendant(of: list, matching: find.byType(Scrollable)),
+    );
+    expect(find.text('More 39'), findsOneWidget);
   });
 
   testWidgets('an entry is written, its password generated, or deleted', (
