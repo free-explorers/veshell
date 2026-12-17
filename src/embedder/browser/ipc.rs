@@ -4,12 +4,63 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use std::io::{ErrorKind, Read};
+
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use zeroize::Zeroizing;
 
 use crate::vault::contract::Secret;
 
 /// The environment variable naming the helper's end of the socket.
 pub const SOCKET_FD_ENV: &str = "VESHELL_BROWSER_SOCKET";
+
+/// [message] as one line of the socket, wiped once sent: it may hold a login.
+pub fn encode_line<T: Serialize>(message: &T) -> serde_json::Result<Zeroizing<Vec<u8>>> {
+    let mut line = Zeroizing::new(serde_json::to_vec(message)?);
+    line.push(b'\n');
+    Ok(line)
+}
+
+/// How a non-blocking socket was left by [LineReader::read].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reading {
+    /// Everything there was is read; more may come.
+    Open,
+    /// The other end closed the socket.
+    Ended,
+    /// Reading failed.
+    Failed,
+}
+
+/// The messages arriving on a non-blocking socket, one JSON object per line.
+/// What it reads is wiped once parsed: a message may hold a login.
+#[derive(Debug, Default)]
+pub struct LineReader {
+    pending: Zeroizing<Vec<u8>>,
+}
+
+impl LineReader {
+    /// Reads all [stream] has for now.
+    pub fn read(&mut self, stream: &mut impl Read) -> Reading {
+        let mut buffer = Zeroizing::new([0u8; 8192]);
+        loop {
+            match stream.read(buffer.as_mut()) {
+                Ok(0) => return Reading::Ended,
+                Ok(read) => self.pending.extend_from_slice(&buffer[..read]),
+                Err(error) if error.kind() == ErrorKind::WouldBlock => return Reading::Open,
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(_) => return Reading::Failed,
+            }
+        }
+    }
+
+    /// The next complete message read, if any.
+    pub fn next_message<T: DeserializeOwned>(&mut self) -> Option<serde_json::Result<T>> {
+        let end = self.pending.iter().position(|byte| *byte == b'\n')?;
+        let line: Zeroizing<Vec<u8>> = Zeroizing::new(self.pending.drain(..=end).collect());
+        Some(serde_json::from_slice(&line))
+    }
+}
 
 /// What the compositor asks the helper.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

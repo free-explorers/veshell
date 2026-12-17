@@ -7,6 +7,25 @@ use crate::flutter_engine::platform_channels::method_result::MethodResult;
 
 use crate::state::State;
 
+/// A request's arguments, deserialized as `T`; `None` if they are missing or
+/// do not fit.
+fn arguments<T: serde::de::DeserializeOwned>(
+    method_call: &MethodCall<serde_json::Value>,
+) -> Option<T> {
+    method_call
+        .arguments()
+        .and_then(|arguments| T::deserialize(arguments).ok())
+}
+
+/// Answers a request whose arguments did not fit.
+fn invalid_arguments(mut result: Box<dyn MethodResult<serde_json::Value>>, method: &str) {
+    result.error(
+        "invalid_arguments".to_owned(),
+        format!("{method}: unexpected arguments"),
+        None,
+    );
+}
+
 pub(crate) mod activate_window;
 mod adjust_brightness;
 mod browser;
@@ -95,53 +114,13 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             "start_resize_window" => start_resize_window(method_call, result, data),
             "close_window" => close_window(method_call, result, data),
             "release_texture" => self::release_texture::release_texture(method_call, result, data),
-            "media_player_open" => self::media_player::media_player_open(method_call, result, data),
-            "media_player_command" => {
-                self::media_player::media_player_command(method_call, result, data)
+            method if method.starts_with("media_player_") => {
+                self::media_player::media_player(method_call, result, data)
             }
-            "media_player_state" => {
-                self::media_player::media_player_state(method_call, result, data)
+            method if method.starts_with("browser_") => {
+                self::browser::browser(method_call, result, data)
             }
-            "media_player_close" => {
-                self::media_player::media_player_close(method_call, result, data)
-            }
-            "browser_open" => self::browser::browser_open(method_call, result, data),
-            "browser_load" => self::browser::browser_load(method_call, result, data),
-            "browser_navigate" => self::browser::browser_navigate(method_call, result, data),
-            "browser_block_ads" => self::browser::browser_block_ads(method_call, result, data),
-            "browser_answer" => self::browser::browser_answer(method_call, result, data),
-            "browser_notification" => {
-                self::browser::browser_notification(method_call, result, data)
-            }
-            "browser_cancel_download" => {
-                self::browser::browser_cancel_download(method_call, result, data)
-            }
-            "browser_login_list" => self::browser::browser_login_list(method_call, result, data),
-            "browser_forget" => self::browser::browser_forget(method_call, result, data),
-            "browser_close" => self::browser::browser_close(method_call, result, data),
-            "browser_configure" => self::browser::browser_configure(method_call, result, data),
-            "vault_configure" => self::vault::vault_configure(method_call, result, data),
-            "vault_status" => self::vault::vault_status(method_call, result, data),
-            "vault_unlock" => self::vault::vault_unlock(method_call, result, data),
-            "vault_create" => self::vault::vault_create(method_call, result, data),
-            "vault_lock" => self::vault::vault_lock(method_call, result, data),
-            "vault_sync" => self::vault::vault_sync(method_call, result, data),
-            "vault_sign_in" => self::vault::vault_sign_in(method_call, result, data),
-            "vault_sign_out" => self::vault::vault_sign_out(method_call, result, data),
-            "vault_forget" => self::vault::vault_forget(method_call, result, data),
-            "vault_page_accounts" => self::vault::vault_page_accounts(method_call, result, data),
-            "vault_search" => self::vault::vault_search(method_call, result, data),
-            "vault_fill_page" => self::vault::vault_fill_page(method_call, result, data),
-            "vault_window_accounts" => {
-                self::vault::vault_window_accounts(method_call, result, data)
-            }
-            "vault_fill_window" => self::vault::vault_fill_window(method_call, result, data),
-            "vault_entries" => self::vault::vault_entries(method_call, result, data),
-            "vault_entry" => self::vault::vault_entry(method_call, result, data),
-            "vault_save" => self::vault::vault_save(method_call, result, data),
-            "vault_delete" => self::vault::vault_delete(method_call, result, data),
-            "vault_copy" => self::vault::vault_copy(method_call, result, data),
-            "vault_reveal" => self::vault::vault_reveal(method_call, result, data),
+            method if method.starts_with("vault_") => self::vault::vault(method_call, result, data),
             "surface_visibility" => {
                 self::surface_visibility::surface_visibility(method_call, result, data)
             }

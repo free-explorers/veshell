@@ -10,7 +10,6 @@ use std::io::{ErrorKind, Read, Write};
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -29,8 +28,6 @@ use super::{bitwarden, keepass_file};
 use crate::backend::Backend;
 use crate::browser;
 use crate::clipboard;
-use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
-use crate::flutter_engine::platform_channels::method_channel::MethodChannel;
 use crate::flutter_engine::platform_channels::method_result::MethodResult;
 use crate::state::State;
 
@@ -524,8 +521,7 @@ fn start<BackendData: Backend + 'static>(
         .profile(provider)
         .filter(|profile| is_profile_id(&profile.id) && KINDS.contains(&profile.kind.as_str()))
         .ok_or("no such profile")?;
-    let executable = std::env::current_exe().map_err(|error| error.to_string())?;
-    let mut command = Command::new(executable);
+    let mut command = Command::new(crate::cli::own_executable());
     for (name, path) in [
         (keepass_file::DATABASE_ENV, &profile.database),
         (keepass_file::KEY_FILE_ENV, &profile.key_file),
@@ -952,15 +948,9 @@ pub fn tell_shell<BackendData: Backend + 'static>(
     method: &str,
     arguments: Value,
 ) {
-    let Some(engine) = state.flutter_engine.as_mut() else {
-        return;
-    };
-    MethodChannel::new(
-        engine.binary_messenger.clone(),
-        CHANNEL.to_owned(),
-        Rc::new(JsonMethodCodec::new()),
-    )
-    .invoke_method(method, Some(Box::new(arguments)), None);
+    if let Some(engine) = state.flutter_engine.as_ref() {
+        engine.invoke_json(CHANNEL, method, arguments);
+    }
 }
 
 #[cfg(test)]

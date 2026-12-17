@@ -24,7 +24,7 @@ use smithay::utils::Size;
 use tracing::warn;
 
 use crate::backend::Backend;
-use crate::preview::video::{playbin, rgba_rows, rgba_video_sink};
+use crate::preview::video::{playbin, rgba_frame, rgba_video_sink};
 use crate::state::State;
 
 /// The long side, in pixels, of the frames uploaded: a preview pane's worth.
@@ -161,11 +161,7 @@ fn hand_over(
 }
 
 fn frame_of(sample: &gst::Sample) -> Option<Frame> {
-    let structure = sample.caps()?.structure(0)?.to_owned();
-    let width = structure.get::<i32>("width").ok()? as u32;
-    let height = structure.get::<i32>("height").ok()? as u32;
-    let map = sample.buffer()?.map_readable().ok()?;
-    let pixels = rgba_rows(map.as_slice(), width, height).ok()?;
+    let (width, height, pixels) = rgba_frame(sample).ok()?;
     Some(Frame {
         width,
         height,
@@ -216,16 +212,7 @@ fn upload_frame<BackendData: Backend + 'static>(state: &mut State<BackendData>, 
         )
     });
     match texture {
-        Some(Ok(texture)) => {
-            state
-                .texture_swapchains
-                .entry(texture_id)
-                .or_default()
-                .commit(texture);
-            let _ = state
-                .flutter_engine_mut()
-                .mark_external_texture_frame_available(texture_id);
-        }
+        Some(Ok(texture)) => state.publish_texture(texture_id, texture),
         Some(Err(error)) => warn!("Unable to upload a video frame: {error}"),
         None => {}
     }

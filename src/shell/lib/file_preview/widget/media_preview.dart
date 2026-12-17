@@ -10,6 +10,7 @@ import 'package:shell/file_preview/model/media_player.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/media_player/widget/mpris_seek_bar.dart'
     show formatMediaTime;
+import 'package:shell/shared/widget/play_pause_button.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// How often a playing file's position is read.
@@ -62,14 +63,10 @@ class MediaPreview extends HookWidget {
     final failed = useState(false);
     final opening = useRef<Future<MediaPlayer?>?>(null);
     final dragged = useState<Duration?>(null);
-    final poll = useRef<Timer?>(null);
 
     // One player per file, closed with the preview.
     useEffect(() {
-      return () {
-        poll.value?.cancel();
-        unawaited(player.value?.close());
-      };
+      return () => unawaited(player.value?.close());
     }, [media.path]);
 
     Future<void> refresh() async {
@@ -97,7 +94,6 @@ class MediaPreview extends HookWidget {
           return null;
         }
         player.value = opened;
-        poll.value = Timer.periodic(_pollInterval, (_) => refresh());
         return opened;
       } on PlatformException {
         if (context.mounted) {
@@ -109,6 +105,15 @@ class MediaPreview extends HookWidget {
 
     final state = playerState.value;
     final isPlaying = state?.isPlaying ?? false;
+
+    // The position moves only while it plays: asked for meanwhile alone.
+    useEffect(() {
+      if (!isPlaying || player.value == null) {
+        return null;
+      }
+      final poll = Timer.periodic(_pollInterval, (_) => refresh());
+      return poll.cancel;
+    }, [isPlaying, player.value]);
 
     Future<void> togglePlay() async {
       final current = await ensurePlayer();
@@ -230,7 +235,13 @@ class MediaPreview extends HookWidget {
           else
             Row(
               children: [
-                _PlayPauseButton(isPlaying: isPlaying, onPressed: togglePlay),
+                PlayPauseButton(
+                  isPlaying: isPlaying,
+                  onPressed: togglePlay,
+                  size: 48,
+                  iconSize: 28,
+                  playingRadius: 14,
+                ),
                 const SizedBox(width: 8),
                 _Time(position),
                 Expanded(
@@ -280,46 +291,6 @@ class _Time extends StatelessWidget {
       time == null ? '-:--' : formatMediaTime(time!),
       style: Theme.of(context).textTheme.labelMedium?.copyWith(
         fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-    );
-  }
-}
-
-/// Play or pause: a rounded square while playing, a circle while paused, as
-/// in the Helm's media control.
-class _PlayPauseButton extends StatelessWidget {
-  const _PlayPauseButton({required this.isPlaying, required this.onPressed});
-
-  static const double _size = 48;
-
-  final bool isPlaying;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: isPlaying ? context.l10n.pause : context.l10n.play,
-      child: Material(
-        color: scheme.primary,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(isPlaying ? 14 : _size / 2),
-        ),
-        clipBehavior: Clip.antiAlias,
-        animationDuration: const Duration(milliseconds: 250),
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox.square(
-            dimension: _size,
-            child: Center(
-              child: ShellIcon(
-                isPlaying ? MdiIcons.pause : MdiIcons.play,
-                size: 28,
-                color: scheme.onPrimary,
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

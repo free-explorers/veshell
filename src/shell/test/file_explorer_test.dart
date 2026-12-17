@@ -266,7 +266,7 @@ void main() {
     test('uses xdg-open when it is available', () async {
       final callList = <(String, String)>[];
       final didOpen = await openFileWithDefaultHandler(
-        const DirectoryPath('/tmp/file.txt'),
+        '/tmp/file.txt',
         startProcess: (executable, arguments) async {
           callList.add((executable, arguments.join(' ')));
           return executable == 'xdg-open';
@@ -279,7 +279,7 @@ void main() {
     test('falls back to gio open when xdg-open is missing', () async {
       final callList = <(String, String)>[];
       final didOpen = await openFileWithDefaultHandler(
-        const DirectoryPath('/tmp/file.txt'),
+        '/tmp/file.txt',
         startProcess: (executable, arguments) async {
           callList.add((executable, arguments.join(' ')));
           return executable == 'gio';
@@ -295,7 +295,7 @@ void main() {
     test('reports failure when no launcher can be started', () async {
       final callList = <(String, String)>[];
       final didOpen = await openFileWithDefaultHandler(
-        const DirectoryPath('/tmp/file.txt'),
+        '/tmp/file.txt',
         startProcess: (executable, arguments) async {
           callList.add((executable, arguments.join(' ')));
           return false;

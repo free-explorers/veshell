@@ -71,8 +71,7 @@ class FilesTaskBar extends ConsumerWidget {
 
   /// A new folder or a rename under way shows in the list itself.
   static bool _shows(FilesTask task) => switch (task) {
-    FilesTaskRunning(:final request) =>
-      request is! FileCreateFolderRequest && request is! FileRenameRequest,
+    FilesTaskRunning(:final request) => !showsInFilesList(request),
     _ => true,
   };
 }

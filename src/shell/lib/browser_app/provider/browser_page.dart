@@ -319,44 +319,40 @@ class BrowserAddressEntry extends _$BrowserAddressEntry {
     return false;
   }
 
-  void show() => state = true;
-
   void hide() => state = false;
 
   void toggle() => state = !state;
 }
 
-/// The icon kept for a tile whose page reports [page], after [previous]: the
-/// page's own, or, while it has none yet (WebKit forgets it on each load until
-/// the new one comes), the previous page's if it was on the same host, so the
-/// logo does not flicker on every link followed.
-/// The large icon the tile of [page] shows: the page's own once it came; until
-/// then, the previous page's while it stays on the same host (the large icon
-/// comes after the load).
+/// The large icon the tile of [page] shows, after [previous]: the page's own
+/// once it came; until then (it comes after the load), the previous page's
+/// while it stays on the same host, so the logo does not flicker on every
+/// link followed.
 String browserIconFor({
   required BrowserPage page,
   BrowserNativeState? previous,
-}) {
-  if (page.icon.isNotEmpty || previous == null) {
-    return page.icon;
-  }
-  final host = Uri.tryParse(page.uri)?.host;
-  final previousHost = Uri.tryParse(previous.url)?.host;
-  return host != null && host.isNotEmpty && host == previousHost
-      ? previous.icon
-      : '';
-}
+}) => _keptOnSameHost(page, page.icon, previous, previous?.icon);
 
+/// The favicon the tile of [page] shows, after [previous]: the page's own, or,
+/// while it has none yet (WebKit forgets it on each load until the new one
+/// comes), the previous page's if it was on the same host.
 String browserFaviconFor({
   required BrowserPage page,
   BrowserNativeState? previous,
-}) {
-  if (page.favicon.isNotEmpty || previous == null) {
-    return page.favicon;
+}) => _keptOnSameHost(page, page.favicon, previous, previous?.favicon);
+
+String _keptOnSameHost(
+  BrowserPage page,
+  String current,
+  BrowserNativeState? previous,
+  String? previousValue,
+) {
+  if (current.isNotEmpty || previous == null) {
+    return current;
   }
   final host = Uri.tryParse(page.uri)?.host;
   final previousHost = Uri.tryParse(previous.url)?.host;
   return host != null && host.isNotEmpty && host == previousHost
-      ? previous.favicon
+      ? previousValue!
       : '';
 }

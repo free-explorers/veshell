@@ -120,16 +120,19 @@ const _fontExtensions = {'ttf', 'otf'};
 /// cached previews stale.
 const _helperFormat = 1;
 
-/// Where previews keep what the helper makes:
-/// `$XDG_CACHE_HOME/veshell/preview`.
+/// Where previews keep what the helper makes: `preview/` in the compositor's
+/// cache directory (`VESHELL_CACHE_DIR`, else `$XDG_CACHE_HOME/veshell`).
 @Riverpod(keepAlive: true)
 PreviewCache previewCache(Ref ref) {
   final environment = Platform.environment;
-  final cacheHome = switch (environment['XDG_CACHE_HOME']) {
-    final String path when path.isNotEmpty && p.isAbsolute(path) => path,
-    _ => p.join(environment['HOME'] ?? '/', '.cache'),
+  final cacheDirectory = switch (environment['VESHELL_CACHE_DIR']) {
+    final String path when path.isNotEmpty => path,
+    _ => p.join(switch (environment['XDG_CACHE_HOME']) {
+      final String path when path.isNotEmpty && p.isAbsolute(path) => path,
+      _ => p.join(environment['HOME'] ?? '/', '.cache'),
+    }, 'veshell'),
   };
-  return PreviewCache(p.join(cacheHome, 'veshell', 'preview'));
+  return PreviewCache(p.join(cacheDirectory, 'preview'));
 }
 
 /// The command that previews a file, followed by its kind, the file and the
@@ -310,25 +313,19 @@ Future<FileThumbnail?> fileThumbnail(Ref ref, DirectoryPath path) async {
     if (stat.type != FileSystemEntityType.file) {
       return null;
     }
-    final directory = await cache.entry(
-      'thumbnail-$kind-$_helperFormat',
-      path.path,
-      stat,
-      (directory) async {
-        await _thumbnailSlots.use(
-          () => job.run([
-            'thumbnail-$kind',
-            path.path,
-            directory.path,
-          ], timeout: const Duration(seconds: 15)),
-        );
-        if (!File(p.join(directory.path, _previewFile)).existsSync()) {
-          throw PreviewToolFailed(kind, 0);
-        }
-      },
-    );
-    final preview = jsonDecode(
-      await File(p.join(directory.path, _previewFile)).readAsString(),
+    final (directory, preview) = await _cachedHelperRun(
+      cache,
+      recipe: 'thumbnail-$kind',
+      kind: kind,
+      path: path.path,
+      stat: stat,
+      run: (directory) => _thumbnailSlots.use(
+        () => job.run([
+          'thumbnail-$kind',
+          path.path,
+          directory.path,
+        ], timeout: const Duration(seconds: 15)),
+      ),
     );
     return switch (preview) {
       {'kind': 'image', 'file': final String file} => ImageFileThumbnail(
@@ -419,6 +416,31 @@ class _Slots {
 /// The file the helper describes its preview in.
 const _previewFile = 'preview.json';
 
+/// Runs the helper's [recipe] on the file at [path] into its cache entry,
+/// unless the entry is there already: the entry, with what the helper said of
+/// the file (its `preview.json`).
+Future<(Directory, Object?)> _cachedHelperRun(
+  PreviewCache cache, {
+  required String recipe,
+  required String kind,
+  required String path,
+  required FileStat stat,
+  required Future<void> Function(Directory directory) run,
+}) async {
+  final directory = await cache.entry('$recipe-$_helperFormat', path, stat, (
+    directory,
+  ) async {
+    await run(directory);
+    if (!File(p.join(directory.path, _previewFile)).existsSync()) {
+      throw PreviewToolFailed(kind, 0);
+    }
+  });
+  final preview = jsonDecode(
+    await File(p.join(directory.path, _previewFile)).readAsString(),
+  );
+  return (directory, preview);
+}
+
 Future<FilePreview> _helperPreview(
   PreviewJob job,
   PreviewCache cache, {
@@ -429,39 +451,39 @@ Future<FilePreview> _helperPreview(
   required String name,
   required FileStat stat,
 }) async {
-  final directory = await cache.entry('$kind-$_helperFormat', path, stat, (
-    directory,
-  ) async {
-    // The pages as they are written, `{"page":…,"pageCount":…}` a line.
-    final pages = <String>[];
-    void onLine(String line) {
-      try {
-        if (jsonDecode(line) case {
-          'page': final String page,
-          'pageCount': final int pageCount,
-        }) {
-          pages.add(p.join(directory.path, page));
-          onStep(FilePreview.document(pages: [...pages], pageCount: pageCount));
+  final (directory, json) = await _cachedHelperRun(
+    cache,
+    recipe: kind,
+    kind: kind,
+    path: path,
+    stat: stat,
+    run: (directory) {
+      // The pages as they are written, `{"page":…,"pageCount":…}` a line.
+      final pages = <String>[];
+      void onLine(String line) {
+        try {
+          if (jsonDecode(line) case {
+            'page': final String page,
+            'pageCount': final int pageCount,
+          }) {
+            pages.add(p.join(directory.path, page));
+            onStep(
+              FilePreview.document(pages: [...pages], pageCount: pageCount),
+            );
+          }
+        } on FormatException {
+          // Not a step: nothing to show yet.
         }
-      } on FormatException {
-        // Not a step: nothing to show yet.
       }
-    }
 
-    await job.run(
-      [kind, path, directory.path],
-      timeout: timeout,
-      onLine: onLine,
-    );
-    if (!File(p.join(directory.path, _previewFile)).existsSync()) {
-      throw PreviewToolFailed(kind, 0);
-    }
-  });
-  final preview =
-      jsonDecode(
-            await File(p.join(directory.path, _previewFile)).readAsString(),
-          )
-          as Map<String, dynamic>;
+      return job.run(
+        [kind, path, directory.path],
+        timeout: timeout,
+        onLine: onLine,
+      );
+    },
+  );
+  final preview = json! as Map<String, dynamic>;
   String inside(Object? file) => p.join(directory.path, file! as String);
   String? optional(Object? value) => value as String?;
   return switch (preview['kind']) {

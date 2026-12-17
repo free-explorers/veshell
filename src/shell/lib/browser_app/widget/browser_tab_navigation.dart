@@ -23,7 +23,16 @@ class BrowserTabNavigation extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final page = ref.watch(browserPageStateProvider(windowId));
+    // Only what the buttons show: not every load progress.
+    final (canGoBack, canGoForward, canReload) = ref.watch(
+      browserPageStateProvider(windowId).select(
+        (page) => (
+          page?.canGoBack ?? false,
+          page?.canGoForward ?? false,
+          page != null && !page.hasCrashed,
+        ),
+      ),
+    );
     Widget button({
       required IconData icon,
       required String tooltip,
@@ -47,19 +56,19 @@ class BrowserTabNavigation extends ConsumerWidget {
           icon: MdiIcons.arrowLeft,
           tooltip: context.l10n.previous,
           action: BrowserPages.back,
-          enabled: page?.canGoBack ?? false,
+          enabled: canGoBack,
         ),
         button(
           icon: MdiIcons.arrowRight,
           tooltip: context.l10n.next,
           action: BrowserPages.forward,
-          enabled: page?.canGoForward ?? false,
+          enabled: canGoForward,
         ),
         button(
           icon: MdiIcons.reload,
           tooltip: context.l10n.browserReload,
           action: BrowserPages.reload,
-          enabled: page != null && !page.hasCrashed,
+          enabled: canReload,
         ),
       ],
     );

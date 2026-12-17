@@ -85,7 +85,8 @@ bottom. Focus changes are reported to applications that ask (`CSI I`/`O`).
   presses, releases, drags and moves are reported (SGR, UTF-8 or legacy);
   `Shift` keeps them for the shell's selection and menu.
 - **Links**: URLs (`http`, `https`, `ftp`, `file`, `mailto`) are underlined
-  under the pointer; `Ctrl`+click opens one with the default handler.
+  under the pointer; `Ctrl`+click opens one with the default handler, its
+  window over the terminal's tile (Web's page, when Web is the default).
 - **Context menu** (right click): *Open link* and *Copy link* over a link,
   *Copy*, *Paste*, *Select all*, *Find*. A press anywhere else, in the
   terminal or not, closes it and does nothing more; a right click elsewhere

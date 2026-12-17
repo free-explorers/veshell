@@ -25,14 +25,14 @@ import 'package:shell/browser_app/widget/browser_save_page_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
 import 'package:shell/browser_app/widget/browser_tab_logins.dart';
 import 'package:shell/browser_app/widget/browser_tab_navigation.dart';
-import 'package:shell/browser_app/widget/settings/cookie_policy_editor.dart';
-import 'package:shell/browser_app/widget/settings/search_engine_editor.dart';
+import 'package:shell/browser_app/widget/search_engine_icon.dart';
 import 'package:shell/default_applications/model/default_application.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/native_application.dart';
 import 'package:shell/settings/model/setting_group.dart';
 import 'package:shell/settings/model/setting_property.dart';
 import 'package:shell/settings/widget/expandable_search_result.dart';
+import 'package:shell/settings/widget/primitive/setting_property_choice_editor.dart';
 import 'package:shell/shared/mpris/model/mpris_player.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -77,9 +77,23 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
               path: path,
               property: property,
               buildValue: (context, value, {required isExpanded}) =>
-                  const SearchEngineValue(),
+                  SettingPropertyChoiceValue(
+                    path: path,
+                    choices: _searchEngines,
+                    defaultValue: _defaultSearchEngine,
+                    label: _searchEngineLabel,
+                  ),
               buildEditor: (context, {required isExpanded}) =>
-                  SearchEngineEditor(path: path, property: property),
+                  SettingPropertyChoiceEditor(
+                    path: path,
+                    property: property,
+                    choices: _searchEngines,
+                    defaultValue: _defaultSearchEngine,
+                    label: _searchEngineLabel,
+                    leading: (choice) => SearchEngineIcon(
+                      engine: BrowserSearchEngine.byName(choice),
+                    ),
+                  ),
             ),
       ),
       'blockAds': SettingProperty<bool>(
@@ -98,9 +112,20 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
               path: path,
               property: property,
               buildValue: (context, value, {required isExpanded}) =>
-                  const BrowserCookiePolicyValue(),
+                  SettingPropertyChoiceValue(
+                    path: path,
+                    choices: _cookiePolicies,
+                    defaultValue: _defaultCookiePolicy,
+                    label: _cookiePolicyLabel,
+                  ),
               buildEditor: (context, {required isExpanded}) =>
-                  BrowserCookiePolicyEditor(path: path, property: property),
+                  SettingPropertyChoiceEditor(
+                    path: path,
+                    property: property,
+                    choices: _cookiePolicies,
+                    defaultValue: _defaultCookiePolicy,
+                    label: _cookiePolicyLabel,
+                  ),
             ),
       ),
     },
@@ -403,3 +428,23 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   void closeOrphanWindow(ApplicationTileId owner) =>
       unawaited(BrowserPages.close(owner));
 }
+
+final List<String> _searchEngines = [
+  for (final engine in BrowserSearchEngine.values) engine.name,
+];
+final String _defaultSearchEngine = BrowserSearchEngine.byName(null).name;
+
+String _searchEngineLabel(AppLocalizations l10n, String choice) =>
+    BrowserSearchEngine.byName(choice).label;
+
+final List<String> _cookiePolicies = [
+  for (final policy in BrowserCookiePolicy.values) policy.name,
+];
+final String _defaultCookiePolicy = BrowserCookiePolicy.byName(null).name;
+
+String _cookiePolicyLabel(AppLocalizations l10n, String choice) =>
+    switch (BrowserCookiePolicy.byName(choice)) {
+      BrowserCookiePolicy.all => l10n.browserCookiesAll,
+      BrowserCookiePolicy.noThirdParty => l10n.browserCookiesNoThirdParty,
+      BrowserCookiePolicy.none => l10n.browserCookiesNone,
+    };

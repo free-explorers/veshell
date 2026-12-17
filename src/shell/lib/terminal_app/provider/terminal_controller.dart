@@ -104,12 +104,6 @@ class TerminalController extends ChangeNotifier {
   /// A close is waiting for the user's word: the program it would end.
   final closeConfirmation = ValueNotifier<String?>(null);
 
-  /// The terminal rang.
-  final bell = ValueNotifier<int>(0);
-
-  /// The text an application stored in the clipboard (OSC 52).
-  final clipboard = ValueNotifier<String?>(null);
-
   ({int columns, int rows, double cellWidth, double cellHeight})? _size;
   bool _disposed = false;
 
@@ -133,15 +127,7 @@ class TerminalController extends ChangeNotifier {
       if (_size != size) {
         _size = size;
         if (status == TerminalStatus.open) {
-          unawaited(
-            channel.request('resize', {
-              'id': id,
-              'columns': columns,
-              'rows': rows,
-              'cellWidth': cellWidth,
-              'cellHeight': cellHeight,
-            }),
-          );
+          _sendResize(size);
         }
       }
       return;
@@ -178,15 +164,7 @@ class TerminalController extends ChangeNotifier {
       // The size may have changed during the open.
       final latest = _size;
       if (latest != null && latest != current) {
-        unawaited(
-          channel.request('resize', {
-            'id': id,
-            'columns': latest.columns,
-            'rows': latest.rows,
-            'cellWidth': latest.cellWidth,
-            'cellHeight': latest.cellHeight,
-          }),
-        );
+        _sendResize(latest);
       }
       if (_focused) {
         channel.focus(id, focused: true);
@@ -337,16 +315,28 @@ class TerminalController extends ChangeNotifier {
         onCwd(arguments['cwd'] as String);
       case 'foreground':
         foreground.value = arguments['process'] as String?;
-      case 'bell':
-        bell.value++;
       case 'clipboard':
-        clipboard.value = arguments['text'] as String?;
+        // The text an application stored in the clipboard (OSC 52).
         unawaited(
           Clipboard.setData(ClipboardData(text: arguments['text'] as String)),
         );
       case 'exited':
         onExited();
     }
+  }
+
+  void _sendResize(
+    ({int columns, int rows, double cellWidth, double cellHeight}) size,
+  ) {
+    unawaited(
+      channel.request('resize', {
+        'id': id,
+        'columns': size.columns,
+        'rows': size.rows,
+        'cellWidth': size.cellWidth,
+        'cellHeight': size.cellHeight,
+      }),
+    );
   }
 
   @override
@@ -358,8 +348,6 @@ class TerminalController extends ChangeNotifier {
     title.dispose();
     foreground.dispose();
     closeConfirmation.dispose();
-    bell.dispose();
-    clipboard.dispose();
     super.dispose();
   }
 }

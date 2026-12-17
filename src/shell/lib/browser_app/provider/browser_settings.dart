@@ -70,16 +70,16 @@ Map<String, Object> browserPageSettings(Ref ref) {
 String browserCssColor(Color color) =>
     '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
-/// Persists which cookies the Browser's pages accept.
-void setBrowserCookiePolicy(WidgetRef ref, BrowserCookiePolicy policy) => ref
-    .read(settingsPropertiesProvider.notifier)
-    .updateProperty(browserCookiesPath, policy.name);
-
 /// The engine the Browser searches with.
 @riverpod
 BrowserSearchEngine browserSearchEngine(Ref ref) => BrowserSearchEngine.byName(
   ref.watch(jsonValueByPathProvider(browserSearchEnginePath)),
 );
+
+/// The address [text] typed in the Browser goes to, searched with the chosen
+/// engine when it is not an address; empty when there is nothing to go to.
+String browserUrlForTyped(WidgetRef ref, String text) =>
+    browserUrlFor(text, engine: ref.read(browserSearchEngineProvider));
 
 /// Persists the engine the Browser searches with.
 void setBrowserSearchEngine(WidgetRef ref, BrowserSearchEngine engine) => ref

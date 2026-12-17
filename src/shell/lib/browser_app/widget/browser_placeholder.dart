@@ -127,10 +127,7 @@ class BrowserAddressInput extends ConsumerWidget {
     keyboardType: TextInputType.url,
     submitsOnTapOutside: false,
     onSubmitted: (text) {
-      final url = browserUrlFor(
-        text,
-        engine: ref.read(browserSearchEngineProvider),
-      );
+      final url = browserUrlForTyped(ref, text);
       if (url.isEmpty) {
         return false;
       }

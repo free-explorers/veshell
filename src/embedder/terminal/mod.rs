@@ -20,11 +20,10 @@ pub mod snapshot;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs;
-use std::io::Write as _;
 use std::os::fd::{AsRawFd, OwnedFd};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
@@ -50,14 +49,13 @@ use tracing::{info, warn};
 
 use crate::backend::Backend;
 use crate::flutter_engine::platform_channel_callbacks::get_environment_variables::launch_environment;
-use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
-use crate::flutter_engine::platform_channels::method_channel::MethodChannel;
 use crate::keyboard::compose::{ComposeOutcome, Composer};
 use crate::keyboard::VeshellKeyEvent;
+use crate::private_files::{self, create_private_directory, write_private};
 use crate::state::State;
 
 use self::encode::{encode_key, encode_mouse, MouseEvent};
-use self::render::{encode_row, row_text, Palette, ThemePalette};
+use self::render::{encode_row, Palette, ThemePalette};
 
 /// The channel the compositor tells the shell about its terminals on.
 const CHANNEL: &str = "veshell/terminal";
@@ -231,44 +229,13 @@ impl Terminals {
 /// The directory of the terminals' saved state: `terminal/` in Veshell's data
 /// directory (`$XDG_DATA_HOME/veshell`).
 pub fn terminals_directory() -> Option<PathBuf> {
-    let data_home = std::env::var_os("XDG_DATA_HOME")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
-        })?;
-    Some(data_home.join("veshell").join("terminal"))
+    Some(private_files::data_home()?.join("veshell").join("terminal"))
 }
 
 /// The directory of tile [uuid]'s terminal, refused for anything but a uuid.
 fn session_directory(uuid: &str) -> Option<PathBuf> {
     uuid::Uuid::parse_str(uuid).ok()?;
     Some(terminals_directory()?.join(uuid))
-}
-
-/// Creates [path] and its parents, readable by the user only.
-fn create_private_directory(path: &Path) -> std::io::Result<()> {
-    fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(path)
-}
-
-/// Writes [content] to [path] atomically, readable by the user only.
-fn write_private(path: &Path, content: &[u8]) -> std::io::Result<()> {
-    let part = path.with_extension("part");
-    let written = fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(&part)
-        .and_then(|mut file| file.write_all(content))
-        .and_then(|()| fs::rename(&part, path));
-    if written.is_err() {
-        let _ = fs::remove_file(&part);
-    }
-    written
 }
 
 /// When tile [uuid]'s content was last saved, in milliseconds since the
@@ -297,9 +264,8 @@ pub fn forget(uuid: &str) {
     }
 }
 
-/// Removes the saved terminals of tiles that no longer exist: a tile whose
-/// state file (`persistent_window_<uuid>.json` in [persistence_directory]) is
-/// gone. A crash between the tile's removal and its terminal's would leave
+/// Removes the saved terminals of tiles that no longer exist (see
+/// [private_files::tile_exists]). A crash between the tile's removal and its terminal's would leave
 /// them otherwise.
 pub fn sweep_orphans(persistence_directory: &Path) {
     let Some(directory) = terminals_directory() else {
@@ -316,10 +282,7 @@ pub fn sweep_orphans(persistence_directory: &Path) {
         if uuid::Uuid::parse_str(uuid).is_err() {
             continue;
         }
-        if !persistence_directory
-            .join(format!("persistent_window_{uuid}.json"))
-            .exists()
-        {
+        if !private_files::tile_exists(persistence_directory, uuid) {
             forget(uuid);
         }
     }
@@ -643,15 +606,17 @@ fn push<BackendData: Backend + 'static>(
     method: &str,
     payload: Value,
 ) {
-    let Some(engine) = state.flutter_engine.as_mut() else {
-        return;
-    };
-    MethodChannel::new(
-        engine.binary_messenger.clone(),
-        CHANNEL.to_owned(),
-        Rc::new(JsonMethodCodec::new()),
-    )
-    .invoke_method(method, Some(Box::new(payload)), None);
+    if let Some(engine) = state.flutter_engine.as_ref() {
+        engine.invoke_json(CHANNEL, method, payload);
+    }
+}
+
+/// Sends all of tile [uuid]'s lines, as after a resize or a scroll.
+fn redraw<BackendData: Backend + 'static>(state: &mut State<BackendData>, uuid: &str) {
+    if let Some(session) = state.terminals.sessions.get_mut(uuid) {
+        session.full = true;
+    }
+    update(state, uuid);
 }
 
 /// Sends the shell tile [uuid]'s changed lines now, or at the end of the
@@ -728,7 +693,8 @@ fn send_lines<BackendData: Backend + 'static>(state: &mut State<BackendData>, uu
                 ])
             })
             .collect();
-        if !mode.contains(TermMode::ALT_SCREEN) {
+        // Only a change of the lines is worth saving again.
+        if !lines.is_empty() && !mode.contains(TermMode::ALT_SCREEN) {
             session.unsaved = true;
         }
         let cursor_row = cursor.point.line.0 + offset as i32;
@@ -793,8 +759,7 @@ pub fn resize<BackendData: Backend + 'static>(
         size.num_lines as usize,
     ));
     let _ = session.sender.send(Msg::Resize(size));
-    session.full = true;
-    update(state, uuid);
+    redraw(state, uuid);
 }
 
 /// The theme's colors changed: every terminal draws again in them.
@@ -805,10 +770,7 @@ pub fn set_palette<BackendData: Backend + 'static>(
     state.terminals.palette = Palette::new(palette);
     let uuids: Vec<String> = state.terminals.sessions.keys().cloned().collect();
     for uuid in uuids {
-        if let Some(session) = state.terminals.sessions.get_mut(&uuid) {
-            session.full = true;
-        }
-        update(state, &uuid);
+        redraw(state, &uuid);
     }
 }
 
@@ -948,8 +910,7 @@ pub fn scroll<BackendData: Backend + 'static>(
         return;
     }
     session.term.lock().scroll_display(Scroll::Delta(lines));
-    session.full = true;
-    update(state, uuid);
+    redraw(state, uuid);
 }
 
 /// Scrolls the view by pages (up when positive), or to the bottom with 0.
@@ -969,8 +930,7 @@ pub fn scroll_pages<BackendData: Backend + 'static>(
             pages => (0..-pages).for_each(|_| term.scroll_display(Scroll::PageDown)),
         }
     }
-    session.full = true;
-    update(state, uuid);
+    redraw(state, uuid);
 }
 
 /// A mouse button or move over the cell ([column], [row]), for an application
@@ -1057,8 +1017,7 @@ pub fn select<BackendData: Backend + 'static>(
             }
         }
     }
-    session.full = true;
-    update(state, uuid);
+    redraw(state, uuid);
 }
 
 /// The selected text, if any.
@@ -1085,8 +1044,7 @@ pub fn search<BackendData: Backend + 'static>(
     if pattern.is_empty() {
         session.search = None;
         session.term.lock().selection = None;
-        session.full = true;
-        update(state, uuid);
+        redraw(state, uuid);
         return false;
     }
     let changed = session
@@ -1157,8 +1115,7 @@ pub fn search<BackendData: Backend + 'static>(
             None => false,
         }
     };
-    session.full = true;
-    update(state, uuid);
+    redraw(state, uuid);
     found
 }
 
@@ -1171,22 +1128,6 @@ fn regex_escape(text: &str) -> String {
         escaped.push(character);
     }
     escaped
-}
-
-/// The text of the view's line [row], one character per column, for the
-/// links under the pointer.
-pub fn line_text<BackendData: Backend + 'static>(
-    state: &mut State<BackendData>,
-    uuid: &str,
-    row: usize,
-) -> Option<String> {
-    let session = state.terminals.sessions.get(uuid)?;
-    let term = session.term.lock();
-    if row >= term.screen_lines() {
-        return None;
-    }
-    let line = Line(row as i32 - term.grid().display_offset() as i32);
-    Some(row_text(&term.grid()[line]))
 }
 
 /// The process running in the foreground of tile [uuid]'s terminal: none at

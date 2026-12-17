@@ -12,9 +12,7 @@ import 'package:shell/files_app/widget/files_app.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/display_path.dart';
 import 'package:shell/native_app/native_application.dart';
-import 'package:shell/native_app/widget/directory_input.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/application_tile_state.dart';
 
 /// Files, the shell's file manager (see
 /// `docs/specifications/file_explorer.md`).
@@ -100,15 +98,7 @@ class FilesApplication extends NativeApplication<FilesNativeState> {
     ApplicationTileId windowId,
     FilesNativeState state, {
     required Widget tileIcon,
-  }) => NativePlaceholder(
-    input: (maxWidth) => DirectoryInput(
-      text: title(state, context.l10n, home: Platform.environment['HOME']),
-      maxWidth: maxWidth,
-      onChanged: (path) => ref
-          .read(applicationTileStateProvider(windowId).notifier)
-          .updateNativeState(FilesNativeState(path: path)),
-    ),
-  );
+  }) => directoryPlaceholder(context, ref, windowId, state);
 
   @override
   TabProgress? progress(WidgetRef ref, ApplicationTileId windowId) =>

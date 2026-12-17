@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::backend::input::{InputTime, KeyState};
 use smithay::backend::renderer::gles::ffi::Gles2;
+use smithay::backend::renderer::gles::GlesTexture;
 use smithay::delegate_dispatch2;
 use smithay::desktop::{Space, Window};
 use smithay::input::dnd::{DnDGrab, DndGrabHandler, GrabType, Source};
@@ -342,6 +343,18 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         let texture_id = self.next_texture_id;
         self.next_texture_id += 1;
         texture_id
+    }
+
+    /// Makes [texture] the newest frame of the shell's external texture
+    /// [texture_id], and tells Flutter.
+    pub fn publish_texture(&mut self, texture_id: i64, texture: GlesTexture) {
+        self.texture_swapchains
+            .entry(texture_id)
+            .or_default()
+            .commit(texture);
+        let _ = self
+            .flutter_engine_mut()
+            .mark_external_texture_frame_available(texture_id);
     }
 
     /// Releases the shell's external texture `texture_id`: forgets its

@@ -69,11 +69,7 @@ pub fn terminal<BackendData: Backend + 'static>(
     }
 
     let Ok(payload) = serde_json::from_value::<Payload>(arguments) else {
-        return result.error(
-            "invalid_arguments".to_owned(),
-            format!("{method}: unexpected arguments"),
-            None,
-        );
+        return super::invalid_arguments(result, &method);
     };
     let id = payload.id.clone().unwrap_or_default();
     let answer: Option<Value> = match method.as_str() {
@@ -166,7 +162,6 @@ pub fn terminal<BackendData: Backend + 'static>(
             &payload.pattern,
             payload.backwards
         ))),
-        "terminal_line_text" => terminal::line_text(data, &id, payload.row).map(|text| json!(text)),
         "terminal_foreground" => terminal::foreground(data, &id).map(|name| json!(name)),
         _ => {
             return result.error(

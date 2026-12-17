@@ -26,6 +26,7 @@ import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/udisks.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volumes.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/shared/util/selection.dart';
 import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -447,7 +448,11 @@ class FilesController extends ChangeNotifier {
       final index = entries.indexWhere(
         (entry) => entry.path.path == current.selectedPath,
       );
-      final next = (index + delta).clamp(0, entries.length - 1);
+      final next = nextSelectionIndex(
+        currentIndex: index,
+        delta: delta,
+        length: entries.length,
+      );
       moved = entries[next].path.path;
       return current.select(moved);
     });

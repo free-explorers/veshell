@@ -50,18 +50,28 @@ void Function(ApplicationTileId windowId, String summary) filesTaskNotify(
           summary: summary,
         );
 
+/// An operation long enough that the tab shows its progress, and that a
+/// notification tells when it fails out of view.
+bool isLongFileOperation(FileOperationRequest request) =>
+    request is FileTransferRequest ||
+    request is FileTrashRequest ||
+    request is FileRestoreRequest ||
+    request is FileDeleteForeverRequest;
+
+/// An operation that shows for itself in the list, not in the tile's bar: a
+/// new folder, a rename.
+bool showsInFilesList(FileOperationRequest request) =>
+    request is FileCreateFolderRequest || request is FileRenameRequest;
+
 /// The progress a Files tile's tab shows: null when nothing long runs in it,
 /// else its operations' share done, from 0 to 1, or null inside the record
 /// while it is not measured yet.
 ({double? value})? filesTaskProgress(FilesTasksState state) {
   final running = [
     for (final task in state.tasks)
-      if (task case FilesTaskRunning(:final request)
-          when request is FileTransferRequest ||
-              request is FileTrashRequest ||
-              request is FileRestoreRequest ||
-              request is FileDeleteForeverRequest ||
-              request is FileUndoRequest)
+      if (task case FilesTaskRunning(
+        :final request,
+      ) when isLongFileOperation(request) || request is FileUndoRequest)
         task,
   ];
   if (running.isEmpty) {
@@ -183,6 +193,18 @@ class FilesTasksState {
 
   /// What was just copied or cut, while its bar tells.
   final FilesClipboardNotice? clipboard;
+
+  /// This state with what is given changed: [undo] and [clipboard] return
+  /// their new value, null to clear it.
+  FilesTasksState copyWith({
+    List<FilesTask>? tasks,
+    List<FileChange>? Function()? undo,
+    FilesClipboardNotice? Function()? clipboard,
+  }) => FilesTasksState(
+    tasks: tasks ?? this.tasks,
+    undo: undo != null ? undo() : this.undo,
+    clipboard: clipboard != null ? clipboard() : this.clipboard,
+  );
 }
 
 /// The file operations started from a Files tile. They outlive the tile's
@@ -264,28 +286,16 @@ class FilesTasks extends _$FilesTasks {
       return result;
     }
     if (effective is! FileUndoRequest && result.changes.isNotEmpty) {
-      state = FilesTasksState(
-        tasks: state.tasks,
-        undo: result.changes,
-        clipboard: state.clipboard,
-      );
+      state = state.copyWith(undo: () => result.changes);
     }
     final l10n = ref.read(shellLocalizationsProvider);
     final notify = ref.read(filesTaskNotifyProvider);
-    final long =
-        effective is FileTransferRequest ||
-        effective is FileTrashRequest ||
-        effective is FileRestoreRequest ||
-        effective is FileDeleteForeverRequest;
     if (result.error case final error?) {
       _put(FilesTaskFailed(id: id, request: effective, error: error));
-      if (long) {
+      if (isLongFileOperation(effective)) {
         notify(windowId, fileErrorMessage(l10n, error));
       }
-    } else if (result.cancelled ||
-        effective is FileCreateFolderRequest ||
-        effective is FileRenameRequest) {
-      // A new folder and a rename show for themselves in the list.
+    } else if (result.cancelled || showsInFilesList(effective)) {
       _remove(id);
     } else {
       final done = FilesTaskDone(
@@ -300,7 +310,7 @@ class FilesTasks extends _$FilesTasks {
         },
       );
       _put(done);
-      if (long) {
+      if (isLongFileOperation(effective)) {
         notify(windowId, filesDoneLabel(l10n, effective, done.count));
       }
       Timer(filesTaskDoneDuration, () {
@@ -373,11 +383,7 @@ class FilesTasks extends _$FilesTasks {
   /// Cut when [cut]), ready to paste.
   void noteClipboard(int count, {required bool cut}) {
     final notice = FilesClipboardNotice(id: _nextId++, count: count, cut: cut);
-    state = FilesTasksState(
-      tasks: state.tasks,
-      undo: state.undo,
-      clipboard: notice,
-    );
+    state = state.copyWith(clipboard: () => notice);
     Timer(filesTaskDoneDuration, () {
       if (ref.mounted && state.clipboard?.id == notice.id) {
         dismissClipboard();
@@ -390,7 +396,7 @@ class FilesTasks extends _$FilesTasks {
     if (!ref.mounted || state.clipboard == null) {
       return;
     }
-    state = FilesTasksState(tasks: state.tasks, undo: state.undo);
+    state = state.copyWith(clipboard: () => null);
   }
 
   /// Undoes the last operation, once. Returns what the undo did, or null when
@@ -401,7 +407,7 @@ class FilesTasks extends _$FilesTasks {
       return null;
     }
     // Its undo is spent.
-    state = FilesTasksState(tasks: state.tasks, clipboard: state.clipboard);
+    state = state.copyWith(undo: () => null);
     return await start(FileUndoRequest(changes: changes));
   }
 
@@ -409,13 +415,11 @@ class FilesTasks extends _$FilesTasks {
     if (!ref.mounted) {
       return;
     }
-    state = FilesTasksState(
+    state = state.copyWith(
       tasks: [
         for (final task in state.tasks)
           if (task is! FilesTaskDone) task,
       ],
-      undo: state.undo,
-      clipboard: state.clipboard,
     );
   }
 
@@ -439,24 +443,18 @@ class FilesTasks extends _$FilesTasks {
     } else {
       tasks[index] = task;
     }
-    state = FilesTasksState(
-      tasks: tasks,
-      undo: state.undo,
-      clipboard: state.clipboard,
-    );
+    state = state.copyWith(tasks: tasks);
   }
 
   void _remove(int id) {
     if (!ref.mounted) {
       return;
     }
-    state = FilesTasksState(
+    state = state.copyWith(
       tasks: [
         for (final task in state.tasks)
           if (task.id != id) task,
       ],
-      undo: state.undo,
-      clipboard: state.clipboard,
     );
   }
 

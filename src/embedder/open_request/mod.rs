@@ -20,7 +20,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -30,8 +30,6 @@ use smithay::wayland::xdg_activation::XdgActivationToken;
 use tracing::warn;
 
 use crate::backend::Backend;
-use crate::flutter_engine::platform_channels::json_method_codec::JsonMethodCodec;
-use crate::flutter_engine::platform_channels::method_channel::MethodChannel;
 use crate::state::State;
 use crate::wayland::wayland::get_surface_id;
 
@@ -163,23 +161,18 @@ fn handle<BackendData: Backend + 'static>(state: &mut State<BackendData>, reques
                 .get(&get_surface_id(&surface?))
                 .cloned()
         });
-    let Some(engine) = state.flutter_engine.as_mut() else {
+    let Some(engine) = state.flutter_engine.as_ref() else {
         return;
     };
-    MethodChannel::new(
-        engine.binary_messenger.clone(),
-        CHANNEL.to_owned(),
-        Rc::new(JsonMethodCodec::new()),
-    )
-    .invoke_method(
+    engine.invoke_json(
+        CHANNEL,
         "open",
-        Some(Box::new(json!({
+        json!({
             "appId": request.app,
             "uris": request.uris,
             "select": request.select,
             "originMetaWindowId": origin,
-        }))),
-        None,
+        }),
     );
 }
 
