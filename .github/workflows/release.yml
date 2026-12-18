@@ -168,6 +168,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The whole history: a shallow clone lacks the commit latest-release
+          # points to, so its push cannot be seen as a fast-forward and is
+          # rejected.
+          fetch-depth: 0
 
       - name: Install Nix
         uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31
