@@ -27,7 +27,7 @@ class TerminalMetrics {
   /// The metrics of [font] at [fontSize], on a screen of [devicePixelRatio].
   factory TerminalMetrics.measure({
     required TerminalFont font,
-    double fontSize = 14,
+    required double fontSize,
     double devicePixelRatio = 1,
   }) {
     final builder =

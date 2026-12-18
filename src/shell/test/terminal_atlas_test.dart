@@ -14,6 +14,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final metrics = TerminalMetrics.measure(
     font: TerminalFont(family: 'monospace', fallback: const []),
+    fontSize: 15,
   );
 
   /// Wide ideographs, each never seen before.

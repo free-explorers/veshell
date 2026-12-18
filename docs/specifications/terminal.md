@@ -62,9 +62,15 @@ integration), `src/shell/lib/terminal_app/` (drawing, pointer, search, menus).
   (ASCII, box drawing, accented letters: a box-drawing screen is a few runs
   a line), or a single character placed at its own column: wide, beyond
   the BMP, or with combining marks.
-- **Font**: the families fontconfig sorts for `monospace` (`fc-match
-  --sort`): the first is the font, the others its fallbacks, which draw what
-  it lacks (a prompt's icon font, symbols, emoji, other scripts). The text
+- **Font**: the families fontconfig sorts for the settings' family
+  (`terminal.fontFamily`, `monospace` when empty; `fc-match --sort`): the
+  first is the font, the others its fallbacks, which draw what it lacks (a
+  prompt's icon font, symbols, emoji, other scripts). The size is
+  `terminal.fontSize` (15 logical pixels by default, Alacritty's default,
+  kept between 6 and 72); both settings apply to the open terminals at once,
+  which resize to the new cells. A cell is the font's advance by its line height, each rounded up to
+  whole device pixels, so that every column starts the same distance after
+  the one before it. The text
   engine neither resolves generic aliases nor asks fontconfig for a missing
   character, so the terminal does: it reads each family's characters
   (`fc-list`) and lays a glyph out with the first family that has it, the
