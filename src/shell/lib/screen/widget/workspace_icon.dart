@@ -35,9 +35,10 @@ class WorkspaceIcon extends ConsumerWidget {
         ref.watch(applicationTileStateProvider(windowId).select(_tileIcon)),
     ];
 
+    // An empty workspace is a screen's "+", whatever it was before.
+    if (icons.isEmpty) return const ShellIcon(MdiIcons.plus);
     final forcedCategory = workspaceState.forcedCategory;
     if (forcedCategory != null) return CategoryIcon(category: forcedCategory);
-    if (icons.isEmpty) return const ShellIcon(MdiIcons.plus);
 
     final rankedIcons = rankApplications(icons);
     final hasOneApplication =

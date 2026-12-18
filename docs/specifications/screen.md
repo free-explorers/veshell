@@ -15,9 +15,12 @@ List<[Workspace](workspace.md)> workspaceList;
 ## Workspace list
 
 A screen's `workspaceList` always ends with an empty workspace: that trailing
-slot is how a new workspace is created. Opening a window in the last workspace
-appends a fresh one automatically, and the screen drops the redundant trailing
-slot when the workspace before it becomes empty while the user is elsewhere.
+slot is how a new workspace is created, and the only way to create one on the
+screen. Whatever leaves a non-empty workspace last (a window opened in the
+last workspace, a removal, a reorder, a workspace dragged to another screen),
+a fresh one is appended. The screen drops the redundant trailing slot when the
+workspace before it becomes empty while the user is elsewhere, unless that
+workspace got a window back or the slot was selected in the meantime.
 
 The invariant also holds across a restart. A persisted list can end with a
 non-empty workspace (for example when the previous session removed the

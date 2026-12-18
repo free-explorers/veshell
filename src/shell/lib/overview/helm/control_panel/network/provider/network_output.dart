@@ -19,8 +19,6 @@ typedef NetworkOutputState = ({
   String? primary,
 });
 
-const _networkManager = 'org.freedesktop.NetworkManager';
-
 /// Which device carries the traffic: read from, and written to, the route
 /// metrics of the devices' active profiles (see [outputChanges]).
 @riverpod
@@ -100,16 +98,16 @@ class NetworkOutput extends _$NetworkOutput {
     final found =
         await DBusRemoteObject(
           bus,
-          name: _networkManager,
+          name: networkManagerBusName,
           path: DBusObjectPath('/org/freedesktop/NetworkManager'),
-        ).callMethod(_networkManager, 'GetDeviceByIpIface', [
+        ).callMethod(networkManagerBusName, 'GetDeviceByIpIface', [
           DBusString(interface),
         ], replySignature: DBusSignature('o'));
     await DBusRemoteObject(
       bus,
-      name: _networkManager,
+      name: networkManagerBusName,
       path: found.returnValues.first as DBusObjectPath,
-    ).callMethod('$_networkManager.Device', 'Reapply', [
+    ).callMethod('$networkManagerBusName.Device', 'Reapply', [
       // No settings: the profile's own, as just saved.
       DBusDict(DBusSignature('s'), DBusSignature('a{sv}')),
       const DBusUint64(0),

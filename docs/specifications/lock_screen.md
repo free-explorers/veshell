@@ -77,6 +77,9 @@ session management are left alone, like other lock screens.
 - PAM text and error messages are shown as they come. An empty `failed`
   message means the credentials were rejected; the shell shows its own
   localized text.
+- PAM speaks the compositor's "C" locale, so pam_unix's prompt always reads
+  "Password:". The shell shows its own localized label for that prompt (and
+  before any prompt); other modules' prompts are shown as they come.
 - Authentication starts after a resume, not on the sleep-triggered lock: the
   transaction would be frozen with the machine, and opening the readers as it
   suspends can wake it straight back up (readers are often wakeup devices).

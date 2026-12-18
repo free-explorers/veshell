@@ -257,6 +257,17 @@ class WorkspaceListButton extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final screenState = ref.watch(screenStateProvider(screenId));
     final menuController = useMemoized(MenuController.new);
+    // An empty workspace has no icon to fix: it is the "+" or about to go.
+    final hasMenu = ref.watch(
+      workspaceStateProvider(
+        workspaceId,
+      ).select((workspace) => workspace.applicationTiles.isNotEmpty),
+    );
+    // Emptied while its menu is open: an icon picked now would do nothing.
+    useEffect(() {
+      if (!hasMenu) menuController.close();
+      return null;
+    }, [hasMenu]);
     final unreadNotifications = ref.watch(
       unreadNotificationsForWorkspaceProvider(workspaceId),
     );
@@ -308,9 +319,9 @@ class WorkspaceListButton extends HookConsumerWidget {
                         workspaceId,
                       ),
                       child: GestureDetector(
-                        onSecondaryTap: menuController.open,
+                        onSecondaryTap: hasMenu ? menuController.open : null,
                         child: IconButton(
-                          onLongPress: menuController.open,
+                          onLongPress: hasMenu ? menuController.open : null,
                           style: ButtonStyle(
                             backgroundColor: WidgetStatePropertyAll(
                               isHovered

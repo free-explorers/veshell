@@ -39,7 +39,11 @@ applications: a workspace of Web pages alone shows their icons.
 
 An empty workspace shows `+`.
 
-A workspace can have a fixed category: right-click (or long-press) its button,
-then pick a category under **Workspace icon**. A fixed category is shown in
-every mode, even on an empty workspace, and is kept with the workspace;
-**Automatic** releases it and detects the category from the windows again.
+A workspace with windows can have a fixed category: right-click (or
+long-press) its button, then pick a category under **Workspace icon**. A fixed
+category is shown in every mode and is kept with the workspace; **Automatic**
+releases it and detects the category from the windows again. It belongs to
+the windows it was chosen for: an empty workspace has no menu and takes no
+fixed category, a workspace loses its own when its last window leaves, and one
+saved on an empty workspace is dropped with its first window. An empty
+workspace shows `+` whatever it held before.
