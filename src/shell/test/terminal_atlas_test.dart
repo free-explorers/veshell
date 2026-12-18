@@ -243,4 +243,21 @@ void main() {
       expect(painted(x, row2), isFalse, reason: 'row 2, x $x');
     }
   });
+
+  test('a cell is whole device pixels wide, the advance rounded up', () {
+    final font = TerminalFont(family: 'monospace', fallback: const []);
+    // The test font's advance is its size.
+    for (final (fontSize, ratio, pixels) in [
+      (14.0, 1.0, 14.0),
+      (13.3, 1.0, 14.0),
+      (13.3, 1.5, 20.0),
+    ]) {
+      final measured = TerminalMetrics.measure(
+        font: font,
+        fontSize: fontSize,
+        devicePixelRatio: ratio,
+      );
+      expect(measured.cellWidth * ratio, pixels);
+    }
+  });
 }

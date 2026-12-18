@@ -96,10 +96,14 @@ class _TerminalView extends HookConsumerWidget {
     final channel = ref.watch(terminalChannelProvider);
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).toString();
-    final metrics = useMemoized(() => TerminalMetrics.measure(font: font), [
-      font,
-    ]);
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final metrics = useMemoized(
+      () => TerminalMetrics.measure(
+        font: font,
+        devicePixelRatio: devicePixelRatio,
+      ),
+      [font, devicePixelRatio],
+    );
     final atlas = useMemoized(
       () => TerminalGlyphAtlas(
         metrics: metrics,
