@@ -38,77 +38,85 @@ const _rasterImageExtensions = {
 
 const _svgExtensions = {'svg'};
 
-/// Images Flutter cannot decode, converted to PNG by the helper.
-const _convertedImageExtensions = {'tif', 'tiff', 'tga'};
-
-const _pdfExtensions = {'pdf'};
-
-/// Documents the helper reads as Markdown: office, OpenDocument, RTF, EPUB.
-const _documentExtensions = {
-  'doc',
-  'docx',
-  'docm',
-  'odt',
-  'ods',
-  'odp',
-  'rtf',
-  'epub',
-  'xls',
-  'xlsx',
-  'xlsm',
-  'xlsb',
-  'ppt',
-  'pptx',
-  'pptm',
-};
-
 /// Markdown files, rendered as they are.
 const _markdownExtensions = {'md', 'markdown'};
 
-const _videoExtensions = {
-  'mp4',
-  'm4v',
-  'mkv',
-  'webm',
-  'mov',
-  'avi',
-  'wmv',
-  'flv',
-  'mpg',
-  'mpeg',
-  'm2ts',
-  'mts',
-  'ogv',
-  '3gp',
-};
-
-const _audioExtensions = {
-  'mp3',
-  'flac',
-  'ogg',
-  'oga',
-  'opus',
-  'm4a',
-  'aac',
-  'wav',
-  'wma',
-  'aif',
-  'aiff',
-  'ape',
-  'mka',
-};
-
-const _archiveExtensions = {
-  'zip',
-  'jar',
-  'apk',
-  '7z',
-  'tar',
-  'tgz',
-  'tbz',
-  'tbz2',
-  'txz',
-  'tzst',
+/// The kind `veshell preview` makes of a file, by its extension, and the
+/// longest it may take.
+final Map<String, (String, Duration)> _helperKinds = {
+  for (final (kind, seconds, extensions) in const [
+    ('pdf', 30, ['pdf']),
+    // Documents read as Markdown: office, OpenDocument, RTF, EPUB.
+    (
+      'document',
+      30,
+      [
+        'doc',
+        'docx',
+        'docm',
+        'odt',
+        'ods',
+        'odp',
+        'rtf',
+        'epub',
+        'xls',
+        'xlsx',
+        'xlsm',
+        'xlsb',
+        'ppt',
+        'pptx',
+        'pptm',
+      ],
+    ),
+    (
+      'video',
+      20,
+      [
+        'mp4',
+        'm4v',
+        'mkv',
+        'webm',
+        'mov',
+        'avi',
+        'wmv',
+        'flv',
+        'mpg',
+        'mpeg',
+        'm2ts',
+        'mts',
+        'ogv',
+        '3gp',
+      ],
+    ),
+    (
+      'audio',
+      20,
+      [
+        'mp3',
+        'flac',
+        'ogg',
+        'oga',
+        'opus',
+        'm4a',
+        'aac',
+        'wav',
+        'wma',
+        'aif',
+        'aiff',
+        'ape',
+        'mka',
+      ],
+    ),
+    // Images Flutter cannot decode, converted to PNG.
+    ('image', 20, ['tif', 'tiff', 'tga']),
+    (
+      'archive',
+      15,
+      ['zip', 'jar', 'apk', '7z', 'tar', 'tgz', 'tbz', 'tbz2', 'txz', 'tzst'],
+    ),
+  ])
+    for (final extension in extensions)
+      extension: (kind, Duration(seconds: seconds)),
 };
 
 /// Compressed tarballs, named by a double extension.
@@ -389,29 +397,11 @@ class _Slots {
 
 /// The kind `veshell preview` makes of a file of this [name] and
 /// [extension], and the longest it may take, if it previews it.
-(String, Duration)? _helperKindOf(String name, String extension) {
-  final lowerName = name.toLowerCase();
-  if (_pdfExtensions.contains(extension)) {
-    return ('pdf', const Duration(seconds: 30));
-  }
-  if (_documentExtensions.contains(extension)) {
-    return ('document', const Duration(seconds: 30));
-  }
-  if (_videoExtensions.contains(extension)) {
-    return ('video', const Duration(seconds: 20));
-  }
-  if (_audioExtensions.contains(extension)) {
-    return ('audio', const Duration(seconds: 20));
-  }
-  if (_convertedImageExtensions.contains(extension)) {
-    return ('image', const Duration(seconds: 20));
-  }
-  if (_archiveExtensions.contains(extension) ||
-      _tarballSuffixes.any(lowerName.endsWith)) {
-    return ('archive', const Duration(seconds: 15));
-  }
-  return null;
-}
+(String, Duration)? _helperKindOf(String name, String extension) =>
+    _helperKinds[extension] ??
+    (_tarballSuffixes.any(name.toLowerCase().endsWith)
+        ? _helperKinds['tar']
+        : null);
 
 /// The file the helper describes its preview in.
 const _previewFile = 'preview.json';
