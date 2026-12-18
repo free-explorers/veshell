@@ -49,7 +49,7 @@ final _monitor = Monitor(
 
 /// Mounts the lock screen where `MonitorWidget` does: in the app builder,
 /// beside the Navigator, over a desktop that held the keyboard.
-Future<void> _pumpLockScreen(WidgetTester tester) async {
+Future<void> _pumpLockScreen(WidgetTester tester, {Locale? locale}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -57,6 +57,7 @@ Future<void> _pumpLockScreen(WidgetTester tester) async {
         focusedMonitorProvider.overrideWithValue(_monitor),
       ],
       child: MaterialApp(
+        locale: locale,
         localizationsDelegates: shellLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => Stack(
@@ -76,6 +77,14 @@ Future<void> _pumpLockScreen(WidgetTester tester) async {
 Finder get _passwordField => find.byType(EditableText).last;
 
 void main() {
+  testWidgets("pam_unix's English prompt shows in the session's language", (
+    tester,
+  ) async {
+    await _pumpLockScreen(tester, locale: const Locale('fr'));
+    final field = tester.widget<TextField>(find.byType(TextField).last);
+    expect(field.decoration?.hintText, 'Mot de passe');
+  });
+
   testWidgets('the password field takes the keyboard from the desktop', (
     tester,
   ) async {

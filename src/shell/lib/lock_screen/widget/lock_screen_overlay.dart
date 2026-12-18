@@ -400,14 +400,24 @@ class _UnlockPrompt extends HookConsumerWidget {
   }
 }
 
-/// PAM's prompt ("Password: ") as a field hint; our own label when PAM gives
-/// none yet.
+/// PAM's prompt as a field hint; our own, translated label when PAM gives
+/// none yet or only its plain "Password: ".
 String _promptLabel(BuildContext context, LockScreenState state) {
   if (state.checking) return context.l10n.lockScreenChecking;
   final prompt = state.prompt?.trim().replaceFirst(RegExp(r':$'), '').trim();
-  if (prompt == null || prompt.isEmpty) return context.l10n.lockScreenPassword;
+  if (prompt == null ||
+      prompt.isEmpty ||
+      prompt.toLowerCase() == _defaultPamPrompt) {
+    return context.l10n.lockScreenPassword;
+  }
   return prompt;
 }
+
+/// pam_unix's prompt, without its colon. PAM translates its messages in the
+/// compositor's locale, which is always "C": this one would read "Password"
+/// in every language, so the shell's own translation replaces it. Other
+/// modules' prompts (a token code) say more than "password" and are shown.
+const _defaultPamPrompt = 'password';
 
 class _NoticeLine extends StatelessWidget {
   const _NoticeLine({required this.notice, required this.fallback, this.icon});
