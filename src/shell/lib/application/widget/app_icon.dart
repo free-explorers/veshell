@@ -107,11 +107,14 @@ class AppIconByPath extends StatelessWidget {
       // `-symbolic` ones) is tinted with the ambient `IconTheme` colour.
       return GridFitSvgIcon(file: iconFile, size: logicalSize);
     }
-    // `cacheWidth` is in physical pixels; the decoded frame lives in Flutter's
-    // global `ImageCache`, which outlives this widget and the provider. A PNG
-    // cannot be grid-fitted: it is decoded at the next bucket up and scaled
-    // down with mipmaps (`Image`'s default medium filter quality), the
-    // sharpest a fixed-size image gets at a fractional scale.
+    // A PNG cannot be grid-fitted: it is scaled down when drawn, with mipmaps
+    // (`Image`'s default medium filter quality), the sharpest a fixed-size
+    // image gets at a fractional scale. So it is decoded at its own size, not
+    // at the bucket: the engine's decode-time resize (`cacheWidth`) is
+    // bilinear without mipmaps, and from a picture several times the box (a
+    // 194 px favicon in a 32 px tab) it keeps one pixel in a few and draws
+    // jagged edges. The decoded frame lives in Flutter's global `ImageCache`,
+    // keyed by the file alone, whatever size the icon is shown at.
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
     final pixelSize = ref.watch(pngPixelSizeProvider(iconFile.path));
     if (pixelSize != null &&
@@ -123,10 +126,15 @@ class AppIconByPath extends StatelessWidget {
         label: label,
       );
     }
-    // `cacheWidth` never upscales, so a PNG a little smaller than the bucket
-    // keeps its own size; `contain` brings it up to the icon box like every
-    // SVG. Much smaller ones are plated above instead: stretched, they blur.
-    return Image.file(iconFile, cacheWidth: bucket, fit: BoxFit.contain);
+    // A PNG a little smaller than the box keeps its own size; `contain` brings
+    // it up to the icon box like every SVG. Much smaller ones are plated above
+    // instead: stretched, they blur. Only a huge one is decoded smaller
+    // (1024 px art at half, which the bilinear resize still does cleanly).
+    return Image.file(
+      iconFile,
+      cacheWidth: rasterIconCacheWidth(pixelSize, bucket),
+      fit: BoxFit.contain,
+    );
   }
 }
 

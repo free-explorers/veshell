@@ -100,15 +100,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('raster icons use a bounded decode size', (tester) async {
-    await _pumpRasterIcon(tester, pixels: 64, box: 24);
+  testWidgets('a large raster icon is decoded at its own size', (tester) async {
+    // A 194 px favicon in a 32 px tab: resized at decode, without mipmaps,
+    // it would be jagged; drawn from its own size, it is mipmapped.
+    await _pumpRasterIcon(tester, pixels: 194, box: 32);
+
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isNot(isA<ResizeImage>()));
+    expect(image.filterQuality, FilterQuality.medium);
+    expect(find.byType(DecoratedBox), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a huge raster icon uses a bounded decode size', (tester) async {
+    await _pumpRasterIcon(tester, pixels: 1024, box: 24);
 
     expect(tester.widget<Image>(find.byType(Image)).image, isA<ResizeImage>());
     expect(
       (tester.widget<Image>(find.byType(Image)).image as ResizeImage).width,
-      24,
+      512,
     );
-    expect(find.byType(DecoratedBox), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

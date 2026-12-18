@@ -74,7 +74,8 @@ class TrayNamedIcon extends ConsumerWidget {
     if (file.path.endsWith('.svg')) {
       return GridFitSvgIcon(file: file, size: size);
     }
-    final pixels = ref.watch(pngPixelSizeProvider(file.path))?.longestSide;
+    final pixelSize = ref.watch(pngPixelSizeProvider(file.path));
+    final pixels = pixelSize?.longestSide;
     final drawn = crispRasterSize(
       pixels: pixels,
       box: size,
@@ -83,7 +84,8 @@ class TrayNamedIcon extends ConsumerWidget {
     return Center(
       child: Image.file(
         file,
-        cacheWidth: bucket,
+        // Decoded at its own size, scaled down with mipmaps when drawn.
+        cacheWidth: rasterIconCacheWidth(pixelSize, bucket),
         width: drawn.size,
         height: drawn.size,
         fit: BoxFit.contain,
