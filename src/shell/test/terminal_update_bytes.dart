@@ -40,11 +40,14 @@ ByteData encodeTerminalUpdate({
     for (final run in runs) {
       final text = run[1] as String;
       final flags = run[4] as int;
-      // Single as the compositor makes it: wide, or not ASCII (a character
-      // or its combining marks).
+      // Single as the compositor makes it: wide, beyond the BMP, or with
+      // combining marks (the common ones, for the tests).
       final single =
           flags & TerminalRunFlags.wide != 0 ||
-          text.codeUnits.any((unit) => unit > 0x7f);
+          text.runes.length != text.length ||
+          (text.length > 1 &&
+              text.codeUnitAt(1) >= 0x300 &&
+              text.codeUnitAt(1) < 0x370);
       buffer
         ..putUint16(run[0] as int, endian: little)
         ..putUint32(run[2] as int, endian: little)

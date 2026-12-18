@@ -24,9 +24,9 @@ pub mod run_flags {
     pub const UNDERCURL: u16 = 1 << 6;
     /// Part of the selection (or of the search match).
     pub const SELECTED: u16 = 1 << 7;
-    /// A run of one character the shell places on its own: wide, not ASCII,
-    /// or with combining marks. The others are ASCII, one character a
-    /// column.
+    /// A run of one character the shell places on its own: wide, beyond
+    /// the BMP (two UTF-16 units), or with combining marks. The others are
+    /// one UTF-16 unit a column.
     pub const SINGLE: u16 = 1 << 8;
 }
 
@@ -328,7 +328,10 @@ impl RowEncoder {
             }
 
             let marks = cell.zerowidth().unwrap_or_default();
-            if !cell.c.is_ascii() || cell.flags.contains(Flags::WIDE_CHAR) || !marks.is_empty() {
+            // A narrow character of one UTF-16 unit is one column a unit,
+            // as ASCII is: it joins a run.
+            if cell.c as u32 > 0xFFFF || cell.flags.contains(Flags::WIDE_CHAR) || !marks.is_empty()
+            {
                 flags |= run_flags::SINGLE;
             }
             let bg = (!default_bg).then_some(value(bg));
@@ -468,16 +471,17 @@ mod tests {
     }
 
     #[test]
-    fn wide_and_non_ascii_characters_stand_alone() {
+    fn wide_and_astral_characters_stand_alone_narrow_ones_join() {
         use run_flags::{SINGLE, WIDE};
         let theme = ThemePalette::default();
         assert_eq!(
-            row("a日é😀"),
+            row("a日é─😀𝄞"),
             [
                 (0, "a".into(), theme.foreground, -1, 0),
                 (1, "日".into(), theme.foreground, -1, WIDE | SINGLE),
-                (3, "é".into(), theme.foreground, -1, SINGLE),
-                (4, "😀".into(), theme.foreground, -1, WIDE | SINGLE)
+                (3, "é─".into(), theme.foreground, -1, 0),
+                (5, "😀".into(), theme.foreground, -1, WIDE | SINGLE),
+                (7, "𝄞".into(), theme.foreground, -1, SINGLE)
             ]
         );
     }

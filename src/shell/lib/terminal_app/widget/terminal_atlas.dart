@@ -129,6 +129,12 @@ class TerminalGlyphAtlas extends ChangeNotifier {
         });
   }
 
+  /// The glyph of the narrow character [unit] (one UTF-16 unit) in the style
+  /// of [flags], as [glyph] gives it, found without building its text.
+  TerminalGlyph? unit(int unit, int flags) =>
+      _glyphs[unit << 5 | flags & _styleFlags] ??
+      glyph(String.fromCharCode(unit), flags);
+
   /// The shape of [rune] ([isAtlasShape]) in a cell of [width] by [height]
   /// texture pixels, the cell it is drawn in: one a size the cells come in.
   TerminalGlyph? shape(int rune, int width, int height) {

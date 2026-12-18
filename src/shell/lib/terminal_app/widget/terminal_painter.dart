@@ -237,14 +237,41 @@ class TerminalPainter extends CustomPainter {
             }
             continue;
           }
-          // ASCII: one glyph a column, looked up without allocating.
+          // One character a column, looked up without allocating.
           for (var index = 0; index < text.length; index++) {
             final unit = text.codeUnitAt(index);
             if (unit == 0x20) {
               continue;
             }
             final column = run.column + index;
-            final glyph = atlas.ascii(unit, run.flags);
+            final x = columnX(column);
+            final color = cursorRow && column == screen.cursorColumn
+                ? onCursorColor
+                : foreground;
+            final TerminalGlyph? glyph;
+            if (unit < 0x80) {
+              glyph = atlas.ascii(unit, run.flags);
+            } else {
+              final cellRight = columnX(column + 1);
+              if (cellRects.add(
+                shapes,
+                unit,
+                x,
+                top,
+                cellRight,
+                bottom,
+                color,
+              )) {
+                continue;
+              }
+              glyph = isAtlasShape(unit)
+                  ? atlas.shape(
+                      unit,
+                      ((cellRight - x) * ratio).round(),
+                      ((bottom - top) * ratio).round(),
+                    )
+                  : atlas.unit(unit, run.flags);
+            }
             if (glyph == null) {
               full = true;
               continue;
@@ -252,15 +279,9 @@ class TerminalPainter extends CustomPainter {
             if (identical(glyph, TerminalGlyphAtlas.deferred)) {
               continue;
             }
-            _spritesOf(glyph.page).add(
-              glyph.rect,
-              scale,
-              columnX(column),
-              top,
-              cursorRow && column == screen.cursorColumn
-                  ? onCursorColor
-                  : foreground,
-            );
+            _spritesOf(
+              glyph.page,
+            ).add(glyph.rect, scale, x, top, glyph.color ? 0xFFFFFFFF : color);
           }
         }
       }

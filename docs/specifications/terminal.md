@@ -58,9 +58,10 @@ integration), `src/shell/lib/terminal_app/` (drawing, pointer, search, menus).
   view's state, then the changed lines as runs (column, text, foreground,
   background, flags), colors resolved against the palette the shell sends
   from its theme (`terminal_palette`); selection and search matches are
-  resolved in the runs too. A run is ASCII text, one character a column, or
-  a single character placed at its own column: wide, not ASCII, or with
-  combining marks.
+  resolved in the runs too. A run is text of one UTF-16 unit a column
+  (ASCII, box drawing, accented letters: a box-drawing screen is a few runs
+  a line), or a single character placed at its own column: wide, beyond
+  the BMP, or with combining marks.
 - **Font**: the families fontconfig sorts for `monospace` (`fc-match
   --sort`): the first is the font, the others its fallbacks, which draw what
   it lacks (a prompt's icon font, symbols, emoji, other scripts). The text

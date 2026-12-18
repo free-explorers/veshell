@@ -15,16 +15,17 @@ abstract final class TerminalRunFlags {
   /// Part of the selection, or of the search match.
   static const int selected = 1 << 7;
 
-  /// A run of one character placed on its own: wide, not ASCII, or with
-  /// combining marks. The others are ASCII, one character a column.
+  /// A run of one character placed on its own: wide, beyond the BMP (two
+  /// UTF-16 units), or with combining marks. The others are one UTF-16 unit
+  /// a column.
   static const int single = 1 << 8;
 }
 
 /// Some text of one style, from [column] of its line.
 ///
-/// A run is either ASCII text, one character a column, or a single character
-/// (wide, or not ASCII) the painter places on its own: monospace fonts and
-/// their fallbacks disagree on the width of the others.
+/// A run is either text of one UTF-16 unit a column (ASCII, box drawing,
+/// accented letters), or a single character the painter places on its own
+/// ([single]): wide, beyond the BMP, or with combining marks.
 class TerminalRun {
   TerminalRun({
     required this.column,
