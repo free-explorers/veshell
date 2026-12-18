@@ -427,6 +427,9 @@ pub struct NativeWindow {
     pub tile: String,
     /// The tile's size, if known.
     pub size: Option<Size<i32, Logical>>,
+    /// Nothing of it may be written down, not even its last frame (a private
+    /// Web page).
+    pub no_preview: bool,
 }
 
 impl<BackendData: Backend + 'static> State<BackendData> {
@@ -572,6 +575,9 @@ impl<BackendData: Backend + 'static> State<BackendData> {
                 .or(surface_app_id)
                 .or_else(|| binary_name.clone()),
         };
+        let no_preview = native_window
+            .as_ref()
+            .is_some_and(|window| window.no_preview);
         let native_tile = native_window.map(|window| window.tile);
 
         let surface_id = get_surface_id(surface.wl_surface());
@@ -635,6 +641,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         let meta_window = self.create_meta_window(MetaWindow {
             id: Uuid::new_v4().hyphenated().to_string(),
             native_tile,
+            no_preview,
             surface_id,
             app_id: app_id.clone(),
             binary_name: binary_name.clone(),
@@ -725,6 +732,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         let meta_window = self.create_meta_window(MetaWindow {
             id: uuid::Uuid::new_v4().to_string(),
             native_tile: None,
+            no_preview: false,
             surface_id,
             app_id: app_id.clone(),
             binary_name: binary_name.clone(),
@@ -893,6 +901,7 @@ mod tests {
         MetaWindow {
             id: id.to_string(),
             native_tile: None,
+            no_preview: false,
             app_id: app_id.map(str::to_string),
             binary_name: None,
             pid,

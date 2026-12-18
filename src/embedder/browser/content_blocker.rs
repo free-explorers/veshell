@@ -342,6 +342,8 @@ fn store(lists: &Path, list: &str, fetched: &Fetched) -> Result<Vec<Rule>, Strin
     let rules =
         serde_json::from_slice::<Vec<Rule>>(&fetched.body).map_err(|error| error.to_string())?;
     let path = list_path(lists, list);
+    // Left by a version that wrote the lists aside under another name.
+    let _ = std::fs::remove_file(path.with_extension("json.partial"));
     crate::private_files::write_private(&path, &fetched.body).map_err(|error| error.to_string())?;
     let etag_path = path.with_extension("etag");
     match &fetched.etag {

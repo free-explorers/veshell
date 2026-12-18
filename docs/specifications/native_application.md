@@ -193,7 +193,9 @@ tile. A blank frame keeps the previous preview.
 A state whose application keeps no preview of it
 (`NativeApplication.keepsPreview`: a private Web page) has none: the shell
 stores no capture, and does not bind the application's own window to the
-tile's preview, so the compositor writes none either.
+tile's preview. The compositor refuses on its own too: such a window is
+created marked (`NativeWindow::no_preview`, set by Web for a private page),
+and its last frame is never written, whatever the shell asks.
 
 ## Background
 

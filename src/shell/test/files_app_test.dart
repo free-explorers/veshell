@@ -454,6 +454,28 @@ void main() {
       await tester.pump(filesTaskDoneDuration);
     });
 
+    testWidgets('extra modifiers keep a shortcut: Shift+Delete trashes, '
+        'Ctrl+Shift+Z undoes', (tester) async {
+      await pumpApp(tester, width: 800);
+      await focus(tester);
+
+      await chord(
+        tester,
+        LogicalKeyboardKey.shiftLeft,
+        LogicalKeyboardKey.delete,
+      );
+      expect(operations.requests.single, isA<FileTrashRequest>());
+
+      await chord(
+        tester,
+        LogicalKeyboardKey.controlLeft,
+        LogicalKeyboardKey.keyZ,
+        second: LogicalKeyboardKey.shiftLeft,
+      );
+      expect(operations.requests.last, isA<FileUndoRequest>());
+      await tester.pump(filesTaskDoneDuration);
+    });
+
     testWidgets('only the last operation keeps its row and its undo', (
       tester,
     ) async {

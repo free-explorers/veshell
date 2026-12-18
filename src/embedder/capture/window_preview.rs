@@ -141,6 +141,9 @@ pub(crate) fn persist_window_preview<BackendData: Backend + 'static>(
     else {
         return;
     };
+    if meta_window.no_preview {
+        return;
+    }
     let surface = state.surfaces.get(&meta_window.surface_id).cloned();
     let last_texture = state
         .texture_ids_per_surface_id

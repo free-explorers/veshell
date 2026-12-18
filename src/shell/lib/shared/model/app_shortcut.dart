@@ -11,13 +11,24 @@ mixin AppShortcut on Enum {
   SingleActivator get activator => activators.first;
 }
 
-/// The shortcut of [shortcuts] [event] triggers, if any.
-T? shortcutOf<T extends AppShortcut>(List<T> shortcuts, KeyEvent event) {
+/// The shortcut of [shortcuts] [event] triggers, if any: the first whose
+/// keys are held exactly or, when [extraModifiers], at least (Shift+Delete
+/// trashes as Delete does); the first listed wins.
+T? shortcutOf<T extends AppShortcut>(
+  List<T> shortcuts,
+  KeyEvent event, {
+  bool extraModifiers = false,
+}) {
   final keyboard = HardwareKeyboard.instance;
+  bool holds(SingleActivator activator) => extraModifiers
+      ? event.logicalKey == activator.trigger &&
+            (!activator.control || keyboard.isControlPressed) &&
+            (!activator.shift || keyboard.isShiftPressed) &&
+            (!activator.alt || keyboard.isAltPressed) &&
+            (!activator.meta || keyboard.isMetaPressed)
+      : activator.accepts(event, keyboard);
   for (final shortcut in shortcuts) {
-    if (shortcut.activators.any(
-      (activator) => activator.accepts(event, keyboard),
-    )) {
+    if (shortcut.activators.any(holds)) {
       return shortcut;
     }
   }

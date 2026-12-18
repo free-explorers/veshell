@@ -61,24 +61,17 @@ const CHANNEL: &str = "veshell/browser";
 #[derive(Default)]
 pub struct Browser {
     helper: Option<HelperProcess>,
-    /// The pages asked for whose window has not come yet, oldest first, with
-    /// their tile's size.
-    awaiting_window: VecDeque<AwaitingWindow>,
+    /// The pages asked for whose window has not come yet, oldest first: their
+    /// tile, its size (the window's first: without it the window would map at
+    /// its own size, then be resized to the tile's, and show its first buffer
+    /// meanwhile), and whether the page is private.
+    awaiting_window: VecDeque<NativeWindow>,
     /// The pages open in the helper, by tile, with what the shell was told.
     pages: HashMap<String, PageState>,
     /// What the pages download, under way, with the tile it is of.
     downloads: HashMap<String, (String, DownloadState)>,
     /// The shell's settings, given to the helper as it starts.
     settings: Settings,
-}
-
-/// A page whose window has not come yet.
-struct AwaitingWindow {
-    tile: String,
-    /// The tile's size, the window's first: without it the window would map
-    /// at its own size, then be resized to the tile's, and show its first
-    /// buffer meanwhile.
-    size: Option<Size<i32, Logical>>,
 }
 
 struct HelperProcess {
@@ -91,9 +84,7 @@ impl Browser {
     /// The page a new toplevel of [client] shows, if [client] is the helper:
     /// the oldest page waiting for its window.
     pub fn page_for_new_window(&mut self) -> Option<NativeWindow> {
-        self.awaiting_window
-            .pop_front()
-            .map(|AwaitingWindow { tile, size }| NativeWindow { tile, size })
+        self.awaiting_window.pop_front()
     }
 
     /// The site whose login [tile]'s page shows, if it shows one.
@@ -138,9 +129,12 @@ pub fn open<BackendData: Backend + 'static>(
         let settings = state.browser.settings.clone();
         send(state, &Request::Configure { settings })?;
     }
-    state.browser.awaiting_window.push_back(AwaitingWindow {
+    // A private page leaves nothing on disk, not even its window's last
+    // frame, whatever the shell asks.
+    state.browser.awaiting_window.push_back(NativeWindow {
         tile: tile.to_owned(),
         size,
+        no_preview: private,
     });
     state
         .browser

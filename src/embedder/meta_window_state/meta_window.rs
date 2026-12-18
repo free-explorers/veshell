@@ -203,6 +203,10 @@ pub struct MetaWindow {
     /// without matching it.
     #[serde(default)]
     pub native_tile: Option<String>,
+    /// Whether its last frame is never written down, whatever the shell
+    /// asks (`NativeWindow::no_preview`).
+    #[serde(skip)]
+    pub no_preview: bool,
     pub app_id: Option<String>,
     /// The owning process's binary name (`/proc/<pid>/comm`), captured at
     /// creation. It is a second identity for casts whose PipeWire consumer node
