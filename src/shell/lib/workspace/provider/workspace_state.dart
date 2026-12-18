@@ -202,28 +202,28 @@ class WorkspaceState extends _$WorkspaceState {
       if (selectWindow) this.selectWindow(windowId);
       return;
     }
-    final windowWorkspaceMap = ref.read(windowWorkspaceMapProvider);
-    if (windowWorkspaceMap.containsKey(windowId)) {
-      await ref
-          .read(workspaceStateProvider(windowWorkspaceMap[windowId]!).notifier)
-          .removeWindow(windowId);
-    }
-    final newWindowList = state.applicationTiles.insert(index, windowId);
-    if (selectWindow) _previousSelectedWindow = _selectedWindow;
-    // An empty workspace takes no fixed icon: one saved on it before that
-    // rule does not come back with its first window.
-    final forcedCategory = state.applicationTiles.isEmpty
+    // Everything up to the category happens before the first await, so a
+    // move or insertion made meanwhile cannot be overwritten by this one.
+    final previousWorkspaceId = ref.read(windowWorkspaceMapProvider)[windowId];
+    final removal = previousWorkspaceId == null
         ? null
-        : state.forcedCategory;
+        : ref
+              .read(workspaceStateProvider(previousWorkspaceId).notifier)
+              .removeWindow(windowId);
+    if (selectWindow) _previousSelectedWindow = _selectedWindow;
     state = state.copyWith(
-      applicationTiles: newWindowList,
-      forcedCategory: forcedCategory,
-      category: forcedCategory ?? await _determineCategory(newWindowList),
+      applicationTiles: state.applicationTiles.insert(index, windowId),
+      // An empty workspace takes no fixed icon: one saved on it before that
+      // rule does not come back with its first window.
+      forcedCategory: state.applicationTiles.isEmpty
+          ? null
+          : state.forcedCategory,
       selectedIndex: selectWindow ? index : state.selectedIndex,
     );
     ref
         .read(windowWorkspaceMapProvider.notifier)
         .set(windowId, state.workspaceId);
+    await Future.wait([_updateCategory(), ?removal]);
   }
 
   Future<void> removeWindow(ApplicationTileId windowId) async {
@@ -258,12 +258,10 @@ class WorkspaceState extends _$WorkspaceState {
         selectedIndex--;
       }
     }
-    // A fixed icon belongs to the windows it was chosen for.
-    final forcedCategory = newWindowList.isEmpty ? null : state.forcedCategory;
     state = state.copyWith(
       applicationTiles: newWindowList,
-      forcedCategory: forcedCategory,
-      category: forcedCategory ?? await _determineCategory(newWindowList),
+      // A fixed icon belongs to the windows it was chosen for.
+      forcedCategory: newWindowList.isEmpty ? null : state.forcedCategory,
       selectedIndex: selectedIndex,
       firstVisibleIndex: firstVisibleIndex,
     );
@@ -272,6 +270,7 @@ class WorkspaceState extends _$WorkspaceState {
     if (workspaceId != null && workspaceId == state.workspaceId) {
       ref.read(windowWorkspaceMapProvider.notifier).remove(windowId);
     }
+    await _updateCategory();
   }
 
   /// Fixes the workspace's category, shown as its icon whatever the windows
@@ -282,12 +281,29 @@ class WorkspaceState extends _$WorkspaceState {
   Future<void> setForcedCategory(WorkspaceCategory? category) async {
     if (category != null && state.applicationTiles.isEmpty) return;
     state = state.copyWith(forcedCategory: category);
-    final resolved =
-        category ?? await _determineCategory(state.applicationTiles);
-    // The windows may have changed, or the choice been made again, while the
-    // desktop entries were read; only the latest choice applies.
-    if (state.forcedCategory != category) return;
-    state = state.copyWith(category: resolved);
+    await _updateCategory();
+  }
+
+  /// Sets the category shown: the fixed one, or else the one detected from
+  /// the windows.
+  ///
+  /// Detection reads desktop entries; the windows may change, or a category
+  /// be fixed, meanwhile. A result is then dropped: it describes windows the
+  /// workspace no longer holds, and the change made meanwhile set its own.
+  Future<void> _updateCategory() async {
+    final forcedCategory = state.forcedCategory;
+    if (forcedCategory != null) {
+      state = state.copyWith(category: forcedCategory);
+      return;
+    }
+    final applicationTiles = state.applicationTiles;
+    final category = await _determineCategory(applicationTiles);
+    if (!ref.mounted ||
+        state.forcedCategory != null ||
+        !state.applicationTiles.equalItems(applicationTiles)) {
+      return;
+    }
+    state = state.copyWith(category: category);
   }
 
   void selectWindow(ApplicationTileId windowId) {
