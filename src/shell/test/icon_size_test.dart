@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shell/application/util/icon_size.dart';
 
@@ -28,6 +30,24 @@ void main() {
 
     test('clamps to the largest bucket', () {
       expect(iconPhysicalBucket(1000, 4), iconPixelBuckets.last);
+    });
+  });
+
+  group('rasterIconCacheWidth', () {
+    test('decodes a known raster at its own size', () {
+      expect(rasterIconCacheWidth(const Size(194, 194), 32), isNull);
+      expect(rasterIconCacheWidth(const Size(22, 22), 24), isNull);
+    });
+
+    test('bounds a huge raster', () {
+      expect(
+        rasterIconCacheWidth(const Size(1024, 1024), 32),
+        maxDecodedIconPixels,
+      );
+    });
+
+    test('decodes an unknown size at the bucket', () {
+      expect(rasterIconCacheWidth(null, 32), 32);
     });
   });
 }
