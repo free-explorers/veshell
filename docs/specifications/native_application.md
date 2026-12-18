@@ -165,6 +165,14 @@ out over it (`WindowOpenTransition.crossFades`). Opened from its placeholder
 open the window; the card then opens onto the window. The window is shown
 with what the application draws over it (`wrapWindow`).
 
+The compositor starts such a process itself, on a Wayland connection of its
+own (a socket pair, whose credentials are the compositor's), and names the
+client as it inserts it (`ClientIdentity`: its process and app id). Window
+creation reads that identity, whatever the application: its windows carry
+its process and app id, whatever the toolkit sets. The application's one
+step of its own is which tile a new parentless window is the content of, and
+at what size (`State::native_window_for`).
+
 ## Closing animation and preview
 
 A native tile closes like a Wayland window (see

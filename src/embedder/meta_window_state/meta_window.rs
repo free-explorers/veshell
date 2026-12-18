@@ -591,13 +591,6 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         match patch.clone() {
             MetaWindowPatch::UpdateAppId { id, value } => {
                 if let Some(meta_window) = self.meta_window_state.meta_windows.get_mut(&id) {
-                    // A Browser page's window, and a page one opened, keep the
-                    // Browser's app id.
-                    if meta_window.native_tile.is_some()
-                        || meta_window.app_id.as_deref() == Some(crate::browser::APP_ID)
-                    {
-                        return;
-                    }
                     let app_id =
                         determine_desktop_file_app_id_from_pid(meta_window.pid).or(value.clone());
                     patch = MetaWindowPatch::UpdateAppId {

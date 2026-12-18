@@ -361,6 +361,11 @@ pub mod xdg {
         }
 
         fn app_id_changed(&mut self, surface: ToplevelSurface) {
+            // A client the compositor started keeps the app id it was given.
+            let client = smithay::reexports::wayland_server::Resource::client(surface.wl_surface());
+            if client.as_ref().and_then(crate::client_identity).is_some() {
+                return;
+            }
             let surface_id = get_surface_id(surface.wl_surface());
 
             let app_id = with_states(surface.wl_surface(), |surface_data| {

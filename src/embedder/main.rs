@@ -296,6 +296,49 @@ pub fn send_frames_surface_tree(surface: &wl_surface::WlSurface, time: u32) {
 #[derive(Default)]
 struct ClientState {
     compositor_state: CompositorClientState,
+    /// Who the client is, for one the compositor started itself.
+    identity: Option<ClientIdentity>,
+}
+
+impl ClientState {
+    /// The state of a client the compositor starts itself, its windows under
+    /// [app_id].
+    fn started(app_id: &'static str) -> Self {
+        Self {
+            identity: Some(ClientIdentity {
+                app_id,
+                pid: std::sync::OnceLock::new(),
+            }),
+            ..Self::default()
+        }
+    }
+}
+
+/// A client the compositor started on a socket pair of its own: the
+/// connection's credentials are the compositor's, so the client is named here.
+pub struct ClientIdentity {
+    /// The app id of its windows, whatever the client sets.
+    pub app_id: &'static str,
+    /// Its process, once started.
+    pid: std::sync::OnceLock<i32>,
+}
+
+impl ClientIdentity {
+    /// Records the started client's process.
+    pub fn set_pid(&self, pid: i32) {
+        let _ = self.pid.set(pid);
+    }
+
+    pub fn pid(&self) -> Option<i32> {
+        self.pid.get().copied()
+    }
+}
+
+/// [client]'s identity, if the compositor started it.
+pub fn client_identity(
+    client: &smithay::reexports::wayland_server::Client,
+) -> Option<&ClientIdentity> {
+    client.get_data::<ClientState>()?.identity.as_ref()
 }
 
 impl ClientData for ClientState {

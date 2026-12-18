@@ -36,6 +36,7 @@ use smithay::utils::{Logical, Size};
 use tracing::{info, warn};
 
 use crate::backend::Backend;
+use crate::meta_window_state::NativeWindow;
 use crate::state::State;
 use crate::vault::{
     contract::{is_target, Secret},
@@ -83,14 +84,6 @@ struct AwaitingWindow {
     size: Option<Size<i32, Logical>>,
 }
 
-/// The page a new toplevel of the helper shows.
-pub struct NewPageWindow {
-    pub tile: String,
-    pub helper_pid: i32,
-    /// The size its initial configure gives it, its tile's, if known.
-    pub size: Option<Size<i32, Logical>>,
-}
-
 struct HelperProcess {
     child: Child,
     client: Client,
@@ -100,21 +93,13 @@ struct HelperProcess {
 impl Browser {
     /// The page a new toplevel of [client] shows, if [client] is the helper:
     /// the oldest page waiting for its window.
-    pub fn page_for_new_window(&mut self, client: &Client) -> Option<NewPageWindow> {
-        let helper_pid = self.helper_pid(client)?;
+    pub fn page_for_new_window(&mut self, client: &Client) -> Option<NativeWindow> {
+        if self.helper.as_ref()?.client.id() != client.id() {
+            return None;
+        }
         self.awaiting_window
             .pop_front()
-            .map(|AwaitingWindow { tile, size }| NewPageWindow {
-                tile,
-                helper_pid,
-                size,
-            })
-    }
-
-    /// The helper's pid, if [client] is the helper.
-    pub fn helper_pid(&self, client: &Client) -> Option<i32> {
-        let helper = self.helper.as_ref()?;
-        (helper.client.id() == client.id()).then(|| helper.child.id() as i32)
+            .map(|AwaitingWindow { tile, size }| NativeWindow { tile, size })
     }
 
     /// Whether [tile]'s page is private.
@@ -430,7 +415,7 @@ fn start_helper<BackendData: Backend + 'static>(
     let (requests, helper_requests) = UnixStream::pair().map_err(|error| error.to_string())?;
     let client = state
         .display_handle
-        .insert_client(wayland, Arc::new(crate::ClientState::default()))
+        .insert_client(wayland, Arc::new(crate::ClientState::started(APP_ID)))
         .map_err(|error| error.to_string())?;
 
     let wayland_fd = helper_wayland.as_raw_fd();
@@ -466,6 +451,9 @@ fn start_helper<BackendData: Backend + 'static>(
     drop(helper_wayland);
     drop(helper_requests);
     info!("Browser helper started, pid {}", child.id());
+    if let Some(identity) = crate::client_identity(&client) {
+        identity.set_pid(child.id() as i32);
+    }
 
     let events = requests.try_clone().map_err(|error| error.to_string())?;
     events

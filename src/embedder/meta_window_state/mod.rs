@@ -7,7 +7,7 @@ use smithay::{
     output::Output,
     reexports::{
         wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode,
-        wayland_server::Resource,
+        wayland_server::{Client, Resource},
     },
     utils::{Logical, Point, Size},
     wayland::{
@@ -421,7 +421,22 @@ fn meta_window_matches_app_hint(window: &MetaWindow, hint: &str) -> bool {
             .is_some_and(|name| name.eq_ignore_ascii_case(hint))
 }
 
+/// The tile a native application's new window is the content of, and the
+/// size it opens at.
+pub struct NativeWindow {
+    pub tile: String,
+    /// The tile's size, if known.
+    pub size: Option<Size<i32, Logical>>,
+}
+
 impl<BackendData: Backend + 'static> State<BackendData> {
+    /// The tile [client]'s new parentless toplevel is the content of, if
+    /// [client] is a native application's: the one application-specific step
+    /// of creating a window.
+    fn native_window_for(&mut self, client: &Client) -> Option<NativeWindow> {
+        self.browser.page_for_new_window(client)
+    }
+
     /// Sends the process-level facts (`cgroup`, Flatpak/Snap id, binary name)
     /// of `pid` to the shell.
     ///
@@ -524,46 +539,38 @@ impl<BackendData: Backend + 'static> State<BackendData> {
                     .map(|geometry| geometry.into())
             });
 
-        // A Browser page's window: it belongs to its tile, under the Browser's
-        // app id. A window of the helper with a parent is a page another
-        // opened (`window.open`): a dialog of its opener's tile, which takes
-        // no page's place. The helper's Wayland connection is a socket pair
-        // the compositor made, whose credentials are the compositor's own: the
-        // helper names its process.
-        let browser_client = surface.wl_surface().client().and_then(|client| {
-            let pid = self.browser.helper_pid(&client)?;
-            Some((client, pid))
-        });
-        let browser_page = match (&browser_client, &parent_surface) {
-            (Some((client, _)), None) => self.browser.page_for_new_window(client),
-            _ => None,
+        // A client the compositor started (the Browser's helper) is named by
+        // its identity: its connection is a socket pair the compositor made,
+        // whose credentials are the compositor's own.
+        let client = surface.wl_surface().client().unwrap();
+        let identity = crate::client_identity(&client);
+        // A native application's window belongs to a tile. A window with a
+        // parent is a dialog of its opener's tile (a page's `window.open`),
+        // which takes no tile's place.
+        let native_window = match parent_surface {
+            None => self.native_window_for(&client),
+            Some(_) => None,
         };
-        // The page's window takes its tile's size from its initial configure:
-        // its first buffer fills the tile, never shows at the window's own
-        // size until the shell resizes it.
-        if let Some(size) = browser_page.as_ref().and_then(|page| page.size) {
+        // The window takes its tile's size from its initial configure: its
+        // first buffer fills the tile, never shows at the window's own size
+        // until the shell resizes it.
+        if let Some(size) = native_window.as_ref().and_then(|window| window.size) {
             surface.with_pending_state(|state| state.size = Some(size));
         }
 
-        let pid = match &browser_client {
-            Some((_, helper_pid)) => *helper_pid,
-            None => {
-                let client = surface.wl_surface().client().unwrap();
-
-                let credentials = client.get_credentials(&self.display_handle).unwrap();
-
-                credentials.pid
-            }
+        let pid = match identity.and_then(|identity| identity.pid()) {
+            Some(pid) => pid,
+            None => client.get_credentials(&self.display_handle).unwrap().pid,
         };
 
         let binary_name = get_binary_name_from_pid(pid);
-        let app_id = match browser_client {
-            Some(_) => Some(crate::browser::APP_ID.to_owned()),
+        let app_id = match identity {
+            Some(identity) => Some(identity.app_id.to_owned()),
             None => determine_desktop_file_app_id_from_pid(pid)
                 .or(surface_app_id)
                 .or_else(|| binary_name.clone()),
         };
-        let native_tile = browser_page.map(|page| page.tile);
+        let native_tile = native_window.map(|window| window.tile);
 
         let surface_id = get_surface_id(surface.wl_surface());
 
