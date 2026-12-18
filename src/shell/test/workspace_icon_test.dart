@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart' hide Notification;
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/app_icon.dart';
@@ -22,6 +23,8 @@ import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
+
+import 'support/finders.dart';
 
 const _screen = 'screen-1';
 const _workspace = 'ws-1';
@@ -299,9 +302,7 @@ void main() {
       });
     }
 
-    testWidgets('a fixed category wins over the mode, even when empty', (
-      tester,
-    ) async {
+    testWidgets('a fixed category wins over the mode', (tester) async {
       await _pumpButton(
         tester,
         _workspaceOf(3, forcedCategory: WorkspaceCategory.Game),
@@ -309,15 +310,6 @@ void main() {
       );
       expect(_appIcons, findsNothing);
       expect(_shownCategory(tester), WorkspaceCategory.Game);
-
-      // A new scope, not the previous workspace state.
-      await tester.pumpWidget(const SizedBox());
-      await _pumpButton(
-        tester,
-        _workspaceOf(0, forcedCategory: WorkspaceCategory.Office),
-        WorkspaceDisplayMode.hybrid,
-      );
-      expect(_shownCategory(tester), WorkspaceCategory.Office);
     });
 
     testWidgets('the button menu fixes the category, then releases it', (
@@ -347,6 +339,24 @@ void main() {
       await pick('Automatic');
       expect(state.state.forcedCategory, isNull);
       expect(_appIcons, findsNWidgets(2));
+    });
+
+    testWidgets('an empty workspace is the "+", opening no menu', (
+      tester,
+    ) async {
+      // Fixed before its windows left: the "+" shows all the same.
+      await _pumpButton(
+        tester,
+        _workspaceOf(0, forcedCategory: WorkspaceCategory.Game),
+        WorkspaceDisplayMode.application,
+      );
+      await tester.tap(
+        find.byType(WorkspaceListButton),
+        buttons: kSecondaryButton,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Workspace icon'), findsNothing);
+      expect(findIcon(MdiIcons.plus), findsOneWidget);
     });
   });
 }

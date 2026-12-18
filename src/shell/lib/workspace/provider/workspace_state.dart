@@ -210,9 +210,15 @@ class WorkspaceState extends _$WorkspaceState {
     }
     final newWindowList = state.applicationTiles.insert(index, windowId);
     if (selectWindow) _previousSelectedWindow = _selectedWindow;
+    // An empty workspace takes no fixed icon: one saved on it before that
+    // rule does not come back with its first window.
+    final forcedCategory = state.applicationTiles.isEmpty
+        ? null
+        : state.forcedCategory;
     state = state.copyWith(
       applicationTiles: newWindowList,
-      category: state.forcedCategory ?? await _determineCategory(newWindowList),
+      forcedCategory: forcedCategory,
+      category: forcedCategory ?? await _determineCategory(newWindowList),
       selectedIndex: selectWindow ? index : state.selectedIndex,
     );
     ref
@@ -252,9 +258,12 @@ class WorkspaceState extends _$WorkspaceState {
         selectedIndex--;
       }
     }
+    // A fixed icon belongs to the windows it was chosen for.
+    final forcedCategory = newWindowList.isEmpty ? null : state.forcedCategory;
     state = state.copyWith(
       applicationTiles: newWindowList,
-      category: state.forcedCategory ?? await _determineCategory(newWindowList),
+      forcedCategory: forcedCategory,
+      category: forcedCategory ?? await _determineCategory(newWindowList),
       selectedIndex: selectedIndex,
       firstVisibleIndex: firstVisibleIndex,
     );
@@ -267,7 +276,11 @@ class WorkspaceState extends _$WorkspaceState {
 
   /// Fixes the workspace's category, shown as its icon whatever the windows
   /// it holds; `null` goes back to the category detected from its windows.
+  ///
+  /// An empty workspace takes no fixed icon: it is a screen's "+", or gone
+  /// once left; it loses its icon when emptied (see [removeWindow]).
   Future<void> setForcedCategory(WorkspaceCategory? category) async {
+    if (category != null && state.applicationTiles.isEmpty) return;
     state = state.copyWith(forcedCategory: category);
     final resolved =
         category ?? await _determineCategory(state.applicationTiles);

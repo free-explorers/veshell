@@ -35,55 +35,50 @@ class ScreenState extends _$ScreenState {
       options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),
     );
 
-    final restored = stateOrNull;
-    var workspaceList =
-        restored?.workspaceList ?? IList<WorkspaceId>([const Uuid().v4()]);
-    var selectedIndex = restored?.selectedIndex ?? 0;
-
-    // A screen always ends with the empty workspace that creates the next one.
-    // A restore can violate that: the previous session may have ended with
-    // windows in what was the last workspace (the trailing blank is removed
-    // when it becomes redundant), and the listener below only appends a blank
-    // in reaction to a later workspace change. Normalize before the UI builds,
-    // otherwise the screen is stuck without a fresh workspace until something
-    // changes a workspace.
-    if (workspaceList.isEmpty) {
-      workspaceList = IList<WorkspaceId>([const Uuid().v4()]);
-      selectedIndex = 0;
-    } else {
-      final lastWorkspace = ref.read(
-        workspaceStateProvider(workspaceList.last),
-      );
-      if (lastWorkspace.applicationTiles.isNotEmpty) {
-        workspaceList = workspaceList.add(const Uuid().v4());
-      }
-      selectedIndex = selectedIndex.clamp(0, workspaceList.length - 1);
-    }
-
     state =
-        restored?.copyWith(
-          workspaceList: workspaceList,
-          selectedIndex: selectedIndex,
-        ) ??
+        stateOrNull ??
         Screen(
           screenId: screenId,
-          workspaceList: workspaceList,
-          selectedIndex: selectedIndex,
+          workspaceList: const IListConst<WorkspaceId>([]),
+          selectedIndex: 0,
         );
+    // A screen always ends with the empty workspace that creates the next
+    // one. A restore can violate that (the previous session ended with
+    // windows in its last workspace), and so does a fresh screen's empty
+    // list: normalize before the UI builds.
+    _ensureNewWorkspaceSlot();
+    state = state.copyWith(
+      selectedIndex: state.selectedIndex.clamp(
+        0,
+        state.workspaceList.length - 1,
+      ),
+    );
 
     // The empty tail workspace is a list invariant, not a one-off startup
     // fix. Keep the workspace listeners attached to whatever the list is now;
     // this also replaces subscriptions left over from a previous build.
     _syncWorkspaceListeners(state.workspaceList);
-    // When the last workspace got a new window open in it
-    // we create a new blank workspace
+    // Whatever changed the list (a removal, a reorder, a workspace dragged
+    // to another screen), it still ends with the blank workspace.
     listenSelf((prev, next) {
       if (next.workspaceList == prev?.workspaceList) return;
       _syncWorkspaceListeners(next.workspaceList);
+      _ensureNewWorkspaceSlot();
     });
 
     return state;
   }
+
+  /// Appends a blank workspace when the last one holds windows: the screen's
+  /// "+", the only way to create a workspace on it, must always be there.
+  void _ensureNewWorkspaceSlot() {
+    final last = state.workspaceList.lastOrNull;
+    if (last != null && _isEmpty(last)) return;
+    createNewWorkspace();
+  }
+
+  bool _isEmpty(WorkspaceId workspaceId) =>
+      ref.read(workspaceStateProvider(workspaceId)).applicationTiles.isEmpty;
 
   void _syncWorkspaceListeners(IList<WorkspaceId> workspaceList) {
     for (final element in _workspaceListenerMap.values) {
@@ -121,11 +116,8 @@ class ScreenState extends _$ScreenState {
           state.workspaceList.length > 1 &&
           state.workspaceList[state.workspaceList.length - 2] == workspaceId;
 
-      // If the last workspace got a new window open in it
-      // we create a new blank workspace
-      if (isLast && workspace.applicationTiles.isNotEmpty) {
-        createNewWorkspace();
-      }
+      // The blank last workspace got a window: a new blank one follows.
+      if (isLast) _ensureNewWorkspaceSlot();
 
       // if the before last workspace become empty
       // and the last empty workspace is not focused
@@ -138,10 +130,13 @@ class ScreenState extends _$ScreenState {
         final workspaceIdToCheck = state.workspaceList.last;
         unawaited(
           Future.delayed(Duration.zero, () {
-            if (ref
-                .read(workspaceStateProvider(workspaceIdToCheck))
-                .applicationTiles
-                .isEmpty) {
+            // Re-checked: in between, the workspace may have got a window
+            // back (it must not become the last one with it), or the blank
+            // been selected.
+            if (state.workspaceList.last == workspaceIdToCheck &&
+                state.selectedIndex != state.workspaceList.length - 1 &&
+                _isEmpty(workspaceIdToCheck) &&
+                _isEmpty(workspaceId)) {
               removeWorkspace(workspaceIdToCheck);
               unawaited(
                 ref
@@ -169,12 +164,16 @@ class ScreenState extends _$ScreenState {
   void removeWorkspace(WorkspaceId workspaceId) {
     if (!state.workspaceList.contains(workspaceId)) return;
     final removedIndex = state.workspaceList.indexOf(workspaceId);
+    final workspaceList = state.workspaceList.remove(workspaceId);
     final newSelectedIndex = state.selectedIndex > removedIndex
         ? state.selectedIndex - 1
         : state.selectedIndex;
     state = state.copyWith(
-      workspaceList: state.workspaceList.remove(workspaceId),
-      selectedIndex: newSelectedIndex,
+      workspaceList: workspaceList,
+      // The last workspace removed while selected: its predecessor is.
+      selectedIndex: workspaceList.isEmpty
+          ? 0
+          : newSelectedIndex.clamp(0, workspaceList.length - 1),
     );
   }
 

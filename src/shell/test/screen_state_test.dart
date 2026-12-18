@@ -46,9 +46,14 @@ void main() {
     });
   }
 
-  void writeWorkspace(String id, List<String> windowIds) {
+  void writeWorkspace(
+    String id,
+    List<String> windowIds, {
+    String? forcedCategory,
+  }) {
     writeJson('workspace_$id', {
       'workspaceId': id,
+      'forcedCategory': ?forcedCategory,
       'tileableWindowList': [
         for (final windowId in windowIds)
           {'uuid': windowId, 'runtimeType': 'persistent'},
@@ -114,6 +119,147 @@ void main() {
 
     expect(screen.workspaceList, [populatedWorkspaceId]);
     expect(screen.selectedIndex, 0);
+  });
+
+  test('a workspace emptied of its windows drops its fixed icon', () async {
+    writeWindow('window-1');
+    writeWorkspace(populatedWorkspaceId, ['window-1'], forcedCategory: 'Video');
+    writeScreen([populatedWorkspaceId]);
+
+    final container = await start();
+    final workspace = workspaceStateProvider(populatedWorkspaceId);
+    expect(container.read(workspace).forcedCategory, WorkspaceCategory.Video);
+
+    await container
+        .read(workspace.notifier)
+        .removeWindow(container.read(workspace).applicationTiles.single);
+
+    expect(container.read(workspace).applicationTiles, isEmpty);
+    expect(container.read(workspace).forcedCategory, isNull);
+    // The emptied workspace is the last again: the blank after it goes.
+    await pumpEventQueue();
+    expect(container.read(screenStateProvider(screenId)).workspaceList, [
+      populatedWorkspaceId,
+    ]);
+  });
+
+  group('a screen always ends with an empty workspace, its "+"', () {
+    Future<ProviderContainer> startPopulated() async {
+      writeWindow('window-1');
+      writeWorkspace(populatedWorkspaceId, ['window-1']);
+      writeScreen([populatedWorkspaceId]);
+      final container = await start();
+      expect(
+        container.read(screenStateProvider(screenId)).workspaceList,
+        hasLength(2),
+      );
+      return container;
+    }
+
+    void expectNewWorkspaceSlot(ProviderContainer container) {
+      final list = container.read(screenStateProvider(screenId)).workspaceList;
+      expect(list.first, populatedWorkspaceId);
+      expect(list.last, isNot(populatedWorkspaceId));
+      expect(
+        container.read(workspaceStateProvider(list.last)).applicationTiles,
+        isEmpty,
+      );
+    }
+
+    test('when the list loses its last workspace', () async {
+      final container = await startPopulated();
+      final notifier = container.read(screenStateProvider(screenId).notifier);
+
+      notifier.removeWorkspace(
+        container.read(screenStateProvider(screenId)).workspaceList.last,
+      );
+
+      expectNewWorkspaceSlot(container);
+    });
+
+    test(
+      'when a workspace emptied for an instant gets its window back',
+      () async {
+        final container = await startPopulated();
+        final workspace = container.read(
+          workspaceStateProvider(populatedWorkspaceId).notifier,
+        );
+        final window = container
+            .read(workspaceStateProvider(populatedWorkspaceId))
+            .applicationTiles
+            .single;
+
+        // Emptied, the workspace before the blank one schedules the removal
+        // of that blank; the window is back before it runs.
+        await workspace.removeWindow(window);
+        await workspace.addWindow(window);
+        await pumpEventQueue();
+
+        expectNewWorkspaceSlot(container);
+      },
+    );
+  });
+
+  test('a fixed icon saved on an empty workspace does not come back with '
+      'its first window', () async {
+    writeWindow('window-1');
+    writeWorkspace('workspace-other', ['window-1']);
+    writeWorkspace(populatedWorkspaceId, const [], forcedCategory: 'Video');
+    writeScreen(['workspace-other', populatedWorkspaceId]);
+
+    final container = await start();
+    final window = container
+        .read(workspaceStateProvider('workspace-other'))
+        .applicationTiles
+        .single;
+    final workspace = workspaceStateProvider(populatedWorkspaceId);
+    await container.read(workspace.notifier).addWindow(window);
+
+    expect(container.read(workspace).applicationTiles, hasLength(1));
+    expect(container.read(workspace).forcedCategory, isNull);
+  });
+
+  test('the blank last workspace selected in time is not removed', () async {
+    writeWindow('window-1');
+    writeWorkspace(populatedWorkspaceId, ['window-1']);
+    writeScreen([populatedWorkspaceId]);
+
+    final container = await start();
+    final screen = container.read(screenStateProvider(screenId).notifier);
+    final workspace = container.read(
+      workspaceStateProvider(populatedWorkspaceId).notifier,
+    );
+    final window = container
+        .read(workspaceStateProvider(populatedWorkspaceId))
+        .applicationTiles
+        .single;
+    final blank = container
+        .read(screenStateProvider(screenId))
+        .workspaceList
+        .last;
+
+    // Emptied, the workspace schedules the removal of the blank after it;
+    // the blank is selected before that runs.
+    await workspace.removeWindow(window);
+    screen.selectWorkspace(1);
+    await pumpEventQueue();
+
+    final state = container.read(screenStateProvider(screenId));
+    expect(state.workspaceList, contains(blank));
+    expect(state.selectedIndex, lessThan(state.workspaceList.length));
+  });
+
+  test('an empty workspace refuses a fixed icon', () async {
+    writeWorkspace(populatedWorkspaceId, const []);
+    writeScreen([populatedWorkspaceId]);
+
+    final container = await start();
+    final workspace = workspaceStateProvider(populatedWorkspaceId);
+    await container
+        .read(workspace.notifier)
+        .setForcedCategory(WorkspaceCategory.Video);
+
+    expect(container.read(workspace).forcedCategory, isNull);
   });
 
   test('a fresh screen starts with a single empty workspace', () async {
