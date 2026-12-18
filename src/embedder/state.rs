@@ -612,6 +612,14 @@ impl<BackendData: Backend + 'static> State<BackendData> {
     pub fn flutter_engine_mut(&mut self) -> &mut FlutterEngine<BackendData> {
         self.flutter_engine.as_mut().unwrap()
     }
+
+    /// The session is ending, the event loop has stopped: what the native
+    /// applications keep is written down now, before the teardown, which
+    /// may not finish (see `arm_shutdown_watchdog`). Every backend calls it.
+    pub fn before_shutdown(&mut self) {
+        // The terminals reopen on what they show now.
+        crate::terminal::save_all(self);
+    }
 }
 
 // Smithay 0.7 centralizes protocol delegation through Dispatch2.

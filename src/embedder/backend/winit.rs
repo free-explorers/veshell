@@ -614,8 +614,7 @@ pub fn run_winit_backend() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    // The terminals reopen on what they show now.
-    crate::terminal::save_all(&mut state);
+    state.before_shutdown();
 
     // Teardown drops the state and its devices; bound it so a blocking
     // destructor cannot leave the process wedged.

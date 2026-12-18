@@ -507,6 +507,15 @@ class ApplicationTileState extends _$ApplicationTileState
         ),
       );
 
+  /// Whether the tile's last frame may be stored: always for a client, as
+  /// its application says for a native one (`NativeApplication.keepsPreview`).
+  bool get _keepsPreview => switch (state.source) {
+    NativeSource(state: final nativeState) => nativeApplicationOf(
+      nativeState,
+    ).keepsPreview(nativeState),
+    _ => true,
+  };
+
   /// Removes the tile's preview files, once nothing writes them any more.
   void _deleteWindowPreview(Future<void> detached) {
     final Directory directory;
@@ -558,7 +567,7 @@ class ApplicationTileState extends _$ApplicationTileState
     if (previous != null && previous != metaWindowId) {
       unawaited(_setWindowPreview(previous, attach: false));
     }
-    if (metaWindowId != null) {
+    if (metaWindowId != null && _keepsPreview) {
       unawaited(_setWindowPreview(metaWindowId, attach: true));
     }
     if (metaWindowId == null) {

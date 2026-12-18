@@ -68,9 +68,6 @@ pub struct Browser {
     pages: HashMap<String, PageState>,
     /// What the pages download, under way, with the tile it is of.
     downloads: HashMap<String, (String, DownloadState)>,
-    /// The tiles whose page is private: nothing of it is written down, not
-    /// even its window's last frame.
-    private_tiles: std::collections::HashSet<String>,
     /// The shell's settings, given to the helper as it starts.
     settings: Settings,
 }
@@ -100,11 +97,6 @@ impl Browser {
         self.awaiting_window
             .pop_front()
             .map(|AwaitingWindow { tile, size }| NativeWindow { tile, size })
-    }
-
-    /// Whether [tile]'s page is private.
-    pub fn is_private(&self, tile: &str) -> bool {
-        self.private_tiles.contains(tile)
     }
 
     /// The site whose login [tile]'s page shows, if it shows one.
@@ -153,11 +145,6 @@ pub fn open<BackendData: Backend + 'static>(
         tile: tile.to_owned(),
         size,
     });
-    if private {
-        state.browser.private_tiles.insert(tile.to_owned());
-    } else {
-        state.browser.private_tiles.remove(tile);
-    }
     state
         .browser
         .pages

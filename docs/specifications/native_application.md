@@ -190,6 +190,11 @@ one pixel per frost sigma, blurred by one more pixel, un-premultiplied), on a
 background isolate, readable by the user only, with a layout that fills the
 tile. A blank frame keeps the previous preview.
 
+A state whose application keeps no preview of it
+(`NativeApplication.keepsPreview`: a private Web page) has none: the shell
+stores no capture, and does not bind the application's own window to the
+tile's preview, so the compositor writes none either.
+
 ## Background
 
 An open native application lies on the darkest surface of the theme

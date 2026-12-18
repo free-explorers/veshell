@@ -74,7 +74,8 @@ integration), `src/shell/lib/terminal_app/` (drawing, pointer, search, menus).
 
 Keys reach the shell first, as everywhere: its hotkeys win (the same rules as
 a focused client, `SurfaceFocus`). A key it leaves unhandled while a terminal
-has the focus (`terminal_focus`) is encoded by the compositor, next to the
+has the focus (`terminal_focus`: the compositor's key sink, as a shell text
+field is) is encoded by the compositor, next to the
 parser, from the xkb keysym and modifiers, in the terminal's modes (xterm
 sequences, application cursor and keypad, Ctrl chords from the layout's Latin
 level, Alt as an `ESC` prefix, compose sequences). Key repeats are the
