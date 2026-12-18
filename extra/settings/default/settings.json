@@ -119,6 +119,10 @@
         "foldersFirst": true,
         "showDetails": false
     },
+    "terminal": {
+        "fontFamily": "",
+        "fontSize": 15
+    },
     "theme": {
         "color": "0xFF006888",
         "cursorTheme": "",

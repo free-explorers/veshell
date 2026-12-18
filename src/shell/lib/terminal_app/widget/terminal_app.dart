@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/file_explorer/provider/file_opener.dart';
 import 'package:shell/file_explorer/widget/files_drag.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/settings/provider/state/terminal_font_setting.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/shared/widget/tile_question.dart';
 import 'package:shell/terminal_app/model/terminal_palette.dart';
@@ -96,10 +97,16 @@ class _TerminalView extends HookConsumerWidget {
     final channel = ref.watch(terminalChannelProvider);
     final l10n = context.l10n;
     final locale = Localizations.localeOf(context).toString();
-    final metrics = useMemoized(() => TerminalMetrics.measure(font: font), [
-      font,
-    ]);
     final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final fontSize = ref.watch(terminalFontSizeSettingProvider);
+    final metrics = useMemoized(
+      () => TerminalMetrics.measure(
+        font: font,
+        fontSize: fontSize,
+        devicePixelRatio: devicePixelRatio,
+      ),
+      [font, fontSize, devicePixelRatio],
+    );
     final atlas = useMemoized(
       () => TerminalGlyphAtlas(
         metrics: metrics,
@@ -115,8 +122,9 @@ class _TerminalView extends HookConsumerWidget {
       return null;
     }, [palette]);
 
-    // The shell runs at the tile's size; the face drawn during a grab has the
-    // same size and changes nothing.
+    // The shell runs at the tile's size, in cells of the font's: a new font
+    // or size resizes it. The face drawn during a grab has the same size and
+    // changes nothing.
     useEffect(() {
       unawaited(
         controller.ensureOpen(
@@ -131,7 +139,7 @@ class _TerminalView extends HookConsumerWidget {
         ),
       );
       return null;
-    }, [controller, columns, rows]);
+    }, [controller, columns, rows, metrics]);
 
     final focused = useState(focusNode.hasPrimaryFocus);
     useEffect(() {

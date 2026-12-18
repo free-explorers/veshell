@@ -45,6 +45,7 @@ import 'package:shell/settings/widget/monitor/monitor_transform_value.dart';
 import 'package:shell/settings/widget/night_light/night_light_editor.dart';
 import 'package:shell/settings/widget/power/power_profile_editor.dart';
 import 'package:shell/settings/widget/primitive/setting_property_choice_editor.dart';
+import 'package:shell/settings/widget/terminal/terminal_font_family_editor.dart';
 import 'package:shell/settings/widget/theme/cursor_theme_editor.dart';
 import 'package:shell/settings/widget/theme/focus_indicator_editor.dart';
 import 'package:shell/settings/widget/theme/icon_theme_editor.dart';
@@ -799,6 +800,30 @@ class SettingsProperties extends _$SettingsProperties {
           'showDetails': SettingProperty<bool>(
             name: l10n.showFileDetails,
             description: l10n.showFileDetailsDescription,
+          ),
+        },
+      ),
+      'terminal': SettingGroup(
+        name: l10n.terminal,
+        description: null,
+        icon: MdiIcons.console,
+        children: {
+          'fontFamily': SettingProperty<String>(
+            name: l10n.terminalFontFamily,
+            description: l10n.terminalFontFamilyDescription,
+            buildSearchResult: (context, path, property) =>
+                ExpandableSearchResult<String>(
+                  path: path,
+                  property: property,
+                  buildValue: (context, value, {required isExpanded}) =>
+                      const TerminalFontFamilyValue(),
+                  buildEditor: (context, {required isExpanded}) =>
+                      TerminalFontFamilyEditor(path: path, property: property),
+                ),
+          ),
+          'fontSize': SettingProperty<double>(
+            name: l10n.terminalFontSize,
+            description: l10n.terminalFontSizeDescription,
           ),
         },
       ),

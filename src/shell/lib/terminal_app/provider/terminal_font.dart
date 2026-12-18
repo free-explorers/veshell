@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/settings/provider/state/terminal_font_setting.dart';
 
 part 'terminal_font.g.dart';
 
@@ -180,32 +181,74 @@ Map<String, FontCoverage> parseFontCoverage(
   };
 }
 
-/// The user's monospace font and its fallbacks, in the order fontconfig sorts
-/// them for `monospace`: the shell's text engine matches family names only,
-/// it neither resolves fontconfig's generic aliases nor asks fontconfig for a
-/// family that has a missing character (a prompt's icons, emoji, CJK).
+/// The terminal's font and its fallbacks, in the order fontconfig sorts them
+/// for the family of the settings (`monospace` when none is set): the shell's
+/// text engine matches family names only, it neither resolves fontconfig's
+/// generic aliases nor asks fontconfig for a family that has a missing
+/// character (a prompt's icons, emoji, CJK).
 @Riverpod(keepAlive: true)
 Future<TerminalFont> terminalFont(Ref ref) async {
+  final family = ref.watch(terminalFontFamilySettingProvider);
   try {
     final (sorted, listed) = await (
       Process.run('fc-match', [
         '--sort',
         r'--format=%{family[0]}\n',
-        'monospace',
+        '--',
+        fontconfigPattern(family),
       ]),
-      Process.run('fc-list', [r'--format=%{family[0]}\t%{charset}\n']),
+      ref.read(fontCharsetListingProvider.future),
     ).wait;
     if (sorted.exitCode == 0) {
       final families = (sorted.stdout as String).split('\n');
-      return TerminalFont.fromSortedFamilies(
-        families,
-        coverage: listed.exitCode == 0
-            ? parseFontCoverage(listed.stdout as String, families.toSet())
-            : const {},
-      );
+      final wanted = families.toSet();
+      var coverage = parseFontCoverage(listed, wanted);
+      if (!coverage.containsKey(families.first)) {
+        // A font installed since the listing: list again, once.
+        ref.invalidate(fontCharsetListingProvider);
+        coverage = parseFontCoverage(
+          await ref.read(fontCharsetListingProvider.future),
+          wanted,
+        );
+      }
+      return TerminalFont.fromSortedFamilies(families, coverage: coverage);
     }
   } on Object {
     // No fontconfig tools: the fixed list decides.
   }
   return TerminalFont.fromSortedFamilies(const []);
+}
+
+/// The fontconfig pattern of the terminal's [family]: the family, its
+/// characters that fontconfig's pattern syntax reads (a size after `-`,
+/// properties after `:`, another family after `,`) escaped, then `monospace`,
+/// so that a family no longer installed falls back to a monospace font rather
+/// than to fontconfig's default sans serif.
+String fontconfigPattern(String family) {
+  if (family.isEmpty) {
+    return 'monospace';
+  }
+  final escaped = family.replaceAllMapped(
+    RegExp(r'[\\\-:,]'),
+    (match) => '\\${match[0]}',
+  );
+  return '$escaped,monospace';
+}
+
+/// `fc-list`'s lines of `family<TAB>charset` for every installed font, empty
+/// without fontconfig: listed once, and again only when the chosen family is
+/// missing from it.
+@Riverpod(keepAlive: true)
+Future<String> fontCharsetListing(Ref ref) async {
+  try {
+    final listed = await Process.run('fc-list', [
+      r'--format=%{family[0]}\t%{charset}\n',
+    ]);
+    if (listed.exitCode == 0) {
+      return listed.stdout as String;
+    }
+  } on Object {
+    // No fontconfig tools: no coverage.
+  }
+  return '';
 }

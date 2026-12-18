@@ -14,6 +14,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final metrics = TerminalMetrics.measure(
     font: TerminalFont(family: 'monospace', fallback: const []),
+    fontSize: 15,
   );
 
   /// Wide ideographs, each never seen before.
@@ -241,6 +242,23 @@ void main() {
     }
     for (var x = device(6 + 2 * 8.4); x < column3; x++) {
       expect(painted(x, row2), isFalse, reason: 'row 2, x $x');
+    }
+  });
+
+  test('a cell is whole device pixels wide, the advance rounded up', () {
+    final font = TerminalFont(family: 'monospace', fallback: const []);
+    // The test font's advance is its size.
+    for (final (fontSize, ratio, pixels) in [
+      (14.0, 1.0, 14.0),
+      (13.3, 1.0, 14.0),
+      (13.3, 1.5, 20.0),
+    ]) {
+      final measured = TerminalMetrics.measure(
+        font: font,
+        fontSize: fontSize,
+        devicePixelRatio: ratio,
+      );
+      expect(measured.cellWidth * ratio, pixels);
     }
   });
 }

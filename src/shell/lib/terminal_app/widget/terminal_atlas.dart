@@ -41,8 +41,8 @@ class TerminalGlyph {
 /// for: listen to repaint.
 class TerminalGlyphAtlas extends ChangeNotifier {
   TerminalGlyphAtlas({required this.metrics, required this.devicePixelRatio})
-    : cellWidth = (metrics.cellWidth * devicePixelRatio).ceil(),
-      cellHeight = (metrics.cellHeight * devicePixelRatio).ceil();
+    : cellWidth = wholeDevicePixels(metrics.cellWidth * devicePixelRatio),
+      cellHeight = wholeDevicePixels(metrics.cellHeight * devicePixelRatio);
 
   /// The pages' width.
   static const int width = 2048;

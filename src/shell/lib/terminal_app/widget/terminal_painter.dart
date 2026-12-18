@@ -9,7 +9,12 @@ import 'package:shell/terminal_app/provider/terminal_font.dart';
 import 'package:shell/terminal_app/widget/terminal_atlas.dart';
 
 /// The size of a terminal cell in a font: every column is as wide as the
-/// font's `M`, every line as tall as its line.
+/// font's `M`, every line as tall as its line, both rounded up to whole device
+/// pixels.
+///
+/// With whole device pixels, every column starts the same distance after the
+/// one before it: an advance of 8.4 pixels would place the glyphs 8 or 9
+/// pixels apart, and the wide ones (a bold `M`) would touch their neighbour.
 @immutable
 class TerminalMetrics {
   const TerminalMetrics({
@@ -19,10 +24,11 @@ class TerminalMetrics {
     required this.cellHeight,
   });
 
-  /// The metrics of [font] at [fontSize].
+  /// The metrics of [font] at [fontSize], on a screen of [devicePixelRatio].
   factory TerminalMetrics.measure({
     required TerminalFont font,
-    double fontSize = 14,
+    required double fontSize,
+    double devicePixelRatio = 1,
   }) {
     final builder =
         ui.ParagraphBuilder(
@@ -38,11 +44,13 @@ class TerminalMetrics {
           ..addText('M' * 100);
     final paragraph = builder.build()
       ..layout(const ui.ParagraphConstraints(width: double.infinity));
+    double devicePixels(double logical) =>
+        wholeDevicePixels(logical * devicePixelRatio) / devicePixelRatio;
     final metrics = TerminalMetrics(
       font: font,
       fontSize: fontSize,
-      cellWidth: paragraph.maxIntrinsicWidth / 100,
-      cellHeight: paragraph.height.ceilToDouble(),
+      cellWidth: devicePixels(paragraph.maxIntrinsicWidth / 100),
+      cellHeight: devicePixels(paragraph.height),
     );
     paragraph.dispose();
     return metrics;
@@ -427,6 +435,10 @@ class TerminalPainter extends CustomPainter {
       oldDelegate.link?.row != link?.row ||
       oldDelegate.link?.start != link?.start;
 }
+
+/// [pixels] rounded up to a whole number; a value a hair over one, from
+/// floating-point error, stays that number.
+int wholeDevicePixels(double pixels) => (pixels - 1e-3).ceil();
 
 /// [value] rounded to the device pixels of [ratio].
 double _snap(double value, double ratio) =>
