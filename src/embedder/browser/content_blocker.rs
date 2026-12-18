@@ -301,27 +301,20 @@ fn store_and_convert(
     downloads: Vec<Download>,
     compiled: bool,
 ) -> Option<(Vec<String>, Stats)> {
-    let _ = std::fs::create_dir_all(lists);
+    let _ = crate::private_files::create_private_directory(lists);
     let mut changed = false;
     let mut parsed: Vec<(&str, Option<Vec<Rule>>)> = Vec::new();
     for Download { list, fetched } in downloads {
-        let rules = match fetched {
-            Ok(Some(fetched)) => match store(lists, list, &fetched) {
-                Ok(rules) => {
-                    changed = true;
-                    Some(rules)
-                }
-                Err(error) => {
-                    eprintln!("veshell browser: content blocker: {list}: {error}");
-                    None
-                }
-            },
-            Ok(None) => None,
-            Err(error) => {
-                eprintln!("veshell browser: content blocker: {list}: {error}");
-                None
-            }
-        };
+        let stored = fetched.and_then(|fetched| {
+            fetched
+                .map(|fetched| store(lists, list, &fetched))
+                .transpose()
+        });
+        let rules = stored.unwrap_or_else(|error| {
+            eprintln!("veshell browser: content blocker: {list}: {error}");
+            None
+        });
+        changed |= rules.is_some();
         parsed.push((list, rules));
     }
     if !changed && compiled {
@@ -349,12 +342,10 @@ fn store(lists: &Path, list: &str, fetched: &Fetched) -> Result<Vec<Rule>, Strin
     let rules =
         serde_json::from_slice::<Vec<Rule>>(&fetched.body).map_err(|error| error.to_string())?;
     let path = list_path(lists, list);
-    let partial = path.with_extension("json.partial");
-    std::fs::write(&partial, &fetched.body).map_err(|error| error.to_string())?;
-    std::fs::rename(&partial, &path).map_err(|error| error.to_string())?;
+    crate::private_files::write_private(&path, &fetched.body).map_err(|error| error.to_string())?;
     let etag_path = path.with_extension("etag");
     match &fetched.etag {
-        Some(etag) => std::fs::write(&etag_path, etag),
+        Some(etag) => crate::private_files::write_private(&etag_path, etag.as_bytes()),
         None => std::fs::remove_file(&etag_path),
     }
     .ok();

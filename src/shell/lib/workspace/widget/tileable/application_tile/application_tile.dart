@@ -241,7 +241,9 @@ class ApplicationTileable extends Tileable {
       if (!nativeOpen ||
           metaWindowId != null ||
           next <= (previous ?? 0) ||
-          !app!.keepsPreview(nativeState!)) {
+          !ref
+              .read(applicationTileStateProvider(windowId).notifier)
+              .keepsPreview) {
         return;
       }
       _storeNativePreview(

@@ -507,9 +507,10 @@ class ApplicationTileState extends _$ApplicationTileState
         ),
       );
 
-  /// Whether the tile's last frame may be stored: always for a client, as
-  /// its application says for a native one (`NativeApplication.keepsPreview`).
-  bool get _keepsPreview => switch (state.source) {
+  /// Whether the tile's last frame may be stored, by the compositor or the
+  /// shell: always for a client, as its application says for a native one
+  /// (`NativeApplication.keepsPreview`).
+  bool get keepsPreview => switch (state.source) {
     NativeSource(state: final nativeState) => nativeApplicationOf(
       nativeState,
     ).keepsPreview(nativeState),
@@ -567,7 +568,7 @@ class ApplicationTileState extends _$ApplicationTileState
     if (previous != null && previous != metaWindowId) {
       unawaited(_setWindowPreview(previous, attach: false));
     }
-    if (metaWindowId != null && _keepsPreview) {
+    if (metaWindowId != null && keepsPreview) {
       unawaited(_setWindowPreview(metaWindowId, attach: true));
     }
     if (metaWindowId == null) {

@@ -90,10 +90,7 @@ struct HelperProcess {
 impl Browser {
     /// The page a new toplevel of [client] shows, if [client] is the helper:
     /// the oldest page waiting for its window.
-    pub fn page_for_new_window(&mut self, client: &Client) -> Option<NativeWindow> {
-        if self.helper.as_ref()?.client.id() != client.id() {
-            return None;
-        }
+    pub fn page_for_new_window(&mut self) -> Option<NativeWindow> {
         self.awaiting_window
             .pop_front()
             .map(|AwaitingWindow { tile, size }| NativeWindow { tile, size })
@@ -400,11 +397,6 @@ fn start_helper<BackendData: Backend + 'static>(
     };
     let (wayland, helper_wayland) = UnixStream::pair().map_err(|error| error.to_string())?;
     let (requests, helper_requests) = UnixStream::pair().map_err(|error| error.to_string())?;
-    let client = state
-        .display_handle
-        .insert_client(wayland, Arc::new(crate::ClientState::started(APP_ID)))
-        .map_err(|error| error.to_string())?;
-
     let wayland_fd = helper_wayland.as_raw_fd();
     let requests_fd = helper_requests.as_raw_fd();
     let mut command = Command::new(executable);
@@ -425,22 +417,26 @@ fn start_helper<BackendData: Backend + 'static>(
             Ok(())
         });
     }
-    let child = match command.spawn() {
-        Ok(child) => child,
-        Err(error) => {
-            state
-                .display_handle
-                .backend_handle()
-                .kill_client(client.id(), DisconnectReason::ConnectionClosed);
-            return Err(format!("unable to start the browser: {error}"));
-        }
-    };
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("unable to start the browser: {error}"))?;
     drop(helper_wayland);
     drop(helper_requests);
     info!("Browser helper started, pid {}", child.id());
-    if let Some(identity) = crate::client_identity(&client) {
-        identity.set_pid(child.id() as i32);
-    }
+    // Its client is named once it runs: what it sends meanwhile waits in the
+    // socket.
+    let identity = crate::ClientState::started(APP_ID, child.id() as i32);
+    let client = match state
+        .display_handle
+        .insert_client(wayland, Arc::new(identity))
+    {
+        Ok(client) => client,
+        Err(error) => {
+            let _ = child.kill();
+            std::thread::spawn(move || child.wait());
+            return Err(error.to_string());
+        }
+    };
 
     let events = requests.try_clone().map_err(|error| error.to_string())?;
     events

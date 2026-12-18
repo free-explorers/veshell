@@ -41,15 +41,17 @@ const _svgExtensions = {'svg'};
 /// Markdown files, rendered as they are.
 const _markdownExtensions = {'md', 'markdown'};
 
+/// What the helper makes of an archive, compressed tarballs included.
+const _archiveKind = ('archive', Duration(seconds: 15));
+
 /// The kind `veshell preview` makes of a file, by its extension, and the
 /// longest it may take.
 final Map<String, (String, Duration)> _helperKinds = {
-  for (final (kind, seconds, extensions) in const [
-    ('pdf', 30, ['pdf']),
+  for (final (kind, extensions) in const [
+    (('pdf', Duration(seconds: 30)), ['pdf']),
     // Documents read as Markdown: office, OpenDocument, RTF, EPUB.
     (
-      'document',
-      30,
+      ('document', Duration(seconds: 30)),
       [
         'doc',
         'docx',
@@ -69,8 +71,7 @@ final Map<String, (String, Duration)> _helperKinds = {
       ],
     ),
     (
-      'video',
-      20,
+      ('video', Duration(seconds: 20)),
       [
         'mp4',
         'm4v',
@@ -89,8 +90,7 @@ final Map<String, (String, Duration)> _helperKinds = {
       ],
     ),
     (
-      'audio',
-      20,
+      ('audio', Duration(seconds: 20)),
       [
         'mp3',
         'flac',
@@ -108,15 +108,13 @@ final Map<String, (String, Duration)> _helperKinds = {
       ],
     ),
     // Images Flutter cannot decode, converted to PNG.
-    ('image', 20, ['tif', 'tiff', 'tga']),
+    (('image', Duration(seconds: 20)), ['tif', 'tiff', 'tga']),
     (
-      'archive',
-      15,
+      _archiveKind,
       ['zip', 'jar', 'apk', '7z', 'tar', 'tgz', 'tbz', 'tbz2', 'txz', 'tzst'],
     ),
   ])
-    for (final extension in extensions)
-      extension: (kind, Duration(seconds: seconds)),
+    for (final extension in extensions) extension: kind,
 };
 
 /// Compressed tarballs, named by a double extension.
@@ -399,9 +397,7 @@ class _Slots {
 /// [extension], and the longest it may take, if it previews it.
 (String, Duration)? _helperKindOf(String name, String extension) =>
     _helperKinds[extension] ??
-    (_tarballSuffixes.any(name.toLowerCase().endsWith)
-        ? _helperKinds['tar']
-        : null);
+    (_tarballSuffixes.any(name.toLowerCase().endsWith) ? _archiveKind : null);
 
 /// The file the helper describes its preview in.
 const _previewFile = 'preview.json';

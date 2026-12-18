@@ -7,7 +7,7 @@ use smithay::{
     output::Output,
     reexports::{
         wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode,
-        wayland_server::{Client, Resource},
+        wayland_server::Resource,
     },
     utils::{Logical, Point, Size},
     wayland::{
@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use crate::{
     backend::Backend, flutter_engine::wayland_messages::MyRectangle, state::State,
-    wayland::wayland::get_surface_id,
+    wayland::wayland::get_surface_id, ClientIdentity,
 };
 
 pub mod floating_move;
@@ -430,11 +430,14 @@ pub struct NativeWindow {
 }
 
 impl<BackendData: Backend + 'static> State<BackendData> {
-    /// The tile [client]'s new parentless toplevel is the content of, if
-    /// [client] is a native application's: the one application-specific step
-    /// of creating a window.
-    fn native_window_for(&mut self, client: &Client) -> Option<NativeWindow> {
-        self.browser.page_for_new_window(client)
+    /// The tile a new parentless toplevel of the client the compositor
+    /// started as [identity] is the content of: the one application-specific
+    /// step of creating a window.
+    fn native_window_for(&mut self, identity: &ClientIdentity) -> Option<NativeWindow> {
+        match identity.app_id {
+            crate::browser::APP_ID => self.browser.page_for_new_window(),
+            _ => None,
+        }
     }
 
     /// Sends the process-level facts (`cgroup`, Flatpak/Snap id, binary name)
@@ -547,10 +550,9 @@ impl<BackendData: Backend + 'static> State<BackendData> {
         // A native application's window belongs to a tile. A window with a
         // parent is a dialog of its opener's tile (a page's `window.open`),
         // which takes no tile's place.
-        let native_window = match parent_surface {
-            None => self.native_window_for(&client),
-            Some(_) => None,
-        };
+        let native_window = identity
+            .filter(|_| parent_surface.is_none())
+            .and_then(|identity| self.native_window_for(identity));
         // The window takes its tile's size from its initial configure: its
         // first buffer fills the tile, never shows at the window's own size
         // until the shell resizes it.
@@ -558,8 +560,8 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             surface.with_pending_state(|state| state.size = Some(size));
         }
 
-        let pid = match identity.and_then(|identity| identity.pid()) {
-            Some(pid) => pid,
+        let pid = match identity {
+            Some(identity) => identity.pid,
             None => client.get_credentials(&self.display_handle).unwrap().pid,
         };
 

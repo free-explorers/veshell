@@ -857,20 +857,13 @@ fn apply_flutter_answer<BackendData: Backend + 'static>(
     // The lock screen is the only key consumer while locked: nothing is ever
     // forwarded to a client, whatever Flutter did with the key, and only its
     // text field takes what the shell left.
-    let sink = key_sink(data);
-    if data.is_locked() {
+    // Otherwise, while the shell owns the keyboard, whether the key was
+    // handled or not, it never reaches the Wayland client.
+    let locked = data.is_locked();
+    let sink = key_sink(data).filter(|sink| !locked || *sink == KeySink::TextInput);
+    if locked || sink.is_some() {
         data.super_key_forwarding.clear();
-        if sink == Some(KeySink::TextInput) && !handled {
-            feed_key_sink(data, KeySink::TextInput, &event);
-        }
-        return;
-    }
-
-    // The shell owns the keyboard: whether the key was handled or not, it
-    // never reaches the Wayland client.
-    if let Some(sink) = sink {
-        data.super_key_forwarding.clear();
-        if !handled {
+        if let (Some(sink), false) = (sink, handled) {
             feed_key_sink(data, sink, &event);
         }
         return;

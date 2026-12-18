@@ -709,7 +709,7 @@ class FilesController extends ChangeNotifier {
   /// What removes [paths] from [folder] (the one shown by default): deleting
   /// them for good in the trash, else trashing them.
   FileOperationRequest removeRequest(List<String> paths, {String? folder}) =>
-      isTrashFilesFolder(folder ?? _state.path)
+      (folder == null ? inTrash : isTrashFilesFolder(folder))
       ? FileDeleteForeverRequest(paths: paths)
       : FileTrashRequest(paths: paths);
 
@@ -872,26 +872,30 @@ class FilesController extends ChangeNotifier {
     final selected = this.selected;
     // An operation runs once per press, never on a key repeat.
     final press = event is KeyDownEvent;
+    switch (shortcut) {
+      case null:
+        break;
+      case FilesShortcut.newFolder:
+        if (press) newFolder();
+      case FilesShortcut.selectAll:
+        selectAll();
+      case FilesShortcut.copy:
+        if (press) copy(cut: false);
+      case FilesShortcut.cut:
+        if (press && !trashed) copy(cut: true);
+      case FilesShortcut.paste:
+        if (press && !trashed) unawaited(paste());
+      case FilesShortcut.undo:
+        if (press) unawaited(undo());
+      case FilesShortcut.rename:
+        if (press && !trashed) startRename();
+      case FilesShortcut.trash:
+        if (press) trash();
+    }
     if (shortcut != null) {
-      switch (shortcut) {
-        case FilesShortcut.newFolder:
-          if (press) newFolder();
-        case FilesShortcut.selectAll:
-          selectAll();
-        case FilesShortcut.copy:
-          if (press) copy(cut: false);
-        case FilesShortcut.cut:
-          if (press && !trashed) copy(cut: true);
-        case FilesShortcut.paste:
-          if (press && !trashed) unawaited(paste());
-        case FilesShortcut.undo:
-          if (press) unawaited(undo());
-        case FilesShortcut.rename:
-          if (press && !trashed) startRename();
-        case FilesShortcut.trash:
-          if (press) trash();
-      }
-    } else if (key == LogicalKeyboardKey.arrowDown) {
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
       _moveSelection(1, extend: shift);
     } else if (key == LogicalKeyboardKey.arrowUp) {
       _moveSelection(-1, extend: shift);
