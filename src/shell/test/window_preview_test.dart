@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
@@ -178,5 +179,38 @@ void main() {
     expect(cleared.metaWindowId, _metaWindow);
     expect(cleared.applicationTileId, _tile.uuid);
     expect(cleared.attach, isFalse);
+  });
+
+  test('a private Web page binds no preview', () {
+    final platform = _FakePlatformManager();
+    const private = ApplicationTile(
+      windowId: _tile,
+      properties: WindowProperties(appId: 'veshell.browser', title: 'Web'),
+      source: TileSource.native(
+        state: BrowserNativeState(url: 'https://a.org', private: true),
+        isOpen: true,
+      ),
+    );
+    final tile = _TestApplicationTileState(private);
+    final container = ProviderContainer(
+      overrides: [
+        platformManagerProvider.overrideWith(() => platform),
+        prepareForShutdownSignalsProvider.overrideWith(
+          (ref) => const Stream<bool>.empty(),
+        ),
+        metaWindowStateProvider(
+          _metaWindow,
+        ).overrideWith(() => _FixedMetaWindowState(_window())),
+        applicationTileStateProvider(_tile).overrideWith(() => tile),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(sessionGuardProvider, (_, _) {});
+
+    container
+        .read(applicationTileStateProvider(_tile).notifier)
+        .initialize(private.copyWith(metaWindowId: _metaWindow));
+
+    expect(platform.requests.whereType<WindowPreviewRequest>(), isEmpty);
   });
 }

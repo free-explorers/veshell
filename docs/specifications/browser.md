@@ -214,7 +214,10 @@ every page, private ones included.
   Chrome's declarativeNetRequest rules, one JSON file per list
   (`uBOL-home`, `chromium/rulesets/main/`).
 - **Updates**: the helper downloads them as blocking is first on, then every
-  day while it runs, each only if it changed (`ETag`). Nothing is
+  day while it runs, all at once, each only if it changed (`ETag`); a list
+  replaces the last good one only if it parses. Parsing and conversion run
+  off the helper's main loop, so the pages keep drawing and taking input
+  meanwhile; only WebKit's compilation is asked from it. Nothing is
   downloaded while blocking is off. The last good lists stay in the user's
   cache (`veshell/browser/content-blocker/`), with their compiled form
   (about 90 MB), so the pages are filtered offline, and a page opened as the

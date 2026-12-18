@@ -165,6 +165,14 @@ out over it (`WindowOpenTransition.crossFades`). Opened from its placeholder
 open the window; the card then opens onto the window. The window is shown
 with what the application draws over it (`wrapWindow`).
 
+The compositor starts such a process itself, on a Wayland connection of its
+own (a socket pair, whose credentials are the compositor's), and names the
+client as it inserts it (`ClientIdentity`: its process and app id). Window
+creation reads that identity, whatever the application: its windows carry
+its process and app id, whatever the toolkit sets. The application's one
+step of its own is which tile a new parentless window is the content of, and
+at what size (`State::native_window_for`).
+
 ## Closing animation and preview
 
 A native tile closes like a Wayland window (see
@@ -181,6 +189,13 @@ exactly as the compositor bakes a Wayland window's preview (averaged down to
 one pixel per frost sigma, blurred by one more pixel, un-premultiplied), on a
 background isolate, readable by the user only, with a layout that fills the
 tile. A blank frame keeps the previous preview.
+
+A state whose application keeps no preview of it
+(`NativeApplication.keepsPreview`: a private Web page) has none: the shell
+stores no capture, and does not bind the application's own window to the
+tile's preview. The compositor refuses on its own too: such a window is
+created marked (`NativeWindow::no_preview`, set by Web for a private page),
+and its last frame is never written, whatever the shell asks.
 
 ## Background
 

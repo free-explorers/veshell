@@ -235,9 +235,15 @@ class ApplicationTileable extends Tileable {
     // window's: captured before the application is torn down, frosted beyond
     // reading, then shown by the placeholder.
     // A native application shown in a window of its own (a Web page) has
-    // its preview stored by the compositor, as any window.
+    // its preview stored by the compositor, as any window. One whose state
+    // keeps none (a private page) has none stored.
     ref.listen(windowCloseRequestsProvider(windowId), (previous, next) {
-      if (!nativeOpen || metaWindowId != null || next <= (previous ?? 0)) {
+      if (!nativeOpen ||
+          metaWindowId != null ||
+          next <= (previous ?? 0) ||
+          !ref
+              .read(applicationTileStateProvider(windowId).notifier)
+              .keepsPreview) {
         return;
       }
       _storeNativePreview(

@@ -36,6 +36,7 @@ use smithay::utils::{Logical, Size};
 use tracing::{info, warn};
 
 use crate::backend::Backend;
+use crate::meta_window_state::NativeWindow;
 use crate::state::State;
 use crate::vault::{
     contract::{is_target, Secret},
@@ -60,35 +61,17 @@ const CHANNEL: &str = "veshell/browser";
 #[derive(Default)]
 pub struct Browser {
     helper: Option<HelperProcess>,
-    /// The pages asked for whose window has not come yet, oldest first, with
-    /// their tile's size.
-    awaiting_window: VecDeque<AwaitingWindow>,
+    /// The pages asked for whose window has not come yet, oldest first: their
+    /// tile, its size (the window's first: without it the window would map at
+    /// its own size, then be resized to the tile's, and show its first buffer
+    /// meanwhile), and whether the page is private.
+    awaiting_window: VecDeque<NativeWindow>,
     /// The pages open in the helper, by tile, with what the shell was told.
     pages: HashMap<String, PageState>,
     /// What the pages download, under way, with the tile it is of.
     downloads: HashMap<String, (String, DownloadState)>,
-    /// The tiles whose page is private: nothing of it is written down, not
-    /// even its window's last frame.
-    private_tiles: std::collections::HashSet<String>,
     /// The shell's settings, given to the helper as it starts.
     settings: Settings,
-}
-
-/// A page whose window has not come yet.
-struct AwaitingWindow {
-    tile: String,
-    /// The tile's size, the window's first: without it the window would map
-    /// at its own size, then be resized to the tile's, and show its first
-    /// buffer meanwhile.
-    size: Option<Size<i32, Logical>>,
-}
-
-/// The page a new toplevel of the helper shows.
-pub struct NewPageWindow {
-    pub tile: String,
-    pub helper_pid: i32,
-    /// The size its initial configure gives it, its tile's, if known.
-    pub size: Option<Size<i32, Logical>>,
 }
 
 struct HelperProcess {
@@ -100,26 +83,8 @@ struct HelperProcess {
 impl Browser {
     /// The page a new toplevel of [client] shows, if [client] is the helper:
     /// the oldest page waiting for its window.
-    pub fn page_for_new_window(&mut self, client: &Client) -> Option<NewPageWindow> {
-        let helper_pid = self.helper_pid(client)?;
-        self.awaiting_window
-            .pop_front()
-            .map(|AwaitingWindow { tile, size }| NewPageWindow {
-                tile,
-                helper_pid,
-                size,
-            })
-    }
-
-    /// The helper's pid, if [client] is the helper.
-    pub fn helper_pid(&self, client: &Client) -> Option<i32> {
-        let helper = self.helper.as_ref()?;
-        (helper.client.id() == client.id()).then(|| helper.child.id() as i32)
-    }
-
-    /// Whether [tile]'s page is private.
-    pub fn is_private(&self, tile: &str) -> bool {
-        self.private_tiles.contains(tile)
+    pub fn page_for_new_window(&mut self) -> Option<NativeWindow> {
+        self.awaiting_window.pop_front()
     }
 
     /// The site whose login [tile]'s page shows, if it shows one.
@@ -164,15 +129,13 @@ pub fn open<BackendData: Backend + 'static>(
         let settings = state.browser.settings.clone();
         send(state, &Request::Configure { settings })?;
     }
-    state.browser.awaiting_window.push_back(AwaitingWindow {
+    // A private page leaves nothing on disk, not even its window's last
+    // frame, whatever the shell asks.
+    state.browser.awaiting_window.push_back(NativeWindow {
         tile: tile.to_owned(),
         size,
+        no_preview: private,
     });
-    if private {
-        state.browser.private_tiles.insert(tile.to_owned());
-    } else {
-        state.browser.private_tiles.remove(tile);
-    }
     state
         .browser
         .pages
@@ -428,11 +391,6 @@ fn start_helper<BackendData: Backend + 'static>(
     };
     let (wayland, helper_wayland) = UnixStream::pair().map_err(|error| error.to_string())?;
     let (requests, helper_requests) = UnixStream::pair().map_err(|error| error.to_string())?;
-    let client = state
-        .display_handle
-        .insert_client(wayland, Arc::new(crate::ClientState::default()))
-        .map_err(|error| error.to_string())?;
-
     let wayland_fd = helper_wayland.as_raw_fd();
     let requests_fd = helper_requests.as_raw_fd();
     let mut command = Command::new(executable);
@@ -453,19 +411,26 @@ fn start_helper<BackendData: Backend + 'static>(
             Ok(())
         });
     }
-    let child = match command.spawn() {
-        Ok(child) => child,
-        Err(error) => {
-            state
-                .display_handle
-                .backend_handle()
-                .kill_client(client.id(), DisconnectReason::ConnectionClosed);
-            return Err(format!("unable to start the browser: {error}"));
-        }
-    };
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("unable to start the browser: {error}"))?;
     drop(helper_wayland);
     drop(helper_requests);
     info!("Browser helper started, pid {}", child.id());
+    // Its client is named once it runs: what it sends meanwhile waits in the
+    // socket.
+    let identity = crate::ClientState::started(APP_ID, child.id() as i32);
+    let client = match state
+        .display_handle
+        .insert_client(wayland, Arc::new(identity))
+    {
+        Ok(client) => client,
+        Err(error) => {
+            let _ = child.kill();
+            std::thread::spawn(move || child.wait());
+            return Err(error.to_string());
+        }
+    };
 
     let events = requests.try_clone().map_err(|error| error.to_string())?;
     events

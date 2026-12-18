@@ -14,6 +14,7 @@ import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/shared/widget/tile_question.dart';
 import 'package:shell/terminal_app/model/terminal_palette.dart';
 import 'package:shell/terminal_app/model/terminal_screen.dart';
+import 'package:shell/terminal_app/model/terminal_shortcut.dart';
 import 'package:shell/terminal_app/model/terminal_state.serializable.dart';
 import 'package:shell/terminal_app/provider/terminal_controller.dart';
 import 'package:shell/terminal_app/provider/terminal_font.dart';
@@ -184,44 +185,23 @@ class _TerminalView extends HookConsumerWidget {
     );
 
     bool localKey(KeyEvent event) {
-      final keyboard = HardwareKeyboard.instance;
-      final ctrl = keyboard.isControlPressed;
-      final shift = keyboard.isShiftPressed;
-      final alt = keyboard.isAltPressed;
-      final key = event.logicalKey;
-      if (ctrl && shift && !alt) {
-        if (key == LogicalKeyboardKey.keyC) {
+      switch (TerminalShortcut.of(event)) {
+        case null:
+          return false;
+        case TerminalShortcut.copy:
           unawaited(copy());
-          return true;
-        }
-        if (key == LogicalKeyboardKey.keyV) {
+        case TerminalShortcut.paste:
           unawaited(paste());
-          return true;
-        }
-        if (key == LogicalKeyboardKey.keyF) {
-          searching.value = true;
-          return true;
-        }
-        if (key == LogicalKeyboardKey.keyA) {
+        case TerminalShortcut.selectAll:
           controller.select('all', 0, 0);
-          return true;
-        }
-      }
-      if (shift && !ctrl && !alt) {
-        if (key == LogicalKeyboardKey.insert) {
-          unawaited(paste());
-          return true;
-        }
-        if (key == LogicalKeyboardKey.pageUp) {
+        case TerminalShortcut.find:
+          searching.value = true;
+        case TerminalShortcut.pageUp:
           controller.scrollPages(1);
-          return true;
-        }
-        if (key == LogicalKeyboardKey.pageDown) {
+        case TerminalShortcut.pageDown:
           controller.scrollPages(-1);
-          return true;
-        }
       }
-      return false;
+      return true;
     }
 
     // Pointer state: what the press started, and the clicks counted.
@@ -471,41 +451,25 @@ class _TerminalView extends HookConsumerWidget {
                   controller.screen.hasSelection
                       ? () => unawaited(copy())
                       : null,
-                  const SingleActivator(
-                    LogicalKeyboardKey.keyC,
-                    control: true,
-                    shift: true,
-                  ),
+                  TerminalShortcut.copy.activator,
                 ),
                 item(
                   material.pasteButtonLabel,
                   MdiIcons.contentPaste,
                   () => unawaited(paste()),
-                  const SingleActivator(
-                    LogicalKeyboardKey.keyV,
-                    control: true,
-                    shift: true,
-                  ),
+                  TerminalShortcut.paste.activator,
                 ),
                 item(
                   material.selectAllButtonLabel,
                   MdiIcons.selectAll,
                   () => controller.select('all', 0, 0),
-                  const SingleActivator(
-                    LogicalKeyboardKey.keyA,
-                    control: true,
-                    shift: true,
-                  ),
+                  TerminalShortcut.selectAll.activator,
                 ),
                 item(
                   l10n.terminalFind,
                   MdiIcons.magnify,
                   () => searching.value = true,
-                  const SingleActivator(
-                    LogicalKeyboardKey.keyF,
-                    control: true,
-                    shift: true,
-                  ),
+                  TerminalShortcut.find.activator,
                 ),
               ],
               child: const SizedBox.shrink(),

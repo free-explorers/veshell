@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/file_explorer/model/file_entry.dart';
 import 'package:shell/file_explorer/model/file_operations.dart';
 import 'package:shell/file_explorer/model/files_places.dart';
+import 'package:shell/files_app/model/files_shortcut.dart';
 import 'package:shell/files_app/provider/files_controller.dart';
 import 'package:shell/files_app/widget/files_preview_pane.dart';
 import 'package:shell/l10n/l10n.dart';
@@ -47,47 +47,35 @@ List<Widget> filesMenuItems(
     material.copyButtonLabel,
     MdiIcons.contentCopy,
     () => files.copy(cut: false, paths: targets()),
-    const SingleActivator(LogicalKeyboardKey.keyC, control: true),
+    FilesShortcut.copy.activator,
   );
   final pasteItem = item(
     material.pasteButtonLabel,
     MdiIcons.contentPaste,
     () => unawaited(files.paste(into: folder)),
-    const SingleActivator(LogicalKeyboardKey.keyV, control: true),
+    FilesShortcut.paste.activator,
   );
   final selectAllItem = item(
     material.selectAllButtonLabel,
     MdiIcons.selectAll,
     files.selectAll,
-    const SingleActivator(LogicalKeyboardKey.keyA, control: true),
+    FilesShortcut.selectAll.activator,
   );
-  void trashTargets() {
-    if (!inParent) {
-      files.trash();
-      return;
+
+  /// Runs [request] on the targets, which leave the folder.
+  void removeTargets(FileOperationRequest Function(List<String>) request) {
+    final paths = targets();
+    if (inParent) {
+      unawaited(files.removeFromParent(paths.single, folder, request(paths)));
+    } else {
+      files.removeFromFolder(paths, request(paths));
     }
-    final path = entry.path.path;
-    unawaited(
-      files.removeFromParent(
-        path,
-        folder,
-        folderInTrash
-            ? FileDeleteForeverRequest(paths: [path])
-            : FileTrashRequest(paths: [path]),
-      ),
-    );
   }
 
-  void restoreTargets() {
-    if (!inParent) {
-      files.restore();
-      return;
-    }
-    final path = entry.path.path;
-    unawaited(
-      files.removeFromParent(path, folder, FileRestoreRequest(paths: [path])),
-    );
-  }
+  void trashTargets() =>
+      removeTargets((paths) => files.removeRequest(paths, folder: folder));
+  void restoreTargets() =>
+      removeTargets((paths) => FileRestoreRequest(paths: paths));
 
   void renameTarget() {
     if (inParent) {
@@ -124,7 +112,7 @@ List<Widget> filesMenuItems(
         l10n.deleteForever,
         MdiIcons.deleteForeverOutline,
         trashTargets,
-        const SingleActivator(LogicalKeyboardKey.delete),
+        FilesShortcut.trash.activator,
       ),
     ];
   }
@@ -143,11 +131,7 @@ List<Widget> filesMenuItems(
         l10n.newFolder,
         MdiIcons.folderPlusOutline,
         files.newFolder,
-        const SingleActivator(
-          LogicalKeyboardKey.keyN,
-          control: true,
-          shift: true,
-        ),
+        FilesShortcut.newFolder.activator,
       ),
       pasteItem,
       const Divider(),
@@ -156,7 +140,7 @@ List<Widget> filesMenuItems(
         l10n.undo,
         MdiIcons.undo,
         canUndo ? () => unawaited(files.undo()) : null,
-        const SingleActivator(LogicalKeyboardKey.keyZ, control: true),
+        FilesShortcut.undo.activator,
       ),
     ];
   }
@@ -169,7 +153,7 @@ List<Widget> filesMenuItems(
       material.cutButtonLabel,
       MdiIcons.contentCut,
       () => files.copy(cut: true, paths: targets()),
-      const SingleActivator(LogicalKeyboardKey.keyX, control: true),
+      FilesShortcut.cut.activator,
     ),
     copyItem,
     pasteItem,
@@ -179,13 +163,13 @@ List<Widget> filesMenuItems(
         l10n.rename,
         MdiIcons.renameOutline,
         renameTarget,
-        const SingleActivator(LogicalKeyboardKey.f2),
+        FilesShortcut.rename.activator,
       ),
     item(
       l10n.moveToTrash,
       MdiIcons.trashCanOutline,
       trashTargets,
-      const SingleActivator(LogicalKeyboardKey.delete),
+      FilesShortcut.trash.activator,
     ),
   ];
 }
@@ -203,6 +187,7 @@ List<FilesEntryAction> filesEntryActions(
   final l10n = context.l10n;
   final material = MaterialLocalizations.of(context);
   final path = entry.path.path;
+  void remove() => files.removeFromFolder([path], files.removeRequest([path]));
   final copyAction = FilesEntryAction(
     material.copyButtonLabel,
     MdiIcons.contentCopy,
@@ -219,9 +204,7 @@ List<FilesEntryAction> filesEntryActions(
       FilesEntryAction(
         l10n.deleteForever,
         MdiIcons.deleteForeverOutline,
-        () => files.removeFromFolder([
-          path,
-        ], FileDeleteForeverRequest(paths: [path])),
+        remove,
       ),
     ];
   }
@@ -236,10 +219,6 @@ List<FilesEntryAction> filesEntryActions(
       () => files.copy(cut: true, paths: [path]),
     ),
     copyAction,
-    FilesEntryAction(
-      l10n.moveToTrash,
-      MdiIcons.trashCanOutline,
-      () => files.removeFromFolder([path], FileTrashRequest(paths: [path])),
-    ),
+    FilesEntryAction(l10n.moveToTrash, MdiIcons.trashCanOutline, remove),
   ];
 }

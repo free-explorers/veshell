@@ -18,6 +18,7 @@ import 'package:shell/file_explorer/widget/files_drag.dart';
 import 'package:shell/file_preview/widget/media_preview.dart';
 import 'package:shell/files_app/model/files_layout.dart';
 import 'package:shell/files_app/model/files_navigation.dart';
+import 'package:shell/files_app/model/files_shortcut.dart';
 import 'package:shell/files_app/model/files_state.serializable.dart';
 import 'package:shell/files_app/provider/files_clipboard.dart';
 import 'package:shell/files_app/provider/files_tasks.dart';
@@ -389,16 +390,7 @@ class FilesController extends ChangeNotifier {
     final keyboard = HardwareKeyboard.instance;
     final path = entry.path.path;
     if (keyboard.isControlPressed) {
-      final next = _marked.isEmpty
-          ? {
-              ...?(_state.selectedPath == null ? null : [_state.selectedPath!]),
-            }
-          : {..._marked};
-      if (!next.remove(path)) {
-        next.add(path);
-      }
-      _mark(next, anchor: path);
-      update((s) => s.select(path));
+      _toggleMark(path, withSelected: true);
       return true;
     }
     if (keyboard.isShiftPressed) {
@@ -409,9 +401,14 @@ class FilesController extends ChangeNotifier {
     return false;
   }
 
-  void _toggleMark(FileEntry entry) {
-    final path = entry.path.path;
-    final next = {..._marked};
+  /// Marks [path], or no longer, and selects it. With [withSelected], the
+  /// entry selected joins the marks when there are none yet.
+  void _toggleMark(String path, {bool withSelected = false}) {
+    final selectedPath = _state.selectedPath;
+    final next = {
+      ..._marked,
+      if (withSelected && _marked.isEmpty && selectedPath != null) selectedPath,
+    };
     if (!next.remove(path)) {
       next.add(path);
     }
@@ -497,7 +494,7 @@ class FilesController extends ChangeNotifier {
       return;
     }
     if (_selectionMode) {
-      _toggleMark(entry);
+      _toggleMark(entry.path.path);
       return;
     }
     if (_pickWithModifiers(entry)) {
@@ -706,13 +703,15 @@ class FilesController extends ChangeNotifier {
       return;
     }
     final paths = selection();
-    removeFromFolder(
-      paths,
-      inTrash
-          ? FileDeleteForeverRequest(paths: paths)
-          : FileTrashRequest(paths: paths),
-    );
+    removeFromFolder(paths, removeRequest(paths));
   }
+
+  /// What removes [paths] from [folder] (the one shown by default): deleting
+  /// them for good in the trash, else trashing them.
+  FileOperationRequest removeRequest(List<String> paths, {String? folder}) =>
+      (folder == null ? inTrash : isTrashFilesFolder(folder))
+      ? FileDeleteForeverRequest(paths: paths)
+      : FileTrashRequest(paths: paths);
 
   void restore() {
     final paths = selection();
@@ -860,39 +859,43 @@ class FilesController extends ChangeNotifier {
     }
     final key = event.logicalKey;
     final keyboard = HardwareKeyboard.instance;
-    final control = keyboard.isControlPressed;
     final shift = keyboard.isShiftPressed;
+    final shortcut = FilesShortcut.of(event);
     // The Places level only moves: no entry there is copied, renamed or
     // trashed, and nothing is made in it.
     if (inPlaces &&
-        ((control && key != LogicalKeyboardKey.keyZ) ||
-            (shift && key == LogicalKeyboardKey.insert) ||
-            key == LogicalKeyboardKey.f2 ||
-            key == LogicalKeyboardKey.delete)) {
+        (shortcut != null
+            ? shortcut != FilesShortcut.undo
+            : keyboard.isControlPressed)) {
       return KeyEventResult.ignored;
     }
     final selected = this.selected;
     // An operation runs once per press, never on a key repeat.
     final press = event is KeyDownEvent;
-    if (control && shift && key == LogicalKeyboardKey.keyN) {
-      if (press) newFolder();
-    } else if (control && key == LogicalKeyboardKey.keyA) {
-      selectAll();
-    } else if (control &&
-        (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.insert)) {
-      if (press) copy(cut: false);
-    } else if (control && key == LogicalKeyboardKey.keyX) {
-      if (press && !trashed) copy(cut: true);
-    } else if ((control && key == LogicalKeyboardKey.keyV) ||
-        (shift && key == LogicalKeyboardKey.insert)) {
-      if (press && !trashed) unawaited(paste());
-    } else if (control && key == LogicalKeyboardKey.keyZ) {
-      if (press) unawaited(undo());
-    } else if (key == LogicalKeyboardKey.f2) {
-      if (press && !trashed) startRename();
-    } else if (key == LogicalKeyboardKey.delete) {
-      if (press) trash();
-    } else if (key == LogicalKeyboardKey.arrowDown) {
+    switch (shortcut) {
+      case null:
+        break;
+      case FilesShortcut.newFolder:
+        if (press) newFolder();
+      case FilesShortcut.selectAll:
+        selectAll();
+      case FilesShortcut.copy:
+        if (press) copy(cut: false);
+      case FilesShortcut.cut:
+        if (press && !trashed) copy(cut: true);
+      case FilesShortcut.paste:
+        if (press && !trashed) unawaited(paste());
+      case FilesShortcut.undo:
+        if (press) unawaited(undo());
+      case FilesShortcut.rename:
+        if (press && !trashed) startRename();
+      case FilesShortcut.trash:
+        if (press) trash();
+    }
+    if (shortcut != null) {
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
       _moveSelection(1, extend: shift);
     } else if (key == LogicalKeyboardKey.arrowUp) {
       _moveSelection(-1, extend: shift);

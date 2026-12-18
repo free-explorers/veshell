@@ -416,6 +416,10 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   BrowserNativeState stateAfterClose(BrowserNativeState state) =>
       state.private ? const BrowserNativeState(private: true) : state;
 
+  /// Not even its last frame.
+  @override
+  bool keepsPreview(BrowserNativeState state) => !state.private;
+
   /// The pages it went back and forward to, and the list of what they
   /// downloaded.
   @override

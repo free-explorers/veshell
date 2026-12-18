@@ -217,6 +217,11 @@ abstract class NativeApplication<S extends NativeState> {
   /// What the tile keeps of [state] once closed.
   S stateAfterClose(S state) => state;
 
+  /// Whether the tile's last frame is stored as its preview while it shows
+  /// [state], by the shell or, for a window of the application's own, by the
+  /// compositor. A private Web page leaves nothing on disk.
+  bool keepsPreview(S state) => true;
+
   /// The tile is removed: what the application kept for it goes too.
   void onRemove(Ref ref, ApplicationTileId windowId) {}
 

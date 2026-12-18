@@ -791,6 +791,49 @@ pub fn leave_gaming_mode<BackendData: Backend + 'static>(data: &mut State<Backen
     );
 }
 
+/// What takes the keys the shell leaves while the shell owns the keyboard,
+/// instead of the focused Wayland client.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum KeySink {
+    /// A shell text field, through the text input.
+    TextInput,
+    /// A native Terminal, repeats included (the shell repeats keys for it, as
+    /// for itself).
+    Terminal,
+}
+
+/// The sink of the keys the shell leaves, if the shell owns the keyboard.
+fn key_sink<BackendData: Backend + 'static>(data: &State<BackendData>) -> Option<KeySink> {
+    if data
+        .flutter_engine
+        .as_ref()
+        .is_some_and(|engine| engine.text_input.is_active())
+    {
+        Some(KeySink::TextInput)
+    } else if data.terminals.is_focused() {
+        Some(KeySink::Terminal)
+    } else {
+        None
+    }
+}
+
+/// Types a key the shell left into [sink].
+fn feed_key_sink<BackendData: Backend + 'static>(
+    data: &mut State<BackendData>,
+    sink: KeySink,
+    event: &VeshellKeyEvent,
+) {
+    match sink {
+        KeySink::TextInput => {
+            if event.state == KeyState::Pressed && !event.mods.ctrl && !event.mods.alt {
+                let text_input = &mut data.flutter_engine.as_mut().unwrap().text_input;
+                text_input.press_key(event.keysym);
+            }
+        }
+        KeySink::Terminal => crate::terminal::key(data, event),
+    }
+}
+
 /// Applies Flutter's answer for a key, then lets the next queued key through.
 pub fn post_flutter_handle_key_event<BackendData: Backend + 'static>(
     data: &mut State<BackendData>,
@@ -812,38 +855,16 @@ fn apply_flutter_answer<BackendData: Backend + 'static>(
     repeat: bool,
 ) {
     // The lock screen is the only key consumer while locked: nothing is ever
-    // forwarded to a client, whatever Flutter did with the key.
-    if data.is_locked() {
+    // forwarded to a client, whatever Flutter did with the key, and only its
+    // text field takes what the shell left.
+    // Otherwise, while the shell owns the keyboard, whether the key was
+    // handled or not, it never reaches the Wayland client.
+    let locked = data.is_locked();
+    let sink = key_sink(data).filter(|sink| !locked || *sink == KeySink::TextInput);
+    if locked || sink.is_some() {
         data.super_key_forwarding.clear();
-        let text_input = &mut data.flutter_engine.as_mut().unwrap().text_input;
-        if text_input.is_active()
-            && !handled
-            && event.state == KeyState::Pressed
-            && !event.mods.ctrl
-            && !event.mods.alt
-        {
-            text_input.press_key(event.keysym);
-        }
-        return;
-    }
-
-    let text_input = &mut data.flutter_engine.as_mut().unwrap().text_input;
-    if text_input.is_active() {
-        data.super_key_forwarding.clear();
-        if !handled && event.state == KeyState::Pressed && !event.mods.ctrl && !event.mods.alt {
-            text_input.press_key(event.keysym);
-        }
-        // It doesn't matter if the text field captured the key event or not.
-        // As long as it stays active, don't forward events to the Wayland client.
-        return;
-    }
-
-    // A native Terminal has the keyboard: what the shell left is typed into
-    // it, repeats included (the shell repeats keys for it, as for itself).
-    if data.terminals.is_focused() {
-        data.super_key_forwarding.clear();
-        if !handled {
-            crate::terminal::key(data, &event);
+        if let (Some(sink), false) = (sink, handled) {
+            feed_key_sink(data, sink, &event);
         }
         return;
     }

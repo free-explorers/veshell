@@ -92,65 +92,19 @@ Options:
     where
         I: IntoIterator<Item = String>,
     {
+        let arguments: Vec<String> = arguments.into_iter().collect();
+        if let Some((command, rest)) = arguments.split_first() {
+            if let Some(action) = Self::subcommand(command, rest) {
+                return action.map(|action| Self {
+                    session: false,
+                    action,
+                });
+            }
+        }
+
         let mut session = false;
         let mut action = Action::Run;
-
-        let mut arguments = arguments.into_iter().peekable();
-        if arguments.peek().is_some_and(|first| first == Self::PREVIEW) {
-            arguments.next();
-            let rest: Vec<String> = arguments.collect();
-            let [kind, path, directory] = <[String; 3]>::try_from(rest)
-                .map_err(|_| "preview expects a kind, a file and a directory".to_string())?;
-            return Ok(Self {
-                session,
-                action: Action::Preview {
-                    kind,
-                    path: path.into(),
-                    directory: directory.into(),
-                },
-            });
-        }
-
-        if arguments.peek().is_some_and(|first| first == Self::BROWSER) {
-            arguments.next();
-            if let Some(extra) = arguments.next() {
-                return Err(format!("unexpected argument `{extra}`"));
-            }
-            return Ok(Self {
-                session,
-                action: Action::Browser,
-            });
-        }
-
-        if arguments
-            .peek()
-            .is_some_and(|first| first == Self::VAULT_PROVIDER)
-        {
-            arguments.next();
-            let [name] = <[String; 1]>::try_from(arguments.collect::<Vec<_>>())
-                .map_err(|_| "vault-provider expects a password manager".to_string())?;
-            return Ok(Self {
-                session,
-                action: Action::VaultProvider { name },
-            });
-        }
-
-        if arguments.peek().is_some_and(|first| first == Self::OPEN) {
-            arguments.next();
-            let app = arguments
-                .next()
-                .filter(|app| !app.starts_with('-'))
-                .ok_or("open expects an application")?;
-            return Ok(Self {
-                session,
-                action: Action::Open {
-                    app,
-                    targets: arguments.collect(),
-                },
-            });
-        }
-
-        for argument in arguments {
+        for argument in &arguments {
             match argument.as_str() {
                 "--session" => session = true,
                 "-V" | "--version" => action = Action::Version,
@@ -163,6 +117,32 @@ Options:
         }
 
         Ok(Self { session, action })
+    }
+
+    /// The action of the subcommand [command] with its arguments [rest];
+    /// `None` if [command] is no subcommand.
+    fn subcommand(command: &str, rest: &[String]) -> Option<Result<Action, String>> {
+        let action = match (command, rest) {
+            (Self::PREVIEW, [kind, path, directory]) => Ok(Action::Preview {
+                kind: kind.clone(),
+                path: path.into(),
+                directory: directory.into(),
+            }),
+            (Self::PREVIEW, _) => Err("preview expects a kind, a file and a directory".to_string()),
+            (Self::BROWSER, []) => Ok(Action::Browser),
+            (Self::BROWSER, [extra, ..]) => Err(format!("unexpected argument `{extra}`")),
+            (Self::VAULT_PROVIDER, [name]) => Ok(Action::VaultProvider { name: name.clone() }),
+            (Self::VAULT_PROVIDER, _) => {
+                Err("vault-provider expects a password manager".to_string())
+            }
+            (Self::OPEN, [app, targets @ ..]) if !app.starts_with('-') => Ok(Action::Open {
+                app: app.clone(),
+                targets: targets.to_vec(),
+            }),
+            (Self::OPEN, _) => Err("open expects an application".to_string()),
+            _ => return None,
+        };
+        Some(action)
     }
 }
 
