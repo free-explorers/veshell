@@ -28,29 +28,40 @@ integration), `src/shell/lib/terminal_app/` (drawing, pointer, search, menus).
 - **Shell** (Flutter): draws the lines it is sent, the way the GPU draws
   best, in a few batched calls whatever the screen holds:
   - each glyph (text, bold or italic, width) is rasterized once, at the
-    screen's pixel ratio, into a texture (the glyph atlas) that grows as new
-    ones appear and starts over with the glyphs in use when full;
+    screen's pixel ratio, into the glyph atlas: pages of a fixed size, filled
+    one after the other, so that a new glyph redraws the page it goes to and
+    never the full ones; the atlas starts over with the glyphs in use when
+    its last page is full;
   - a frame rasterizes 256 new glyphs at most (about 5 ms): the terminal
     shares the shell's UI thread, and a screen of glyphs never seen (CJK
     text scrolling by) must not hold the shell's animations; the others
     follow in the next frames, blank until then;
   - a frame is the cell backgrounds and a block cursor as one draw of
-    triangles, every glyph as one draw of atlas sprites tinted to their
-    colors (emoji keep theirs), then the underlines, strikeouts and other
-    cursor shapes as one more draw of triangles;
+    triangles, the straight box-drawing lines and block elements as another,
+    every glyph as one draw of atlas sprites a page, tinted to their colors
+    (emoji keep theirs), then the underlines, strikeouts and other cursor
+    shapes as one more draw of triangles;
   - rectangles are not anti-aliased: a cell is a fraction of a pixel wide,
     and neighbors would each half-cover the pixel they share, a seam;
   - the powerline arrows, block elements and box-drawing lines (light, heavy,
     rounded) are drawn to the cell, not taken from the font, so that they
-    meet their neighbors exactly.
+    meet their neighbors exactly: the straight ones as rectangles, the
+    rounded corners and the arrows into the atlas once, anti-aliased; all of
+    them placed from the cell's pixel-aligned corner, the same in every
+    cell.
 - **Protocol**: requests are `terminal_*` platform calls; the compositor's
-  events (`update`, `title`, `cwd`, `foreground`, `bell`, `clipboard`,
-  `exited`) come on the `veshell/terminal` channel. An `update` carries the
-  changed lines as runs `[column, text, foreground, background, flags]`,
-  colors resolved against the palette the shell sends from its theme
-  (`terminal_palette`); selection and search matches are resolved in the runs
-  too. A run is ASCII text, one character a column, or a single wide or
-  non-ASCII character, placed at its own column.
+  events (`title`, `cwd`, `foreground`, `bell`, `clipboard`, `exited`) come
+  on the `veshell/terminal` channel. The screen updates, up to one a frame
+  each, come as packed little-endian bytes, without a codec, on
+  `veshell/terminal_screen` (the layout is `UpdateHeader`'s and
+  `RowEncoder`'s in `terminal/render.rs`): the tile's id, the grid's size, the cursor and the
+  view's state, then the changed lines as runs (column, text, foreground,
+  background, flags), colors resolved against the palette the shell sends
+  from its theme (`terminal_palette`); selection and search matches are
+  resolved in the runs too. A run is text of one UTF-16 unit a column
+  (ASCII, box drawing, accented letters: a box-drawing screen is a few runs
+  a line), or a single character placed at its own column: wide, beyond
+  the BMP, or with combining marks.
 - **Font**: the families fontconfig sorts for `monospace` (`fc-match
   --sort`): the first is the font, the others its fallbacks, which draw what
   it lacks (a prompt's icon font, symbols, emoji, other scripts). The text

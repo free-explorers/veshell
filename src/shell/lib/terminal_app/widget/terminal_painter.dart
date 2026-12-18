@@ -91,19 +91,22 @@ class TerminalMetrics {
   int get hashCode => Object.hash(font, fontSize, cellWidth, cellHeight);
 }
 
-/// Paints a [TerminalScreen] the way the GPU draws best: three batched calls
+/// Paints a [TerminalScreen] the way the GPU draws best: a few batched calls
 /// whatever the screen holds.
 ///
 /// 1. The cell backgrounds and a block cursor, as triangles.
-/// 2. Every glyph, as sprites of the [TerminalGlyphAtlas] tinted to their
-///    colors.
-/// 3. The decorations (underlines, strikeouts) and the other cursor shapes.
+/// 2. The straight box-drawing lines and the block elements, as triangles.
+/// 3. Every glyph, as sprites of the [TerminalGlyphAtlas] tinted to their
+///    colors: one call a page of the atlas.
+/// 4. The decorations (underlines, strikeouts) and the other cursor shapes.
 ///
 /// Rectangles are not anti-aliased: a cell is a fraction of a pixel wide, and
 /// anti-aliased neighbors would each half-cover the pixel they share, letting
-/// the background show through as a seam. The powerline and block-element
-/// characters are drawn to the cell, not taken from the font, so that they
-/// meet their neighbors exactly.
+/// the background show through as a seam. The box-drawing, powerline and
+/// block-element characters are drawn to the cell, not taken from the font,
+/// so that they meet their neighbors exactly: the rectangles as rectangles,
+/// the curves and slopes into the atlas once (see [isAtlasShape]), all placed
+/// from the cell's pixel-aligned corner so that they line up with each other.
 class TerminalPainter extends CustomPainter {
   TerminalPainter({
     required this.screen,
@@ -133,9 +136,8 @@ class TerminalPainter extends CustomPainter {
     final cellWidth = metrics.cellWidth;
     final cellHeight = metrics.cellHeight;
     final ratio = atlas.devicePixelRatio;
-    double snap(double value) => (value * ratio).roundToDouble() / ratio;
-    double columnX(int column) => snap(padding + column * cellWidth);
-    double rowY(int row) => snap(padding + row * cellHeight);
+    double columnX(int column) => _snap(padding + column * cellWidth, ratio);
+    double rowY(int row) => _snap(padding + row * cellHeight, ratio);
 
     final cursorRun = screen.runAt(screen.cursorRow, screen.cursorColumn);
     final cursorVisible =
@@ -159,16 +161,18 @@ class TerminalPainter extends CustomPainter {
 
     final backgrounds = _backgrounds..clear();
     final decorations = _decorations..clear();
-    final sprites = _sprites..clear();
-    final shapes = <(Path, int)>[];
+    final shapes = _shapes..clear();
+    final cellRects = _CellRects(metrics, ratio);
     final scale = 1 / ratio;
     atlas.beginFrame();
     // A full texture is started over with this frame's glyphs only.
     for (var attempt = 0; attempt < 2; attempt++) {
       backgrounds.clear();
       decorations.clear();
-      sprites.clear();
       shapes.clear();
+      for (final sprites in _sprites) {
+        sprites.clear();
+      }
       var full = false;
       for (var row = 0; row < screen.lines.length; row++) {
         final top = rowY(row);
@@ -191,59 +195,93 @@ class TerminalPainter extends CustomPainter {
           }
           final foreground = 0xFF000000 | run.foreground;
           final text = run.text;
-          if (run.has(TerminalRunFlags.wide) || text.codeUnitAt(0) > 0x7f) {
+          if (run.single) {
             // One character, possibly wide, possibly a drawn shape.
             final underCursor =
                 cursorRow &&
                 run.column <= screen.cursorColumn &&
                 screen.cursorColumn < run.column + run.width;
             final color = underCursor ? onCursorColor : foreground;
-            final shape = _cellShape(
-              text,
-              Rect.fromLTRB(left, top, columnX(run.column + 1), bottom),
-            );
-            if (shape != null) {
-              shapes.add((shape, color));
+            final rune = text.length == 1 ? text.codeUnitAt(0) : -1;
+            final cellRight = columnX(run.column + 1);
+            if (cellRects.add(
+              shapes,
+              rune,
+              left,
+              top,
+              cellRight,
+              bottom,
+              color,
+            )) {
               continue;
             }
-            final slot = atlas.slot(text, run.flags);
-            if (slot == null) {
+            // A shape is drawn for the size of its cell, which varies by a
+            // pixel from column to column.
+            final glyph = isAtlasShape(rune)
+                ? atlas.shape(
+                    rune,
+                    ((cellRight - left) * ratio).round(),
+                    ((bottom - top) * ratio).round(),
+                  )
+                : atlas.glyph(text, run.flags);
+            if (glyph == null) {
               full = true;
-            } else if (!identical(slot, TerminalGlyphAtlas.deferred)) {
-              sprites.add(
-                slot,
+            } else if (!identical(glyph, TerminalGlyphAtlas.deferred)) {
+              _spritesOf(glyph.page).add(
+                glyph.rect,
                 scale,
                 left,
                 top,
-                isColorGlyph(text) ? 0xFFFFFFFF : color,
+                glyph.color ? 0xFFFFFFFF : color,
               );
             }
             continue;
           }
-          // ASCII: one glyph a column, looked up without allocating.
+          // One character a column, looked up without allocating.
           for (var index = 0; index < text.length; index++) {
             final unit = text.codeUnitAt(index);
             if (unit == 0x20) {
               continue;
             }
             final column = run.column + index;
-            final slot = atlas.asciiSlot(unit, run.flags);
-            if (slot == null) {
+            final x = columnX(column);
+            final color = cursorRow && column == screen.cursorColumn
+                ? onCursorColor
+                : foreground;
+            final TerminalGlyph? glyph;
+            if (unit < 0x80) {
+              glyph = atlas.ascii(unit, run.flags);
+            } else {
+              final cellRight = columnX(column + 1);
+              if (cellRects.add(
+                shapes,
+                unit,
+                x,
+                top,
+                cellRight,
+                bottom,
+                color,
+              )) {
+                continue;
+              }
+              glyph = isAtlasShape(unit)
+                  ? atlas.shape(
+                      unit,
+                      ((cellRight - x) * ratio).round(),
+                      ((bottom - top) * ratio).round(),
+                    )
+                  : atlas.unit(unit, run.flags);
+            }
+            if (glyph == null) {
               full = true;
               continue;
             }
-            if (identical(slot, TerminalGlyphAtlas.deferred)) {
+            if (identical(glyph, TerminalGlyphAtlas.deferred)) {
               continue;
             }
-            sprites.add(
-              slot,
-              scale,
-              columnX(column),
-              top,
-              cursorRow && column == screen.cursorColumn
-                  ? onCursorColor
-                  : foreground,
-            );
+            _spritesOf(
+              glyph.page,
+            ).add(glyph.rect, scale, x, top, glyph.color ? 0xFFFFFFFF : color);
           }
         }
       }
@@ -263,16 +301,16 @@ class TerminalPainter extends CustomPainter {
     }
 
     backgrounds.draw(canvas);
-    final shapePaint = Paint();
-    for (final (path, color) in shapes) {
-      canvas.drawPath(path, shapePaint..color = Color(color));
-    }
+    shapes.draw(canvas);
     atlas
       ..flush()
       ..endFrame();
-    final image = atlas.image;
-    if (image != null) {
-      sprites.draw(canvas, image);
+    var page = 0;
+    for (final image in atlas.pages) {
+      if (image != null && page < _sprites.length) {
+        _sprites[page].draw(canvas, image);
+      }
+      page++;
     }
     if (cursorVisible && !filledCursor) {
       _cursorShape(decorations, cursorRect, cursorColor);
@@ -390,177 +428,224 @@ class TerminalPainter extends CustomPainter {
       oldDelegate.link?.start != link?.start;
 }
 
-/// The shape of [text] when it is a character drawn to its [cell] rather
-/// than taken from the font: the powerline separators and the block
-/// elements, which must meet their neighbors exactly.
-Path? _cellShape(String text, Rect cell) {
-  if (text.length != 1) {
-    return null;
+/// [value] rounded to the device pixels of [ratio].
+double _snap(double value, double ratio) =>
+    (value * ratio).roundToDouble() / ratio;
+
+/// The straight box-drawing lines and the block elements, drawn to their
+/// cell as rectangles: placed from the cell's pixel-aligned corner by the
+/// cell size of [metrics], the same in every cell, so that a line meets the
+/// next cell's exactly.
+class _CellRects {
+  _CellRects(this.metrics, this.ratio)
+    : _weights = [lineWeight(metrics, 1), lineWeight(metrics, 2)] {
+    for (final weight in _weights) {
+      _insetsX.add(_snap((metrics.cellWidth - weight) / 2, ratio));
+      _insetsY.add(_snap((metrics.cellHeight - weight) / 2, ratio));
+    }
   }
-  final rune = text.codeUnitAt(0);
-  final Rect(:left, :top, :right, :bottom, :width, :height) = cell;
-  Path rect(double l, double t, double r, double b) =>
-      Path()..addRect(Rect.fromLTRB(l, t, r, b));
-  double down(double fraction) => (top + height * fraction).roundToDouble();
-  double across(double fraction) => (left + width * fraction).roundToDouble();
-  return switch (rune) {
-    // Powerline: the solid right and left arrows.
-    0xE0B0 =>
-      Path()
-        ..moveTo(left, top)
-        ..lineTo(right, (top + bottom) / 2)
-        ..lineTo(left, bottom)
-        ..close(),
-    0xE0B2 =>
-      Path()
-        ..moveTo(right, top)
-        ..lineTo(left, (top + bottom) / 2)
-        ..lineTo(right, bottom)
-        ..close(),
-    // Block elements: the upper half, the lower eighths and the full block,
-    // the left eighths, the right half, the upper and right eighths.
-    0x2580 => rect(left, top, right, down(0.5)),
-    >= 0x2581 && <= 0x2588 => rect(
-      left,
-      down(1 - (rune - 0x2580) / 8),
-      right,
-      bottom,
-    ),
-    >= 0x2589 && <= 0x258F => rect(
-      left,
-      top,
-      across((0x2590 - rune) / 8),
-      bottom,
-    ),
-    0x2590 => rect(across(0.5), top, right, bottom),
-    0x2594 => rect(left, top, right, down(1 / 8)),
-    0x2595 => rect(across(7 / 8), top, right, bottom),
-    0x256D || 0x256E || 0x256F || 0x2570 => _roundedCorner(rune, cell),
-    _ => switch (_boxLines[rune]) {
-      final arms? => _boxShape(arms, cell),
-      null => null,
-    },
-  };
+
+  final TerminalMetrics metrics;
+
+  /// Device pixels a logical one.
+  final double ratio;
+
+  /// A light then a heavy line's thickness, and where it starts across and
+  /// down the cell.
+  final List<double> _weights;
+  final _insetsX = <double>[];
+  final _insetsY = <double>[];
+
+  /// Adds the rectangles of [rune] in the cell [left], [top], [right],
+  /// [bottom] to [shapes], when it is one of these characters.
+  bool add(
+    _Triangles shapes,
+    int rune,
+    double left,
+    double top,
+    double right,
+    double bottom,
+    int color,
+  ) {
+    if (rune < 0x2500 || rune > 0x259F) {
+      return false;
+    }
+    final width = metrics.cellWidth;
+    final height = metrics.cellHeight;
+    switch (rune) {
+      // Block elements: the upper half, the lower eighths and the full block,
+      // the left eighths, the right half, the upper and right eighths.
+      case 0x2580:
+        shapes.rect(left, top, right, top + _snap(height / 2, ratio), color);
+      case >= 0x2581 && <= 0x2588:
+        final up = 1 - (rune - 0x2580) / 8;
+        shapes.rect(
+          left,
+          top + _snap(height * up, ratio),
+          right,
+          bottom,
+          color,
+        );
+      case >= 0x2589 && <= 0x258F:
+        final across = (0x2590 - rune) / 8;
+        shapes.rect(
+          left,
+          top,
+          left + _snap(width * across, ratio),
+          bottom,
+          color,
+        );
+      case 0x2590:
+        shapes.rect(left + _snap(width / 2, ratio), top, right, bottom, color);
+      case 0x2594:
+        shapes.rect(left, top, right, top + _snap(height / 8, ratio), color);
+      case 0x2595:
+        shapes.rect(
+          left + _snap(width * 7 / 8, ratio),
+          top,
+          right,
+          bottom,
+          color,
+        );
+      default:
+        final lines = _boxLines[rune];
+        if (lines == null) {
+          return false;
+        }
+        // The arms meet at a square as thick as they are: no notch.
+        final (arms, heavy) = lines;
+        final index = heavy ? 1 : 0;
+        final weight = _weights[index];
+        final x = left + _insetsX[index];
+        final y = top + _insetsY[index];
+        if (arms & _up != 0) {
+          shapes.rect(x, top, x + weight, y + weight, color);
+        }
+        if (arms & _down != 0) {
+          shapes.rect(x, y, x + weight, bottom, color);
+        }
+        if (arms & _left != 0) {
+          shapes.rect(left, y, x + weight, y + weight, color);
+        }
+        if (arms & _right != 0) {
+          shapes.rect(x, y, right, y + weight, color);
+        }
+    }
+    return true;
+  }
 }
 
-/// The box-drawing lines from the cell's center: up, right, down, left, each
-/// none (0), light (1) or heavy (2).
-const _boxLines = <int, (int, int, int, int)>{
-  0x2500: (0, 1, 0, 1), // ─
-  0x2501: (0, 2, 0, 2), // ━
-  0x2502: (1, 0, 1, 0), // │
-  0x2503: (2, 0, 2, 0), // ┃
-  0x250C: (0, 1, 1, 0), // ┌
-  0x250F: (0, 2, 2, 0), // ┏
-  0x2510: (0, 0, 1, 1), // ┐
-  0x2513: (0, 0, 2, 2), // ┓
-  0x2514: (1, 1, 0, 0), // └
-  0x2517: (2, 2, 0, 0), // ┗
-  0x2518: (1, 0, 0, 1), // ┘
-  0x251B: (2, 0, 0, 2), // ┛
-  0x251C: (1, 1, 1, 0), // ├
-  0x2523: (2, 2, 2, 0), // ┣
-  0x2524: (1, 0, 1, 1), // ┤
-  0x252B: (2, 0, 2, 2), // ┫
-  0x252C: (0, 1, 1, 1), // ┬
-  0x2533: (0, 2, 2, 2), // ┳
-  0x2534: (1, 1, 0, 1), // ┴
-  0x253B: (2, 2, 0, 2), // ┻
-  0x253C: (1, 1, 1, 1), // ┼
-  0x254B: (2, 2, 2, 2), // ╋
-  0x2574: (0, 0, 0, 1), // ╴
-  0x2575: (1, 0, 0, 0), // ╵
-  0x2576: (0, 1, 0, 0), // ╶
-  0x2577: (0, 0, 1, 0), // ╷
+const _up = 1;
+const _right = 2;
+const _down = 4;
+const _left = 8;
+
+/// The box-drawing lines: the arms from the cell's center ([_up], [_right],
+/// [_down], [_left]), all light or all heavy.
+const _boxLines = <int, (int, bool)>{
+  0x2500: (_right | _left, false), // ─
+  0x2501: (_right | _left, true), // ━
+  0x2502: (_up | _down, false), // │
+  0x2503: (_up | _down, true), // ┃
+  0x250C: (_right | _down, false), // ┌
+  0x250F: (_right | _down, true), // ┏
+  0x2510: (_down | _left, false), // ┐
+  0x2513: (_down | _left, true), // ┓
+  0x2514: (_up | _right, false), // └
+  0x2517: (_up | _right, true), // ┗
+  0x2518: (_up | _left, false), // ┘
+  0x251B: (_up | _left, true), // ┛
+  0x251C: (_up | _right | _down, false), // ├
+  0x2523: (_up | _right | _down, true), // ┣
+  0x2524: (_up | _down | _left, false), // ┤
+  0x252B: (_up | _down | _left, true), // ┫
+  0x252C: (_right | _down | _left, false), // ┬
+  0x2533: (_right | _down | _left, true), // ┳
+  0x2534: (_up | _right | _left, false), // ┴
+  0x253B: (_up | _right | _left, true), // ┻
+  0x253C: (_up | _right | _down | _left, false), // ┼
+  0x254B: (_up | _right | _down | _left, true), // ╋
+  0x2574: (_left, false), // ╴
+  0x2575: (_up, false), // ╵
+  0x2576: (_right, false), // ╶
+  0x2577: (_down, false), // ╷
 };
 
-/// A line's thickness in [cell]: one pixel at the usual sizes, more in
-/// larger cells; twice that when heavy.
-double _lineWeight(Rect cell, int weight) =>
-    weight * math.max(1, (cell.width / 8).roundToDouble());
+/// A line's thickness in the cells of [metrics]: one pixel at the usual
+/// sizes, more in larger cells; twice that when heavy.
+double lineWeight(TerminalMetrics metrics, int weight) =>
+    weight * math.max(1, (metrics.cellWidth / 8).roundToDouble());
 
-Path _boxShape((int, int, int, int) arms, Rect cell) {
-  final (up, right, down, left) = arms;
-  final heaviest = [up, right, down, left].reduce(math.max);
-  final path = Path();
-  // Each arm reaches over the joint, as thick as the heaviest line: the
-  // lines meet without a notch.
-  final joint = _lineWeight(cell, heaviest);
-  final jointX = (cell.center.dx - joint / 2).roundToDouble();
-  final jointY = (cell.center.dy - joint / 2).roundToDouble();
-  if (up > 0) {
-    final weight = _lineWeight(cell, up);
-    final x = (cell.center.dx - weight / 2).roundToDouble();
-    path.addRect(Rect.fromLTRB(x, cell.top, x + weight, jointY + joint));
-  }
-  if (down > 0) {
-    final weight = _lineWeight(cell, down);
-    final x = (cell.center.dx - weight / 2).roundToDouble();
-    path.addRect(Rect.fromLTRB(x, jointY, x + weight, cell.bottom));
-  }
-  if (left > 0) {
-    final weight = _lineWeight(cell, left);
-    final y = (cell.center.dy - weight / 2).roundToDouble();
-    path.addRect(Rect.fromLTRB(cell.left, y, jointX + joint, y + weight));
-  }
-  if (right > 0) {
-    final weight = _lineWeight(cell, right);
-    final y = (cell.center.dy - weight / 2).roundToDouble();
-    path.addRect(Rect.fromLTRB(jointX, y, cell.right, y + weight));
-  }
-  return path;
-}
+/// Whether [rune] is a character drawn to the cell that is not made of
+/// rectangles, which the atlas rasterizes once, anti-aliased, with
+/// [paintAtlasShape]: the rounded corners and the powerline arrows.
+bool isAtlasShape(int rune) =>
+    (rune >= 0x256D && rune <= 0x2570) || rune == 0xE0B0 || rune == 0xE0B2;
 
-/// The rounded corners ╭ ╮ ╯ ╰: a light line from two edges' middles, bent
-/// along a quarter circle, as a filled outline.
-Path _roundedCorner(int rune, Rect cell) {
-  final weight = _lineWeight(cell, 1);
-  final x = (cell.center.dx - weight / 2).roundToDouble() + weight / 2;
-  final y = (cell.center.dy - weight / 2).roundToDouble() + weight / 2;
-  final radius = math.min(cell.width, cell.height) / 2;
-  final (towardsRight, towardsDown) = switch (rune) {
-    0x256D => (true, true), // ╭
-    0x256E => (false, true), // ╮
-    0x256F => (false, false), // ╯
-    _ => (true, false), // ╰
-  };
-  final edgeX = towardsRight ? cell.right : cell.left;
-  final edgeY = towardsDown ? cell.bottom : cell.top;
-  final horizontalSign = towardsRight ? 1 : -1;
-  final verticalSign = towardsDown ? 1 : -1;
-  final centerline = Path()
-    ..moveTo(x, edgeY)
-    ..lineTo(x, y + verticalSign * radius)
-    ..arcToPoint(
-      Offset(x + horizontalSign * radius, y),
-      radius: Radius.circular(radius),
-      clockwise: towardsRight == towardsDown,
-    )
-    ..lineTo(edgeX, y);
-  return _strokeOutline(centerline, weight);
-}
-
-/// A [centerline] thickened to [weight], as a path to fill: offset copies of
-/// it, sampled finely, joined at both ends.
-Path _strokeOutline(Path centerline, double weight) {
-  final outline = Path();
-  for (final metric in centerline.computeMetrics()) {
-    final steps = math.max(2, metric.length.ceil() * 2);
-    final outer = <Offset>[];
-    final inner = <Offset>[];
-    for (var step = 0; step <= steps; step++) {
-      final tangent = metric.getTangentForOffset(metric.length * step / steps);
-      if (tangent == null) {
-        continue;
-      }
-      final normal =
-          Offset(-tangent.vector.dy, tangent.vector.dx) * (weight / 2);
-      outer.add(tangent.position + normal);
-      inner.add(tangent.position - normal);
-    }
-    outline.addPolygon([...outer, ...inner.reversed], true);
+/// Paints the shape of [rune] ([isAtlasShape]) in white on [canvas], in a
+/// cell of [size] from the origin, in logical pixels of the cells of
+/// [metrics]: its lines where [_CellRects] puts the straight ones.
+void paintAtlasShape(
+  Canvas canvas,
+  int rune,
+  TerminalMetrics metrics,
+  Size size,
+  double ratio,
+) {
+  final paint = Paint()..color = const Color(0xFFFFFFFF);
+  final Size(:width, :height) = size;
+  switch (rune) {
+    // Powerline: the solid right and left arrows.
+    case 0xE0B0:
+      canvas.drawPath(
+        Path()
+          ..moveTo(0, 0)
+          ..lineTo(width, height / 2)
+          ..lineTo(0, height)
+          ..close(),
+        paint,
+      );
+    case 0xE0B2:
+      canvas.drawPath(
+        Path()
+          ..moveTo(width, 0)
+          ..lineTo(0, height / 2)
+          ..lineTo(width, height)
+          ..close(),
+        paint,
+      );
+    default:
+      // The rounded corners ╭ ╮ ╯ ╰: a light line from two edges' middles,
+      // bent along a quarter circle.
+      final weight = lineWeight(metrics, 1);
+      final x = _snap((metrics.cellWidth - weight) / 2, ratio) + weight / 2;
+      final y = _snap((metrics.cellHeight - weight) / 2, ratio) + weight / 2;
+      final radius = math.min(metrics.cellWidth, metrics.cellHeight) / 2;
+      final (towardsRight, towardsDown) = switch (rune) {
+        0x256D => (true, true), // ╭
+        0x256E => (false, true), // ╮
+        0x256F => (false, false), // ╯
+        _ => (true, false), // ╰
+      };
+      final edgeX = towardsRight ? width : 0.0;
+      final edgeY = towardsDown ? height : 0.0;
+      final horizontalSign = towardsRight ? 1 : -1;
+      final verticalSign = towardsDown ? 1 : -1;
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, edgeY)
+          ..lineTo(x, y + verticalSign * radius)
+          ..arcToPoint(
+            Offset(x + horizontalSign * radius, y),
+            radius: Radius.circular(radius),
+            clockwise: towardsRight == towardsDown,
+          )
+          ..lineTo(edgeX, y),
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = weight,
+      );
   }
-  return outline;
 }
 
 const int _decorationFlags =
@@ -573,7 +658,17 @@ const int _decorationFlags =
 // thousands of cells.
 final _backgrounds = _Triangles();
 final _decorations = _Triangles();
-final _sprites = _Sprites();
+final _shapes = _Triangles();
+
+/// The sprites of each page of the atlas.
+final _sprites = <_Sprites>[];
+
+_Sprites _spritesOf(int page) {
+  while (_sprites.length <= page) {
+    _sprites.add(_Sprites());
+  }
+  return _sprites[page];
+}
 
 /// A growable list of floats, without boxing them.
 class _Floats {

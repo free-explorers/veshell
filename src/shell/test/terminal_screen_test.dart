@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,21 +10,22 @@ import 'package:shell/terminal_app/provider/terminal_font.dart';
 import 'package:shell/terminal_app/terminal_application.dart';
 import 'package:shell/terminal_app/widget/terminal_app.dart';
 
-Map<String, dynamic> _update({
+import 'terminal_update_bytes.dart';
+
+ByteData _update({
   required List<Object> lines,
   int columns = 20,
   int rows = 3,
-}) => {
-  'columns': columns,
-  'rows': rows,
-  'lines': lines,
-  'cursor': {'row': 1, 'column': 4, 'shape': 'beam'},
-  'displayOffset': 0,
-  'historySize': 12,
-  'mouse': false,
-  'altScreen': false,
-  'selection': true,
-};
+}) => encodeTerminalUpdate(
+  lines: lines,
+  columns: columns,
+  rows: rows,
+  cursorRow: 1,
+  cursorColumn: 4,
+  cursorShape: TerminalCursorShape.beam,
+  historySize: 12,
+  selection: true,
+);
 
 void main() {
   test('an update replaces the lines it lists only', () {
@@ -84,6 +86,49 @@ void main() {
     expect(screen.lineText(0).substring(0, 4), '日 ab');
     expect(screen.runAt(0, 1)?.text, '日');
     expect(screen.runAt(0, 3)?.text, 'ab');
+  });
+
+  test('an update names its tile and carries any text', () {
+    final message = encodeTerminalUpdate(
+      id: '4f9c7a3e-1111',
+      rows: 2,
+      lines: [
+        [
+          1,
+          [
+            [0, 'e\u0301', 0xffffff, -1, 0],
+            [1, '😀', 0x123456, 0xabcdef, TerminalRunFlags.wide],
+          ],
+        ],
+      ],
+      cursorRow: -1,
+      cursorColumn: 3,
+      cursorShape: TerminalCursorShape.hidden,
+      displayOffset: 4,
+      historySize: 100,
+      mouse: true,
+      altScreen: true,
+    );
+    expect(TerminalScreen.updateId(message), '4f9c7a3e-1111');
+    expect(
+      TerminalScreen.updateId(encodeTerminalUpdate(lines: [], id: 'tuile-é')),
+      'tuile-é',
+    );
+    final screen = TerminalScreen()..apply(message);
+    expect(screen.lines[0], isEmpty);
+    expect([for (final run in screen.lines[1]) run.text], ['e\u0301', '😀']);
+    expect(screen.lines[1][0].width, 1);
+    expect(screen.runAt(1, 0)?.text, 'e\u0301');
+    expect(screen.lineText(1).substring(0, 1), '�');
+    expect(screen.lines[1][1].background, 0xabcdef);
+    expect(screen.lines[1][1].width, 2);
+    expect(screen.cursorRow, -1);
+    expect(screen.cursorShape, TerminalCursorShape.hidden);
+    expect((screen.displayOffset, screen.historySize), (4, 100));
+    expect(
+      (screen.mouse, screen.altScreen, screen.hasSelection),
+      (true, true, false),
+    );
   });
 
   test('finds the link under a column, without trailing punctuation', () {

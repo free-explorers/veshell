@@ -13,17 +13,28 @@ import 'package:shell/window/provider/application_tile_state.dart';
 part 'terminal_controller.g.dart';
 
 /// The compositor's side of the terminals: requests go on the platform
-/// channel (`terminal_*`), its events come on `veshell/terminal`, to the
-/// controller of the tile they name.
+/// channel (`terminal_*`), its events come on `veshell/terminal` and the
+/// screens, as bytes, on `veshell/terminal_screen`, to the controller of the
+/// tile they name.
 class TerminalChannel {
   TerminalChannel() {
     _events.setMethodCallHandler((call) async {
       final arguments = (call.arguments as Map).cast<String, dynamic>();
       _controllers[arguments['id']]?._handle(call.method, arguments);
     });
+    _screens.setMessageHandler((message) async {
+      if (message != null) {
+        _controllers[TerminalScreen.updateId(message)]?._update(message);
+      }
+      return null;
+    });
   }
 
   static const _events = MethodChannel('veshell/terminal', JSONMethodCodec());
+  static const _screens = BasicMessageChannel<ByteData?>(
+    'veshell/terminal_screen',
+    BinaryCodec(),
+  );
   static const _requests = MethodChannel('platform', JSONMethodCodec());
 
   final _controllers = <String, TerminalController>{};
@@ -53,7 +64,10 @@ class TerminalChannel {
     unawaited(request('palette', {'palette': palette.toJson()}));
   }
 
-  void dispose() => _events.setMethodCallHandler(null);
+  void dispose() {
+    _events.setMethodCallHandler(null);
+    _screens.setMessageHandler(null);
+  }
 }
 
 /// The channel to the compositor's terminals.
@@ -301,14 +315,16 @@ class TerminalController extends ChangeNotifier {
     }
   }
 
+  void _update(ByteData message) {
+    if (status == TerminalStatus.closed) {
+      return;
+    }
+    screen.apply(message);
+    notifyListeners();
+  }
+
   void _handle(String method, Map<String, dynamic> arguments) {
     switch (method) {
-      case 'update':
-        if (status == TerminalStatus.closed) {
-          return;
-        }
-        screen.apply(arguments);
-        notifyListeners();
       case 'title':
         title.value = arguments['title'] as String?;
       case 'cwd':
