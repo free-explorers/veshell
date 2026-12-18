@@ -185,23 +185,22 @@ pub struct UpdateHeader<'a> {
 }
 
 impl UpdateHeader<'_> {
-    /// Appends the header to [out]; false, and nothing appended, when the id
-    /// or the grid is too large for its field. A grid within them keeps
-    /// every row, column and count of the lines within theirs too.
-    pub fn encode(&self, out: &mut Vec<u8>) -> bool {
-        let (Ok(id_length), Ok(columns), Ok(rows)) = (
-            u8::try_from(self.id.len()),
-            u16::try_from(self.columns),
-            u16::try_from(self.rows),
-        ) else {
-            return false;
-        };
+    /// Whether the id [id] and a grid of [columns] by [rows] fit their
+    /// fields: a grid within them keeps every row, column and count of the
+    /// lines and runs within theirs too.
+    pub fn fits(id: &str, columns: usize, rows: usize) -> bool {
+        id.len() <= u8::MAX as usize && columns <= u16::MAX as usize && rows <= u16::MAX as usize
+    }
+
+    /// Appends the header to [out]; its id and grid [fits].
+    pub fn encode(&self, out: &mut Vec<u8>) {
+        debug_assert!(Self::fits(self.id, self.columns, self.rows));
         let state =
             u8::from(self.mouse) | u8::from(self.alt_screen) << 1 | u8::from(self.selection) << 2;
-        out.push(id_length);
+        out.push(self.id.len() as u8);
         out.extend_from_slice(self.id.as_bytes());
-        out.extend_from_slice(&columns.to_le_bytes());
-        out.extend_from_slice(&rows.to_le_bytes());
+        out.extend_from_slice(&(self.columns as u16).to_le_bytes());
+        out.extend_from_slice(&(self.rows as u16).to_le_bytes());
         out.extend_from_slice(&self.cursor_row.to_le_bytes());
         out.extend_from_slice(&(self.cursor_column as u16).to_le_bytes());
         out.push(cursor_shape_code(self.cursor_shape));
@@ -209,7 +208,6 @@ impl UpdateHeader<'_> {
         out.extend_from_slice(&(self.history_size as u32).to_le_bytes());
         out.push(state);
         out.extend_from_slice(&(self.lines as u16).to_le_bytes());
-        true
     }
 }
 
@@ -224,6 +222,9 @@ fn cursor_shape_code(shape: CursorShape) -> u8 {
         CursorShape::Hidden => 4,
     }
 }
+
+/// The combining marks of a cell sent at most.
+const MAX_MARKS: usize = 16;
 
 /// One run, its text the range [text] of the row's UTF-16 units.
 #[derive(Debug, PartialEq)]
@@ -353,7 +354,9 @@ impl RowEncoder {
             let start = self.text.len();
             let mut units = [0; 2];
             self.text.extend_from_slice(cell.c.encode_utf16(&mut units));
-            for &mark in marks {
+            // The terminal keeps every mark an application sends; a few are
+            // all a cell can show, and a run's length must fit its field.
+            for &mark in marks.iter().take(MAX_MARKS) {
                 self.text.extend_from_slice(mark.encode_utf16(&mut units));
             }
             self.runs.push(Run {
@@ -536,7 +539,7 @@ mod tests {
             lines: 2,
         };
         let mut out = Vec::new();
-        assert!(header.encode(&mut out));
+        header.encode(&mut out);
         assert_eq!(
             out,
             [
@@ -554,13 +557,27 @@ mod tests {
             .concat()
         );
 
-        let long_id = "x".repeat(256);
-        let mut out = Vec::new();
-        assert!(!UpdateHeader {
-            id: &long_id,
-            ..header
-        }
-        .encode(&mut out));
-        assert!(out.is_empty());
+        assert!(UpdateHeader::fits(&"x".repeat(255), 65535, 65535));
+        assert!(!UpdateHeader::fits(&"x".repeat(256), 80, 24));
+        assert!(!UpdateHeader::fits("ab", 65536, 24));
+    }
+
+    #[test]
+    fn a_cell_sends_a_few_of_its_marks() {
+        let theme = ThemePalette::default();
+        let input = format!("e{}x", "\u{301}".repeat(70_000));
+        assert_eq!(
+            row(&input),
+            [
+                (
+                    0,
+                    format!("e{}", "\u{301}".repeat(MAX_MARKS)),
+                    theme.foreground,
+                    -1,
+                    run_flags::SINGLE
+                ),
+                (1, "x".into(), theme.foreground, -1, 0)
+            ]
+        );
     }
 }

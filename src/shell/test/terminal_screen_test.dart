@@ -110,6 +110,10 @@ void main() {
       altScreen: true,
     );
     expect(TerminalScreen.updateId(message), '4f9c7a3e-1111');
+    expect(
+      TerminalScreen.updateId(encodeTerminalUpdate(lines: [], id: 'tuile-é')),
+      'tuile-é',
+    );
     final screen = TerminalScreen()..apply(message);
     expect(screen.lines[0], isEmpty);
     expect([for (final run in screen.lines[1]) run.text], ['e\u0301', '😀']);

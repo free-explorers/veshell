@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 /// The style bits of a [TerminalRun], as the compositor sends them.
@@ -130,9 +131,8 @@ class TerminalScreen {
   bool hasSelection = false;
 
   /// The tile an update from the compositor is for: the id it starts with.
-  static String updateId(ByteData message) => String.fromCharCodes(
-    Uint8List.sublistView(message, 1, 1 + message.getUint8(0)),
-  );
+  static String updateId(ByteData message) =>
+      utf8.decode(Uint8List.sublistView(message, 1, 1 + message.getUint8(0)));
 
   /// Applies an update from the compositor: the lines it lists change.
   ///

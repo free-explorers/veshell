@@ -76,6 +76,12 @@ void main() {
     expect(corner.rect.size, Size(10, height.toDouble()));
     expect(atlas.shape(0x256D, 10, height), same(corner));
     expect(atlas.shape(0x256D, 11, height), isNot(same(corner)));
+    // Sizes that would spill into another field of a packed key do not
+    // meet another shape's.
+    expect(
+      atlas.shape(0x256E, 4096, height),
+      isNot(same(atlas.shape(0x256D, 4096 + (1 << 12), height))),
+    );
     atlas.flush();
     expect(atlas.pages.single, isNotNull);
   });

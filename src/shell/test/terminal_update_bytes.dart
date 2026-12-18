@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shell/terminal_app/model/terminal_screen.dart';
 
@@ -21,8 +23,8 @@ ByteData encodeTerminalUpdate({
 }) {
   const little = Endian.little;
   final buffer = WriteBuffer()
-    ..putUint8(id.length)
-    ..putUint8List(Uint8List.fromList(id.codeUnits))
+    ..putUint8(utf8.encode(id).length)
+    ..putUint8List(utf8.encode(id))
     ..putUint16(columns, endian: little)
     ..putUint16(rows, endian: little)
     ..putInt32(cursorRow, endian: little)

@@ -667,10 +667,16 @@ fn send_lines<BackendData: Backend + 'static>(state: &mut State<BackendData>, uu
     let Some(session) = state.terminals.sessions.get_mut(uuid) else {
         return;
     };
-    let full = std::mem::take(&mut session.full);
     let mut message = Vec::with_capacity(4096);
     {
         let mut term = session.term.lock();
+        // Checked before the damage and the full redraw are taken: they are
+        // still there for an update that fits.
+        if !UpdateHeader::fits(uuid, term.columns(), term.screen_lines()) {
+            warn!("terminal {uuid}: not sent, its id or grid is too large for an update");
+            return;
+        }
+        let full = std::mem::take(&mut session.full);
         let damaged: Option<Vec<usize>> = match term.damage() {
             alacritty_terminal::term::TermDamage::Full => None,
             alacritty_terminal::term::TermDamage::Partial(lines) => {
@@ -709,10 +715,7 @@ fn send_lines<BackendData: Backend + 'static>(state: &mut State<BackendData>, uu
             selection: selection.is_some(),
             lines: lines.len(),
         };
-        if !header.encode(&mut message) {
-            warn!("terminal {uuid}: not sent, its id or grid is too large for an update");
-            return;
-        }
+        header.encode(&mut message);
         // Only a change of the lines is worth saving again.
         if !lines.is_empty() && !mode.contains(TermMode::ALT_SCREEN) {
             session.unsaved = true;

@@ -77,9 +77,9 @@ class TerminalGlyphAtlas extends ChangeNotifier {
     _pageHeight - _pageHeight % math.max(1, cellHeight),
   );
 
-  /// The glyphs: a character by an int (its rune and style, or a shape's
-  /// rune and size), longer text (combining marks, emoji sequences) by a
-  /// string.
+  /// The glyphs: a character by an int (its rune and style), longer text
+  /// (combining marks, emoji sequences) by a string, a shape by its rune and
+  /// size.
   final _glyphs = <Object, TerminalGlyph>{};
 
   /// The ASCII glyphs, by style ([_styleIndex]) and code unit: the common
@@ -138,14 +138,15 @@ class TerminalGlyphAtlas extends ChangeNotifier {
   /// The shape of [rune] ([isAtlasShape]) in a cell of [width] by [height]
   /// texture pixels, the cell it is drawn in: one a size the cells come in.
   TerminalGlyph? shape(int rune, int width, int height) {
-    final key = (rune << 24) | (width << 12) | math.min(height, cellHeight);
+    final clamped = math.min(height, cellHeight);
+    final key = (rune, width, clamped);
     return _glyphs[key] ??
         _remember(
           key,
           _allocate(
             (text: null, rune: rune, style: 0),
             width: width,
-            height: math.min(height, cellHeight),
+            height: clamped,
             color: false,
           ),
         );
