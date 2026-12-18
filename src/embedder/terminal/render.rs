@@ -6,22 +6,28 @@ use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::selection::SelectionRange;
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::color::Colors;
-use alacritty_terminal::vte::ansi::{Color, NamedColor, Rgb};
-use serde::Deserialize;
-use serde_json::{json, Value};
+use alacritty_terminal::vte::ansi::{Color, CursorShape, NamedColor, Rgb};
+use std::ops::Range;
 
-/// A run's style bits, as the shell reads them.
+use serde::Deserialize;
+
+/// A run's style bits, as the shell reads them: as wide as they are on the
+/// wire.
 pub mod run_flags {
-    pub const BOLD: u32 = 1;
-    pub const ITALIC: u32 = 1 << 1;
-    pub const UNDERLINE: u32 = 1 << 2;
-    pub const STRIKEOUT: u32 = 1 << 3;
+    pub const BOLD: u16 = 1;
+    pub const ITALIC: u16 = 1 << 1;
+    pub const UNDERLINE: u16 = 1 << 2;
+    pub const STRIKEOUT: u16 = 1 << 3;
     /// One character two columns wide.
-    pub const WIDE: u32 = 1 << 4;
-    pub const DOUBLE_UNDERLINE: u32 = 1 << 5;
-    pub const UNDERCURL: u32 = 1 << 6;
+    pub const WIDE: u16 = 1 << 4;
+    pub const DOUBLE_UNDERLINE: u16 = 1 << 5;
+    pub const UNDERCURL: u16 = 1 << 6;
     /// Part of the selection (or of the search match).
-    pub const SELECTED: u32 = 1 << 7;
+    pub const SELECTED: u16 = 1 << 7;
+    /// A run of one character the shell places on its own: wide, not ASCII,
+    /// or with combining marks. The others are ASCII, one character a
+    /// column.
+    pub const SINGLE: u16 = 1 << 8;
 }
 
 /// The colors the shell's theme gives the terminal, as `0xRRGGBB`.
@@ -150,30 +156,86 @@ impl Palette {
     }
 }
 
-/// One run: `[column, text, foreground, background, flags]`, the background
-/// `-1` where it is the terminal's own.
+/// The start of a screen update, before its lines, little-endian (the
+/// shell's `TerminalScreen.apply` reads it):
+///
+/// - the tile's id: its length (`u8`) and its UTF-8 bytes;
+/// - the columns and rows (`u16` each);
+/// - the cursor's row (`i32`), column (`u16`) and shape (`u8`, see
+///   [cursor_shape_code]);
+/// - the display offset and the history size (`u32` each);
+/// - the state bits (`u8`): the mouse mode (1), the alternate screen (2), a
+///   selection (4);
+/// - the line count (`u16`).
+///
+/// Then come the lines: each its row (`u16`) and runs ([RowEncoder]).
+pub struct UpdateHeader<'a> {
+    pub id: &'a str,
+    pub columns: usize,
+    pub rows: usize,
+    pub cursor_row: i32,
+    pub cursor_column: usize,
+    pub cursor_shape: CursorShape,
+    pub display_offset: usize,
+    pub history_size: usize,
+    pub mouse: bool,
+    pub alt_screen: bool,
+    pub selection: bool,
+    pub lines: usize,
+}
+
+impl UpdateHeader<'_> {
+    /// Appends the header to [out]; false, and nothing appended, when the id
+    /// or the grid is too large for its field. A grid within them keeps
+    /// every row, column and count of the lines within theirs too.
+    pub fn encode(&self, out: &mut Vec<u8>) -> bool {
+        let (Ok(id_length), Ok(columns), Ok(rows)) = (
+            u8::try_from(self.id.len()),
+            u16::try_from(self.columns),
+            u16::try_from(self.rows),
+        ) else {
+            return false;
+        };
+        let state =
+            u8::from(self.mouse) | u8::from(self.alt_screen) << 1 | u8::from(self.selection) << 2;
+        out.push(id_length);
+        out.extend_from_slice(self.id.as_bytes());
+        out.extend_from_slice(&columns.to_le_bytes());
+        out.extend_from_slice(&rows.to_le_bytes());
+        out.extend_from_slice(&self.cursor_row.to_le_bytes());
+        out.extend_from_slice(&(self.cursor_column as u16).to_le_bytes());
+        out.push(cursor_shape_code(self.cursor_shape));
+        out.extend_from_slice(&(self.display_offset as u32).to_le_bytes());
+        out.extend_from_slice(&(self.history_size as u32).to_le_bytes());
+        out.push(state);
+        out.extend_from_slice(&(self.lines as u16).to_le_bytes());
+        true
+    }
+}
+
+/// [shape]'s number on the wire: its index in the shell's
+/// `TerminalCursorShape` (block, underline, beam, hollow, hidden).
+fn cursor_shape_code(shape: CursorShape) -> u8 {
+    match shape {
+        CursorShape::Block => 0,
+        CursorShape::Underline => 1,
+        CursorShape::Beam => 2,
+        CursorShape::HollowBlock => 3,
+        CursorShape::Hidden => 4,
+    }
+}
+
+/// One run, its text the range [text] of the row's UTF-16 units.
 #[derive(Debug, PartialEq)]
 struct Run {
     column: usize,
-    text: String,
+    text: Range<usize>,
     fg: u32,
     bg: Option<u32>,
-    flags: u32,
-    /// A run of one character the shell places on its own: wide or not ASCII.
-    single: bool,
+    flags: u16,
 }
 
 impl Run {
-    fn to_json(&self) -> Value {
-        json!([
-            self.column,
-            self.text,
-            self.fg,
-            self.bg.map_or(-1, |bg| bg as i64),
-            self.flags
-        ])
-    }
-
     /// Whether the run's blanks draw nothing: no background, no line.
     fn blanks_are_invisible(&self) -> bool {
         self.bg.is_none()
@@ -186,102 +248,144 @@ impl Run {
     }
 }
 
-/// The runs of [row], the line [line] of the grid, as the shell draws them.
-pub fn encode_row(
-    row: &Row<Cell>,
-    line: Line,
-    palette: &Palette,
-    colors: &Colors,
-    selection: Option<&SelectionRange>,
-) -> Value {
-    let mut runs: Vec<Run> = Vec::new();
-    let background = rgb(palette.theme.background);
-    for column in 0..row.len() {
-        let cell = &row[Column(column)];
-        if cell
-            .flags
-            .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
-        {
-            continue;
-        }
-        let mut fg = palette.resolve(cell.fg, colors);
-        let mut bg = palette.resolve(cell.bg, colors);
-        let mut default_bg = cell.bg == Color::Named(NamedColor::Background) && bg == background;
-        if cell.flags.contains(Flags::DIM) {
-            fg = match cell.fg {
-                Color::Named(named) if (named as usize) < 8 => palette.named(dim_variant(named)),
-                _ => dim(fg),
-            };
-        }
-        if cell.flags.contains(Flags::INVERSE) {
-            std::mem::swap(&mut fg, &mut bg);
-            default_bg = false;
-        }
-        if cell.flags.contains(Flags::HIDDEN) {
-            fg = bg;
-        }
-        let mut flags = 0;
-        for (cell_flag, run_flag) in [
-            (Flags::BOLD, run_flags::BOLD),
-            (Flags::ITALIC, run_flags::ITALIC),
-            (Flags::UNDERLINE, run_flags::UNDERLINE),
-            (Flags::DOTTED_UNDERLINE, run_flags::UNDERLINE),
-            (Flags::DASHED_UNDERLINE, run_flags::UNDERLINE),
-            (Flags::DOUBLE_UNDERLINE, run_flags::DOUBLE_UNDERLINE),
-            (Flags::UNDERCURL, run_flags::UNDERCURL),
-            (Flags::STRIKEOUT, run_flags::STRIKEOUT),
-            (Flags::WIDE_CHAR, run_flags::WIDE),
-        ] {
-            if cell.flags.contains(cell_flag) {
-                flags |= run_flag;
-            }
-        }
-        let point = Point::new(line, Column(column));
-        if selection.is_some_and(|range| range.contains(point)) {
-            fg = rgb(palette.theme.selection_text);
-            bg = rgb(palette.theme.selection);
-            default_bg = false;
-            flags |= run_flags::SELECTED;
-        }
+/// Writes the rows of the screen as the shell reads them, reusing its
+/// buffers from row to row: a cell merged into the previous run allocates
+/// nothing.
+///
+/// A row is, little-endian: its run count (`u16`), then each run's column
+/// (`u16`), foreground (`u32`, `0xRRGGBB`), background (`i32`, `-1` where
+/// it is the terminal's own), style bits ([run_flags], `u16`), and its text
+/// as a count of UTF-16 units (`u16`) followed by them.
+#[derive(Default)]
+pub struct RowEncoder {
+    runs: Vec<Run>,
+    text: Vec<u16>,
+}
 
-        let mut text = String::new();
-        text.push(cell.c);
-        for &mark in cell.zerowidth().unwrap_or_default() {
-            text.push(mark);
-        }
-        let single = !cell.c.is_ascii() || cell.flags.contains(Flags::WIDE_CHAR) || text.len() > 1;
-        let bg = (!default_bg).then_some(value(bg));
-        let fg = value(fg);
-
-        if let Some(last) = runs.last_mut() {
-            if !single && !last.single && last.fg == fg && last.bg == bg && last.flags == flags {
-                last.text.push(cell.c);
+impl RowEncoder {
+    /// Appends to [out] the runs of [row], the line [line] of the grid.
+    pub fn encode(
+        &mut self,
+        out: &mut Vec<u8>,
+        row: &Row<Cell>,
+        line: Line,
+        palette: &Palette,
+        colors: &Colors,
+        selection: Option<&SelectionRange>,
+    ) {
+        self.runs.clear();
+        self.text.clear();
+        let background = rgb(palette.theme.background);
+        for column in 0..row.len() {
+            let cell = &row[Column(column)];
+            if cell
+                .flags
+                .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
+            {
                 continue;
             }
-        }
-        runs.push(Run {
-            column,
-            text,
-            fg,
-            bg,
-            flags,
-            single,
-        });
-    }
-    Value::Array(
-        runs.into_iter()
-            .filter_map(|mut run| {
-                if run.blanks_are_invisible() {
-                    let visible = run.text.trim_end_matches(' ').len();
-                    run.text.truncate(visible);
-                    if run.text.is_empty() {
-                        return None;
+            let mut fg = palette.resolve(cell.fg, colors);
+            let mut bg = palette.resolve(cell.bg, colors);
+            let mut default_bg =
+                cell.bg == Color::Named(NamedColor::Background) && bg == background;
+            if cell.flags.contains(Flags::DIM) {
+                fg = match cell.fg {
+                    Color::Named(named) if (named as usize) < 8 => {
+                        palette.named(dim_variant(named))
                     }
+                    _ => dim(fg),
+                };
+            }
+            if cell.flags.contains(Flags::INVERSE) {
+                std::mem::swap(&mut fg, &mut bg);
+                default_bg = false;
+            }
+            if cell.flags.contains(Flags::HIDDEN) {
+                fg = bg;
+            }
+            let mut flags = 0;
+            for (cell_flag, run_flag) in [
+                (Flags::BOLD, run_flags::BOLD),
+                (Flags::ITALIC, run_flags::ITALIC),
+                (Flags::UNDERLINE, run_flags::UNDERLINE),
+                (Flags::DOTTED_UNDERLINE, run_flags::UNDERLINE),
+                (Flags::DASHED_UNDERLINE, run_flags::UNDERLINE),
+                (Flags::DOUBLE_UNDERLINE, run_flags::DOUBLE_UNDERLINE),
+                (Flags::UNDERCURL, run_flags::UNDERCURL),
+                (Flags::STRIKEOUT, run_flags::STRIKEOUT),
+                (Flags::WIDE_CHAR, run_flags::WIDE),
+            ] {
+                if cell.flags.contains(cell_flag) {
+                    flags |= run_flag;
                 }
-                Some(run.to_json())
-            })
-            .collect(),
-    )
+            }
+            let point = Point::new(line, Column(column));
+            if selection.is_some_and(|range| range.contains(point)) {
+                fg = rgb(palette.theme.selection_text);
+                bg = rgb(palette.theme.selection);
+                default_bg = false;
+                flags |= run_flags::SELECTED;
+            }
+
+            let marks = cell.zerowidth().unwrap_or_default();
+            if !cell.c.is_ascii() || cell.flags.contains(Flags::WIDE_CHAR) || !marks.is_empty() {
+                flags |= run_flags::SINGLE;
+            }
+            let bg = (!default_bg).then_some(value(bg));
+            let fg = value(fg);
+
+            if let Some(last) = self.runs.last_mut() {
+                // Neither is single: the last run has these flags, SINGLE unset.
+                if flags & run_flags::SINGLE == 0
+                    && last.fg == fg
+                    && last.bg == bg
+                    && last.flags == flags
+                {
+                    // ASCII: one unit, after the last run's.
+                    self.text.push(cell.c as u16);
+                    last.text.end += 1;
+                    continue;
+                }
+            }
+            let start = self.text.len();
+            let mut units = [0; 2];
+            self.text.extend_from_slice(cell.c.encode_utf16(&mut units));
+            for &mark in marks {
+                self.text.extend_from_slice(mark.encode_utf16(&mut units));
+            }
+            self.runs.push(Run {
+                column,
+                text: start..self.text.len(),
+                fg,
+                bg,
+                flags,
+            });
+        }
+
+        let count_at = out.len();
+        out.extend_from_slice(&0u16.to_le_bytes());
+        let mut count: u16 = 0;
+        for run in &mut self.runs {
+            if run.blanks_are_invisible() {
+                while run.text.end > run.text.start && self.text[run.text.end - 1] == 0x20 {
+                    run.text.end -= 1;
+                }
+                if run.text.is_empty() {
+                    continue;
+                }
+            }
+            count += 1;
+            out.extend_from_slice(&(run.column as u16).to_le_bytes());
+            out.extend_from_slice(&run.fg.to_le_bytes());
+            out.extend_from_slice(&run.bg.map_or(-1, |bg| bg as i32).to_le_bytes());
+            out.extend_from_slice(&run.flags.to_le_bytes());
+            out.extend_from_slice(&(run.text.len() as u16).to_le_bytes());
+            for &unit in &self.text[run.text.clone()] {
+                out.extend_from_slice(&unit.to_le_bytes());
+            }
+        }
+        out[count_at..count_at + 2].copy_from_slice(&count.to_le_bytes());
+    }
 }
 
 fn dim_variant(named: NamedColor) -> NamedColor {
@@ -305,18 +409,50 @@ mod tests {
     use alacritty_terminal::term::{Config, Term};
     use alacritty_terminal::vte::ansi::Processor;
 
-    fn row(input: &str) -> Value {
+    /// A run as the shell decodes it: column, text, foreground, background,
+    /// flags.
+    type Decoded = (u16, String, u32, i32, u16);
+
+    fn decode(bytes: &[u8]) -> Vec<Decoded> {
+        let mut at = 0;
+        let mut take = |count: usize| {
+            at += count;
+            &bytes[at - count..at]
+        };
+        let count = u16::from_le_bytes(take(2).try_into().unwrap());
+        let runs = (0..count)
+            .map(|_| {
+                let column = u16::from_le_bytes(take(2).try_into().unwrap());
+                let fg = u32::from_le_bytes(take(4).try_into().unwrap());
+                let bg = i32::from_le_bytes(take(4).try_into().unwrap());
+                let flags = u16::from_le_bytes(take(2).try_into().unwrap());
+                let length = u16::from_le_bytes(take(2).try_into().unwrap()) as usize;
+                let units: Vec<u16> = take(length * 2)
+                    .chunks(2)
+                    .map(|unit| u16::from_le_bytes([unit[0], unit[1]]))
+                    .collect();
+                (column, String::from_utf16(&units).unwrap(), fg, bg, flags)
+            })
+            .collect();
+        assert_eq!(at, bytes.len(), "the row is read to its end");
+        runs
+    }
+
+    fn row(input: &str) -> Vec<Decoded> {
         let mut term = Term::new(Config::default(), &TermSize::new(12, 2), VoidListener);
         let mut parser: Processor = Processor::new();
         parser.advance(&mut term, input.as_bytes());
         let palette = Palette::new(ThemePalette::default());
-        encode_row(
+        let mut out = Vec::new();
+        RowEncoder::default().encode(
+            &mut out,
             &term.grid()[Line(0)],
             Line(0),
             &palette,
             term.colors(),
             None,
-        )
+        );
+        decode(&out)
     }
 
     #[test]
@@ -324,23 +460,43 @@ mod tests {
         let theme = ThemePalette::default();
         assert_eq!(
             row("ab \x1b[31mcd"),
-            json!([
-                [0, "ab", theme.foreground, -1, 0],
-                [3, "cd", theme.ansi[1], -1, 0]
-            ])
+            [
+                (0, "ab".into(), theme.foreground, -1, 0),
+                (3, "cd".into(), theme.ansi[1], -1, 0)
+            ]
         );
     }
 
     #[test]
     fn wide_and_non_ascii_characters_stand_alone() {
+        use run_flags::{SINGLE, WIDE};
         let theme = ThemePalette::default();
         assert_eq!(
-            row("a日é"),
-            json!([
-                [0, "a", theme.foreground, -1, 0],
-                [1, "日", theme.foreground, -1, run_flags::WIDE],
-                [3, "é", theme.foreground, -1, 0]
-            ])
+            row("a日é😀"),
+            [
+                (0, "a".into(), theme.foreground, -1, 0),
+                (1, "日".into(), theme.foreground, -1, WIDE | SINGLE),
+                (3, "é".into(), theme.foreground, -1, SINGLE),
+                (4, "😀".into(), theme.foreground, -1, WIDE | SINGLE)
+            ]
+        );
+    }
+
+    #[test]
+    fn combining_marks_stay_with_their_character() {
+        let theme = ThemePalette::default();
+        assert_eq!(
+            row("e\u{301}x"),
+            [
+                (
+                    0,
+                    "e\u{301}".into(),
+                    theme.foreground,
+                    -1,
+                    run_flags::SINGLE
+                ),
+                (1, "x".into(), theme.foreground, -1, 0)
+            ]
         );
     }
 
@@ -348,8 +504,59 @@ mod tests {
     fn inverse_paints_its_background() {
         let theme = ThemePalette::default();
         assert_eq!(
-            row("\x1b[7mx"),
-            json!([[0, "x", theme.background, theme.foreground, 0]])
+            row("\x1b[7mx  "),
+            [(
+                0,
+                "x  ".into(),
+                theme.background,
+                theme.foreground as i32,
+                0
+            )]
         );
+    }
+
+    #[test]
+    fn a_header_is_its_fields_in_order() {
+        let header = UpdateHeader {
+            id: "ab",
+            columns: 80,
+            rows: 24,
+            cursor_row: -1,
+            cursor_column: 3,
+            cursor_shape: CursorShape::Beam,
+            display_offset: 5,
+            history_size: 1000,
+            mouse: true,
+            alt_screen: false,
+            selection: true,
+            lines: 2,
+        };
+        let mut out = Vec::new();
+        assert!(header.encode(&mut out));
+        assert_eq!(
+            out,
+            [
+                &[2, b'a', b'b'][..],
+                &80u16.to_le_bytes(),
+                &24u16.to_le_bytes(),
+                &(-1i32).to_le_bytes(),
+                &3u16.to_le_bytes(),
+                &[2],
+                &5u32.to_le_bytes(),
+                &1000u32.to_le_bytes(),
+                &[1 | 4],
+                &2u16.to_le_bytes(),
+            ]
+            .concat()
+        );
+
+        let long_id = "x".repeat(256);
+        let mut out = Vec::new();
+        assert!(!UpdateHeader {
+            id: &long_id,
+            ..header
+        }
+        .encode(&mut out));
+        assert!(out.is_empty());
     }
 }

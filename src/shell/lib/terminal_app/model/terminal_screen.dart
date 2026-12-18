@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 /// The style bits of a [TerminalRun], as the compositor sends them.
 abstract final class TerminalRunFlags {
   static const int bold = 1;
@@ -12,6 +14,10 @@ abstract final class TerminalRunFlags {
 
   /// Part of the selection, or of the search match.
   static const int selected = 1 << 7;
+
+  /// A run of one character placed on its own: wide, not ASCII, or with
+  /// combining marks. The others are ASCII, one character a column.
+  static const int single = 1 << 8;
 }
 
 /// Some text of one style, from [column] of its line.
@@ -28,16 +34,6 @@ class TerminalRun {
     required this.flags,
   });
 
-  /// `[column, text, foreground, background, flags]`, the background `-1`
-  /// where it is the terminal's own.
-  factory TerminalRun.fromJson(List<dynamic> json) => TerminalRun(
-    column: json[0] as int,
-    text: json[1] as String,
-    foreground: json[2] as int,
-    background: json[3] as int,
-    flags: json[4] as int,
-  );
-
   final int column;
   final String text;
 
@@ -50,16 +46,60 @@ class TerminalRun {
 
   bool has(int flag) => flags & flag != 0;
 
-  /// The columns the run covers: the painter asks on every frame.
-  late final int width = has(TerminalRunFlags.wide) ? 2 : _singleOrText;
+  /// A single character the painter places on its own, as the compositor
+  /// decided ([TerminalRunFlags.single]).
+  bool get single => flags & TerminalRunFlags.single != 0;
 
-  int get _singleOrText {
-    final runes = text.runes;
-    if (runes.isEmpty) {
-      return 0;
+  /// The columns the run covers: the painter asks on every frame.
+  late final int width = has(TerminalRunFlags.wide)
+      ? 2
+      : single
+      ? 1
+      : text.length;
+}
+
+/// Reads an update's little-endian values in turn.
+class _Reader {
+  _Reader(this._data);
+
+  final ByteData _data;
+  int offset = 0;
+
+  /// The text's UTF-16 units, reused from run to run.
+  static var _units = Uint16List(256);
+
+  int uint8() => _data.getUint8(offset++);
+
+  int uint16() {
+    final value = _data.getUint16(offset, Endian.little);
+    offset += 2;
+    return value;
+  }
+
+  int uint32() {
+    final value = _data.getUint32(offset, Endian.little);
+    offset += 4;
+    return value;
+  }
+
+  int int32() {
+    final value = _data.getInt32(offset, Endian.little);
+    offset += 4;
+    return value;
+  }
+
+  /// A count of UTF-16 units, then the units.
+  String text() {
+    final length = uint16();
+    if (length > _units.length) {
+      _units = Uint16List(length);
     }
-    // A single non-ASCII character (with its combining marks) is one cell.
-    return runes.first > 0x7f ? 1 : text.length;
+    final units = _units;
+    for (var index = 0; index < length; index++) {
+      units[index] = _data.getUint16(offset, Endian.little);
+      offset += 2;
+    }
+    return String.fromCharCodes(units, 0, length);
   }
 }
 
@@ -88,10 +128,21 @@ class TerminalScreen {
   bool altScreen = false;
   bool hasSelection = false;
 
-  /// Applies an `update` from the compositor: the lines it lists change.
-  void apply(Map<String, dynamic> update) {
-    final newColumns = update['columns'] as int;
-    final newRows = update['rows'] as int;
+  /// The tile an update from the compositor is for: the id it starts with.
+  static String updateId(ByteData message) => String.fromCharCodes(
+    Uint8List.sublistView(message, 1, 1 + message.getUint8(0)),
+  );
+
+  /// Applies an update from the compositor: the lines it lists change.
+  ///
+  /// Its layout, little-endian, is the compositor's (`UpdateHeader` and
+  /// `RowEncoder` in `terminal/render.rs`): the id ([updateId]), the columns and rows, the
+  /// cursor, the display offset and history size, the state bits, then the
+  /// changed lines, each its row and its runs.
+  void apply(ByteData message) {
+    final reader = _Reader(message)..offset = 1 + message.getUint8(0);
+    final newColumns = reader.uint16();
+    final newRows = reader.uint16();
     if (newRows != rows || newColumns != columns || lines.length != newRows) {
       final resized = List<List<TerminalRun>>.generate(
         newRows,
@@ -101,28 +152,37 @@ class TerminalScreen {
       rows = newRows;
       columns = newColumns;
     }
-    for (final entry in update['lines'] as List<dynamic>) {
-      final pair = entry as List<dynamic>;
-      final row = pair[0] as int;
-      if (row < 0 || row >= rows) {
-        continue;
+    cursorRow = reader.int32();
+    cursorColumn = reader.uint16();
+    final shape = reader.uint8();
+    cursorShape = shape < TerminalCursorShape.values.length
+        ? TerminalCursorShape.values[shape]
+        : TerminalCursorShape.block;
+    displayOffset = reader.uint32();
+    historySize = reader.uint32();
+    final bits = reader.uint8();
+    mouse = bits & 1 != 0;
+    altScreen = bits & 2 != 0;
+    hasSelection = bits & 4 != 0;
+    final lineCount = reader.uint16();
+    for (var line = 0; line < lineCount; line++) {
+      final row = reader.uint16();
+      final runCount = reader.uint16();
+      final runs = List<TerminalRun>.generate(
+        runCount,
+        (_) => TerminalRun(
+          column: reader.uint16(),
+          foreground: reader.uint32(),
+          background: reader.int32(),
+          flags: reader.uint16(),
+          text: reader.text(),
+        ),
+        growable: false,
+      );
+      if (row < rows) {
+        lines[row] = runs;
       }
-      lines[row] = [
-        for (final run in pair[1] as List<dynamic>)
-          TerminalRun.fromJson(run as List<dynamic>),
-      ];
     }
-    final cursor = update['cursor'] as Map<String, dynamic>;
-    cursorRow = cursor['row'] as int;
-    cursorColumn = cursor['column'] as int;
-    cursorShape =
-        TerminalCursorShape.values.asNameMap()[cursor['shape']] ??
-        TerminalCursorShape.block;
-    displayOffset = update['displayOffset'] as int;
-    historySize = update['historySize'] as int;
-    mouse = update['mouse'] as bool;
-    altScreen = update['altScreen'] as bool;
-    hasSelection = update['selection'] as bool;
   }
 
   /// The text of [row], one UTF-16 unit a column so that an index is a
@@ -134,7 +194,7 @@ class TerminalScreen {
     }
     final buffer = List<String>.filled(columns, ' ');
     for (final run in lines[row]) {
-      if (run.has(TerminalRunFlags.wide) || run.text.runes.first > 0x7f) {
+      if (run.single) {
         if (run.column < columns) {
           buffer[run.column] = run.text.length == 1 ? run.text : '�';
         }

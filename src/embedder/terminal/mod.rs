@@ -55,10 +55,14 @@ use crate::private_files::{self, create_private_directory, write_private};
 use crate::state::State;
 
 use self::encode::{encode_key, encode_mouse, MouseEvent};
-use self::render::{encode_row, Palette, ThemePalette};
+use self::render::{Palette, RowEncoder, ThemePalette, UpdateHeader};
 
 /// The channel the compositor tells the shell about its terminals on.
 const CHANNEL: &str = "veshell/terminal";
+
+/// The channel the compositor sends the terminals' screens on, as bytes
+/// ([UpdateHeader] then the lines): a busy terminal sends one every [FRAME].
+const SCREEN_CHANNEL: &str = "veshell/terminal_screen";
 
 /// The shortest time between two updates of a terminal: a frame.
 const FRAME: Duration = Duration::from_millis(8);
@@ -655,13 +659,17 @@ fn update<BackendData: Backend + 'static>(state: &mut State<BackendData>, uuid: 
     }
 }
 
+/// Sends the lines of tile [uuid] that changed, with the cursor and the
+/// view's state, on [SCREEN_CHANNEL]: an [UpdateHeader], then each line's row
+/// and runs ([RowEncoder]).
 fn send_lines<BackendData: Backend + 'static>(state: &mut State<BackendData>, uuid: &str) {
     let palette = &state.terminals.palette;
     let Some(session) = state.terminals.sessions.get_mut(uuid) else {
         return;
     };
     let full = std::mem::take(&mut session.full);
-    let payload = {
+    let mut message = Vec::with_capacity(4096);
+    {
         let mut term = session.term.lock();
         let damaged: Option<Vec<usize>> = match term.damage() {
             alacritty_terminal::term::TermDamage::Full => None,
@@ -683,47 +691,49 @@ fn send_lines<BackendData: Backend + 'static>(state: &mut State<BackendData>, uu
         let mode = content.mode;
         let colors = content.colors;
         let grid = term.grid();
-        let encoded: Vec<Value> = lines
-            .iter()
-            .map(|&row| {
-                let line = Line(row as i32 - offset as i32);
-                json!([
-                    row,
-                    encode_row(&grid[line], line, palette, colors, selection.as_ref())
-                ])
-            })
-            .collect();
+        let header = UpdateHeader {
+            id: uuid,
+            columns,
+            rows,
+            cursor_row: cursor.point.line.0 + offset as i32,
+            cursor_column: cursor.point.column.0,
+            cursor_shape: if session.exited {
+                CursorShape::Hidden
+            } else {
+                cursor.shape
+            },
+            display_offset: offset,
+            history_size: grid.history_size(),
+            mouse: mode.intersects(TermMode::MOUSE_MODE),
+            alt_screen: mode.contains(TermMode::ALT_SCREEN),
+            selection: selection.is_some(),
+            lines: lines.len(),
+        };
+        if !header.encode(&mut message) {
+            warn!("terminal {uuid}: not sent, its id or grid is too large for an update");
+            return;
+        }
         // Only a change of the lines is worth saving again.
         if !lines.is_empty() && !mode.contains(TermMode::ALT_SCREEN) {
             session.unsaved = true;
         }
-        let cursor_row = cursor.point.line.0 + offset as i32;
-        let shape = match cursor.shape {
-            CursorShape::Block => "block",
-            CursorShape::Underline => "underline",
-            CursorShape::Beam => "beam",
-            CursorShape::HollowBlock => "hollow",
-            CursorShape::Hidden => "hidden",
-        };
-        json!({
-            "id": uuid,
-            "columns": columns,
-            "rows": rows,
-            "full": full || lines.len() == rows,
-            "lines": encoded,
-            "cursor": {
-                "row": cursor_row,
-                "column": cursor.point.column.0,
-                "shape": if session.exited { "hidden" } else { shape },
-            },
-            "displayOffset": offset,
-            "historySize": grid.history_size(),
-            "mouse": mode.intersects(TermMode::MOUSE_MODE),
-            "altScreen": mode.contains(TermMode::ALT_SCREEN),
-            "selection": selection.is_some(),
-        })
-    };
-    push(state, "update", payload);
+        let mut encoder = RowEncoder::default();
+        for &row in &lines {
+            let line = Line(row as i32 - offset as i32);
+            message.extend_from_slice(&(row as u16).to_le_bytes());
+            encoder.encode(
+                &mut message,
+                &grid[line],
+                line,
+                palette,
+                colors,
+                selection.as_ref(),
+            );
+        }
+    }
+    if let Some(engine) = state.flutter_engine.as_ref() {
+        engine.send_bytes(SCREEN_CHANNEL, &message);
+    }
 }
 
 /// Resizes tile [uuid]'s terminal to [columns] by [rows] cells.

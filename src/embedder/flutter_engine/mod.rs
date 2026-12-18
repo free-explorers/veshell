@@ -150,6 +150,15 @@ impl<BackendData: Backend + 'static> FlutterEngine<BackendData> {
         .invoke_method(method, Some(Box::new(payload)), None);
     }
 
+    /// Sends [message] as it is on the shell's channel [channel], without a
+    /// codec and without waiting for an answer.
+    pub fn send_bytes(&self, channel: &str, message: &[u8]) {
+        use platform_channels::binary_messenger::BinaryMessenger;
+        self.binary_messenger
+            .borrow_mut()
+            .send(channel, message, None);
+    }
+
     pub fn new(
         server_state: &mut State<BackendData>,
     ) -> Result<(Box<Self>, EmbedderChannels), Box<dyn std::error::Error>> {
