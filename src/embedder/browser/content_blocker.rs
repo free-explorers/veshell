@@ -11,11 +11,11 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
-use gtk4::glib;
+use gtk4::{gio, glib};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use soup::prelude::*;
@@ -194,29 +194,22 @@ impl ContentBlocker {
         });
     }
 
-    /// Downloads the lists that changed since last time, and compiles them
-    /// again if one did (or if nothing is compiled yet).
+    /// Downloads the lists that changed since last time, all at once, and
+    /// converts them again if one did (or if nothing is compiled yet). Their
+    /// tens of thousands of rules are parsed and converted off the main
+    /// loop, which draws the pages and takes their input meanwhile.
     async fn update(self: Rc<Self>) {
-        let _ = std::fs::create_dir_all(&self.lists);
         let session = soup::Session::new();
-        let mut changed = false;
-        for list in LISTS {
-            match self.download(&session, list).await {
-                Ok(downloaded) => changed |= downloaded,
-                Err(error) => eprintln!("veshell browser: content blocker: {list}: {error}"),
-            }
-        }
-        if !changed && !self.filters.borrow().is_empty() {
+        let downloads =
+            futures_util::future::join_all(LISTS.iter().map(|list| self.download(&session, list)))
+                .await;
+        let lists = self.lists.clone();
+        let compiled = !self.filters.borrow().is_empty();
+        let converted =
+            gio::spawn_blocking(move || store_and_convert(&lists, downloads, compiled)).await;
+        let Ok(Some((lists, stats))) = converted else {
             return;
-        }
-        let sources: Vec<String> = LISTS
-            .iter()
-            .filter_map(|list| std::fs::read_to_string(self.list_path(list)).ok())
-            .collect();
-        if sources.is_empty() {
-            return;
-        }
-        let (lists, stats) = convert(&sources);
+        };
         let mut filters = Vec::new();
         for (index, list) in lists.into_iter().enumerate() {
             match self
@@ -249,49 +242,123 @@ impl ContentBlocker {
         self.apply();
     }
 
-    fn list_path(&self, list: &str) -> PathBuf {
-        self.lists.join(format!("{list}.json"))
-    }
-
-    /// Downloads [list] unless it is unchanged (its `ETag`); answers whether
-    /// it changed.
-    async fn download(&self, session: &soup::Session, list: &str) -> Result<bool, String> {
-        let path = self.list_path(list);
-        let etag_path = path.with_extension("etag");
-        let message = soup::Message::new("GET", &format!("{LIST_URL}/{list}.json"))
-            .map_err(|error| error.to_string())?;
-        if let (Some(headers), Ok(etag), true) = (
-            message.request_headers(),
-            std::fs::read_to_string(&etag_path),
-            path.exists(),
-        ) {
-            headers.append("If-None-Match", etag.trim());
-        }
-        let body = session
-            .send_and_read_future(&message, glib::Priority::LOW)
-            .await
-            .map_err(|error| error.to_string())?;
-        match message.status_code() {
-            304 => Ok(false),
-            200 => {
-                // Only a list that parses replaces the last good one.
-                serde_json::from_slice::<Vec<Value>>(&body).map_err(|error| error.to_string())?;
-                let partial = path.with_extension("json.partial");
-                std::fs::write(&partial, &body).map_err(|error| error.to_string())?;
-                std::fs::rename(&partial, &path).map_err(|error| error.to_string())?;
-                match message
-                    .response_headers()
-                    .and_then(|headers| headers.one("ETag"))
-                {
-                    Some(etag) => std::fs::write(&etag_path, etag.as_str()),
-                    None => std::fs::remove_file(&etag_path),
-                }
-                .ok();
-                Ok(true)
+    /// Fetches [list] unless it is unchanged (its `ETag`): what came, if it
+    /// changed.
+    async fn download(&self, session: &soup::Session, list: &'static str) -> Download {
+        let fetched = async {
+            let path = list_path(&self.lists, list);
+            let message = soup::Message::new("GET", &format!("{LIST_URL}/{list}.json"))
+                .map_err(|error| error.to_string())?;
+            if let (Some(headers), Ok(etag), true) = (
+                message.request_headers(),
+                std::fs::read_to_string(path.with_extension("etag")),
+                path.exists(),
+            ) {
+                headers.append("If-None-Match", etag.trim());
             }
-            status => Err(format!("HTTP {status}")),
+            let body = session
+                .send_and_read_future(&message, glib::Priority::LOW)
+                .await
+                .map_err(|error| error.to_string())?;
+            match message.status_code() {
+                304 => Ok(None),
+                200 => Ok(Some(Fetched {
+                    body,
+                    etag: message
+                        .response_headers()
+                        .and_then(|headers| headers.one("ETag"))
+                        .map(|etag| etag.to_string()),
+                })),
+                status => Err(format!("HTTP {status}")),
+            }
         }
+        .await;
+        Download { list, fetched }
     }
+}
+
+/// A list's download.
+struct Download {
+    list: &'static str,
+    /// What came, if it changed since last time.
+    fetched: Result<Option<Fetched>, String>,
+}
+
+struct Fetched {
+    body: glib::Bytes,
+    etag: Option<String>,
+}
+
+fn list_path(lists: &Path, list: &str) -> PathBuf {
+    lists.join(format!("{list}.json"))
+}
+
+/// Keeps the lists [downloads] brought that parse, in [lists], and converts
+/// every list if one changed or none is [compiled] yet. Each list is parsed
+/// once: a downloaded one as it is checked, the others from [lists].
+fn store_and_convert(
+    lists: &Path,
+    downloads: Vec<Download>,
+    compiled: bool,
+) -> Option<(Vec<String>, Stats)> {
+    let _ = std::fs::create_dir_all(lists);
+    let mut changed = false;
+    let mut parsed: Vec<(&str, Option<Vec<Rule>>)> = Vec::new();
+    for Download { list, fetched } in downloads {
+        let rules = match fetched {
+            Ok(Some(fetched)) => match store(lists, list, &fetched) {
+                Ok(rules) => {
+                    changed = true;
+                    Some(rules)
+                }
+                Err(error) => {
+                    eprintln!("veshell browser: content blocker: {list}: {error}");
+                    None
+                }
+            },
+            Ok(None) => None,
+            Err(error) => {
+                eprintln!("veshell browser: content blocker: {list}: {error}");
+                None
+            }
+        };
+        parsed.push((list, rules));
+    }
+    if !changed && compiled {
+        return None;
+    }
+    let rules: Vec<Rule> = parsed
+        .into_iter()
+        .filter_map(|(list, rules)| {
+            rules.or_else(|| {
+                let source = std::fs::read(list_path(lists, list)).ok()?;
+                serde_json::from_slice(&source).ok()
+            })
+        })
+        .flatten()
+        .collect();
+    if rules.is_empty() {
+        return None;
+    }
+    Some(convert(&rules))
+}
+
+/// Writes [list]'s [fetched] rules in [lists] if they parse, in place of the
+/// last good ones: the rules.
+fn store(lists: &Path, list: &str, fetched: &Fetched) -> Result<Vec<Rule>, String> {
+    let rules =
+        serde_json::from_slice::<Vec<Rule>>(&fetched.body).map_err(|error| error.to_string())?;
+    let path = list_path(lists, list);
+    let partial = path.with_extension("json.partial");
+    std::fs::write(&partial, &fetched.body).map_err(|error| error.to_string())?;
+    std::fs::rename(&partial, &path).map_err(|error| error.to_string())?;
+    let etag_path = path.with_extension("etag");
+    match &fetched.etag {
+        Some(etag) => std::fs::write(&etag_path, etag),
+        None => std::fs::remove_file(&etag_path),
+    }
+    .ok();
+    Ok(rules)
 }
 
 /// What [`convert`] made of the lists.
@@ -387,8 +454,8 @@ const MAX_RULES: usize = 150_000;
 /// it goes in lists of its own ([`convert`]).
 const BULK_DOMAINS: usize = 100;
 
-/// Turns uBlock Origin Lite's lists ([sources], each a JSON array of
-/// declarativeNetRequest rules) into WebKit content rule lists.
+/// Turns uBlock Origin Lite's lists' declarativeNetRequest [rules], in the
+/// order of the lists, into WebKit content rule lists.
 ///
 /// An allowing rule of a list overrides the blocking rules of the others, as
 /// in Chrome, but WebKit's `ignore-previous-rules` only cancels the rules
@@ -397,17 +464,12 @@ const BULK_DOMAINS: usize = 100;
 /// bulk ones (tens of thousands of ad and tracker domains, one WebKit rule
 /// each), which go in lists of their own under [`MAX_RULES`], each followed
 /// by the allowing rules that override them.
-pub fn convert(sources: &[String]) -> (Vec<String>, Stats) {
+fn convert(rules: &[Rule]) -> (Vec<String>, Stats) {
     let mut stats = Stats::default();
-    let rules: Vec<Rule> = sources
-        .iter()
-        .filter_map(|source| serde_json::from_str::<Vec<Rule>>(source).ok())
-        .flatten()
-        .collect();
     let mut ordered: Vec<(i64, u8, Value)> = Vec::new();
     // By priority.
     let mut bulk: BTreeMap<i64, Vec<Value>> = BTreeMap::new();
-    for rule in &rules {
+    for rule in rules {
         let Some(converted) = convert_rule(rule) else {
             stats.skipped += 1;
             continue;
@@ -655,6 +717,16 @@ fn ascii_domain(domain: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Converts the lists [sources], each a JSON array of rules.
+    fn convert(sources: &[String]) -> (Vec<String>, Stats) {
+        let rules: Vec<Rule> = sources
+            .iter()
+            .filter_map(|source| serde_json::from_str::<Vec<Rule>>(source).ok())
+            .flatten()
+            .collect();
+        super::convert(&rules)
+    }
+
     fn rules(source: &str) -> Vec<Value> {
         let (lists, _) = convert(&[source.to_owned()]);
         assert_eq!(lists.len(), 1);
@@ -779,5 +851,75 @@ mod tests {
         .to_owned()]);
         assert_eq!(stats.skipped, 3);
         assert!(stats.rules >= 1);
+    }
+
+    fn fetched(body: &str, etag: Option<&str>) -> Result<Option<Fetched>, String> {
+        Ok(Some(Fetched {
+            body: glib::Bytes::from_owned(body.as_bytes().to_vec()),
+            etag: etag.map(str::to_owned),
+        }))
+    }
+
+    const RULE: &str =
+        r#"[{"id":1,"action":{"type":"block"},"condition":{"urlFilter":"||a.com^"}}]"#;
+    const NEW_RULE: &str =
+        r#"[{"id":2,"action":{"type":"block"},"condition":{"urlFilter":"||b.com^"}}]"#;
+
+    #[test]
+    fn a_changed_list_is_kept_and_converted_with_the_unchanged_ones() {
+        let lists = tempfile::tempdir().unwrap();
+        std::fs::write(list_path(lists.path(), "easylist"), RULE).unwrap();
+        let downloads = vec![
+            Download {
+                list: "ublock-filters",
+                fetched: fetched(NEW_RULE, Some("\"v2\"")),
+            },
+            Download {
+                list: "easylist",
+                fetched: Ok(None),
+            },
+        ];
+
+        let converted = store_and_convert(lists.path(), downloads, true).unwrap();
+
+        assert_eq!(converted, convert(&[NEW_RULE.to_owned(), RULE.to_owned()]));
+        let path = list_path(lists.path(), "ublock-filters");
+        assert!(std::fs::read_to_string(&path).unwrap().contains("b.com"));
+        assert_eq!(
+            std::fs::read_to_string(path.with_extension("etag")).unwrap(),
+            "\"v2\""
+        );
+    }
+
+    #[test]
+    fn a_list_that_does_not_parse_keeps_the_last_good_one() {
+        let lists = tempfile::tempdir().unwrap();
+        let path = list_path(lists.path(), "easylist");
+        std::fs::write(&path, RULE).unwrap();
+        let broken = || {
+            vec![Download {
+                list: "easylist",
+                fetched: fetched("<html>", None),
+            }]
+        };
+
+        // Nothing changed: what is compiled stays.
+        assert!(store_and_convert(lists.path(), broken(), true).is_none());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), RULE);
+        // Nothing compiled yet: the last good list is.
+        assert_eq!(
+            store_and_convert(lists.path(), broken(), false),
+            Some(convert(&[RULE.to_owned()]))
+        );
+    }
+
+    #[test]
+    fn nothing_to_convert_without_any_list() {
+        let lists = tempfile::tempdir().unwrap();
+        let downloads = vec![Download {
+            list: "easylist",
+            fetched: Err("offline".to_owned()),
+        }];
+        assert!(store_and_convert(lists.path(), downloads, false).is_none());
     }
 }
