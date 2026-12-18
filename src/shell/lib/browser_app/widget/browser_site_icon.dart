@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/application/util/normalizing_svg_file_loader.dart';
 import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
@@ -54,8 +55,10 @@ class BrowserSiteIcon extends StatelessWidget {
     return SizedBox.square(
       dimension: dimension,
       child: icon.endsWith('.svg')
-          ? SvgPicture.file(
-              File(icon),
+          // Through the shell's loader: `SvgPicture.file` ignores a
+          // stylesheet, so shapes styled by class would all draw black.
+          ? SvgPicture(
+              NormalizingSvgFileLoader(File(icon)),
               width: dimension,
               height: dimension,
               errorBuilder: (_, _, _) => fallback,
