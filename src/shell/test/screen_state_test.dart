@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 /// Restoring a screen must preserve the "empty workspace at the end" invariant.
@@ -247,6 +250,76 @@ void main() {
     final state = container.read(screenStateProvider(screenId));
     expect(state.workspaceList, contains(blank));
     expect(state.selectedIndex, lessThan(state.workspaceList.length));
+  });
+
+  group('window changes made at the same time all apply', () {
+    const otherWorkspaceId = 'workspace-other';
+
+    Future<(ProviderContainer, IList<ApplicationTileId>)> startTwo() async {
+      writeWindow('window-1');
+      writeWindow('window-2');
+      writeWorkspace(otherWorkspaceId, ['window-1', 'window-2']);
+      writeWorkspace(populatedWorkspaceId, const []);
+      writeScreen([otherWorkspaceId, populatedWorkspaceId]);
+      final container = await start();
+      final windows = container
+          .read(workspaceStateProvider(otherWorkspaceId))
+          .applicationTiles;
+      // The shell maps the windows of its screens' workspaces when it starts;
+      // this screen is not registered with it.
+      for (final window in windows) {
+        container
+            .read(windowWorkspaceMapProvider.notifier)
+            .set(window, otherWorkspaceId);
+      }
+      return (container, windows);
+    }
+
+    test('two windows moved onto a workspace together', () async {
+      final (container, windows) = await startTwo();
+      final workspace = workspaceStateProvider(populatedWorkspaceId);
+
+      // The second move starts while the first one still reads the desktop
+      // entries to name the workspace's category.
+      await Future.wait([
+        for (final window in windows)
+          container.read(workspace.notifier).addWindow(window),
+      ]);
+
+      expect(container.read(workspace).applicationTiles, windows);
+      expect(
+        container
+            .read(workspaceStateProvider(otherWorkspaceId))
+            .applicationTiles,
+        isEmpty,
+      );
+      for (final window in windows) {
+        expect(
+          container.read(windowWorkspaceMapProvider)[window],
+          populatedWorkspaceId,
+        );
+      }
+    });
+
+    test('a window removed while another one arrives', () async {
+      final (container, windows) = await startTwo();
+      final other = workspaceStateProvider(otherWorkspaceId);
+
+      await Future.wait([
+        container.read(other.notifier).removeWindow(windows.first),
+        container
+            .read(workspaceStateProvider(populatedWorkspaceId).notifier)
+            .addWindow(windows.last),
+      ]);
+
+      expect(container.read(other).applicationTiles, isEmpty);
+      expect(
+        container
+            .read(workspaceStateProvider(populatedWorkspaceId))
+            .applicationTiles,
+        [windows.last],
+      );
+    });
   });
 
   test('an empty workspace refuses a fixed icon', () async {
