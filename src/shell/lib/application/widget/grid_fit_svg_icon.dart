@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -11,6 +10,7 @@ import 'package:shell/application/util/svg_css_inliner.dart';
 import 'package:shell/application/util/symbolic_svg.dart';
 import 'package:shell/shared/icon/grid_fit.dart';
 import 'package:shell/shared/icon/grid_fitted_vector.dart';
+import 'package:shell/shared/util/background_batcher.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:vector_graphics/vector_graphics_compat.dart'
     show RenderingStrategy;
@@ -67,15 +67,41 @@ class GridFitSvgIcon extends HookWidget {
   }
 }
 
-/// A parsed icon file: its instructions (`null` when it failed to parse) and
-/// whether it is symbolic.
-typedef _ParsedSvgIcon = ({vg.VectorInstructions? instructions, bool symbolic});
+/// A parsed icon file: its instructions (`null` when it failed to parse, with
+/// the `error`) and whether it is symbolic.
+typedef _ParsedSvgIcon = ({
+  vg.VectorInstructions? instructions,
+  bool symbolic,
+  String? error,
+});
+
+/// Reads and parses the icon file at [path]; runs off the UI isolate.
+_ParsedSvgIcon _parseSvgIcon(String path) {
+  // Known from the name alone should the file fail to read.
+  var symbolic = isSymbolicSvg(path, '');
+  try {
+    final source = utf8.decode(
+      File(path).readAsBytesSync(),
+      allowMalformed: true,
+    );
+    symbolic = isSymbolicSvg(path, source);
+    final instructions = vg.parseWithoutOptimizers(
+      normalizeSvgValues(inlineSvgCss(source)),
+      key: path,
+    );
+    return (instructions: instructions, symbolic: symbolic, error: null);
+  } on Object catch (error) {
+    return (instructions: null, symbolic: symbolic, error: '$error');
+  }
+}
 
 /// Parsed icon files, by path. Icon files are few and their parse is the
 /// expensive part; the fitted pictures are cached by `GridFittedVector`.
 abstract final class _SvgIconCache {
   static final _parsed = <String, _ParsedSvgIcon>{};
   static final _pending = <String, Future<_ParsedSvgIcon>>{};
+  static final BackgroundBatcher<String, _ParsedSvgIcon> _parser =
+      BackgroundBatcher(_parseSvgIcon);
 
   static _ParsedSvgIcon? peek(File file) => _parsed[file.path];
 
@@ -84,23 +110,10 @@ abstract final class _SvgIconCache {
     final parsed = _parsed[path];
     if (parsed != null) return Future.value(parsed);
     return _pending.putIfAbsent(path, () async {
-      vg.VectorInstructions? instructions;
-      // Known from the name alone should the file fail to read.
-      var symbolic = isSymbolicSvg(path, '');
-      try {
-        final source = utf8.decode(
-          await file.readAsBytes(),
-          allowMalformed: true,
-        );
-        symbolic = isSymbolicSvg(path, source);
-        final xml = normalizeSvgValues(inlineSvgCss(source));
-        instructions = await Isolate.run(
-          () => vg.parseWithoutOptimizers(xml, key: path),
-        );
-      } on Object catch (error) {
+      final result = await _parser.run(path);
+      if (result.error case final error?) {
         iconLog.fine('Grid fitting skipped for $path: $error');
       }
-      final result = (instructions: instructions, symbolic: symbolic);
       _parsed[path] = result;
       unawaited(_pending.remove(path));
       return result;
