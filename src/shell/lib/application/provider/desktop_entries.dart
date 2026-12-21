@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -88,11 +89,18 @@ Stream<int> desktopEntriesChanged(Ref ref) {
 ///
 /// The list is rescanned whenever [desktopEntriesChangedProvider] reports a
 /// change, so applications installed while the shell is running show up
-/// without a restart.
+/// without a restart. Parsing a few hundred files takes long enough to drop
+/// frames, so it runs off the UI isolate.
 @Riverpod(keepAlive: true)
 Future<Map<String, DesktopEntry>> installedDesktopEntries(Ref ref) {
   final directories = ref.watch(applicationDirectoriesProvider);
   // Rebuild (and therefore rescan) on every filesystem change notification.
   ref.listen(desktopEntriesChangedProvider, (_, _) => ref.invalidateSelf());
-  return parseDesktopFiles(directories);
+  return _parseInBackground(directories);
 }
+
+/// A function of its own so that the closure sent to the isolate captures the
+/// directories alone, not the provider's `ref`.
+Future<Map<String, DesktopEntry>> _parseInBackground(
+  List<Directory> directories,
+) => Isolate.run(() => parseDesktopFiles(directories));

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shell/application/model/icon_theme_lookup.dart';
 import 'package:shell/application/provider/icon_themes.dart';
 import 'package:shell/settings/provider/state/icon_theme_setting.dart';
 import 'package:shell/settings/provider/util/theme_detection.dart';
@@ -40,10 +41,7 @@ Future<File?> iconFileFromQuery(Ref ref, IconQuery query) async {
 
 /// [query]'s symbolic variant (`<name>-symbolic`), for an icon name that is
 /// not one already, nor a path.
-Future<File?> _findSymbolic(
-  FreedesktopIconTheme themes,
-  IconQuery query,
-) async {
+Future<File?> _findSymbolic(IconThemeLookup themes, IconQuery query) async {
   final name = query.name;
   if (name.isEmpty || name.contains('/') || name.endsWith('-symbolic')) {
     return null;

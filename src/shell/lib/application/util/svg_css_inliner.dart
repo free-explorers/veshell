@@ -42,6 +42,10 @@ String inlineSvgCss(String svg) {
   );
 }
 
+/// [svg] as the renderer needs it: its CSS inlined ([inlineSvgCss]), then its
+/// values normalized ([normalizeSvgValues]).
+String prepareSvg(String svg) => normalizeSvgValues(inlineSvgCss(svg));
+
 /// Rewrites the values the renderer cannot parse into ones it can, so one
 /// unsupported value does not leave the whole image blank:
 ///

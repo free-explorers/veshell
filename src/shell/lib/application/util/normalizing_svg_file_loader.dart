@@ -33,9 +33,7 @@ class NormalizingSvgFileLoader extends SvgLoader<String> {
   @override
   Future<String?> prepareMessage(BuildContext? context) async {
     final bytes = await file.readAsBytes();
-    return normalizeSvgValues(
-      inlineSvgCss(utf8.decode(bytes, allowMalformed: true)),
-    );
+    return prepareSvg(utf8.decode(bytes, allowMalformed: true));
   }
 
   @override
