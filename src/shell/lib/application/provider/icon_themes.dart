@@ -15,10 +15,9 @@ Future<IconThemeLookup> iconThemes(Ref ref) async {
     configured: preferredTheme,
     systemTheme: systemIconTheme(),
   );
-  // Where the theme package looks for icons.
-  final directories = [...iconThemeBaseDirectories(), '/usr/share/pixmaps'];
   return IconThemeLookup.create(
     load: () => FreedesktopIconTheme.loadTheme(theme: theme),
-    readChangeTimes: () => directoryChangeTimes(directories),
+    // Where the theme package looks for icons.
+    directories: [...iconThemeBaseDirectories(), '/usr/share/pixmaps'],
   );
 }

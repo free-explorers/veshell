@@ -80,13 +80,17 @@ _ParsedSvgIcon _parseSvgIcon(String path) {
   // Known from the name alone should the file fail to read.
   var symbolic = isSymbolicSvg(path, '');
   try {
+    // Reading a pipe or a device may never end.
+    if (!FileSystemEntity.isFileSync(path)) {
+      return (instructions: null, symbolic: symbolic, error: 'not a file');
+    }
     final source = utf8.decode(
       File(path).readAsBytesSync(),
       allowMalformed: true,
     );
     symbolic = isSymbolicSvg(path, source);
     final instructions = vg.parseWithoutOptimizers(
-      normalizeSvgValues(inlineSvgCss(source)),
+      prepareSvg(source),
       key: path,
     );
     return (instructions: instructions, symbolic: symbolic, error: null);
@@ -110,7 +114,16 @@ abstract final class _SvgIconCache {
     final parsed = _parsed[path];
     if (parsed != null) return Future.value(parsed);
     return _pending.putIfAbsent(path, () async {
-      final result = await _parser.run(path);
+      _ParsedSvgIcon result;
+      try {
+        result = await _parser.run(path);
+      } on Object catch (error) {
+        result = (
+          instructions: null,
+          symbolic: isSymbolicSvg(path, ''),
+          error: '$error',
+        );
+      }
       if (result.error case final error?) {
         iconLog.fine('Grid fitting skipped for $path: $error');
       }

@@ -96,12 +96,11 @@ Future<Map<String, DesktopEntry>> installedDesktopEntries(Ref ref) {
   final directories = ref.watch(applicationDirectoriesProvider);
   // Rebuild (and therefore rescan) on every filesystem change notification.
   ref.listen(desktopEntriesChangedProvider, (_, _) => ref.invalidateSelf());
-  return _parseInBackground([
-    for (final directory in directories) directory.path,
-  ]);
+  return _parseInBackground(directories);
 }
 
 /// A function of its own so that the closure sent to the isolate captures the
-/// paths alone, not the provider's `ref`.
-Future<Map<String, DesktopEntry>> _parseInBackground(List<String> paths) =>
-    Isolate.run(() => parseDesktopFiles(paths.map(Directory.new)));
+/// directories alone, not the provider's `ref`.
+Future<Map<String, DesktopEntry>> _parseInBackground(
+  List<Directory> directories,
+) => Isolate.run(() => parseDesktopFiles(directories));
