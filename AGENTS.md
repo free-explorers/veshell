@@ -73,6 +73,9 @@ VM service (ports 12345+). See `docs/specifications/veshell_probe.md`.
   data and user directories, the applications of `extra/probe/fixtures/`),
   used by default until `stop`; prefer it to probing the developer's own
   instance. Input goes through the compositor as a device's would.
+- `reload` shows a Dart-only change in the isolated instance without `cargo`
+  (it refuses when the Rust side changed); `run` plays several steps (tap,
+  wait, find, screenshot) in one call.
 - `scenario FILE` replays a check from `extra/probe/scenarios/` and compares
   its screenshots with references; turn a reproduced bug into a scenario.
 - `animate` freezes the clock, plays an action and steps through exact,
@@ -85,8 +88,8 @@ VM service (ports 12345+). See `docs/specifications/veshell_probe.md`.
 
 For a visual bug: reproduce it with `find`/`animate` first, and check that the
 probe shows the fault before fixing it; after the fix, run the same probe
-again, then `verify`. The instance must be rebuilt and restarted to pick up
-Dart changes.
+again, then `verify`. The instance picks up Dart changes with `reload`, Rust
+ones with `cargo build` and a restart.
 
 ## Where things live
 

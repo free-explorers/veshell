@@ -1,10 +1,11 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:path/path.dart' as p;
 
-/// One step of `verify`.
-class VerifyStep {
-  const VerifyStep(this.name, this.executable, this.arguments, this.directory);
+/// A program to run, as a step of `verify` or `reload`.
+class ToolStep {
+  const ToolStep(this.name, this.executable, this.arguments, this.directory);
 
   final String name;
   final String executable;
@@ -12,10 +13,38 @@ class VerifyStep {
 
   /// Relative to the repository root.
   final String directory;
+
+  /// Runs it from [repositoryRoot].
+  Future<({int exitCode, String output, Duration elapsed})> run(
+    String repositoryRoot,
+  ) async {
+    final clock = Stopwatch()..start();
+    final result = await Process.run(
+      executable,
+      arguments,
+      workingDirectory: p.join(repositoryRoot, directory),
+      // As the shell's build does (extra/build/shell.rs).
+      environment: const {'FLUTTER_SUPPRESS_ANALYTICS': 'true'},
+    );
+    return (
+      exitCode: result.exitCode,
+      output: '${result.stdout}\n${result.stderr}',
+      elapsed: clock.elapsed,
+    );
+  }
+}
+
+/// The last lines of a step's [output] that are not blank.
+String outputTail(String output) {
+  final lines = output
+      .split('\n')
+      .where((line) => line.trim().isNotEmpty)
+      .toList();
+  return lines.skip(math.max(0, lines.length - 40)).join('\n');
 }
 
 /// The checks a change must pass (see `AGENTS.md`), in order.
-List<VerifyStep> verifySteps(
+List<ToolStep> verifySteps(
   String repositoryRoot, {
   bool rust = true,
   bool dart = true,
@@ -24,30 +53,30 @@ List<VerifyStep> verifySteps(
   return [
     if (rust) ...[
       // Builds the Dart side as well (see AGENTS.md: a single gate).
-      const VerifyStep('cargo check', 'cargo', ['check'], '.'),
-      const VerifyStep('cargo fmt', 'cargo', ['fmt', '--check'], '.'),
-      const VerifyStep('cargo test', 'cargo', ['test'], '.'),
+      const ToolStep('cargo check', 'cargo', ['check'], '.'),
+      const ToolStep('cargo fmt', 'cargo', ['fmt', '--check'], '.'),
+      const ToolStep('cargo test', 'cargo', ['test'], '.'),
     ],
     if (dart) ...[
-      VerifyStep('dart format', p.join(sdk, 'dart'), [
+      ToolStep('dart format', p.join(sdk, 'dart'), [
         'format',
         '--output=none',
         '--set-exit-if-changed',
         'lib',
         'test',
       ], 'src/shell'),
-      VerifyStep('flutter test', p.join(sdk, 'flutter'), [
+      ToolStep('flutter test', p.join(sdk, 'flutter'), [
         'test',
         '--reporter',
         'expanded',
       ], 'src/shell'),
       // The probe itself: its own package, outside the shell's gate, and
       // resolved here so the steps below never depend on an earlier run.
-      VerifyStep('probe pub get', p.join(sdk, 'dart'), [
+      ToolStep('probe pub get', p.join(sdk, 'dart'), [
         'pub',
         'get',
       ], 'extra/probe'),
-      VerifyStep('probe format', p.join(sdk, 'dart'), [
+      ToolStep('probe format', p.join(sdk, 'dart'), [
         'format',
         '--output=none',
         '--set-exit-if-changed',
@@ -55,10 +84,10 @@ List<VerifyStep> verifySteps(
         'lib',
         'test',
       ], 'extra/probe'),
-      VerifyStep('probe analyze', p.join(sdk, 'dart'), [
+      ToolStep('probe analyze', p.join(sdk, 'dart'), [
         'analyze',
       ], 'extra/probe'),
-      VerifyStep('probe test', p.join(sdk, 'dart'), ['test'], 'extra/probe'),
+      ToolStep('probe test', p.join(sdk, 'dart'), ['test'], 'extra/probe'),
     ],
   ];
 }
@@ -104,7 +133,7 @@ Set<String> readKnownFailures(File file) {
 /// [knownFailures].
 Future<Map<String, Object?>> verify(
   String repositoryRoot, {
-  required List<VerifyStep> steps,
+  required List<ToolStep> steps,
   required Set<String> knownFailures,
   void Function(String message)? progress,
 }) async {
@@ -113,18 +142,13 @@ Future<Map<String, Object?>> verify(
   Map<String, Object?>? flutter;
   for (final step in steps) {
     progress?.call('${step.name}…');
-    final clock = Stopwatch()..start();
-    final result = await Process.run(
-      step.executable,
-      step.arguments,
-      workingDirectory: p.join(repositoryRoot, step.directory),
-    );
-    final output = '${result.stdout}\n${result.stderr}';
+    final result = await step.run(repositoryRoot);
+    final output = result.output;
     var stepOk = result.exitCode == 0;
     final entry = <String, Object?>{
       'step': step.name,
       'exitCode': result.exitCode,
-      'seconds': clock.elapsed.inSeconds,
+      'seconds': result.elapsed.inSeconds,
     };
     if (step.name == 'flutter test') {
       final failing = failingTests(output);
@@ -142,15 +166,7 @@ Future<Map<String, Object?>> verify(
     }
     entry['ok'] = stepOk;
     if (!stepOk) {
-      entry['outputTail'] = output
-          .split('\n')
-          .where((line) => line.trim().isNotEmpty)
-          .toList()
-          .reversed
-          .take(40)
-          .toList()
-          .reversed
-          .join('\n');
+      entry['outputTail'] = outputTail(output);
     }
     ok &= stepOk;
     results.add(entry);

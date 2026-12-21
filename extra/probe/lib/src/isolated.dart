@@ -23,18 +23,62 @@ const sharedSystemData = [
 /// The size of a headless instance's display when none is given.
 const defaultHeadlessSize = (width: 1280, height: 800);
 
+/// How an isolated instance is started, recorded with it so that it can be
+/// started again alike.
+class LaunchOptions {
+  const LaunchOptions({
+    this.fixture = defaultFixture,
+    this.size = defaultHeadlessSize,
+    this.profile = false,
+    this.settings = const {},
+  });
+
+  factory LaunchOptions.fromJson(Map<String, Object?> json) => LaunchOptions(
+    fixture: json['fixture']! as String,
+    size: switch (json['size']) {
+      {'width': final int width, 'height': final int height} => (
+        width: width,
+        height: height,
+      ),
+      _ => null,
+    },
+    profile: json['profile'] == true,
+    settings: json['settings'] as Map<String, Object?>? ?? const {},
+  );
+
+  final String fixture;
+
+  /// The headless display's size: off the developer's screen, and the same
+  /// on every machine, which reference frames need. `null` for a window of
+  /// the developer's session, sized by its compositor.
+  final ({int width, int height})? size;
+
+  /// Whether to run the profile build rather than the debug one.
+  final bool profile;
+
+  /// The user's settings, over the default ones.
+  final Map<String, Object?> settings;
+
+  Map<String, Object?> toJson() => {
+    'fixture': fixture,
+    if (size case final size?)
+      'size': {'width': size.width, 'height': size.height},
+    if (profile) 'profile': true,
+    if (settings.isNotEmpty) 'settings': settings,
+  };
+}
+
 /// An isolated instance the probe started (see `start`).
 class IsolatedInstance {
   IsolatedInstance({
     required this.pid,
     required this.url,
     required this.root,
-    required this.fixture,
+    required this.options,
     required this.log,
     this.hostPid,
     this.busPid,
     this.probeSocket,
-    this.size,
   });
 
   factory IsolatedInstance.fromJson(Map<String, Object?> json) =>
@@ -42,18 +86,11 @@ class IsolatedInstance {
         pid: json['pid']! as int,
         url: Uri.parse(json['url']! as String),
         root: json['root']! as String,
-        fixture: json['fixture']! as String,
+        options: LaunchOptions.fromJson(json),
         log: json['log']! as String,
         hostPid: json['hostPid'] as int?,
         busPid: json['busPid'] as int?,
         probeSocket: json['probeSocket'] as String?,
-        size: switch (json['size']) {
-          {'width': final int width, 'height': final int height} => (
-            width: width,
-            height: height,
-          ),
-          _ => null,
-        },
       );
 
   final int pid;
@@ -61,7 +98,7 @@ class IsolatedInstance {
 
   /// The temporary directory holding its configuration and data.
   final String root;
-  final String fixture;
+  final LaunchOptions options;
   final String log;
 
   /// The headless compositor the instance is nested in; `null` when it is
@@ -74,9 +111,6 @@ class IsolatedInstance {
   /// The embedder's control socket, removed with the instance.
   final String? probeSocket;
 
-  /// The headless display's size.
-  final ({int width, int height})? size;
-
   bool get isRunning =>
       isOwnProcess(pid, veshellProcessName, marker: p.basename(root));
 
@@ -84,13 +118,11 @@ class IsolatedInstance {
     'pid': pid,
     'url': '$url',
     'root': root,
-    'fixture': fixture,
+    ...options.toJson(),
     'log': log,
     if (hostPid != null) 'hostPid': hostPid,
     if (busPid != null) 'busPid': busPid,
     if (probeSocket != null) 'probeSocket': probeSocket,
-    if (size case final size?)
-      'size': {'width': size.width, 'height': size.height},
   };
 }
 
@@ -103,15 +135,20 @@ IsolatedInstance? runningIsolatedInstance(String? repositoryRoot) {
   if (repositoryRoot == null) {
     return null;
   }
+  final instance = recordedIsolatedInstance(repositoryRoot);
+  return instance != null && instance.isRunning ? instance : null;
+}
+
+/// The recorded isolated instance, running or not (it may have crashed).
+IsolatedInstance? recordedIsolatedInstance(String repositoryRoot) {
   final file = instanceFile(repositoryRoot);
   if (!file.existsSync()) {
     return null;
   }
   try {
-    final instance = IsolatedInstance.fromJson(
+    return IsolatedInstance.fromJson(
       jsonDecode(file.readAsStringSync()) as Map<String, Object?>,
     );
-    return instance.isRunning ? instance : null;
   } on Object {
     return null;
   }
@@ -223,35 +260,71 @@ void prepareIsolatedRoot(String root, {String systemShare = '/usr/share'}) {
   }
 }
 
-/// Starts an isolated nested instance with [fixture]; waits until it serves
-/// the probe.
-///
-/// [headless] (the default) nests it in a headless Weston of [size]: off
-/// the developer's screen, and the same size on every machine, which
-/// reference frames need. Otherwise it is a window of the developer's
-/// session, sized by its compositor.
-///
-/// [settings] are its user's, over the default ones.
+/// Starts an isolated nested instance as [options] say; waits until it
+/// serves the probe.
 Future<IsolatedInstance> startIsolatedInstance({
   required String repositoryRoot,
-  String fixture = defaultFixture,
-  bool headless = true,
-  bool profile = false,
-  ({int width, int height}) size = defaultHeadlessSize,
-  Map<String, Object?> settings = const {},
-  Duration timeout = const Duration(seconds: 90),
+  LaunchOptions options = const LaunchOptions(),
 }) => _withInstanceLock(
   repositoryRoot,
-  () => _startIsolatedInstance(
-    repositoryRoot: repositoryRoot,
-    fixture: fixture,
-    headless: headless,
-    profile: profile,
-    size: size,
-    settings: settings,
-    timeout: timeout,
-  ),
+  () => _startIsolatedInstance(repositoryRoot, options),
 );
+
+/// Stops [previous] (the instance recorded when the caller looked, if any)
+/// and starts one as [options] say, letting no other probe start one in
+/// between. An instance started since then is another probe's: refused.
+///
+/// When the new one fails to start, [optionsToReload] still gives [options].
+Future<IsolatedInstance> restartIsolatedInstance(
+  String repositoryRoot,
+  LaunchOptions options, {
+  required IsolatedInstance? previous,
+}) => _withInstanceLock(repositoryRoot, () async {
+  if (runningIsolatedInstance(repositoryRoot) case final running?
+      when running.root != previous?.root) {
+    throw ProbeError(
+      'Another isolated instance was started meanwhile (pid ${running.pid}, '
+      '${running.url}): stop it first.',
+    );
+  }
+  final pending = _pendingOptionsFile(repositoryRoot)
+    ..parent.createSync(recursive: true)
+    ..writeAsStringSync(jsonEncode(options.toJson()));
+  await _stopIsolatedInstance(repositoryRoot);
+  final instance = await _startIsolatedInstance(repositoryRoot, options);
+  pending.deleteSync();
+  return instance;
+});
+
+/// The options of a restart that has not succeeded: its instance is gone, and
+/// with it the record that had them.
+File _pendingOptionsFile(String repositoryRoot) =>
+    File(p.join(repositoryRoot, 'build', 'probe', 'restart.json'));
+
+/// The options to start the isolated instance again with: the recorded one's,
+/// else those of a restart that failed, else the default ones.
+LaunchOptions optionsToReload(String repositoryRoot) {
+  if (recordedIsolatedInstance(repositoryRoot) case final recorded?) {
+    return recorded.options;
+  }
+  try {
+    return LaunchOptions.fromJson(
+      jsonDecode(_pendingOptionsFile(repositoryRoot).readAsStringSync())
+          as Map<String, Object?>,
+    );
+  } on Object {
+    return const LaunchOptions();
+  }
+}
+
+/// Forgets a restart that failed: the user starts or stops an instance
+/// explicitly.
+void forgetFailedRestart(String repositoryRoot) {
+  final file = _pendingOptionsFile(repositoryRoot);
+  if (file.existsSync()) {
+    file.deleteSync();
+  }
+}
 
 /// Runs [body] holding `build/probe/instance.lock`: separate probe processes
 /// (two `start`s, a `scenario` and a `start`) take turns on the instance
@@ -273,15 +346,12 @@ Future<T> _withInstanceLock<T>(
   }
 }
 
-Future<IsolatedInstance> _startIsolatedInstance({
-  required String repositoryRoot,
-  required String fixture,
-  required bool headless,
-  required bool profile,
-  required ({int width, int height}) size,
-  required Map<String, Object?> settings,
-  required Duration timeout,
-}) async {
+Future<IsolatedInstance> _startIsolatedInstance(
+  String repositoryRoot,
+  LaunchOptions options,
+) async {
+  const timeout = Duration(seconds: 90);
+  final LaunchOptions(:fixture, :size, :profile, :settings) = options;
   if (runningIsolatedInstance(repositoryRoot) case final running?) {
     throw ProbeError(
       'An isolated instance already runs (pid ${running.pid}, ${running.url}); '
@@ -332,7 +402,7 @@ Future<IsolatedInstance> _startIsolatedInstance({
       fixtureShare: fixtureShare,
     );
     owned.bus = await startPrivateBus(root, environment);
-    if (headless) {
+    if (size != null) {
       final host = await startHeadlessHost(root: root, size: size);
       owned.host = host.pid;
       environment = {...environment, 'WAYLAND_DISPLAY': host.socket}
@@ -351,12 +421,10 @@ Future<IsolatedInstance> _startIsolatedInstance({
 
     final deadline = DateTime.now().add(timeout);
     while (DateTime.now().isBefore(deadline)) {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (!isOwnProcess(
-        process.pid,
-        veshellProcessName,
-        marker: p.basename(root),
-      )) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      // Not `isOwnProcess`: on a busy machine it may still be the shell that
+      // is about to become veshell.
+      if (!Directory('/proc/${process.pid}').existsSync()) {
         throw ProbeError('The instance exited while starting:\n${_tail(log)}');
       }
       for (final port in (await listeningProbePorts()).difference(before)) {
@@ -381,12 +449,11 @@ Future<IsolatedInstance> _startIsolatedInstance({
           pid: process.pid,
           url: url,
           root: root,
-          fixture: fixture,
+          options: options,
           log: log,
           hostPid: owned.host,
           busPid: owned.bus,
           probeSocket: probeSocket,
-          size: headless ? size : null,
         );
         instanceFile(repositoryRoot)
           ..parent.createSync(recursive: true)
@@ -421,12 +488,8 @@ Future<Map<String, Object?>> _stopIsolatedInstance(
   if (!file.existsSync()) {
     return {'stopped': false, 'reason': 'No isolated instance recorded'};
   }
-  final IsolatedInstance instance;
-  try {
-    instance = IsolatedInstance.fromJson(
-      jsonDecode(file.readAsStringSync()) as Map<String, Object?>,
-    );
-  } on Object {
+  final instance = recordedIsolatedInstance(repositoryRoot);
+  if (instance == null) {
     file.deleteSync();
     return {'stopped': false, 'reason': 'An unreadable record, removed'};
   }

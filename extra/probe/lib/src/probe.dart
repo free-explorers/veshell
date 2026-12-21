@@ -254,7 +254,9 @@ class Probe {
         return {'via': 'compositor', 'key': params['key']};
       case 'type':
         if (params['clear'] == true) {
-          // Clearing is an edit, not keystrokes: Flutter does it.
+          // Clearing is an edit, not keystrokes: Flutter does it, once the
+          // keys sent before it through the compositor have arrived.
+          await settle();
           return {
             ...((await connection.call('act', params))!
                 as Map<String, Object?>),

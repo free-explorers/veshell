@@ -18,6 +18,8 @@ const SHELL_DIRECTORY: &str = "src/shell";
 const SUPPRESS_ANALYTICS_ENV: &str = "FLUTTER_SUPPRESS_ANALYTICS";
 const SUPPRESS_ANALYTICS_FLAG: &str = "--suppress-analytics";
 
+// `veshell-probe reload` (extra/probe/lib/src/reload.dart) runs the same steps
+// without Cargo: keep them in step.
 pub fn build_shell(
     flutter_engine_build: FlutterEngineBuild,
 ) -> Result<(), Box<dyn std::error::Error>> {

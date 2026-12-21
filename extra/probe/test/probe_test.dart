@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -12,6 +13,7 @@ import 'package:veshell_probe/src/context.dart';
 import 'package:veshell_probe/src/isolated.dart';
 import 'package:veshell_probe/src/server.dart';
 import 'package:veshell_probe/src/probe.dart';
+import 'package:veshell_probe/src/reload.dart';
 import 'package:veshell_probe/src/scenario.dart';
 import 'package:veshell_probe/src/verify.dart';
 
@@ -347,6 +349,172 @@ void main() {
       addTearDown(() => root.deleteSync(recursive: true));
       expect(runningIsolatedInstance(root.path), isNull);
       expect(runningIsolatedInstance(null), isNull);
+    });
+  });
+
+  group('reload', () {
+    late String root;
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('probe-reload').path;
+      addTearDown(() => Directory(root).deleteSync(recursive: true));
+    });
+    File write(String path, String content) => File(p.join(root, path))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(content);
+
+    // A build whose script started at 1:00 and compilation at 2:00, for a
+    // binary linked at 3:00.
+    DateTime at(int hour, [int minute = 0]) =>
+        DateTime(2026, 1, 1, hour, minute);
+    EmbedderBuild build(List<String> inputs, {String? data}) {
+      const target = 'build/target/debug';
+      const script = '$target/build/veshell-0a';
+      final generated = write('$script/out/embedder.rs', '');
+      write('$script/invoked.timestamp', '').setLastModifiedSync(at(1));
+      write(
+        '$script/output',
+        [
+          'cargo:rerun-if-changed=extra/build/mod.rs',
+          'cargo:rustc-env=CARGO_PROFILE=profile',
+          'cargo:rustc-env=VESHELL_DATA_DIR='
+              '${data ?? '$root/src/shell/build/linux/x64/profile/bundle/data'}',
+        ].join('\n'),
+      );
+      final binary = write('$target/veshell', '')..setLastModifiedSync(at(3));
+      final artifact = p.join(root, target, 'deps', 'veshell-0b');
+      Directory(p.dirname(artifact)).createSync(recursive: true);
+      expect(Process.runSync('ln', ['-f', binary.path, artifact]).exitCode, 0);
+      write(
+        '$target/.fingerprint/veshell-0b/invoked.timestamp',
+        '',
+      ).setLastModifiedSync(at(2));
+      write('Cargo.lock', '').setLastModifiedSync(at(0));
+      final paths = [
+        for (final input in inputs) p.join(root, input).replaceAll(' ', r'\ '),
+      ];
+      write(
+        '$target/veshell.d',
+        '${binary.path}: ${paths.join(' ')} ${generated.path} '
+            '$root/src /usr/include/stdio.h\n',
+      );
+      return EmbedderBuild.read(binary.path);
+    }
+
+    test('refuses a binary whose sources changed since its build started', () {
+      const rust = 'src/embedder/a b.rs';
+      const script = 'extra/build/mod.rs';
+      const dart = 'src/shell/lib/main.dart';
+      void save(String path, DateTime time) =>
+          write(path, '').setLastModifiedSync(time);
+      save(rust, at(0));
+      save(script, at(0));
+      save(dart, at(4));
+      final embedder = build([rust, script, dart]);
+      expect(embedder.staleInputs(root), isEmpty);
+
+      // Saved while it was compiling: older than the binary, not in it.
+      save(rust, at(2, 30));
+      expect(embedder.staleInputs(root), [rust]);
+      File(p.join(root, rust)).deleteSync();
+      expect(embedder.staleInputs(root), [rust]);
+      // Saved between the script's start and the compilation's: too late for
+      // the script alone.
+      save(rust, at(1, 30));
+      save(script, at(1, 30));
+      expect(embedder.staleInputs(root), [script]);
+    });
+
+    test('builds the bundle the binary loads, or refuses', () {
+      expect(build([]).shellMode(root), 'profile');
+      expect(
+        () => build([], data: '/opt/shell/data').shellMode(root),
+        throwsA(isA<ProbeError>()),
+      );
+      expect(
+        () => EmbedderBuild.read(write('other/veshell', '').path),
+        throwsA(isA<ProbeError>()),
+      );
+    });
+
+    test('a failed restart keeps the options, unless forgotten', () async {
+      expect(optionsToReload(root).fixture, defaultFixture);
+      await expectLater(
+        restartIsolatedInstance(
+          root,
+          const LaunchOptions(fixture: 'other', profile: true),
+          previous: null,
+        ),
+        throwsA(isA<ProbeError>()),
+      );
+      expect(optionsToReload(root).fixture, 'other');
+      expect(optionsToReload(root).profile, isTrue);
+      forgetFailedRestart(root);
+      expect(optionsToReload(root).fixture, defaultFixture);
+    });
+
+    test('generates code again only when its inputs or outputs change', () {
+      write('lib/a/widget/plain.dart', 'class A {}');
+      write('lib/a/provider/p.dart', "part 'p.g.dart';");
+      write('lib/a/provider/p.g.dart', '// generated');
+      write('lib/a/model/m.dart', 'class M {}');
+      var last = codegenFingerprint(root);
+      void expectChange(bool changes, String path, String content) {
+        write(path, content);
+        final now = codegenFingerprint(root);
+        expect(now, changes ? isNot(last) : last, reason: path);
+        last = now;
+      }
+
+      expectChange(false, 'lib/a/widget/plain.dart', 'class B {}');
+      expectChange(false, 'lib/a/widget/plain.dart', 'enum _E { a }');
+      expectChange(true, 'lib/a/widget/plain.dart', 'enum E { a }');
+      expectChange(
+        true,
+        'lib/a/widget/plain.dart',
+        'class C implements JsonConverter<A, Map> {}',
+      );
+      expectChange(true, 'lib/a/provider/p.dart', "part 'p.g.dart'; // new");
+      expectChange(true, 'lib/a/model/m.dart', 'class N {}');
+      expectChange(true, 'lib/a/model/n.dart', '');
+      expectChange(true, 'pubspec.lock', 'x');
+      final inputs = codegenFingerprint(root, outputs: false);
+      expectChange(true, 'lib/a/provider/p.g.dart', '// other');
+      expect(codegenFingerprint(root, outputs: false), inputs);
+    });
+
+    test('an instance is recorded with what starts it again', () {
+      final instance = IsolatedInstance(
+        pid: 1,
+        url: Uri.parse('http://127.0.0.1:1/'),
+        root: '/tmp/x',
+        options: const LaunchOptions(
+          size: null,
+          profile: true,
+          settings: {'a': 1},
+        ),
+        log: '/tmp/x/log',
+      );
+      write('build/probe/instance.json', jsonEncode(instance.toJson()));
+      expect(runningIsolatedInstance(root), isNull);
+      final options = recordedIsolatedInstance(root)!.options;
+      expect(options.fixture, defaultFixture);
+      expect(options.size, isNull);
+      expect(options.profile, isTrue);
+      expect(options.settings, {'a': 1});
+    });
+  });
+
+  group('steps', () {
+    test('are a list, or a map with steps, in YAML or JSON', () {
+      expect(parseSteps('- key: Enter\n- settle:'), [
+        {'key': 'Enter'},
+        {'settle': null},
+      ]);
+      expect(parseSteps('{"steps": [{"wait": 5}]}'), [
+        {'wait': 5},
+      ]);
+      expect(() => parseSteps('- Enter'), throwsA(isA<ProbeError>()));
+      expect(() => parseSteps('Enter'), throwsA(isA<ProbeError>()));
     });
   });
 

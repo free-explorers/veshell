@@ -71,6 +71,10 @@ class ProbeSession {
   final Uri? url;
   final String? repositoryRoot;
 
+  /// [repositoryRoot], for the commands that need one.
+  String get requiredRepositoryRoot =>
+      repositoryRoot ?? (throw ProbeError('Not inside the Veshell repository'));
+
   /// Whether input may go into an instance the probe did not start (the
   /// developer's own): taps and keys there act on a real session.
   final bool allowInput;
