@@ -190,6 +190,8 @@ tool of the same name returns the same, with images inline.
 | `verify [--no-rust] [--no-dart]` | `cargo check`, `cargo fmt --check`, `cargo test`, `dart format --set-exit-if-changed`, `flutter test` (compared with the known failures), then the probe package's own format, analyze and tests. |
 | `serve` | Serve the commands as JSON-RPC tools on stdio. |
 | `start [--fixture NAME] [--size WxH] [--windowed] [--profile]` / `stop` | An isolated instance (headless by default), used by the following commands; stopped and deleted with its display. |
+| `reload [--codegen] [--stale-binary]` | After a Dart-only change: rebuild the shell without Cargo and start the isolated instance again as it was (see [Reloading](#reloading)). |
+| `run FILE\|-` | Play a list of steps, written as a scenario's, on the running instance in one call (see [Scenarios](#scenarios)); prints what each step gave. |
 | `clock freeze\|step MS\|resume\|status` | The animation clock. |
 | `frames start\|stop` | Record the frame timings, then report them (`ext.veshell.frames`): on a profile instance (`start --profile`), a measure of what a load costs the shell's threads. |
 | `scenario FILE [--update-goldens \| --no-goldens]` | Run a scenario (below) on a fresh headless instance of its own, stopped after; refused while another isolated instance runs, and never on a `--url` instance. |
@@ -199,6 +201,34 @@ when the instance has `ext.veshell.clock`), frame `k` shows exactly time
 `k × DURATION / (N − 1)`, whatever the machine's speed. Without it, animations
 play slowed down (`timeDilation`) and frames are taken at even wall-clock
 intervals, at approximately those times.
+
+## Reloading
+
+`cargo build` compiles and links the embedder again after any change under
+`src/shell/lib`. The binary loads the Flutter bundle from where `flutter build`
+writes it, so `reload` only builds that bundle, in the build mode of the
+recorded instance, then starts the instance again with the same fixture, size
+and settings. Its state is lost: this is not a hot reload.
+
+- **Code generation** (`build_runner`) runs only when what it reads or wrote
+  changed since the last `reload`: the `provider` and `model` directories (see
+  the shell's `build.yaml`), files with a generated part, a public enum, a
+  converter or a serialized class, the package's own files, and the generated
+  files. `--codegen` forces it.
+- **A binary whose Rust sources changed since its build started** (those Cargo
+  lists in `veshell.d`, and `Cargo.lock`) is refused: it needs `cargo build`.
+  `--stale-binary` accepts it, for a change Cargo itself finds nothing to build
+  for.
+- **A binary loading another bundle** (`VESHELL_PREBUILT_SHELL`,
+  `VESHELL_DATA_DIR`) is refused; one built with `VESHELL_FLUTTER_MODE` gets its
+  bundle built in that mode.
+- **A failed build** returns its errors and leaves the running instance as it
+  is. When the new instance fails to start, the next `reload` still starts it
+  with the same options.
+- **An instance another probe started** during the build is left alone:
+  `reload` fails.
+
+`cargo check` remains the gate: `reload` is for the loop before it.
 
 ## Scenarios
 
@@ -238,7 +268,8 @@ expect:
   the instance, its protocol recorded), `key`, `type`, `wait` (ms), `wait_for` (a `find`
   condition, polled until it holds), `settle` (until the shell is idle),
   `animate`, `screenshot` (settled first unless `settle: false`;
-  `compositor: true` for the composited output).
+  `compositor: true` for the composited output), `find` (a target, `limit`) and
+  `state` (a store), whose results `run` returns.
 - **Expectations**: `find` (`count`, `visible`, `painted`); `client` (regular
   expressions the clients' recorded protocol matches, in order); frames of an
   `animate` step (`frames`: `all`, `first`, `last`, `N`, `A-B`; `visible`,
@@ -253,6 +284,12 @@ expect:
   distributions, so references are only comparable in the environment that
   recorded them: elsewhere (CI), `--no-goldens` skips them and the screenshots
   are kept for review.
+
+`run` plays such steps (a list, or a map with `steps`) on the running instance,
+without starting one or checking expectations. It stops at the first failing
+step and returns what the ones before gave. Steps that send input need the
+isolated instance or `--allow-input`, as the single commands do; clients end
+with the run.
 
 ## Verification baseline
 

@@ -33,14 +33,13 @@ class Scenario {
 
   /// Reads the scenario in [file].
   factory Scenario.load(String file) {
-    final Object? document;
+    final String yaml;
     try {
-      document = jsonDecode(
-        jsonEncode(loadYaml(File(file).readAsStringSync())),
-      );
-    } on Object catch (error) {
-      throw ProbeError('Cannot read the scenario $file: $error');
+      yaml = File(file).readAsStringSync();
+    } on FileSystemException catch (error) {
+      throw ProbeError('Cannot read the scenario $file: ${error.message}');
     }
+    final document = _decodeYaml(yaml, 'the scenario $file');
     if (document is! Map<String, Object?>) {
       throw ProbeError('A scenario is a map: name, fixture, steps, expect');
     }
@@ -55,18 +54,6 @@ class Scenario {
         _ => throw ProbeError('size is WIDTHxHEIGHT, not $spec'),
       },
     };
-    List<Map<String, Object?>> list(Object? value, String what) =>
-        switch (value) {
-          null => const [],
-          final List<Object?> items => [
-            for (final item in items)
-              if (item is Map<String, Object?>)
-                item
-              else
-                throw ProbeError('Each of $what is a map, not $item'),
-          ],
-          _ => throw ProbeError('$what is a list'),
-        };
     return Scenario(
       name: document['name'] as String? ?? p.basenameWithoutExtension(file),
       file: file,
@@ -78,8 +65,8 @@ class Scenario {
         final other => throw ProbeError('settings is a map, not $other'),
       },
       via: document['via'] as String?,
-      steps: list(document['steps'], 'steps'),
-      expectations: list(document['expect'], 'expect'),
+      steps: _maps(document['steps'], 'steps'),
+      expectations: _maps(document['expect'], 'expect'),
     );
   }
 
@@ -103,6 +90,80 @@ class Scenario {
       p.join(p.dirname(file), 'goldens', p.basenameWithoutExtension(file));
 }
 
+List<Map<String, Object?>> _maps(Object? value, String what) => switch (value) {
+  null => const [],
+  final List<Object?> items => [
+    for (final item in items)
+      if (item is Map<String, Object?>)
+        item
+      else
+        throw ProbeError('Each of $what is a map, not $item'),
+  ],
+  _ => throw ProbeError('$what is a list'),
+};
+
+/// [yaml] (or JSON) as plain maps and lists.
+Object? _decodeYaml(String yaml, String what) {
+  try {
+    return jsonDecode(jsonEncode(loadYaml(yaml)));
+  } on Object catch (error) {
+    throw ProbeError('Cannot read $what: $error');
+  }
+}
+
+/// The steps written in [yaml] (or JSON).
+List<Map<String, Object?>> parseSteps(String yaml) =>
+    stepsOf(_decodeYaml(yaml, 'the steps'));
+
+/// The steps of [document]: a list, or a map with `steps`.
+List<Map<String, Object?>> stepsOf(Object? document) => _maps(
+  document is Map<String, Object?> ? document['steps'] : document,
+  'steps',
+);
+
+/// Plays [steps] (a scenario's) on the instance of [probe] as it is, one
+/// call instead of one per step; returns what each gave. A failing step
+/// ends the run: the report has its error and what the ones before gave.
+/// Clients the steps start end with the run.
+///
+/// The first step that sends input asks [inputProbe] for the probe to send
+/// it with, which fails when the instance must not get any.
+Future<Map<String, Object?>> runSteps(
+  Probe probe,
+  List<Map<String, Object?>> steps, {
+  required Future<Probe> Function() inputProbe,
+  String? via,
+  int? maxWidth,
+}) async {
+  if (steps.isEmpty) {
+    throw ProbeError('Give at least one step');
+  }
+  final directory = probe.output.newDirectory('run');
+  final run = _ScenarioRun(
+    probe,
+    directory,
+    inputProbe: inputProbe,
+    via: via,
+    maxWidth: maxWidth,
+  );
+  String? error;
+  try {
+    await run.playSteps(steps);
+  } on ProbeError catch (failure) {
+    error = failure.message;
+  } finally {
+    await run.stopClients();
+  }
+  return {
+    'ok': error == null,
+    if (error != null) 'error': error,
+    'directory': directory.path,
+    'results': run.results,
+    'screenshots': run.screenshots,
+    'animations': [for (final animation in run.animations) animation['sheet']],
+  };
+}
+
 /// Runs [scenario] on the running isolated instance, or on one started for
 /// it (headless, its fixture and size) and stopped after; returns the report.
 Future<Map<String, Object?>> runScenario(
@@ -111,10 +172,7 @@ Future<Map<String, Object?>> runScenario(
   bool updateGoldens = false,
   bool skipGoldens = false,
 }) async {
-  final root = session.repositoryRoot;
-  if (root == null) {
-    throw ProbeError('Not inside the Veshell repository');
-  }
+  final root = session.requiredRepositoryRoot;
   // A scenario sends input: it runs on an isolated instance, never on the
   // instance an explicit URL names (which may be the developer's session).
   if (session.url != null) {
@@ -134,18 +192,26 @@ Future<Map<String, Object?>> runScenario(
   await session.close();
   final instance = await startIsolatedInstance(
     repositoryRoot: root,
-    fixture: scenario.fixture,
-    size: scenario.size,
-    settings: scenario.settings,
+    options: LaunchOptions(
+      fixture: scenario.fixture,
+      size: scenario.size,
+      settings: scenario.settings,
+    ),
   );
   try {
     final probe = await session.probe(url: instance.url);
     final directory = session.output.newDirectory(
       'scenario-${p.basenameWithoutExtension(scenario.file)}',
     );
-    final run = _ScenarioRun(probe, scenario, directory);
+    final run = _ScenarioRun(
+      probe,
+      directory,
+      inputProbe: () async => probe,
+      via: scenario.via,
+      goldenDirectory: scenario.goldenDirectory,
+    );
     try {
-      await run.playSteps();
+      await run.playSteps(scenario.steps);
     } finally {
       await run.stopClients();
     }
@@ -203,11 +269,35 @@ String? firstUnmatched(List<String> log, List<String> patterns) {
 }
 
 class _ScenarioRun {
-  _ScenarioRun(this.probe, this.scenario, this.directory);
+  _ScenarioRun(
+    this.probe,
+    this.directory, {
+    required Future<Probe> Function() inputProbe,
+    this.via,
+    this.goldenDirectory,
+    this.maxWidth,
+  }) : _askInputProbe = inputProbe;
 
   final Probe probe;
-  final Scenario scenario;
   final Directory directory;
+
+  /// How the steps' input is delivered, unless they say.
+  final String? via;
+
+  /// Where the reference frames are, for expectations.
+  final String? goldenDirectory;
+
+  final Future<Probe> Function() _askInputProbe;
+
+  /// The probe every step that acts on the instance goes through: asked for
+  /// by the first one, never by steps that only look.
+  late final Future<Probe> _inputProbe = _askInputProbe();
+
+  /// Screenshots wider than this are scaled down; never when null.
+  final int? maxWidth;
+
+  /// What each step played so far gave.
+  final List<Object?> results = [];
   final Map<String, String> screenshots = {};
   final List<Map<String, Object?>> animations = [];
   final List<Process> _clients = [];
@@ -218,7 +308,7 @@ class _ScenarioRun {
 
   /// Starts a Wayland client in the instance, recording its protocol.
   Future<void> _startClient(String command) async {
-    final socket = await probe.waylandSocket();
+    final socket = await (await _inputProbe).waylandSocket();
     final arguments = command.split(' ');
     final Process client;
     try {
@@ -255,30 +345,40 @@ class _ScenarioRun {
     }
   }
 
-  Future<void> playSteps() async {
-    for (final (index, step) in scenario.steps.indexed) {
+  Future<void> playSteps(List<Map<String, Object?>> steps) async {
+    for (final (index, step) in steps.indexed) {
       try {
-        await _play(step);
-      } on ProbeError catch (error) {
-        throw ProbeError(
-          'Step #$index ${jsonEncode(step)} failed: ${error.message}',
-        );
+        results.add(await _play(step));
+      } on Object catch (error) {
+        // Whatever it is (a field of the wrong type, too): the caller knows
+        // which step failed, and keeps what the ones before gave.
+        final message = error is ProbeError ? error.message : '$error';
+        throw ProbeError('Step #$index ${jsonEncode(step)} failed: $message');
       }
     }
   }
 
-  Future<void> _play(Map<String, Object?> step) async {
-    final via = step['via'] as String? ?? scenario.via;
+  Future<Object?> _play(Map<String, Object?> step) async {
+    final via = step['via'] as String? ?? this.via;
     if (step['wait_for'] case final Map<String, Object?> condition) {
-      await _waitFor(condition);
+      return _waitFor(condition);
     } else if (step['client'] case final String command) {
       await _startClient(command);
+      return {'client': command};
+    } else if (step['find'] case final String target) {
+      return probe.find(
+        WidgetQuery.parse(target),
+        limit: (step['limit'] as num?)?.toInt() ?? 20,
+      );
+    } else if (step.containsKey('state')) {
+      return probe.state('${step['state'] ?? 'all'}');
     } else if (step.containsKey('settle')) {
-      await probe.settle();
+      return {'settled': await probe.settle()};
     } else if (step.containsKey('wait')) {
       await Future<void>.delayed(
         Duration(milliseconds: (step['wait']! as num).toInt()),
       );
+      return {'waited': step['wait']};
     } else if (step.containsKey('screenshot')) {
       final spec = step['screenshot'];
       final options = spec is Map<String, Object?>
@@ -293,18 +393,22 @@ class _ScenarioRun {
       if (options['settle'] != false) {
         await probe.settle();
       }
-      final capture = options['compositor'] == true
-          ? await probe.compositorScreenshot(
-              target: target,
-              into: directory,
-              name: name,
-            )
-          : await probe.screenshot(target: target, into: directory, name: name);
+      final take = options['compositor'] == true
+          ? probe.compositorScreenshot
+          : probe.screenshot;
+      final capture = await take(
+        target: target,
+        into: directory,
+        name: name,
+        maxWidth: maxWidth,
+      );
       screenshots[name] = capture.path;
+      return {'screenshot': name, 'file': capture.path};
     } else if (step.containsKey('animate')) {
       final options = step['animate']! as Map<String, Object?>;
-      final result = await probe.animate(
-        action: _action(options),
+      final action = _action(options);
+      final result = await (action == null ? probe : await _inputProbe).animate(
+        action: action,
         duration: Duration(milliseconds: (options['for']! as num).toInt()),
         frames: (options['frames'] as num?)?.toInt() ?? 9,
         track: [
@@ -317,14 +421,16 @@ class _ScenarioRun {
         via: options['via'] as String? ?? via,
       );
       animations.add(result.report);
+      return result.report;
     } else {
       final action = _action(step);
       if (action == null) {
         throw ProbeError(
-          'A step is tap, touch, client, key, type, wait, screenshot or animate: ${jsonEncode(step)}',
+          'A step is tap, touch, client, key, type, gamepad, wait, wait_for, '
+          'settle, find, state, screenshot or animate: ${jsonEncode(step)}',
         );
       }
-      await probe.act(action, via: via);
+      return (await _inputProbe).act(action, via: via);
     }
   }
 
@@ -332,7 +438,7 @@ class _ScenarioRun {
   /// until it holds, or fails after `timeout` ms (default 10000): the shell
   /// loads asynchronously (the applications, a launched tile), so a step
   /// waits for what it needs rather than for a fixed time.
-  Future<void> _waitFor(Map<String, Object?> condition) async {
+  Future<Object?> _waitFor(Map<String, Object?> condition) async {
     final timeout = Duration(
       milliseconds: (condition['timeout'] as num?)?.toInt() ?? 10000,
     );
@@ -341,7 +447,7 @@ class _ScenarioRun {
     do {
       last = await _checkFind(condition);
       if (last['ok'] == true) {
-        return;
+        return last;
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     } while (DateTime.now().isBefore(deadline));
@@ -376,7 +482,7 @@ class _ScenarioRun {
     }
     switch (step['type']) {
       case final String text:
-        return {'action': 'type', 'text': text};
+        return {'action': 'type', 'text': text, 'clear': step['clear'] == true};
       case {'text': final String text}:
         return {
           'action': 'type',
@@ -573,7 +679,7 @@ class _ScenarioRun {
     if (shot == null) {
       throw ProbeError('No screenshot named "$name"');
     }
-    final golden = File(p.join(scenario.goldenDirectory, '$name.png'));
+    final golden = File(p.join(goldenDirectory!, '$name.png'));
     if (updateGoldens) {
       golden
         ..parent.createSync(recursive: true)

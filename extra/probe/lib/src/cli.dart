@@ -6,6 +6,7 @@ import 'package:veshell_probe/src/connection.dart';
 import 'package:veshell_probe/src/context.dart';
 import 'package:veshell_probe/src/server.dart';
 import 'package:veshell_probe/src/probe.dart';
+import 'package:veshell_probe/src/scenario.dart';
 
 const _usage = '''
 veshell-probe: see, measure, drive and verify a running Veshell.
@@ -21,6 +22,11 @@ Commands:
                                   1280x800) or as a window; used by default after.
                                   --profile: the profile build, for frame timings.
   stop                            Stop the isolated instance, delete its directory.
+  reload [--codegen] [--stale-binary]
+                                  After a Dart-only change: rebuild the shell without
+                                  cargo, start the isolated instance again as it was.
+  run FILE|-                      Play the steps of a YAML file (or standard input), as a
+                                  scenario's, on the running instance, in one call.
   scenario FILE [--update-goldens | --no-goldens]
                                   Run a scenario on a fresh headless instance; check it.
   instances                       List running instances.
@@ -32,7 +38,7 @@ Commands:
                                   Tap a widget (its visible center) or a point, in
                                   logical pixels of a view (the first unless --view),
                                   not of the whole screen.
-                                  tap/key/type/animate: --via compositor|flutter (default:
+                                  tap/key/type/animate/run: --via compositor|flutter (default:
                                   through the compositor, as a device, when it can).
   key CHORD                       Press a key chord: Enter, "Arrow Down", Control+Escape.
   type TEXT [--clear]             Type into the focused text field.
@@ -115,7 +121,13 @@ Future<int> runCli(List<String> arguments) async {
   String command,
   List<String> arguments,
 ) {
-  final takesVia = const {'tap', 'key', 'type', 'animate'}.contains(command);
+  final takesVia = const {
+    'tap',
+    'key',
+    'type',
+    'animate',
+    'run',
+  }.contains(command);
   final takesCompositor = command == 'screenshot';
   String? via;
   var compositor = false;
@@ -175,6 +187,38 @@ Map<String, Object?> _target(String? spec) {
           'skipGoldens': results['no-goldens'] == true,
         },
       );
+    case 'reload':
+      final results =
+          (ArgParser()
+                ..addFlag('codegen', negatable: false)
+                ..addFlag('stale-binary', negatable: false))
+              .parse(arguments);
+      return (
+        'reload',
+        {
+          'codegen': results['codegen'] == true,
+          'staleBinary': results['stale-binary'] == true,
+        },
+      );
+    case 'run':
+      if (arguments.length != 1) {
+        throw const FormatException('Give a file of steps, or - for stdin');
+      }
+      final file = arguments.single;
+      if (file == '-') {
+        // Not `/dev/stdin`: a socket cannot be opened again by its path.
+        final lines = <String>[];
+        String? line;
+        while ((line = stdin.readLineSync(encoding: utf8)) != null) {
+          lines.add(line!);
+        }
+        return ('run', {'steps': parseSteps(lines.join('\n'))});
+      }
+      try {
+        return ('run', {'steps': parseSteps(File(file).readAsStringSync())});
+      } on FileSystemException catch (error) {
+        throw ProbeError('Cannot read $file: ${error.message}');
+      }
     case 'instances' || 'views' || 'stop':
       return (command, const {});
     case 'start':

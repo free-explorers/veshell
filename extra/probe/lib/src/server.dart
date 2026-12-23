@@ -7,6 +7,7 @@ import 'package:veshell_probe/src/connection.dart';
 import 'package:veshell_probe/src/context.dart';
 import 'package:veshell_probe/src/isolated.dart';
 import 'package:veshell_probe/src/probe.dart';
+import 'package:veshell_probe/src/reload.dart';
 import 'package:veshell_probe/src/scenario.dart';
 import 'package:veshell_probe/src/verify.dart';
 
@@ -103,6 +104,48 @@ final List<Map<String, Object?>> probeTools = [
     },
   ),
   _tool('stop', 'Stop the isolated instance and delete its directory.', {}),
+  _tool(
+    'reload',
+    'After a change to the Dart code only: rebuild the shell without cargo, then start the '
+        'isolated instance again as it was (same fixture, size and settings; its state is lost). '
+        'A failed build returns the compile errors and leaves the instance running. Refused '
+        'when the Rust code changed too: that needs cargo build.',
+    {
+      'codegen': {
+        'type': 'boolean',
+        'description':
+            'Run build_runner even when its inputs did not change (default false).',
+      },
+      'staleBinary': {
+        'type': 'boolean',
+        'description':
+            'Accept a binary older than the Rust sources (default false).',
+      },
+    },
+  ),
+  _tool(
+    'run',
+    'Play several steps on the running instance in one call, instead of one call per '
+        'action, wait and look; returns what each gave, with the screenshots. Stops at the '
+        'first failing step.',
+    {
+      'steps': {
+        'type': 'array',
+        'items': {'type': 'object'},
+        'description':
+            'As in a scenario file, each one of: {"tap": "key=..."}, {"touch": "key=..."}, '
+            '{"key": "Enter"}, {"type": "text", "clear"?: true}, {"gamepad": "south"}, {"client": "command"}, '
+            '{"wait_for": {"find": "text=...", "visible"|"painted"?: bool, "count"?: n, "timeout"?: ms}}, '
+            '{"settle": true}, {"wait": ms}, {"find": "type=...", "limit"?: n}, '
+            '{"state": "windows"}, {"screenshot": "name"} (or {"name", "target"?, "compositor"?}), '
+            '{"animate": {"for": ms, "frames"?: n, "key"|"tap"|"type"?: ..., "track"?: [...]}}.',
+      },
+      ..._via,
+      ..._allowInput,
+      ..._url,
+    },
+    required: ['steps'],
+  ),
   _tool(
     'frames',
     "Record the frame timings (start), then report them (stop): frame count and rate, "
@@ -376,33 +419,64 @@ Future<ToolResult> callTool(
             },
         ]);
       case 'start':
-        final root = session.repositoryRoot;
-        if (root == null) {
-          throw ProbeError('Not inside the Veshell repository');
-        }
+        final root = session.requiredRepositoryRoot;
         await session.close();
+        forgetFailedRestart(root);
         final instance = await startIsolatedInstance(
           repositoryRoot: root,
-          fixture: arguments['fixture'] as String? ?? defaultFixture,
-          headless: arguments['windowed'] != true,
-          profile: arguments['profile'] == true,
-          size: (
-            width:
-                (arguments['width'] as num?)?.toInt() ??
-                defaultHeadlessSize.width,
-            height:
-                (arguments['height'] as num?)?.toInt() ??
-                defaultHeadlessSize.height,
+          options: LaunchOptions(
+            fixture: arguments['fixture'] as String? ?? defaultFixture,
+            profile: arguments['profile'] == true,
+            size: arguments['windowed'] == true
+                ? null
+                : (
+                    width:
+                        (arguments['width'] as num?)?.toInt() ??
+                        defaultHeadlessSize.width,
+                    height:
+                        (arguments['height'] as num?)?.toInt() ??
+                        defaultHeadlessSize.height,
+                  ),
           ),
         );
         return ToolResult(instance.toJson());
       case 'stop':
-        final root = session.repositoryRoot;
-        if (root == null) {
-          throw ProbeError('Not inside the Veshell repository');
-        }
+        final root = session.requiredRepositoryRoot;
         await session.close();
+        forgetFailedRestart(root);
         return ToolResult(await stopIsolatedInstance(root));
+      case 'reload':
+        final root = session.requiredRepositoryRoot;
+        await session.close();
+        return ToolResult(
+          await reloadIsolatedInstance(
+            root,
+            codegen: arguments['codegen'] == true,
+            allowStaleBinary: arguments['staleBinary'] == true,
+          ),
+        );
+      case 'run':
+        final report = await runSteps(
+          await session.probe(url: url),
+          stepsOf(arguments['steps']),
+          inputProbe: () => session.probeForInput(
+            url: url,
+            allowed: arguments['allowInput'] == true,
+          ),
+          via: arguments['via'] as String?,
+          maxWidth: maxAgentImageWidth,
+        );
+        return ToolResult(
+          report,
+          images: [
+            for (final path in [
+              ...(report['screenshots']! as Map<String, String>).values,
+              ...report['animations']! as List<Object?>,
+            ].take(8))
+              File('$path').readAsBytesSync(),
+          ],
+          isError: report['ok'] != true,
+        );
       case 'scenario':
         final report = await runScenario(
           session,
@@ -522,10 +596,7 @@ Future<ToolResult> callTool(
           )).logs(Duration(milliseconds: (seconds * 1000).round())),
         );
       case 'verify':
-        final root = session.repositoryRoot;
-        if (root == null) {
-          throw ProbeError('Not inside the Veshell repository');
-        }
+        final root = session.requiredRepositoryRoot;
         final report = await verify(
           root,
           steps: verifySteps(

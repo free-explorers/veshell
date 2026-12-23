@@ -1,3 +1,5 @@
+# `veshell-probe reload` skips the generation when what it reads did not
+# change: keep `codegenFingerprint` (extra/probe/lib/src/reload.dart) in step.
 targets:
   $default:
     builders:
