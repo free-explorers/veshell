@@ -1,0 +1,19 @@
+# A client that closes a window while it opens a menu in it (Web's tile closed,
+# or its process gone, at that moment) leaves popups without a parent: they are
+# dismissed, and the session goes on.
+name: Popups without a window never stop the session
+fixture: two-apps
+size: 1280x800
+steps:
+  - client: python3 extra/probe/scenarios/clients/orphan_popups.py
+  - wait: 5000
+  - settle: true
+expect:
+  - client:
+      - without_parent-survived
+      - on_closed_window-survived
+      - window_closes_before_first_commit-survived
+      - on_surface_without_role-survived
+      - on_closed_popup-survived
+      - moved_after_its_parent_closed-survived
+      - in_a_loop-survived

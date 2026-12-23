@@ -492,15 +492,19 @@ impl<BackendData: Backend + 'static> State<BackendData> {
 
         // Popups are independent surfaces. A client that tears down its
         // toplevel without destroying its override-redirect children must not
-        // leave them in the registry, rendering over the tile forever.
-        let popup_ids: Vec<String> = self
+        // leave them in the registry, rendering over the tile forever. A
+        // Wayland client is told they are dismissed.
+        let popups: Vec<(String, u64)> = self
             .meta_window_state
             .meta_popups
             .values()
             .filter(|popup| popup.parent == *meta_window_id)
-            .map(|popup| popup.id.clone())
+            .map(|popup| (popup.id.clone(), popup.surface_id))
             .collect();
-        for popup_id in popup_ids {
+        for (popup_id, surface_id) in popups {
+            if let Some(popup) = self.xdg_popups.get(&surface_id) {
+                popup.send_popup_done();
+            }
             self.remove_meta_popup(&popup_id);
         }
 
