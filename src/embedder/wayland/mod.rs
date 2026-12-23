@@ -270,8 +270,9 @@ pub mod wayland {
             // In Wayland, when the parent surface is committed,
             // subsurfaces are also committed recursively.
             for surface_id in subsurfaces_below.iter().chain(subsurfaces_above.iter()) {
-                let surface = self.surfaces.get(surface_id).unwrap().clone();
-                self.commit(&surface);
+                if let Some(surface) = self.surfaces.get(surface_id).cloned() {
+                    self.commit(&surface);
+                }
             }
 
             let surface_id = get_surface_id(surface);
@@ -424,9 +425,12 @@ pub mod wayland {
                                 .push((texture_id, size));
                             self.surface_id_per_texture_id
                                 .insert(texture_id, surface_id);
-                            self.flutter_engine_mut()
+                            if let Err(err) = self
+                                .flutter_engine_mut()
                                 .register_external_texture(texture_id)
-                                .unwrap();
+                            {
+                                tracing::error!(texture_id, %err, "Failed to register a texture");
+                            }
                             texture_id
                         });
 
@@ -456,11 +460,14 @@ pub mod wayland {
                                 } else {
                                     last_buffer_commit
                                 });
-                                self.flutter_engine_mut()
+                                if let Err(err) = self
+                                    .flutter_engine_mut()
                                     .mark_external_texture_frame_available_with_damage(
                                         texture_id, size, &damage,
                                     )
-                                    .unwrap();
+                                {
+                                    tracing::error!(texture_id, %err, "Failed to show a frame");
+                                }
                             }
                         }
 
@@ -529,13 +536,16 @@ pub mod wayland {
                     });
                     if !initial_configure_sent {
                         if let Some(popup) = self.xdg_popups.get(&surface_id) {
-                            let meta_popup = self.get_meta_popup(surface_id).unwrap();
-                            with_states(surface, |data| {
-                                with_fractional_scale(data, |fractional| {
-                                    fractional.set_preferred_scale(meta_popup.scale_ratio);
+                            if let Some(meta_popup) = self.get_meta_popup(surface_id) {
+                                with_states(surface, |data| {
+                                    with_fractional_scale(data, |fractional| {
+                                        fractional.set_preferred_scale(meta_popup.scale_ratio);
+                                    });
                                 });
-                            });
-                            popup.send_configure().expect("Failed to send configure");
+                                if let Err(err) = popup.send_configure() {
+                                    tracing::warn!(?err, "Unable to configure a popup");
+                                }
+                            }
                         }
                     }
                 }

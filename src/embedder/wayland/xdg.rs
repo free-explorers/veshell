@@ -1,17 +1,15 @@
 pub mod xdg {
-    use std::cell::RefCell;
-
     use serde_json::json;
     use smithay::{
         backend::input::InputTime,
-        desktop::{find_popup_root_surface, get_popup_toplevel_coords, PopupKind},
+        desktop::{get_popup_toplevel_coords, PopupKind},
         reexports::{
             wayland_protocols::xdg::{
                 decoration::zv1::server::zxdg_toplevel_decoration_v1, shell::server::xdg_toplevel,
             },
             wayland_server::protocol::{wl_seat::WlSeat, wl_surface::WlSurface},
         },
-        utils::{Logical, Rectangle, Serial, Size},
+        utils::{Logical, Point, Rectangle, Serial, Size},
         wayland::{
             compositor::{self, with_states},
             fractional_scale::with_fractional_scale,
@@ -20,6 +18,7 @@ pub mod xdg {
                 dialog::{ToplevelDialogHint, XdgDialogHandler},
                 Configure, PopupSurface, PositionerState, SurfaceCachedState, ToplevelSurface,
                 XdgPopupSurfaceData, XdgShellHandler, XdgShellState, XdgToplevelSurfaceData,
+                XDG_POPUP_ROLE,
             },
             xdg_activation::{
                 XdgActivationHandler, XdgActivationState, XdgActivationToken,
@@ -37,7 +36,7 @@ pub mod xdg {
             meta_window::MetaWindowPatch,
         },
         state::State,
-        wayland::wayland::{get_surface_id, WlSurfaceVeshellState},
+        wayland::wayland::get_surface_id,
         Backend,
     };
 
@@ -132,47 +131,21 @@ pub mod xdg {
                 state.geometry = positioner.get_geometry();
                 state.positioner = positioner;
             });
-            self.constrain_popup_to_parent(&PopupKind::Xdg(surface.clone()));
+            let surface_id = get_surface_id(surface.wl_surface());
 
-            let (surface_id, parent) = with_states(surface.wl_surface(), |surface_data| {
-                let surface_id = surface_data
-                    .data_map
-                    .get::<RefCell<WlSurfaceVeshellState>>()
-                    .unwrap()
-                    .borrow()
-                    .surface_id;
-
-                let parent = surface_data
-                    .data_map
-                    .get::<XdgPopupSurfaceData>()
-                    .unwrap()
-                    .lock()
-                    .unwrap()
-                    .parent
-                    .clone();
-
-                (surface_id, parent)
-            });
+            // A client may open a popup without a parent, or on one that just
+            // went (a menu opened as its window closes): there is no window to
+            // show it in, and the client is told it is dismissed.
+            let (Some(position), Some((parent_surface_id, parent_meta_window_id))) = (
+                self.constrain_popup_to_parent(&surface),
+                self.popup_owner(&surface),
+            ) else {
+                warn!(surface_id, "Dismissing a popup without a parent window");
+                surface.send_popup_done();
+                return;
+            };
 
             self.xdg_popups.insert(surface_id, surface.clone());
-            let position = surface.with_pending_state(|state| state.geometry.loc)
-                + get_popup_toplevel_coords(&PopupKind::Xdg(surface.clone()));
-
-            // TODO: Revise this unwrap.
-            // Wayland states that popups without parents can exist but I don't know in what case.
-            let parent_surface_id = get_surface_id(&parent.unwrap());
-
-            // Parent id can be either the root meta window or a meta popup.
-            let parent_meta_window_id = self
-                .meta_window_state
-                .meta_window_id_per_surface_id
-                .get(&parent_surface_id)
-                .cloned()
-                .or_else(|| {
-                    self.get_meta_popup(parent_surface_id)
-                        .map(|popup| popup.parent)
-                })
-                .expect("Popup parent has no root meta window");
             info!(
                 target: "veshell::geometry",
                 surface_id,
@@ -307,23 +280,14 @@ pub mod xdg {
                 state.geometry = geometry;
                 state.positioner = positioner;
             });
-            self.constrain_popup_to_parent(&PopupKind::Xdg(surface.clone()));
-
-            if let Some(meta_popup_id) = self
+            let position = self.constrain_popup_to_parent(&surface);
+            let meta_popup_id = self
                 .meta_window_state
                 .meta_popup_id_per_surface_id
                 .get(&get_surface_id(surface.wl_surface()))
-                .cloned()
-            {
-                // Read the location under the popup lock, but compute the
-                // toplevel-relative position after releasing it:
-                // `get_popup_toplevel_coords` re-locks the popup's own
-                // `XdgPopupSurfaceData` through `parent()`, which deadlocks if
-                // nested inside `with_pending_state`.
-                let geometry_loc = surface.with_pending_state(|state| state.geometry.loc);
-                let parent_relative =
-                    geometry_loc + get_popup_toplevel_coords(&PopupKind::Xdg(surface.clone()));
-                self.move_meta_popup(&meta_popup_id, parent_relative);
+                .cloned();
+            if let (Some(position), Some(meta_popup_id)) = (position, meta_popup_id) {
+                self.move_meta_popup(&meta_popup_id, position);
             }
             surface.send_repositioned(token);
             if let Err(err) = surface.send_configure() {
@@ -829,19 +793,58 @@ pub mod xdg {
         }
     }
 
+    /// The popups between a popup and its window, at most: a client can make a
+    /// loop of them.
+    const MAX_POPUP_DEPTH: usize = 64;
+
+    /// The window's surface [popup] was opened in, directly or from other
+    /// popups; none once one of them is gone.
+    fn popup_root(popup: &PopupSurface) -> Option<WlSurface> {
+        let mut parent = popup.get_parent_surface()?;
+        for _ in 0..MAX_POPUP_DEPTH {
+            if compositor::get_role(&parent) != Some(XDG_POPUP_ROLE) {
+                return Some(parent);
+            }
+            parent = with_states(&parent, |states| {
+                states
+                    .data_map
+                    .get::<XdgPopupSurfaceData>()
+                    .and_then(|data| data.lock().unwrap().parent.clone())
+            })?;
+        }
+        None
+    }
+
     impl<BackendData: Backend> State<BackendData> {
-        fn constrain_popup_to_parent(&mut self, popup: &PopupKind) {
-            let Ok(root) = find_popup_root_surface(popup) else {
-                return;
-            };
-            let PopupKind::Xdg(popup) = popup else {
-                return;
-            };
-            let root_surface_id = get_surface_id(&root);
-            let Some(toplevel) = self.xdg_toplevels.get(&root_surface_id) else {
-                return;
-            };
+        /// The surface [popup] was opened from, and the window it is shown in:
+        /// that surface's own, or that of the popup it is.
+        fn popup_owner(&self, popup: &PopupSurface) -> Option<(u64, String)> {
+            let parent_surface_id = get_surface_id(&popup.get_parent_surface()?);
+            let meta_window_id = self
+                .meta_window_state
+                .meta_window_id_per_surface_id
+                .get(&parent_surface_id)
+                .cloned()
+                .or_else(|| {
+                    self.get_meta_popup(parent_surface_id)
+                        .map(|popup| popup.parent)
+                })?;
+            Some((parent_surface_id, meta_window_id))
+        }
+
+        /// Keeps [popup] within its window: its position there, or none once
+        /// it has no window. The one caller of `get_popup_toplevel_coords`,
+        /// which panics without a [`popup_root`], and locks the popup's state
+        /// (it deadlocks inside `with_pending_state`).
+        fn constrain_popup_to_parent(
+            &mut self,
+            popup: &PopupSurface,
+        ) -> Option<Point<i32, Logical>> {
+            let root_surface_id = get_surface_id(&popup_root(popup)?);
             let parent_offset = get_popup_toplevel_coords(&PopupKind::Xdg(popup.clone()));
+            let Some(toplevel) = self.xdg_toplevels.get(&root_surface_id) else {
+                return Some(popup.with_pending_state(|state| state.geometry.loc) + parent_offset);
+            };
             let size = self
                 .get_meta_window(root_surface_id)
                 .and_then(|window| window.geometry.map(|geometry| geometry.0.size))
@@ -861,9 +864,11 @@ pub mod xdg {
                 "Constraining popup to toplevel geometry"
             );
 
-            popup.with_pending_state(|state| {
-                state.geometry = state.positioner.get_unconstrained_geometry(target)
+            let location = popup.with_pending_state(|state| {
+                state.geometry = state.positioner.get_unconstrained_geometry(target);
+                state.geometry.loc
             });
+            Some(location + parent_offset)
         }
 
         /// Re-constrain every popup owned by `meta_window_id` against the
@@ -888,18 +893,15 @@ pub mod xdg {
                 .collect();
 
             for (meta_popup_id, surface) in popups {
+                // The popup it was opened from is gone: it stays where it is.
+                let Some(parent_relative) = self.constrain_popup_to_parent(&surface) else {
+                    continue;
+                };
                 let previous_position = self
                     .meta_window_state
                     .meta_popups
                     .get(&meta_popup_id)
                     .map(|popup| popup.position.0);
-                self.constrain_popup_to_parent(&PopupKind::Xdg(surface.clone()));
-                // `get_popup_toplevel_coords` re-locks the popup's own
-                // `XdgPopupSurfaceData` via `parent()`, so it must run after
-                // `with_pending_state` has released the lock.
-                let geometry_loc = surface.with_pending_state(|state| state.geometry.loc);
-                let parent_relative =
-                    geometry_loc + get_popup_toplevel_coords(&PopupKind::Xdg(surface.clone()));
                 if let Some(popup) = self.meta_window_state.meta_popups.get_mut(&meta_popup_id) {
                     popup.parent_relative = Some(parent_relative.into());
                 }

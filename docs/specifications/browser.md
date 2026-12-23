@@ -495,6 +495,16 @@ the tile's page, or when the page calls `window.close`.
   ends when the compositor's socket closes; the compositor sees it end when
   its socket does.
 
+A crash stays in the tiles:
+
+- A page's web process: its tile shows *This page crashed*, with *Reload*; the
+  other tiles go on. (Pages that opened one another may share a process.)
+- The helper: every Web tile shows it, since they share the helper (and its
+  cookies and sign-ins); reloading one starts it again. The session goes on.
+- What the helper leaves half done, such as a menu opened in a window that just
+  closed, is dismissed: no client's request may stop the compositor
+  (`extra/probe/scenarios/orphan_popups_keep_session.yaml`).
+
 WebKitGTK 6.0, 2.40 or later (pkg-config `webkitgtk-6.0`), and GTK 4 are
 required at build time and at run time. Packaging may start the helper
 through a wrapper of its own (`VESHELL_BROWSER_HELPER`, run with `browser`),

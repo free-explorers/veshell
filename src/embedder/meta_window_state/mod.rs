@@ -565,7 +565,10 @@ impl<BackendData: Backend + 'static> State<BackendData> {
 
         let pid = match identity {
             Some(identity) => identity.pid,
-            None => client.get_credentials(&self.display_handle).unwrap().pid,
+            // A client that just went has none.
+            None => client
+                .get_credentials(&self.display_handle)
+                .map_or(0, |credentials| credentials.pid),
         };
 
         let binary_name = get_binary_name_from_pid(pid);
