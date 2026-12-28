@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "删除书签",
   "browserTurnOffAdBlocker": "在此标签页中关闭广告拦截",
   "browserTurnOnAdBlocker": "在此标签页中开启广告拦截",
+  "browserAllowThirdPartyCookies": "在此标签页中允许第三方 Cookie",
+  "browserBlockThirdPartyCookies": "在此标签页中阻止第三方 Cookie",
   "browserAsksNotifications": "{site} 想要显示通知",
   "browserAsksLocation": "{site} 想要获取您的位置",
   "browserAsksCamera": "{site} 想要使用摄像头",

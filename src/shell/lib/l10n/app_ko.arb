@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "북마크 삭제",
   "browserTurnOffAdBlocker": "이 탭에서 광고 차단 끄기",
   "browserTurnOnAdBlocker": "이 탭에서 광고 차단 켜기",
+  "browserAllowThirdPartyCookies": "이 탭에서 타사 쿠키 허용",
+  "browserBlockThirdPartyCookies": "이 탭에서 타사 쿠키 차단",
   "browserAsksNotifications": "{site}에서 알림을 표시하려고 합니다",
   "browserAsksLocation": "{site}에서 위치를 확인하려고 합니다",
   "browserAsksCamera": "{site}에서 카메라를 사용하려고 합니다",

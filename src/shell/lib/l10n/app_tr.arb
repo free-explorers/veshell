@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "Yer imini kaldır",
   "browserTurnOffAdBlocker": "Bu sekmede reklam engelleyiciyi kapat",
   "browserTurnOnAdBlocker": "Bu sekmede reklam engelleyiciyi aç",
+  "browserAllowThirdPartyCookies": "Bu sekmede üçüncü taraf çerezlerine izin ver",
+  "browserBlockThirdPartyCookies": "Bu sekmede üçüncü taraf çerezlerini engelle",
   "browserAsksNotifications": "{site} bildirim göstermek istiyor",
   "browserAsksLocation": "{site} konumunuzu öğrenmek istiyor",
   "browserAsksCamera": "{site} kamerayı kullanmak istiyor",

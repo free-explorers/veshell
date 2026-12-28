@@ -79,6 +79,10 @@ pub enum Request {
         /// Whether the page blocks ads, while `browser.blockAds` is on.
         #[serde(default = "blocks_ads")]
         block_ads: bool,
+        /// Whether the page takes third-party cookies, while
+        /// `browser.cookies` refuses them.
+        #[serde(default)]
+        third_party_cookies: bool,
         /// The shell's words for the page's own menus, in its language.
         #[serde(default)]
         labels: Labels,
@@ -96,6 +100,12 @@ pub enum Request {
     BlockAds {
         tile: String,
         block_ads: bool,
+    },
+    /// Whether the page takes third-party cookies, while `browser.cookies`
+    /// refuses them: it loads again to follow.
+    ThirdPartyCookies {
+        tile: String,
+        allowed: bool,
     },
     /// The user's answer to what a page asked ([`Event::Asked`]).
     Answer {
@@ -522,7 +532,7 @@ mod tests {
     }
 
     #[test]
-    fn a_page_is_not_private_and_blocks_ads_unless_asked() {
+    fn a_page_is_not_private_and_has_no_exception_unless_asked() {
         let request: Request =
             serde_json::from_str(r#"{"type":"open","tile":"t","url":"https://a.org"}"#).unwrap();
         assert_eq!(
@@ -532,6 +542,7 @@ mod tests {
                 url: "https://a.org".into(),
                 private: false,
                 block_ads: true,
+                third_party_cookies: false,
                 labels: Labels::default(),
             }
         );

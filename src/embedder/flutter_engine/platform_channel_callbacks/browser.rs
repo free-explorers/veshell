@@ -28,6 +28,8 @@ struct PagePayload {
     #[serde(default)]
     block_ads: Option<bool>,
     #[serde(default)]
+    third_party_cookies: Option<bool>,
+    #[serde(default)]
     labels: Labels,
     /// The tile's size, in logical pixels: the page's window opens at it.
     #[serde(default)]
@@ -47,6 +49,7 @@ pub fn browser<BackendData: Backend + 'static>(
         "browser_load" => browser_load(method_call, result, data),
         "browser_navigate" => browser_navigate(method_call, result, data),
         "browser_block_ads" => browser_block_ads(method_call, result, data),
+        "browser_third_party_cookies" => browser_third_party_cookies(method_call, result, data),
         "browser_answer" => browser_answer(method_call, result, data),
         "browser_notification" => browser_notification(method_call, result, data),
         "browser_cancel_download" => browser_cancel_download(method_call, result, data),
@@ -69,8 +72,8 @@ fn answer(mut result: Box<dyn MethodResult<serde_json::Value>>, outcome: Result<
     }
 }
 
-/// `{tileId, url, private?, blockAds?, labels?}`: opens the tile's page; its window
-/// comes tagged with the tile.
+/// `{tileId, url, private?, blockAds?, thirdPartyCookies?, labels?}`: opens
+/// the tile's page; its window comes tagged with the tile.
 fn browser_open<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
     result: Box<dyn MethodResult<serde_json::Value>>,
@@ -81,6 +84,7 @@ fn browser_open<BackendData: Backend + 'static>(
         url: Some(url),
         private,
         block_ads,
+        third_party_cookies,
         labels,
         width,
         height,
@@ -103,6 +107,7 @@ fn browser_open<BackendData: Backend + 'static>(
             &url,
             private,
             block_ads.unwrap_or(true),
+            third_party_cookies.unwrap_or(false),
             size,
             labels,
         ),
@@ -171,6 +176,27 @@ fn browser_block_ads<BackendData: Backend + 'static>(
         return invalid_arguments(result, "browser_block_ads");
     };
     answer(result, browser::block_ads(data, &tile_id, block_ads));
+}
+
+/// `{tileId, thirdPartyCookies}`: whether the tile's page takes third-party
+/// cookies.
+fn browser_third_party_cookies<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    result: Box<dyn MethodResult<serde_json::Value>>,
+    data: &mut State<BackendData>,
+) {
+    let Some(PagePayload {
+        tile_id,
+        third_party_cookies: Some(allowed),
+        ..
+    }) = arguments::<PagePayload>(&method_call)
+    else {
+        return invalid_arguments(result, "browser_third_party_cookies");
+    };
+    answer(
+        result,
+        browser::third_party_cookies(data, &tile_id, allowed),
+    );
 }
 
 /// `{id, answer}`: the user's answer to what a page asked.

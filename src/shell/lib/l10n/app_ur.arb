@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "بک مارک ہٹائیں",
   "browserTurnOffAdBlocker": "اس ٹیب میں اشتہار بلاکر بند کریں",
   "browserTurnOnAdBlocker": "اس ٹیب میں اشتہار بلاکر چالو کریں",
+  "browserAllowThirdPartyCookies": "اس ٹیب میں فریق ثالث کی کوکیز کی اجازت دیں",
+  "browserBlockThirdPartyCookies": "اس ٹیب میں فریق ثالث کی کوکیز بلاک کریں",
   "browserAsksNotifications": "{site} اطلاعات دکھانا چاہتی ہے",
   "browserAsksLocation": "{site} آپ کا مقام جاننا چاہتی ہے",
   "browserAsksCamera": "{site} کیمرا استعمال کرنا چاہتی ہے",

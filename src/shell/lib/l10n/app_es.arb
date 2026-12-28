@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "Quitar de marcadores",
   "browserTurnOffAdBlocker": "Desactivar el bloqueador de anuncios en esta pestaña",
   "browserTurnOnAdBlocker": "Activar el bloqueador de anuncios en esta pestaña",
+  "browserAllowThirdPartyCookies": "Permitir cookies de terceros en esta pestaña",
+  "browserBlockThirdPartyCookies": "Bloquear cookies de terceros en esta pestaña",
   "browserAsksNotifications": "{site} quiere mostrar notificaciones",
   "browserAsksLocation": "{site} quiere conocer tu ubicación",
   "browserAsksCamera": "{site} quiere usar la cámara",

@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "Xóa dấu trang",
   "browserTurnOffAdBlocker": "Tắt trình chặn quảng cáo trong thẻ này",
   "browserTurnOnAdBlocker": "Bật trình chặn quảng cáo trong thẻ này",
+  "browserAllowThirdPartyCookies": "Cho phép cookie của bên thứ ba trong thẻ này",
+  "browserBlockThirdPartyCookies": "Chặn cookie của bên thứ ba trong thẻ này",
   "browserAsksNotifications": "{site} muốn hiển thị thông báo",
   "browserAsksLocation": "{site} muốn biết vị trí của bạn",
   "browserAsksCamera": "{site} muốn dùng máy ảnh",

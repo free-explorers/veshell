@@ -192,6 +192,29 @@ helper, so sign-ins do; a session cookie ends with the helper.
   from, trackers mostly;
 - `none`.
 
+**One tile's exception**: while the setting is `noThirdParty`, the tab's menu
+offers *Allow third-party cookies in this tab*, then *Block third-party cookies
+in this tab* (`BrowserThirdPartyCookiesMenuItem`, absent from a new page), for a
+site that needs them: one showing its content in a frame of another site,
+which it opens with a cookie (WebKitGTK refuses a `Partitioned` cookie as any
+other). The page reloads to follow. The choice is the tile's
+(`BrowserNativeState.thirdPartyCookies`), kept as the
+[ad blocker's](#content-blocking) is: from site to site, across restarts, not
+by a page opened from it in a new tile, and forgotten as a private page closes.
+
+WebKit's policy is a session's, not a page's: the session accepts every cookie
+while such a page is open, and a content rule (`block-cookies`) keeps the
+other pages' third-party requests from sending or setting any. Meanwhile:
+
+- WebKit's cache is off for every page (`guard_cookies`): from it, the network
+  process loads ahead what a page visited before needs, without the content
+  rules, cookies included;
+- the scripts of the frames in the other pages can still read and write their
+  own site's cookies (`document.cookie`), which no request of theirs carries.
+
+With no such page open, `noThirdParty` is WebKit's own: other sites' cookies
+are not kept, but those a site set when visited are sent to it.
+
 The shell gives its Browser settings to the compositor as it starts and as
 they change (`browser_configure`); the compositor keeps them, and gives them
 to the helper as it starts, before any page, and as they change. Private
@@ -284,7 +307,8 @@ The tab's menu (right click or long press) goes on with *Bookmark this page*
 (`BrowserBookmarkMenuItem`): the page's address, title and icon go to the
 end of the bookmarks; on a page already kept it is *Remove bookmark*. A new
 page has neither. The ad blocker's entry follows it
-([Content blocking](#content-blocking)), then, on a site answered for good,
+([Content blocking](#content-blocking)), and third-party cookies'
+([Cookies and site data](#cookies-and-site-data)), then, on a site answered for good,
 *Forget this site's permissions* ([Permissions](#permissions)).
 
 ## What a page asks
@@ -474,7 +498,8 @@ the tile's page, or when the page calls `window.close`.
   `ask_withdrawn`, `notified`, `notification_closed`) comes on the
   `veshell/browser` channel, which only the Web application listens to.
 - `ipc.rs`: one JSON object per line. Requests: open, load, navigate
-  (back, forward, reload, stop), block ads or not, close, configure (the shell's settings and the sites'
+  (back, forward, reload, stop), block ads or not,
+  third-party cookies or not, close, configure (the shell's settings and the sites'
   permissions), answer a question, a notification opened or dismissed, forget
   a tile, fill a login, the accounts shown below the login field or not.
   Events: the page's state, the address entry asked for, a page closed

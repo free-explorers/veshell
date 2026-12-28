@@ -699,6 +699,8 @@
   "browserRemoveBookmark": "Lesezeichen entfernen",
   "browserTurnOffAdBlocker": "Werbeblocker in diesem Tab ausschalten",
   "browserTurnOnAdBlocker": "Werbeblocker in diesem Tab einschalten",
+  "browserAllowThirdPartyCookies": "Cookies von Drittanbietern in diesem Tab erlauben",
+  "browserBlockThirdPartyCookies": "Cookies von Drittanbietern in diesem Tab blockieren",
   "browserAsksNotifications": "{site} möchte Benachrichtigungen anzeigen",
   "browserAsksLocation": "{site} möchte Ihren Standort abrufen",
   "browserAsksCamera": "{site} möchte die Kamera verwenden",

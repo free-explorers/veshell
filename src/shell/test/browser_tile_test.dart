@@ -36,6 +36,19 @@ void main() {
       expect(web.stateFromJson({'url': 'https://a.org'}).blockAds, isTrue);
     });
 
+    test('a tile takes no third-party cookies unless it was allowed to', () {
+      final saved = web.stateFromJson({'url': 'https://a.org'});
+      expect(saved.thirdPartyCookies, isFalse);
+
+      final allowed = saved.copyWith(thirdPartyCookies: true);
+      expect(web.stateFromJson(allowed.toJson()), allowed);
+      expect(web.stateAfterClose(allowed), allowed);
+      expect(
+        web.stateAfterClose(allowed.copyWith(private: true)),
+        const BrowserNativeState(private: true),
+      );
+    });
+
     test('a page keeps its address when it closes', () {
       const page = BrowserNativeState(url: 'https://a.org', title: 'A');
 

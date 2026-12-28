@@ -230,10 +230,15 @@ fn handle(helper: &Rc<Helper>, request: Request) {
             url,
             private,
             block_ads,
+            third_party_cookies,
             labels,
         } => {
             *helper.labels.borrow_mut() = labels;
-            open(helper, tile, &url, private, block_ads);
+            let exceptions = Exceptions {
+                block_ads,
+                third_party_cookies,
+            };
+            open(helper, tile, &url, private, exceptions);
         }
         Request::Load { tile, url } => {
             if let Some(page) = helper.pages.borrow().get(&tile) {
@@ -253,6 +258,17 @@ fn handle(helper: &Rc<Helper>, request: Request) {
         Request::BlockAds { tile, block_ads } => {
             if let Some(page) = helper.pages.borrow().get(&tile) {
                 helper.blocker.set_page_blocks(&page.blocker, block_ads);
+                navigate(page, Navigation::Reload);
+            }
+        }
+        Request::ThirdPartyCookies { tile, allowed } => {
+            if let Some(page) = helper.pages.borrow().get(&tile) {
+                helper
+                    .blocker
+                    .set_page_third_party_cookies(&page.blocker, allowed);
+            }
+            helper.follow_cookies();
+            if let Some(page) = helper.pages.borrow().get(&tile) {
                 navigate(page, Navigation::Reload);
             }
         }
@@ -329,15 +345,13 @@ fn handle(helper: &Rc<Helper>, request: Request) {
                 page.window.destroy();
             }
             helper.forget_private_session();
+            helper.follow_cookies();
         }
         Request::Configure { settings } => {
-            follow_settings(&helper.session, &settings);
-            if let Some(private) = helper.private_session.borrow().as_ref() {
-                follow_settings(private, &settings);
-            }
             helper.blocker.set_enabled(settings.block_ads);
             follow_appearance(helper, &settings);
             *helper.settings.borrow_mut() = settings;
+            helper.follow_cookies();
         }
     }
 }
@@ -367,11 +381,10 @@ fn session() -> webkit6::NetworkSession {
     if let Some(data) = session.website_data_manager() {
         data.set_favicons_enabled(true);
     }
-    follow_settings(&session, &Settings::default());
+    set_cookie_policy(&session, CookiePolicy::default());
     session
 }
 
-/// Makes [session] follow the shell's [settings].
 /// Follows the shell's look: its color scheme, which the pages are told, and
 /// its surface color, which a page's window shows until the page draws.
 fn follow_appearance(helper: &Helper, settings: &Settings) {
@@ -399,9 +412,10 @@ fn background_color(settings: &Settings) -> Option<gdk::RGBA> {
     gdk::RGBA::parse(settings.background.as_str()).ok()
 }
 
-fn follow_settings(session: &webkit6::NetworkSession, settings: &Settings) {
+/// Which cookies [session]'s pages accept.
+fn set_cookie_policy(session: &webkit6::NetworkSession, policy: CookiePolicy) {
     if let Some(cookies) = session.cookie_manager() {
-        cookies.set_accept_policy(match settings.cookies {
+        cookies.set_accept_policy(match policy {
             CookiePolicy::All => webkit6::CookieAcceptPolicy::Always,
             CookiePolicy::NoThirdParty => webkit6::CookieAcceptPolicy::NoThirdParty,
             CookiePolicy::None => webkit6::CookieAcceptPolicy::Never,
@@ -532,7 +546,7 @@ impl Helper {
             .borrow_mut()
             .get_or_insert_with(|| {
                 let session = webkit6::NetworkSession::new_ephemeral();
-                follow_settings(&session, &self.settings.borrow());
+                set_cookie_policy(&session, self.settings.borrow().cookies);
                 downloads::save(self, &session);
                 session
             })
@@ -542,6 +556,40 @@ impl Helper {
     fn forget_private_session(&self) {
         if !self.pages.borrow().values().any(|page| page.private) {
             self.private_session.borrow_mut().take();
+        }
+    }
+
+    /// The sessions follow the cookie setting, and the tiles' exceptions to
+    /// it: WebKit's policy is a session's, so one with a page that is allowed
+    /// third-party cookies accepts them while that page is open, and the
+    /// content blocker keeps them from the other pages.
+    fn follow_cookies(&self) {
+        let setting = self.settings.borrow().cookies;
+        let has_exception = |private: bool| {
+            setting == CookiePolicy::NoThirdParty
+                && self.blocker.can_guard_cookies()
+                && self.pages.borrow().values().any(|page| {
+                    page.private == private && page.blocker.allows_third_party_cookies()
+                })
+        };
+        let (regular, private) = (has_exception(false), has_exception(true));
+        // Guarded before a session accepts them, until none does.
+        if regular || private {
+            self.blocker.guard_cookies(true);
+        }
+        let policy = |exception| {
+            if exception {
+                CookiePolicy::All
+            } else {
+                setting
+            }
+        };
+        set_cookie_policy(&self.session, policy(regular));
+        if let Some(session) = self.private_session.borrow().as_ref() {
+            set_cookie_policy(session, policy(private));
+        }
+        if !regular && !private {
+            self.blocker.guard_cookies(false);
         }
     }
 
@@ -582,14 +630,24 @@ impl Helper {
     }
 }
 
+/// What a tile's page does otherwise than the settings say.
+struct Exceptions {
+    /// Whether it blocks ads, while the setting is on.
+    block_ads: bool,
+    /// Whether it takes third-party cookies, while the setting refuses them.
+    third_party_cookies: bool,
+}
+
 /// Opens [tile]'s page on [url] in a window of its own. The window is created
 /// now, before any other request is read: the compositor pairs the helper's
 /// toplevels with its pages in the order it asked for them.
-fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: bool) {
+fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, exceptions: Exceptions) {
     if helper.pages.borrow().contains_key(&tile) {
         return;
     }
-    let blocker = helper.blocker.page(block_ads);
+    let blocker = helper
+        .blocker
+        .page(exceptions.block_ads, exceptions.third_party_cookies);
     blocker.manager.add_script(&webkit6::UserScript::for_world(
         asks::MENU_SCRIPT,
         webkit6::UserContentInjectedFrames::AllFrames,
@@ -781,6 +839,7 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
                 let page = helper.pages.borrow_mut().remove(&tile);
                 if page.is_some() {
                     helper.forget_private_session();
+                    helper.follow_cookies();
                     helper.send(&Event::Closed { tile: tile.clone() });
                 }
             }
@@ -790,13 +849,19 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
 
     window.present();
     // The window now, for the compositor to pair it; its page once it is
-    // filtered.
-    helper.blocker.when_ready({
+    // filtered, and its session takes the cookies it allows.
+    let load = {
+        let weak = Rc::downgrade(helper);
         let view = view.clone();
         let url = url.to_owned();
         let session = (!private).then(|| sessions::load(&tile)).flatten();
-        move || load_with_session(&view, &url, session)
-    });
+        move || {
+            if let Some(helper) = weak.upgrade() {
+                helper.follow_cookies();
+            }
+            load_with_session(&view, &url, session);
+        }
+    };
     helper.pages.borrow_mut().insert(
         tile,
         Page {
@@ -811,6 +876,7 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
             login,
         },
     );
+    helper.blocker.when_ready(load);
 }
 
 /// WebKit's settings for every page, a tile's or a dialog's.

@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "Retirer des favoris",
   "browserTurnOffAdBlocker": "Désactiver le bloqueur de publicités dans cet onglet",
   "browserTurnOnAdBlocker": "Activer le bloqueur de publicités dans cet onglet",
+  "browserAllowThirdPartyCookies": "Autoriser les cookies tiers dans cet onglet",
+  "browserBlockThirdPartyCookies": "Bloquer les cookies tiers dans cet onglet",
   "browserAsksNotifications": "{site} veut afficher des notifications",
   "browserAsksLocation": "{site} veut connaître votre position",
   "browserAsksCamera": "{site} veut utiliser la caméra",

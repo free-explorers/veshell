@@ -14,7 +14,8 @@ part 'browser_state.serializable.g.dart';
 /// it closes.
 ///
 /// [blockAds] is whether this tile's pages block ads, while the setting
-/// (`browser.blockAds`) is on.
+/// (`browser.blockAds`) is on; [thirdPartyCookies] whether they take
+/// third-party cookies, while the setting (`browser.cookies`) refuses them.
 ///
 /// An empty [url] is a new page: the Web application's own screen, where an
 /// address is typed.
@@ -28,6 +29,7 @@ abstract class BrowserNativeState
     @Default('') String favicon,
     @Default(false) bool private,
     @Default(true) bool blockAds,
+    @Default(false) bool thirdPartyCookies,
     @Default('') String siteName,
     @Default('') String description,
     @Default('') String excerpt,

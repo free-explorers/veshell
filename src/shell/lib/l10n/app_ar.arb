@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "إزالة الإشارة المرجعية",
   "browserTurnOffAdBlocker": "إيقاف مانع الإعلانات في علامة التبويب هذه",
   "browserTurnOnAdBlocker": "تشغيل مانع الإعلانات في علامة التبويب هذه",
+  "browserAllowThirdPartyCookies": "السماح بملفات تعريف ارتباط الجهات الخارجية في علامة التبويب هذه",
+  "browserBlockThirdPartyCookies": "حظر ملفات تعريف ارتباط الجهات الخارجية في علامة التبويب هذه",
   "browserAsksNotifications": "يريد {site} عرض الإشعارات",
   "browserAsksLocation": "يريد {site} معرفة موقعك",
   "browserAsksCamera": "يريد {site} استخدام الكاميرا",

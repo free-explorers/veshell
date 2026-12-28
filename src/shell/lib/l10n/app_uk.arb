@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "Видалити із закладок",
   "browserTurnOffAdBlocker": "Вимкнути блокування реклами в цій вкладці",
   "browserTurnOnAdBlocker": "Увімкнути блокування реклами в цій вкладці",
+  "browserAllowThirdPartyCookies": "Дозволити сторонні файли cookie в цій вкладці",
+  "browserBlockThirdPartyCookies": "Блокувати сторонні файли cookie в цій вкладці",
   "browserAsksNotifications": "{site} хоче показувати сповіщення",
   "browserAsksLocation": "{site} хоче знати ваше місцезнаходження",
   "browserAsksCamera": "{site} хоче використовувати камеру",

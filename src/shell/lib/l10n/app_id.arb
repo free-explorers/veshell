@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "Hapus bookmark",
   "browserTurnOffAdBlocker": "Nonaktifkan pemblokir iklan di tab ini",
   "browserTurnOnAdBlocker": "Aktifkan pemblokir iklan di tab ini",
+  "browserAllowThirdPartyCookies": "Izinkan cookie pihak ketiga di tab ini",
+  "browserBlockThirdPartyCookies": "Blokir cookie pihak ketiga di tab ini",
   "browserAsksNotifications": "{site} ingin menampilkan notifikasi",
   "browserAsksLocation": "{site} ingin mengetahui lokasi Anda",
   "browserAsksCamera": "{site} ingin menggunakan kamera",

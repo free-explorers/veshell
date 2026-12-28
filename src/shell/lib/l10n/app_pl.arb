@@ -698,6 +698,8 @@
   "browserRemoveBookmark": "Usuń zakładkę",
   "browserTurnOffAdBlocker": "Wyłącz blokowanie reklam w tej karcie",
   "browserTurnOnAdBlocker": "Włącz blokowanie reklam w tej karcie",
+  "browserAllowThirdPartyCookies": "Zezwól na pliki cookie innych firm w tej karcie",
+  "browserBlockThirdPartyCookies": "Blokuj pliki cookie innych firm w tej karcie",
   "browserAsksNotifications": "{site} chce wyświetlać powiadomienia",
   "browserAsksLocation": "{site} chce poznać Twoją lokalizację",
   "browserAsksCamera": "{site} chce użyć kamery",
