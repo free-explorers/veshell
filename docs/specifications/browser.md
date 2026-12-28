@@ -197,23 +197,32 @@ offers *Allow third-party cookies in this tab*, then *Block third-party cookies
 in this tab* (`BrowserThirdPartyCookiesMenuItem`, absent from a new page), for a
 site that needs them: one showing its content in a frame of another site,
 which it opens with a cookie (WebKitGTK refuses a `Partitioned` cookie as any
-other). The page reloads to follow. The choice is the tile's
-(`BrowserNativeState.thirdPartyCookies`), kept as the
-[ad blocker's](#content-blocking) is: from site to site, across restarts, not
-by a page opened from it in a new tile, and forgotten as a private page closes.
+other). The choice is the tile's (`BrowserNativeState.thirdPartyCookies`), kept
+as the [ad blocker's](#content-blocking) is: from site to site, across
+restarts, not by a page opened from it in a new tile, and forgotten as a
+private page closes.
 
-WebKit's policy is a session's, not a page's: the session accepts every cookie
-while such a page is open, and a content rule (`block-cookies`) keeps the
-other pages' third-party requests from sending or setting any. Meanwhile:
+WebKit's cookie policy is a session's, not a page's, so the tile has a session
+of its own (`tile_session.rs`), kept under `veshell/browser/tiles/<tile>` in
+the user's data and cache (in memory for a private page). The other tiles are
+as they were: neither their policy nor their cache changes, and what the tile
+gives third parties never reaches them.
 
-- WebKit's cache is off for every page (`guard_cookies`): from it, the network
-  process loads ahead what a page visited before needs, without the content
-  rules, cookies included;
-- the scripts of the frames in the other pages can still read and write their
-  own site's cookies (`document.cookie`), which no request of theirs carries.
-
-With no such page open, `noThirdParty` is WebKit's own: other sites' cookies
-are not kept, but those a site set when visited are sent to it.
+- **Cookies**: the user stays signed in. The shared session's cookies are
+  copied before the page loads, then each follows the other's changes,
+  removals included; the shared one wins when both changed. A cookie only the
+  tile has goes to the others if it belongs to the site shown (the user signed
+  in there); any other is a third party's and stays. What both agreed on is
+  kept hashed (`known-cookies.json`), so changes made while the tile was
+  closed are followed as it opens; so are the names of its `SameSite=None`
+  cookies, which WebKit saves as such but reads again as `Lax`.
+- **The rest of the site data** (`localStorage`, IndexedDB, service workers) is
+  the tile's own: a site that keeps its sign-in there asks for it again.
+- **Switching** makes the page anew, as WebKit gives a page its session once:
+  same window, address and history, but what was typed is lost and its dialogs
+  close.
+- It goes with the tile and with *Forget this page*, as its
+  [history](#back-and-forward) does. Blocking again keeps it, unused.
 
 The shell gives its Browser settings to the compositor as it starts and as
 they change (`browser_configure`); the compositor keeps them, and gives them
@@ -514,6 +523,7 @@ the tile's page, or when the page calls `window.close`.
   app id `veshell.browser` whatever GTK sets.
 - `asks.rs` holds what the pages ask until it is answered; `sessions.rs` keeps
   their back and forward history.
+- `tile_session.rs` keeps the session of a tile allowed third-party cookies.
 - `logins.rs` finds the login a page shows, says where its field is when the
   user clicks in it, and fills it.
 - `helper.rs` is the helper: GTK 4 and WebKitGTK on its own main loop. It
@@ -530,7 +540,7 @@ A crash stays in the tiles:
   closed, is dismissed: no client's request may stop the compositor
   (`extra/probe/scenarios/orphan_popups_keep_session.yaml`).
 
-WebKitGTK 6.0, 2.40 or later (pkg-config `webkitgtk-6.0`), and GTK 4 are
+WebKitGTK 6.0, 2.42 or later (pkg-config `webkitgtk-6.0`), and GTK 4 are
 required at build time and at run time. Packaging may start the helper
 through a wrapper of its own (`VESHELL_BROWSER_HELPER`, run with `browser`),
 which gives it what WebKitGTK reads at run time without the session

@@ -8,10 +8,6 @@
 //! turns them into one WebKit content rule list ([`convert`]), compiles it
 //! once, and adds it to every page that blocks. The last good lists and their compiled
 //! form stay in the user's cache, so pages are filtered at once and offline.
-//!
-//! It also keeps third-party cookies from the other pages while a tile's page
-//! is allowed them, with a content rule of its own: WebKit's cookie policy is
-//! the whole session's ([`ContentBlocker::guard_cookies`]).
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -39,15 +35,6 @@ const LIST_URL: &str =
 /// The compiled lists' names in WebKit's store, followed by their index.
 const FILTER_ID: &str = "veshell-content-blocker";
 
-/// The compiled rule against third-party cookies' name in WebKit's store.
-const COOKIE_FILTER_ID: &str = "veshell-third-party-cookies";
-
-/// Neither sends nor keeps the cookies of the other sites a page loads from.
-const COOKIE_RULES: &str = r#"[{
-  "trigger": {"url-filter": ".*", "load-type": ["third-party"]},
-  "action": {"type": "block-cookies"}
-}]"#;
-
 fn filter_id(index: usize) -> String {
     format!("{FILTER_ID}-{index}")
 }
@@ -60,14 +47,11 @@ pub struct PageBlocker {
     pub manager: webkit6::UserContentManager,
     /// Whether the page blocks, while the blocker is on.
     blocks: Cell<bool>,
-    /// Whether the page takes third-party cookies, while the setting refuses
-    /// them.
-    allows_third_party_cookies: Cell<bool>,
 }
 
 impl PageBlocker {
-    pub fn allows_third_party_cookies(&self) -> bool {
-        self.allows_third_party_cookies.get()
+    pub fn blocks(&self) -> bool {
+        self.blocks.get()
     }
 }
 
@@ -82,16 +66,10 @@ pub struct ContentBlocker {
     count: PathBuf,
     filters: RefCell<Vec<webkit6::UserContentFilter>>,
     enabled: Cell<bool>,
-    /// The rule against third-party cookies, once compiled.
-    cookie_filter: RefCell<Option<webkit6::UserContentFilter>>,
-    /// Whether that rule applies ([`Self::guard_cookies`]).
-    guards_cookies: Cell<bool>,
     started: Cell<bool>,
-    /// The pages' first loads, held while the lists compiled last time load
-    /// and the rule against third-party cookies compiles.
+    /// The pages' first loads, held while the lists compiled last time load.
     waiting: RefCell<Vec<Box<dyn FnOnce()>>>,
-    /// How many of those are under way.
-    loading: Cell<u32>,
+    loading: Cell<bool>,
 }
 
 impl ContentBlocker {
@@ -102,62 +80,17 @@ impl ContentBlocker {
             .join("content-blocker");
         let compiled = directory.join("compiled");
         let _ = std::fs::create_dir_all(&compiled);
-        let blocker = Rc::new(Self {
+        Rc::new(Self {
             pages: RefCell::new(Vec::new()),
             store: webkit6::UserContentFilterStore::new(compiled.to_str().unwrap_or_default()),
             lists: directory.join("lists"),
             count: compiled.join("count"),
             filters: RefCell::new(Vec::new()),
             enabled: Cell::new(false),
-            cookie_filter: RefCell::new(None),
-            guards_cookies: Cell::new(false),
             started: Cell::new(false),
             waiting: RefCell::new(Vec::new()),
-            loading: Cell::new(0),
-        });
-        blocker.compile_cookie_filter();
-        blocker
-    }
-
-    fn compile_cookie_filter(self: &Rc<Self>) {
-        self.loading.set(self.loading.get() + 1);
-        let blocker = self.clone();
-        glib::MainContext::default().spawn_local(async move {
-            let rules = glib::Bytes::from_static(COOKIE_RULES.as_bytes());
-            match blocker.store.save_future(COOKIE_FILTER_ID, &rules).await {
-                Ok(filter) => *blocker.cookie_filter.borrow_mut() = Some(filter),
-                // No page gets its exception then ([`Self::can_guard_cookies`]).
-                Err(error) => eprintln!("veshell browser: third-party cookies: {error}"),
-            }
-            blocker.ready();
-        });
-    }
-
-    /// Whether the pages can be kept from third-party cookies that their
-    /// session accepts for another page's sake.
-    pub fn can_guard_cookies(&self) -> bool {
-        self.cookie_filter.borrow().is_some()
-    }
-
-    /// Keeps third-party cookies from the pages that do not allow them, or
-    /// leaves them to the session's policy.
-    ///
-    /// WebKit's network process loads what a page visited before needs ahead
-    /// of the page, without its content rules: cookies would come and go with
-    /// those loads. It learns what to load from its cache, which is off
-    /// meanwhile.
-    pub fn guard_cookies(&self, guards: bool) {
-        if self.guards_cookies.replace(guards) == guards {
-            return;
-        }
-        if let Some(context) = webkit6::WebContext::default() {
-            context.set_cache_model(if guards {
-                webkit6::CacheModel::DocumentViewer
-            } else {
-                webkit6::CacheModel::WebBrowser
-            });
-        }
-        self.apply();
+            loading: Cell::new(false),
+        })
     }
 
     /// Blocks or not (`browser.blockAds`). The lists are loaded, and checked
@@ -171,13 +104,11 @@ impl ContentBlocker {
         }
     }
 
-    /// The blocker of a new page, which [blocks] or not, and takes
-    /// third-party cookies or not.
-    pub fn page(&self, blocks: bool, allows_third_party_cookies: bool) -> Rc<PageBlocker> {
+    /// The blocker of a new page, which [blocks] or not.
+    pub fn page(&self, blocks: bool) -> Rc<PageBlocker> {
         let page = Rc::new(PageBlocker {
             manager: webkit6::UserContentManager::new(),
             blocks: Cell::new(blocks),
-            allows_third_party_cookies: Cell::new(allows_third_party_cookies),
         });
         self.apply_to(&page);
         self.pages.borrow_mut().push(Rc::downgrade(&page));
@@ -190,17 +121,11 @@ impl ContentBlocker {
         self.apply_to(page);
     }
 
-    /// [page] takes third-party cookies or not, from its next load.
-    pub fn set_page_third_party_cookies(&self, page: &PageBlocker, allowed: bool) {
-        page.allows_third_party_cookies.set(allowed);
-        self.apply_to(page);
-    }
-
     /// Runs [load], a page's first load, once the lists compiled last time
     /// filter the pages: a page opened as the helper starts is filtered too.
     /// Nothing waits for the lists' first download.
     pub fn when_ready(&self, load: impl FnOnce() + 'static) {
-        if self.loading.get() > 0 {
+        if self.loading.get() {
             self.waiting.borrow_mut().push(Box::new(load));
         } else {
             load();
@@ -208,10 +133,7 @@ impl ContentBlocker {
     }
 
     fn ready(&self) {
-        self.loading.set(self.loading.get().saturating_sub(1));
-        if self.loading.get() > 0 {
-            return;
-        }
+        self.loading.set(false);
         let waiting: Vec<_> = self.waiting.borrow_mut().drain(..).collect();
         for load in waiting {
             load();
@@ -235,11 +157,6 @@ impl ContentBlocker {
                 page.manager.add_filter(filter);
             }
         }
-        if self.guards_cookies.get() && !page.allows_third_party_cookies.get() {
-            if let Some(filter) = self.cookie_filter.borrow().as_ref() {
-                page.manager.add_filter(filter);
-            }
-        }
     }
 
     /// How many lists were compiled last time.
@@ -253,7 +170,7 @@ impl ContentBlocker {
     /// Loads the lists compiled last time, then checks the lists for updates,
     /// now and every [`UPDATE_INTERVAL`].
     fn start(self: &Rc<Self>) {
-        self.loading.set(self.loading.get() + 1);
+        self.loading.set(self.compiled_count() > 0);
         let blocker = self.clone();
         glib::MainContext::default().spawn_local(async move {
             let mut filters = Vec::new();

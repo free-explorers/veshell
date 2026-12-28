@@ -95,7 +95,7 @@ abstract final class BrowserPages {
   });
 
   /// Whether [tile]'s page takes third-party cookies, while the setting
-  /// refuses them: an open one loads again to follow, a closed one is told as
+  /// refuses them: an open one is made again to follow, a closed one is told as
   /// it opens.
   static Future<void> thirdPartyCookies(
     ApplicationTileId tile, {

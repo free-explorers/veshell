@@ -102,7 +102,7 @@ pub enum Request {
         block_ads: bool,
     },
     /// Whether the page takes third-party cookies, while `browser.cookies`
-    /// refuses them: it loads again to follow.
+    /// refuses them: it is made again, in a session of its own or not.
     ThirdPartyCookies {
         tile: String,
         allowed: bool,

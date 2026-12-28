@@ -18,6 +18,7 @@ pub mod logins;
 pub mod memory;
 pub mod page_icon;
 pub mod sessions;
+pub mod tile_session;
 
 use std::collections::{HashMap, VecDeque};
 use std::io::Write;

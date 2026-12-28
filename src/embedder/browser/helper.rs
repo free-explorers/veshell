@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::rc::Rc;
 
 use gtk4::prelude::*;
@@ -25,14 +26,19 @@ use super::logins::{self, LoginState};
 use super::memory;
 use super::page_icon::{self, IconLink, PageIcons};
 use super::sessions;
+use super::tile_session::{self, TileSession};
 use crate::private_files;
 
 /// A page: its window and its web view.
 struct Page {
     window: gtk4::Window,
     view: webkit6::WebView,
+    /// The address it was opened on.
+    url: String,
     private: bool,
     blocker: Rc<PageBlocker>,
+    /// Its session, when it is allowed third-party cookies.
+    own_session: Option<TileSession>,
     has_crashed: Rc<RefCell<bool>>,
     /// The page has started to draw (its first load committed): its window
     /// is white where the page draws nothing, as the web expects.
@@ -142,6 +148,7 @@ pub fn run() -> i32 {
         eprintln!("veshell browser: {error}");
         return 1;
     }
+    set_font_dpi();
     // What the pages' media players call themselves.
     glib::set_application_name("Web");
     let Ok(events) = socket.try_clone() else {
@@ -165,11 +172,6 @@ pub fn run() -> i32 {
         css: gtk4::CssProvider::new(),
     });
     follow_permissions(&helper);
-    // The servers' passwords are kept for the session only: looking for one in
-    // the keyring first would hold each question back, for long without one.
-    helper
-        .session
-        .set_persistent_credential_storage_enabled(false);
     downloads::save(&helper, &helper.session);
     if let Some(display) = gdk::Display::default() {
         gtk4::style_context_add_provider_for_display(
@@ -181,6 +183,18 @@ pub fn run() -> i32 {
     listen(&helper, socket);
     helper.main_loop.run();
     0
+}
+
+/// Where no settings source gives GTK a font resolution, GTK takes 96, but
+/// WebKit works out the monitor's from its physical size and zooms the pages
+/// by it: endlessly, to a blank page, on an output that says it is 0 mm wide
+/// (nested, virtual, some projectors). Tells WebKit GTK's.
+fn set_font_dpi() {
+    if let Some(settings) = gtk4::Settings::default() {
+        if settings.gtk_xft_dpi() <= 0 {
+            settings.set_gtk_xft_dpi(96 * 1024);
+        }
+    }
 }
 
 /// Reads the compositor's requests as they come; the helper quits when the
@@ -262,15 +276,7 @@ fn handle(helper: &Rc<Helper>, request: Request) {
             }
         }
         Request::ThirdPartyCookies { tile, allowed } => {
-            if let Some(page) = helper.pages.borrow().get(&tile) {
-                helper
-                    .blocker
-                    .set_page_third_party_cookies(&page.blocker, allowed);
-            }
-            helper.follow_cookies();
-            if let Some(page) = helper.pages.borrow().get(&tile) {
-                navigate(page, Navigation::Reload);
-            }
+            allow_third_party_cookies(helper, &tile, allowed)
         }
         Request::Answer { id, answer } => helper.asks.answer(helper, id, &answer),
         Request::Notification { id, opened } => {
@@ -337,7 +343,20 @@ fn handle(helper: &Rc<Helper>, request: Request) {
                 logins::set_list(&page.view, shown);
             }
         }
-        Request::Forget { tile } => sessions::forget(&tile),
+        Request::Forget { tile } => {
+            sessions::forget(&tile);
+            // Again once WebKit is done with the session of the page that
+            // just closed.
+            let weak = Rc::downgrade(helper);
+            glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
+                if weak
+                    .upgrade()
+                    .is_some_and(|helper| !helper.pages.borrow().contains_key(&tile))
+                {
+                    tile_session::forget(&tile);
+                }
+            });
+        }
         Request::Close { tile } => {
             helper.leave(&tile);
             let page = helper.pages.borrow_mut().remove(&tile);
@@ -345,7 +364,6 @@ fn handle(helper: &Rc<Helper>, request: Request) {
                 page.window.destroy();
             }
             helper.forget_private_session();
-            helper.follow_cookies();
         }
         Request::Configure { settings } => {
             helper.blocker.set_enabled(settings.block_ads);
@@ -357,32 +375,48 @@ fn handle(helper: &Rc<Helper>, request: Request) {
 }
 
 /// The pages' session, kept in Veshell's data and cache, in folders of the
-/// Browser's own (`browser/`): its cookies (`cookies.sqlite`, so
-/// that sign-ins outlive the helper), storage, and cache. WebKit's default
-/// session keeps no cookies, and shares its folders with any WebKitGTK
-/// application.
+/// Browser's own (`browser/`), so that sign-ins outlive the helper.
 fn session() -> webkit6::NetworkSession {
-    let data = private_files::data_directory()
-        .unwrap_or_default()
-        .join("browser");
-    let cache = private_files::cache_directory()
-        .unwrap_or_default()
-        .join("browser");
+    let [data, cache] = [
+        private_files::data_directory(),
+        private_files::cache_directory(),
+    ]
+    .map(|directory| directory.unwrap_or_default().join("browser"));
+    let session = session_in(&data, &cache);
+    set_cookie_policy(&session, CookiePolicy::default());
+    session
+}
+
+/// A session kept in [data] and [cache]: its cookies (`cookies.sqlite`),
+/// storage, and cache. WebKit's default session keeps no cookies, and shares
+/// its folders with any WebKitGTK application.
+fn session_in(data: &Path, cache: &Path) -> webkit6::NetworkSession {
     let session = webkit6::NetworkSession::new(data.to_str(), cache.to_str());
     if let (Some(cookies), Some(path)) = (
         session.cookie_manager(),
         data.join("cookies.sqlite").to_str(),
     ) {
         // WebKit creates the file, not its folders.
-        let _ = std::fs::create_dir_all(&data);
+        let _ = std::fs::create_dir_all(data);
         cookies.set_persistent_storage(path, webkit6::CookiePersistentStorage::Sqlite);
     }
     // The pages' icons, which the shell draws as their tiles' logos.
     if let Some(data) = session.website_data_manager() {
         data.set_favicons_enabled(true);
     }
-    set_cookie_policy(&session, CookiePolicy::default());
+    // The servers' passwords are kept for the session only: looking for one in
+    // the keyring first would hold each question back, for long without one.
+    session.set_persistent_credential_storage_enabled(false);
     session
+}
+
+/// The policy of a tile allowed third-party cookies: only a setting that
+/// refuses every cookie refuses them.
+fn own_cookie_policy(setting: CookiePolicy) -> CookiePolicy {
+    match setting {
+        CookiePolicy::None => CookiePolicy::None,
+        CookiePolicy::All | CookiePolicy::NoThirdParty => CookiePolicy::All,
+    }
 }
 
 /// Follows the shell's look: its color scheme, which the pages are told, and
@@ -494,6 +528,12 @@ fn media_player_name() -> &'static str {
 }
 
 impl Helper {
+    /// [tile]'s web view, which another may replace
+    /// ([`allow_third_party_cookies`]).
+    fn view(&self, tile: &str) -> Option<webkit6::WebView> {
+        self.pages.borrow().get(tile).map(|page| page.view.clone())
+    }
+
     /// Whether every download asks where to save it.
     pub fn asks_download_location(&self) -> bool {
         self.settings.borrow().ask_download_location
@@ -503,6 +543,14 @@ impl Helper {
     /// its notifications close.
     fn leave(self: &Rc<Self>, tile: &str) {
         self.save_session(tile);
+        if let Some(own) = self
+            .pages
+            .borrow()
+            .get(tile)
+            .and_then(|page| page.own_session.as_ref())
+        {
+            own.finish();
+        }
         self.asks.withdraw(self, tile);
         let notifications: Vec<webkit6::Notification> = self
             .notifications
@@ -559,38 +607,42 @@ impl Helper {
         }
     }
 
-    /// The sessions follow the cookie setting, and the tiles' exceptions to
-    /// it: WebKit's policy is a session's, so one with a page that is allowed
-    /// third-party cookies accepts them while that page is open, and the
-    /// content blocker keeps them from the other pages.
+    /// The sessions follow the cookie setting.
     fn follow_cookies(&self) {
         let setting = self.settings.borrow().cookies;
-        let has_exception = |private: bool| {
-            setting == CookiePolicy::NoThirdParty
-                && self.blocker.can_guard_cookies()
-                && self.pages.borrow().values().any(|page| {
-                    page.private == private && page.blocker.allows_third_party_cookies()
-                })
-        };
-        let (regular, private) = (has_exception(false), has_exception(true));
-        // Guarded before a session accepts them, until none does.
-        if regular || private {
-            self.blocker.guard_cookies(true);
-        }
-        let policy = |exception| {
-            if exception {
-                CookiePolicy::All
-            } else {
-                setting
-            }
-        };
-        set_cookie_policy(&self.session, policy(regular));
+        set_cookie_policy(&self.session, setting);
         if let Some(session) = self.private_session.borrow().as_ref() {
-            set_cookie_policy(session, policy(private));
+            set_cookie_policy(session, setting);
         }
-        if !regular && !private {
-            self.blocker.guard_cookies(false);
+        for page in self.pages.borrow().values() {
+            if let Some(own) = &page.own_session {
+                set_cookie_policy(own.session(), own_cookie_policy(setting));
+            }
         }
+    }
+
+    /// The session of [tile]'s page alone, which takes third-party cookies: a
+    /// private one leaves nothing on disk, as the others.
+    fn tile_session(self: &Rc<Self>, tile: &str, private: bool) -> Option<TileSession> {
+        let directories = (!private).then(|| tile_session::directories(tile));
+        let (session, shared, directory) = match directories {
+            Some(directories) => {
+                let (data, cache) = directories?;
+                // Its cookies are the user's alone.
+                if let Err(error) = private_files::create_private_directory(&data) {
+                    eprintln!("veshell browser: a tile's session: {error}");
+                }
+                (session_in(&data, &cache), self.session.clone(), Some(data))
+            }
+            None => (
+                webkit6::NetworkSession::new_ephemeral(),
+                self.private_session(),
+                None,
+            ),
+        };
+        set_cookie_policy(&session, own_cookie_policy(self.settings.borrow().cookies));
+        downloads::save(self, &session);
+        TileSession::new(session, &shared, directory.as_deref())
     }
 
     fn report(&self, tile: &str) {
@@ -634,7 +686,7 @@ impl Helper {
 struct Exceptions {
     /// Whether it blocks ads, while the setting is on.
     block_ads: bool,
-    /// Whether it takes third-party cookies, while the setting refuses them.
+    /// Whether it takes third-party cookies, in a session of its own.
     third_party_cookies: bool,
 }
 
@@ -645,9 +697,93 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, exceptions:
     if helper.pages.borrow().contains_key(&tile) {
         return;
     }
-    let blocker = helper
-        .blocker
-        .page(exceptions.block_ads, exceptions.third_party_cookies);
+    let window = gtk4::Window::builder().decorated(false).title(url).build();
+    add_shortcuts(helper, &tile, &window);
+    window.connect_close_request({
+        let weak = Rc::downgrade(helper);
+        let tile = tile.clone();
+        move |_| {
+            // Closed by the compositor's xdg close, not by a request: the
+            // page goes with its window.
+            if let Some(helper) = weak.upgrade() {
+                helper.leave(&tile);
+                let page = helper.pages.borrow_mut().remove(&tile);
+                if page.is_some() {
+                    helper.forget_private_session();
+                    helper.send(&Event::Closed { tile: tile.clone() });
+                }
+            }
+            glib::Propagation::Proceed
+        }
+    });
+    let history = (!private).then(|| sessions::load(&tile)).flatten();
+    show_page(helper, tile, &window, url, private, exceptions, history);
+}
+
+/// Whether [tile]'s page takes third-party cookies, in a session of its own:
+/// WebKit gives a web view its session as it is made, so another takes its
+/// place in its window, on the same page, with the same history.
+fn allow_third_party_cookies(helper: &Rc<Helper>, tile: &str, allowed: bool) {
+    if helper
+        .pages
+        .borrow()
+        .get(tile)
+        .is_none_or(|page| page.own_session.is_some() == allowed)
+    {
+        return;
+    }
+    helper.leave(tile);
+    let Some(page) = helper.pages.borrow_mut().remove(tile) else {
+        return;
+    };
+    // Its dialogs answer to the page that goes.
+    for dialog in gtk4::Window::list_toplevels() {
+        if let Ok(dialog) = dialog.downcast::<gtk4::Window>() {
+            if dialog.transient_for().as_ref() == Some(&page.window) {
+                dialog.destroy();
+            }
+        }
+    }
+    let url = page
+        .view
+        .uri()
+        .map(String::from)
+        .filter(|url| !url.is_empty())
+        .unwrap_or_else(|| page.url.clone());
+    let history = page
+        .view
+        .session_state()
+        .and_then(|state| state.serialize())
+        .map(|state| state.to_vec());
+    let exceptions = Exceptions {
+        block_ads: page.blocker.blocks(),
+        third_party_cookies: allowed,
+    };
+    let window = page.window.clone();
+    let private = page.private;
+    show_page(
+        helper,
+        tile.to_owned(),
+        &window,
+        &url,
+        private,
+        exceptions,
+        history,
+    );
+}
+
+/// Shows [url] in [window], [tile]'s, with the back and forward history it
+/// had ([history]), in place of the page it showed, if any.
+fn show_page(
+    helper: &Rc<Helper>,
+    tile: String,
+    window: &gtk4::Window,
+    url: &str,
+    private: bool,
+    exceptions: Exceptions,
+    history: Option<Vec<u8>>,
+) {
+    let blocker = helper.blocker.page(exceptions.block_ads);
     blocker.manager.add_script(&webkit6::UserScript::for_world(
         asks::MENU_SCRIPT,
         webkit6::UserContentInjectedFrames::AllFrames,
@@ -657,10 +793,14 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, exceptions:
         &[],
     ));
     logins::add_script(&blocker.manager);
-    let session = if private {
-        helper.private_session()
-    } else {
-        helper.session.clone()
+    let own_session = exceptions
+        .third_party_cookies
+        .then(|| helper.tile_session(&tile, private))
+        .flatten();
+    let session = match &own_session {
+        Some(own) => own.session().clone(),
+        None if private => helper.private_session(),
+        None => helper.session.clone(),
     };
     let view = webkit6::WebView::builder()
         .web_context(&helper.context)
@@ -683,11 +823,6 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, exceptions:
             }
         }
     });
-    let window = gtk4::Window::builder()
-        .decorated(false)
-        .child(&view)
-        .title(url)
-        .build();
     let has_crashed = Rc::new(RefCell::new(false));
     let favicon = Rc::new(RefCell::new(String::new()));
     let meta = Rc::new(RefCell::new(PageMeta::default()));
@@ -792,7 +927,6 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, exceptions:
 
     downloads::set_tile(&view, &tile);
     downloads::connect(&view, false);
-    add_shortcuts(helper, &tile, &window, &view);
     asks::connect(helper, &tile, &view, false);
     connect_notifications(helper, &tile, &view);
     view.connect_query_permission_state({
@@ -814,7 +948,7 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, exceptions:
     view.connect_load_changed({
         let weak = Rc::downgrade(helper);
         let tile = tile.clone();
-        move |_, event| {
+        move |view, event| {
             let Some(helper) = weak.upgrade() else {
                 return;
             };
@@ -822,53 +956,41 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, exceptions:
                 // What the page before asked is moot.
                 webkit6::LoadEvent::Started => helper.asks.withdraw(&helper, &tile),
                 webkit6::LoadEvent::Finished => helper.save_session(&tile),
+                webkit6::LoadEvent::Committed => {
+                    if let Some(own) = helper
+                        .pages
+                        .borrow()
+                        .get(&tile)
+                        .and_then(|page| page.own_session.as_ref())
+                    {
+                        let uri = view.uri().and_then(|uri| url::Url::parse(&uri).ok());
+                        let host = uri.as_ref().and_then(|uri| uri.host_str());
+                        own.set_host(host.unwrap_or_default());
+                    }
+                }
                 _ => {}
             }
         }
     });
-    connect_new_pages(helper, &tile, &window, &view, false);
+    connect_new_pages(helper, &tile, window, &view, false);
 
-    window.connect_close_request({
-        let weak = Rc::downgrade(helper);
-        let tile = tile.clone();
-        move |_| {
-            // Closed by the compositor's xdg close, not by a request: the
-            // page goes with its window.
-            if let Some(helper) = weak.upgrade() {
-                helper.leave(&tile);
-                let page = helper.pages.borrow_mut().remove(&tile);
-                if page.is_some() {
-                    helper.forget_private_session();
-                    helper.follow_cookies();
-                    helper.send(&Event::Closed { tile: tile.clone() });
-                }
-            }
-            glib::Propagation::Proceed
-        }
-    });
-
-    window.present();
-    // The window now, for the compositor to pair it; its page once it is
-    // filtered, and its session takes the cookies it allows.
-    let load = {
-        let weak = Rc::downgrade(helper);
-        let view = view.clone();
-        let url = url.to_owned();
-        let session = (!private).then(|| sessions::load(&tile)).flatten();
-        move || {
-            if let Some(helper) = weak.upgrade() {
-                helper.follow_cookies();
-            }
-            load_with_session(&view, &url, session);
-        }
-    };
+    let replaces = window.is_visible();
+    window.set_child(Some(&view));
+    if replaces {
+        // In place of the page that had the keyboard.
+        view.grab_focus();
+    } else {
+        window.present();
+    }
     helper.pages.borrow_mut().insert(
-        tile,
+        tile.clone(),
         Page {
-            window,
-            view,
+            window: window.clone(),
+            view: view.clone(),
+            url: url.to_owned(),
             private,
             blocker,
+            own_session,
             has_crashed,
             drawn,
             favicon,
@@ -876,7 +998,49 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, exceptions:
             login,
         },
     );
-    helper.blocker.when_ready(load);
+    // The window now, for the compositor to pair it; its page once it is
+    // filtered, and signed in where the others are.
+    let url = url.to_owned();
+    let load = move || {
+        if replaces {
+            load_anew(&view);
+        }
+        load_with_session(&view, &url, history);
+    };
+    let weak = Rc::downgrade(helper);
+    let when_filtered = move || {
+        if let Some(helper) = weak.upgrade() {
+            helper.blocker.when_ready(load);
+        }
+    };
+    let pages = helper.pages.borrow();
+    match pages.get(&tile).and_then(|page| page.own_session.as_ref()) {
+        Some(own) => own.start(when_filtered),
+        None => {
+            drop(pages);
+            when_filtered();
+        }
+    }
+}
+
+/// Has [view] load its first page twice: from the history it is given, the
+/// frames of a page open on the address they ended on, past those that gave
+/// them their cookies; loaded again, on their own.
+fn load_anew(view: &webkit6::WebView) {
+    let handler = Rc::new(RefCell::new(None));
+    let id = view.connect_load_changed({
+        let handler = handler.clone();
+        move |view, event| {
+            if event == webkit6::LoadEvent::Committed {
+                if let Some(handler) = handler.borrow_mut().take() {
+                    view.disconnect(handler);
+                    let view = view.clone();
+                    glib::idle_add_local_once(move || view.reload());
+                }
+            }
+        }
+    });
+    *handler.borrow_mut() = Some(id);
 }
 
 /// WebKit's settings for every page, a tile's or a dialog's.
@@ -1182,15 +1346,17 @@ fn open_dialog(
 
 /// The page's own keys and buttons: the address entry (drawn by the shell),
 /// history and reload.
-fn add_shortcuts(helper: &Rc<Helper>, tile: &str, window: &gtk4::Window, view: &webkit6::WebView) {
+fn add_shortcuts(helper: &Rc<Helper>, tile: &str, window: &gtk4::Window) {
     let keys = gtk4::EventControllerKey::new();
     keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
     keys.connect_key_pressed({
         let weak = Rc::downgrade(helper);
         let tile = tile.to_owned();
-        let view = view.downgrade();
         move |_, key, _, modifiers| {
-            let (Some(helper), Some(view)) = (weak.upgrade(), view.upgrade()) else {
+            let Some(helper) = weak.upgrade() else {
+                return glib::Propagation::Proceed;
+            };
+            let Some(view) = helper.view(&tile) else {
                 return glib::Propagation::Proceed;
             };
             let modifiers = modifiers
@@ -1227,7 +1393,6 @@ fn add_shortcuts(helper: &Rc<Helper>, tile: &str, window: &gtk4::Window, view: &
     save.connect_key_pressed({
         let weak = Rc::downgrade(helper);
         let tile = tile.to_owned();
-        let view = view.downgrade();
         move |_, key, _, modifiers| {
             let modifiers = modifiers
                 & (gdk::ModifierType::SHIFT_MASK
@@ -1240,8 +1405,10 @@ fn add_shortcuts(helper: &Rc<Helper>, tile: &str, window: &gtk4::Window, view: &
             {
                 return glib::Propagation::Proceed;
             }
-            if let (Some(helper), Some(view)) = (weak.upgrade(), view.upgrade()) {
-                downloads::save_page(&helper, &tile, &view);
+            if let Some(helper) = weak.upgrade() {
+                if let Some(view) = helper.view(&tile) {
+                    downloads::save_page(&helper, &tile, &view);
+                }
             }
             glib::Propagation::Stop
         }
@@ -1254,9 +1421,10 @@ fn add_shortcuts(helper: &Rc<Helper>, tile: &str, window: &gtk4::Window, view: &
     buttons.set_button(0);
     buttons.set_propagation_phase(gtk4::PropagationPhase::Capture);
     buttons.connect_pressed({
-        let view = view.downgrade();
+        let weak = Rc::downgrade(helper);
+        let tile = tile.to_owned();
         move |gesture, _, _, _| {
-            let Some(view) = view.upgrade() else {
+            let Some(view) = weak.upgrade().and_then(|helper| helper.view(&tile)) else {
                 return;
             };
             match gesture.current_button() {
