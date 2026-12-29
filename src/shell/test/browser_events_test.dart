@@ -44,7 +44,6 @@ void main() {
         'tileId': 'a',
         'id': 1,
         'origin': 'https://example.org',
-        'popup': false,
         'ask': {
           'kind': 'files',
           'multiple': false,

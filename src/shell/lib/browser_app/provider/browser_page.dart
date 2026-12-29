@@ -10,7 +10,7 @@ import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
 import 'package:shell/browser_app/provider/browser_top_sites.dart';
-import 'package:shell/l10n/l10n.dart';
+import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -28,8 +28,6 @@ abstract final class BrowserPages {
   static const _channel = MethodChannel('platform', JSONMethodCodec());
 
   /// Opens [tile]'s page on [url]: its window comes to the tile.
-  /// The page's menus say [openLinkInNewTab] for WebKit's link in a new
-  /// window, which opens a new tile.
   ///
   /// The window opens at [size], the tile's, when it is known and finite: it
   /// never shows at a size of its own first.
@@ -40,7 +38,6 @@ abstract final class BrowserPages {
     bool blockAds = true,
     bool thirdPartyCookies = false,
     Size? size,
-    String openLinkInNewTab = '',
   }) => _channel.invokeMethod<void>('browser_open', {
     'tileId': tile.uuid,
     'url': url,
@@ -51,7 +48,6 @@ abstract final class BrowserPages {
       'width': size.width,
       'height': size.height,
     },
-    'labels': {'openLinkInNewTab': openLinkInNewTab},
   });
 
   static Future<void> load(ApplicationTileId tile, String url) => _channel
@@ -244,21 +240,19 @@ class BrowserPageState extends _$BrowserPageState {
   /// Forgets the page reported before (a new one is opening).
   void reset() => state = null;
 
-  /// Opens the tile's page on [url] before its tile is shown, at [size] (the
-  /// tile's, if known): it loads, and its title and icon come, meanwhile.
-  void openUnseen(String url, {required bool private, Size? size}) {
+  /// Opens the tile's page on [url] before its tile is shown: it loads, and its
+  /// title and icon come, meanwhile. It opens at the size of [openerWindow],
+  /// the window of the page it comes from: their tiles are as large.
+  void openUnseen(
+    String url, {
+    required bool private,
+    required MetaWindowId? openerWindow,
+  }) {
     _unseenLink ??= ref.keepAlive();
-    unawaited(
-      BrowserPages.open(
-        windowId,
-        url,
-        private: private,
-        size: size,
-        openLinkInNewTab: ref
-            .read(shellLocalizationsProvider)
-            .browserOpenLinkInNewTab,
-      ),
-    );
+    final size = openerWindow == null
+        ? null
+        : ref.read(metaWindowStateProvider(openerWindow)).geometry?.size;
+    unawaited(BrowserPages.open(windowId, url, private: private, size: size));
   }
 
   /// Opens [url] in a new Browser tile right after this one, in its
@@ -298,16 +292,15 @@ class BrowserPageState extends _$BrowserPageState {
         workspace.setSelectedIndex(before.selectedIndex + 1);
       }
     }
-    // Its tile, in the same workspace, is the size of this page's window.
-    final metaWindowId = ref
-        .read(applicationTileStateProvider(windowId))
-        .metaWindowId;
-    final size = metaWindowId == null
-        ? null
-        : ref.read(metaWindowStateProvider(metaWindowId)).geometry?.size;
     ref
         .read(browserPageStateProvider(tile).notifier)
-        .openUnseen(url, private: private, size: size);
+        .openUnseen(
+          url,
+          private: private,
+          openerWindow: ref
+              .read(applicationTileStateProvider(windowId))
+              .metaWindowId,
+        );
   }
 }
 

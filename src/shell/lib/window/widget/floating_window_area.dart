@@ -78,7 +78,7 @@ class FloatingWindowArea extends HookConsumerWidget {
     final mainMetaWindowId = this.mainMetaWindowId;
     final mainMetaWindow = mainMetaWindowId == null
         ? null
-        : _watchMetaWindow(ref, mainMetaWindowId);
+        : ref.watchMetaWindowOrNull(mainMetaWindowId);
     final metaWindows = <MetaWindowId, MetaWindow>{};
     if (mainMetaWindow != null) {
       metaWindows[mainMetaWindow.id] = mainMetaWindow;
@@ -529,7 +529,7 @@ bool _sameOrder(List<MetaWindowId> a, List<MetaWindowId> b) {
 /// Asks the compositor to activate [metaWindowId], raising it natively (X11)
 /// and handing it the keyboard.
 void _activateMetaWindow(WidgetRef ref, MetaWindowId metaWindowId) {
-  final metaWindow = _readMetaWindow(ref, metaWindowId);
+  final metaWindow = ref.readMetaWindowOrNull(metaWindowId);
   if (metaWindow == null) {
     return;
   }
@@ -559,24 +559,6 @@ MetaWindow? _readDialogMetaWindow(
         .watch(dialogWindowStateProvider(dialogWindowId))
         .metaWindowId;
     return ref.watch(metaWindowStateProvider(metaWindowId));
-  } on Object {
-    return null;
-  }
-}
-
-/// Watches a meta window, or returns `null` when it is gone.
-MetaWindow? _watchMetaWindow(WidgetRef ref, MetaWindowId metaWindowId) {
-  try {
-    return ref.watch(metaWindowStateProvider(metaWindowId));
-  } on Object {
-    return null;
-  }
-}
-
-/// Reads a meta window, or `null` when it is gone.
-MetaWindow? _readMetaWindow(WidgetRef ref, MetaWindowId metaWindowId) {
-  try {
-    return ref.read(metaWindowStateProvider(metaWindowId));
   } on Object {
     return null;
   }

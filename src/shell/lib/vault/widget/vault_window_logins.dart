@@ -142,7 +142,6 @@ class VaultWindowLoginButton extends ConsumerWidget {
     required this.tile,
     required this.windows,
     required this.appId,
-    this.color,
     this.width,
     super.key,
   });
@@ -150,9 +149,6 @@ class VaultWindowLoginButton extends ConsumerWidget {
   final ApplicationTileId tile;
   final Set<MetaWindowId> windows;
   final String? appId;
-
-  /// The color of the tab's buttons, when not the theme's.
-  final Color? color;
 
   /// The width of the tab's buttons, when it has one.
   final double? width;
@@ -194,7 +190,6 @@ class VaultWindowLoginButton extends ConsumerWidget {
       child: IconButton(
         key: const ValueKey('vault-window-login'),
         visualDensity: VisualDensity.compact,
-        color: color,
         tooltip: accounts == null
             ? context.l10n.vaultFillLogin
             : context.l10n.vaultAccountsAvailable(accounts),

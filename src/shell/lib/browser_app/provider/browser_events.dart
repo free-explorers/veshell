@@ -43,6 +43,8 @@ BrowserEvent? _decode(MethodCall call) {
     'page_changed' => BrowserPageChangedMessage.fromJson(arguments),
     'address_requested' => BrowserAddressRequestedMessage.fromJson(arguments),
     'new_tile_requested' => BrowserNewTileRequestedMessage.fromJson(arguments),
+    'page_opened' => BrowserPageOpenedMessage.fromJson(arguments),
+    'page_closed' => BrowserPageClosedMessage.fromJson(arguments),
     'asked' => BrowserAskedMessage.fromJson(arguments),
     'ask_withdrawn' => BrowserAskWithdrawnMessage.fromJson(arguments),
     'download_changed' => BrowserDownloadChangedMessage.fromJson(arguments),

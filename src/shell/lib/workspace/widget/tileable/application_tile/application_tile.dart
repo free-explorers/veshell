@@ -5,13 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/application/provider/logs_for_pid.dart';
-import 'package:shell/capture/provider/recording_workspaces.dart';
-import 'package:shell/capture/provider/screen_cast_indicator.dart';
 import 'package:shell/file_chooser/provider/file_chooser_for_window.dart';
-import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/widget/tile_popup_host.dart';
@@ -22,9 +17,6 @@ import 'package:shell/platform/model/request/release_texture/release_texture.ser
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/util/keyboard_hold.dart';
 import 'package:shell/shared/util/logger.dart';
-import 'package:shell/shared/widget/ellipsized_text.dart';
-import 'package:shell/shared/widget/panel_tab.dart';
-import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/shortcut_manager/model/system_intents.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
@@ -35,25 +27,22 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
-import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/immersive_windows.dart';
 import 'package:shell/window/provider/selected_dialog_for_window.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/window/provider/window_close_requests.dart';
 import 'package:shell/window/provider/window_preview_image.dart';
-import 'package:shell/window/widget/display_mode_menu.dart';
+import 'package:shell/window/widget/application_tile_tab.dart';
 import 'package:shell/window/widget/floating_window_area.dart';
 import 'package:shell/window/widget/tile_content.dart';
 import 'package:shell/window/widget/visible_popup_meta_windows.dart';
 import 'package:shell/window/widget/window.dart';
 import 'package:shell/window/widget/window_dialog_area.dart';
-import 'package:shell/window/widget/window_icon.dart';
 import 'package:shell/window/widget/window_open_transition.dart';
 import 'package:shell/window/widget/window_placeholder.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/current_workspace_id.dart';
-import 'package:shell/workspace/widget/tileable/application_tile/tab_label.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 import 'package:shell/workspace/widget/workspace_focusable.dart';
 
@@ -580,283 +569,12 @@ class ApplicationTileable extends Tileable {
   }
 
   @override
-  Widget buildPanelWidget(BuildContext context, WidgetRef ref) {
-    final window = ref.watch(applicationTileStateProvider(windowId));
-    final isRunning = window.isOpen;
-    final metaWindowId = window.metaWindowId;
-    final nativeState = window.native?.state;
-    final app = nativeState == null ? null : nativeApplicationOf(nativeState);
-    // The tab shows the live window title. `properties.title` is the tile's
-    // durable identity and deliberately keeps a specific title while the
-    // window still reports its generic startup title.
-    // An open native application may name what it shows live.
-    final liveTitle = metaWindowId == null
-        ? (app != null && window.isOpen ? app.liveTitle(ref, windowId) : null)
-        : ref.watch(
-            metaWindowStateProvider(metaWindowId).select((w) => w.title),
-          );
-    final title = (liveTitle == null || liveTitle.trim().isEmpty)
-        ? window.properties.title
-        : liveTitle;
-    final recordingSessions = metaWindowId == null
-        ? const <String>{}
-        : ref.watch(recordingSessionsForMetaWindowProvider(metaWindowId));
-    final isRecording = recordingSessions.isNotEmpty;
-    // A native application's long work (a copy, a page loading) rings the
-    // icon.
-    final progress = app?.progress(ref, windowId);
-    // The windows a login may be typed into: the tile's, and its dialogs'.
-    final loginWindows = <MetaWindowId>{
-      if (app == null &&
-          metaWindowId != null &&
-          window.displayMode != DisplayMode.game) ...{
-        metaWindowId,
-        for (final dialog in ref.watch(dialogSetForWindowProvider(windowId)))
-          ref.watch(dialogWindowStateProvider(dialog)).metaWindowId,
-      },
-    };
-    final nativeTab = app?.tab(
-      ref,
-      windowId,
-      nativeState!,
-      isSelected: isSelected,
-      isOpen: window.native?.isOpen ?? false,
-      hasWindow: metaWindowId != null,
-    );
-    return HookBuilder(
-      builder: (context) {
-        final isHoverState = useState(false);
-
-        final tab = GestureDetector(
-          onTertiaryTapUp: (_) {
-            ref
-                .read(applicationTileStateProvider(windowId).notifier)
-                .closeWindow();
-          },
-          child: MouseRegion(
-            onEnter: (event) => isHoverState.value = true,
-            onExit: (event) => isHoverState.value = false,
-            // The whole tab shows a cut title in full on hover.
-            child: EllipsizedText(
-              title ?? context.l10n.unknown,
-              builder: (context, label) => Padding(
-                padding: const EdgeInsets.only(left: 16, right: 8),
-                child: Opacity(
-                  opacity: isRunning ? 1 : 0.7,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 300),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _TabIcon(
-                          onTap: nativeTab?.onIconTap,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Positioned.fill(
-                                child: isRunning
-                                    ? WindowIcon(window: window)
-                                    : ColorFiltered(
-                                        colorFilter: const ColorFilter.matrix(
-                                          <double>[
-                                            0.2126, 0.7152, 0.0722, 0, 0, //
-                                            0.2126, 0.7152, 0.0722, 0, 0,
-                                            0.2126, 0.7152, 0.0722, 0, 0,
-                                            0, 0, 0, 1, 0,
-                                          ],
-                                        ),
-                                        child: WindowIcon(window: window),
-                                      ),
-                              ),
-                              if (progress != null)
-                                Positioned(
-                                  left: -4,
-                                  top: -4,
-                                  right: -4,
-                                  bottom: -4,
-                                  child: CircularProgressIndicator(
-                                    value: progress.value,
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        // A native application may show something else in
-                        // place of the title (a page's navigation).
-                        Expanded(
-                          child: TabLabel(
-                            title: label,
-                            controls: nativeTab?.label,
-                            width: nativeTab?.labelWidth,
-                          ),
-                        ),
-                        ?nativeTab?.action?.call(null),
-                        const SizedBox(width: 8),
-                        // Another application's password field: its
-                        // accounts, as Web's key shows a page's. As wide as
-                        // the tab's other buttons.
-                        if (app == null && loginWindows.isNotEmpty)
-                          VaultWindowLoginButton(
-                            tile: windowId,
-                            windows: loginWindows,
-                            appId: window.properties.appId,
-                            width: 32,
-                          ),
-                        if (isRecording)
-                          SizedBox(
-                            width: 32,
-                            child: IconButton(
-                              visualDensity: VisualDensity.compact,
-                              color: Colors.red,
-                              tooltip: context.l10n.stopRecording,
-                              onPressed: () {
-                                for (final session in recordingSessions) {
-                                  ref
-                                      .read(
-                                        screenCastIndicatorProvider.notifier,
-                                      )
-                                      .stop(session);
-                                }
-                              },
-                              icon: const ShellIcon(
-                                MdiIcons.stopCircleOutline,
-                                size: tabIconSize,
-                              ),
-                            ),
-                          ),
-                        // The selected tab offers the display modes: a tile
-                        // the launcher opened skipped its placeholder, where
-                        // they are too.
-                        if (isSelected && window.client != null)
-                          SizedBox(
-                            width: 32,
-                            child: DisplayModeMenuButton(
-                              selectedMode: window.displayMode,
-                              onSelected: ref
-                                  .read(
-                                    applicationTileStateProvider(
-                                      windowId,
-                                    ).notifier,
-                                  )
-                                  .setDisplayMode,
-                            ),
-                          ),
-                        SizedBox(
-                          width: 32,
-                          child: isSelected || isHoverState.value
-                              ? IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  iconSize: tabIconSize,
-                                  onPressed: () {
-                                    ref
-                                        .read(
-                                          applicationTileStateProvider(
-                                            windowId,
-                                          ).notifier,
-                                        )
-                                        .closeWindow();
-                                  },
-                                  icon: const ShellIcon(MdiIcons.close),
-                                )
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        // The accounts typed into its window attach below it: another
-        // application's, a page's without a login found.
-        return VaultTabAnchor(
-          tile: windowId,
-          child: nativeTab?.wrap?.call(tab) ?? tab,
-        );
-      },
-    );
-  }
+  Widget buildPanelWidget(BuildContext context, WidgetRef ref) =>
+      ApplicationTileTab(windowId: windowId, isSelected: isSelected);
 
   @override
-  List<Widget> buildMenuChildren(BuildContext context, WidgetRef ref) {
-    final window = ref.read(applicationTileStateProvider(windowId));
-    return [
-      ...switch (window.source) {
-        // A native application's own entries.
-        NativeSource(state: final nativeState) => nativeApplicationOf(
-          nativeState,
-        ).menuItems(windowId, nativeState),
-        ClientSource() => _clientMenuItems(context, ref),
-      },
-      MenuItemButton(
-        onPressed: () {
-          ref
-              .read(applicationTileStateProvider(windowId).notifier)
-              .closeWindow();
-        },
-        leadingIcon: const ShellIcon(MdiIcons.close),
-        child: Text(context.l10n.close),
-      ),
-    ];
-  }
-
-  /// A client's entries: its process, how it shows its window, and what the
-  /// tile saved of it.
-  List<Widget> _clientMenuItems(BuildContext context, WidgetRef ref) => [
-    MenuItemButton(
-      onPressed: () {
-        final pid = ref
-            .read(applicationTileStateProvider(windowId))
-            .client
-            ?.pid;
-        if (pid != null) {
-          ref.read(logsForPidProvider(pid).notifier).openLogsDialog(context);
-        }
-      },
-      leadingIcon: const ShellIcon(MdiIcons.headCog),
-      child: Text(context.l10n.showExecutionLogs),
-    ),
-    Consumer(
-      builder: (context, subref, child) {
-        final displayMode = subref.watch(
-          applicationTileStateProvider(
-            windowId,
-          ).select((value) => value.displayMode),
-        );
-        return SubmenuButton(
-          menuChildren: displayModeMenuItems(
-            context,
-            selectedMode: displayMode,
-            onSelected: ref
-                .read(applicationTileStateProvider(windowId).notifier)
-                .setDisplayMode,
-          ),
-          child: Text(context.l10n.displayMode),
-        );
-      },
-    ),
-    Consumer(
-      builder: (context, subref, child) {
-        final window = subref.read(applicationTileStateProvider(windowId));
-        if (window.client?.resumeContext == null &&
-            window.properties.title == null) {
-          return const SizedBox.shrink();
-        }
-        return MenuItemButton(
-          onPressed: () {
-            ref
-                .read(applicationTileStateProvider(windowId).notifier)
-                .forgetResumeContext();
-          },
-          leadingIcon: const ShellIcon(MdiIcons.eraser),
-          child: Text(context.l10n.forgetSavedContext),
-        );
-      },
-    ),
-  ];
+  List<Widget> buildMenuChildren(BuildContext context, WidgetRef ref) =>
+      applicationTileMenuItems(context, ref, windowId);
 }
 
 /// The id an open native tile stands for a window under while it closes; no
@@ -941,29 +659,4 @@ Future<void> _recordPreviewLayout(
     // Only a layout hint: the preview then fills the tile.
   }
   container.invalidate(windowPreviewImageProvider(windowId));
-}
-
-/// A tab's icon, 24 × 24. With [onTap] (a Browser page's selected tab), a
-/// click on it acts (the address entry) and does not count as a click
-/// outside that entry; without, it is part of the tab.
-class _TabIcon extends StatelessWidget {
-  const _TabIcon({required this.child, this.onTap});
-
-  final Widget child;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = SizedBox(height: 24, width: 24, child: child);
-    final onTap = this.onTap;
-    if (onTap == null) {
-      return icon;
-    }
-    return TextFieldTapRegion(
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(onTap: onTap, child: icon),
-      ),
-    );
-  }
 }

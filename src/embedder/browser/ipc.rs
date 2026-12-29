@@ -66,7 +66,8 @@ impl LineReader {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {
-    /// Opens a window on [url]. The helper creates the pages' windows in the
+    /// Opens a window on [url], or shows the page another opened under this
+    /// [tile] ([`Event::PageOpened`]). The helper creates the pages' windows in the
     /// order it is asked, and no other toplevel: the compositor gives each new
     /// toplevel of the helper to the oldest page waiting for one.
     Open {
@@ -83,9 +84,6 @@ pub enum Request {
         /// `browser.cookies` refuses them.
         #[serde(default)]
         third_party_cookies: bool,
-        /// The shell's words for the page's own menus, in its language.
-        #[serde(default)]
-        labels: Labels,
     },
     Load {
         tile: String,
@@ -236,15 +234,23 @@ pub enum Event {
     AddressRequested {
         tile: String,
     },
-    /// The page's window closed without the compositor asking.
+    /// The page closed without the compositor asking (`window.close`).
     Closed {
         tile: String,
     },
     /// The page asked for [url] in a tile of its own: a link opened with the
-    /// middle button, `Ctrl` or the menu's *Open link in new tab*. (A
-    /// `target=_blank` link and `window.open` open in a dialog of the tile.)
+    /// middle button, `Ctrl` or the menu's *Open link in new tab*. (What
+    /// a `target=_blank` link and `window.open` open is [`Event::PageOpened`].)
     NewTileRequested {
         tile: String,
+        url: String,
+    },
+    /// The page opened another itself (a `target=_blank` link,
+    /// `window.open`), loading [url]: it is the page of tile [opened], which
+    /// the shell makes over [tile]. Its window waits for [`Request::Open`].
+    PageOpened {
+        tile: String,
+        opened: String,
         url: String,
     },
     /// The page asks the user something, for the shell to draw. Its answer
@@ -254,8 +260,6 @@ pub enum Event {
         id: u64,
         /// The site asking (`https://example.org`).
         origin: String,
-        /// Asked by a dialog of the tile rather than by its page.
-        popup: bool,
         ask: Ask,
     },
     /// The page no longer asks [id]: it went, or withdrew it.
@@ -459,14 +463,6 @@ pub struct Answer {
     pub files: Vec<String>,
 }
 
-/// The shell's words in the page's menus, which WebKit says in its own
-/// otherwise; an empty one keeps WebKit's.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub struct Labels {
-    pub open_link_in_new_tab: String,
-}
-
 /// What the shell shows of a page.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -543,21 +539,8 @@ mod tests {
                 private: false,
                 block_ads: true,
                 third_party_cookies: false,
-                labels: Labels::default(),
             }
         );
-    }
-
-    #[test]
-    fn labels_are_camel_case() {
-        let request: Request = serde_json::from_str(
-            r#"{"type":"open","tile":"t","url":"u","labels":{"openLinkInNewTab":"Nouvel onglet"}}"#,
-        )
-        .unwrap();
-        let Request::Open { labels, .. } = request else {
-            panic!("not an open: {request:?}");
-        };
-        assert_eq!(labels.open_link_in_new_tab, "Nouvel onglet");
     }
 
     #[test]
@@ -654,7 +637,6 @@ mod tests {
             tile: "t".into(),
             id: 3,
             origin: "https://a.org".into(),
-            popup: false,
             ask: Ask::Confirm {
                 message: "Sure?".into(),
             },
@@ -662,7 +644,7 @@ mod tests {
         let line = serde_json::to_string(&event).unwrap();
         assert_eq!(
             line,
-            r#"{"type":"asked","tile":"t","id":3,"origin":"https://a.org","popup":false,"ask":{"kind":"confirm","message":"Sure?"}}"#
+            r#"{"type":"asked","tile":"t","id":3,"origin":"https://a.org","ask":{"kind":"confirm","message":"Sure?"}}"#
         );
         assert_eq!(serde_json::from_str::<Event>(&line).unwrap(), event);
     }

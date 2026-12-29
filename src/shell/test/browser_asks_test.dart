@@ -83,13 +83,7 @@ void main() {
 
   void ask(BrowserAsk ask, {int id = 1, ApplicationTileId tile = _tile}) =>
       events.add(
-        BrowserAskedMessage(
-          tileId: tile.uuid,
-          id: id,
-          origin: _site,
-          popup: false,
-          ask: ask,
-        ),
+        BrowserAskedMessage(tileId: tile.uuid, id: id, origin: _site, ask: ask),
       );
 
   setUp(() {

@@ -45,9 +45,7 @@ use crate::vault::{
     contract::{is_target, Secret},
     manager as vaults,
 };
-use ipc::{
-    Answer, DownloadState, DownloadStatus, Event, Labels, Navigation, PageState, Request, Settings,
-};
+use ipc::{Answer, DownloadState, DownloadStatus, Event, Navigation, PageState, Request, Settings};
 
 /// The app id of the Browser's windows.
 pub const APP_ID: &str = "veshell.browser";
@@ -113,10 +111,9 @@ impl Browser {
 
 /// Opens [tile]'s page on [url], [private] or not, blocking ads or not
 /// ([block_ads], while the setting is on), taking third-party cookies or not
-/// ([third_party_cookies], while the setting refuses them), its menus in the shell's
-/// words ([labels]): its window comes as a new toplevel of the helper, tagged
-/// with [tile], at the tile's [size] when given.
-#[allow(clippy::too_many_arguments)]
+/// ([third_party_cookies], while the setting refuses them), or shows the one
+/// another page opened under [tile]: its window comes as a new toplevel of the
+/// helper, tagged with [tile], at the tile's [size] when given.
 pub fn open<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     tile: &str,
@@ -125,7 +122,6 @@ pub fn open<BackendData: Backend + 'static>(
     block_ads: bool,
     third_party_cookies: bool,
     size: Option<Size<i32, Logical>>,
-    labels: Labels,
 ) -> Result<(), String> {
     if state.browser.pages.contains_key(tile) {
         return Ok(());
@@ -154,7 +150,6 @@ pub fn open<BackendData: Backend + 'static>(
             private,
             block_ads,
             third_party_cookies,
-            labels,
         },
     )
 }
@@ -368,22 +363,20 @@ pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, til
         .browser
         .awaiting_window
         .retain(|waiting| waiting.tile != tile);
-    if remove_page(state, tile) {
-        let _ = send(
-            state,
-            &Request::Close {
-                tile: tile.to_owned(),
-            },
-        );
-    }
+    remove_page(state, tile);
+    // Even one never shown: a page another opened, whose tile went first.
+    let _ = send(
+        state,
+        &Request::Close {
+            tile: tile.to_owned(),
+        },
+    );
 }
 
-/// Forgets [tile]'s page, and fails what it was filling: whether there was
-/// one.
-fn remove_page<BackendData: Backend + 'static>(state: &mut State<BackendData>, tile: &str) -> bool {
-    let removed = state.browser.pages.remove(tile).is_some();
+/// Forgets [tile]'s page, and fails what it was filling.
+fn remove_page<BackendData: Backend + 'static>(state: &mut State<BackendData>, tile: &str) {
+    state.browser.pages.remove(tile);
     crate::vault::manager::page_closed(state, tile);
-    removed
 }
 
 fn send<BackendData: Backend + 'static>(
@@ -553,7 +546,13 @@ fn handle_event<BackendData: Backend + 'static>(state: &mut State<BackendData>, 
         }
         Event::Closed { tile } => {
             remove_page(state, &tile);
+            push(state, "page_closed", json!({ "tileId": tile }));
         }
+        Event::PageOpened { tile, opened, url } => push(
+            state,
+            "page_opened",
+            json!({ "tileId": tile, "openedTileId": opened, "url": url }),
+        ),
         Event::NewTileRequested { tile, url } => {
             push(
                 state,
@@ -565,12 +564,11 @@ fn handle_event<BackendData: Backend + 'static>(state: &mut State<BackendData>, 
             tile,
             id,
             origin,
-            popup,
             ask,
         } => push(
             state,
             "asked",
-            json!({ "tileId": tile, "id": id, "origin": origin, "popup": popup, "ask": ask }),
+            json!({ "tileId": tile, "id": id, "origin": origin, "ask": ask }),
         ),
         Event::AskWithdrawn { tile, id } => {
             push(state, "ask_withdrawn", json!({ "tileId": tile, "id": id }));

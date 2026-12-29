@@ -307,9 +307,8 @@ class NativeTab {
   /// does not resize it. Null for the title's own.
   final double? labelWidth;
 
-  /// A button before the tab's own (a page's downloads), in the tab's color
-  /// when it has one.
-  final Widget Function(Color? color)? action;
+  /// A button before the tab's own (a page's downloads).
+  final Widget? action;
 
   /// Wraps the whole tab (to attach something below it).
   final Widget Function(Widget tab)? wrap;

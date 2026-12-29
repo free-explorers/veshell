@@ -99,8 +99,36 @@ abstract class BrowserNewTileRequestedMessage
       _$BrowserNewTileRequestedMessageFromJson(json);
 }
 
-/// A Browser tile's page, or a dialog of it ([popup]), asks the user something
-/// and waits for the answer to [id]: `asked`. [origin] is the site that asks
+/// The page of [tileId] opened [url] in one of its own (a `target=_blank` link,
+/// `window.open`), which waits for tile [openedTileId]: `page_opened`.
+@freezed
+abstract class BrowserPageOpenedMessage
+    with _$BrowserPageOpenedMessage
+    implements BrowserEvent {
+  factory BrowserPageOpenedMessage({
+    required String tileId,
+    required String openedTileId,
+    required String url,
+  }) = _BrowserPageOpenedMessage;
+
+  factory BrowserPageOpenedMessage.fromJson(Map<String, dynamic> json) =>
+      _$BrowserPageOpenedMessageFromJson(json);
+}
+
+/// The page of [tileId] closed itself (`window.close`): `page_closed`.
+@freezed
+abstract class BrowserPageClosedMessage
+    with _$BrowserPageClosedMessage
+    implements BrowserEvent {
+  factory BrowserPageClosedMessage({required String tileId}) =
+      _BrowserPageClosedMessage;
+
+  factory BrowserPageClosedMessage.fromJson(Map<String, dynamic> json) =>
+      _$BrowserPageClosedMessageFromJson(json);
+}
+
+/// A Browser tile's page asks the user something and waits for the answer to
+/// [id]: `asked`. [origin] is the site that asks
 /// (`https://example.org`).
 @freezed
 abstract class BrowserAskedMessage
@@ -110,7 +138,6 @@ abstract class BrowserAskedMessage
     required String tileId,
     required int id,
     required String origin,
-    required bool popup,
     required BrowserAsk ask,
   }) = _BrowserAskedMessage;
 

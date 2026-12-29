@@ -20,6 +20,10 @@ use crate::private_files;
 /// cookies several at a time.
 const SETTLE: Duration = Duration::from_millis(100);
 
+/// How long a page that closed still counts as shown: its last cookies are
+/// copied by then.
+const LEFT: Duration = Duration::from_secs(1);
+
 /// The file of what is [`Known`] of the cookies, in the tile's data.
 const KNOWN: &str = "known-cookies.json";
 
@@ -51,6 +55,8 @@ pub fn forget(uuid: &str) {
 /// A tile's session, and what keeps its cookies in step with the shared ones.
 /// The copying ends with it.
 pub struct TileSession {
+    /// The tile it is kept for; the pages its page opened share it.
+    owner: String,
     /// Dropped before the session [`Sync`] holds, as its cookies are there.
     handlers: Vec<(webkit6::CookieManager, glib::SignalHandlerId)>,
     sync: Rc<Sync>,
@@ -81,8 +87,8 @@ struct Sync {
     /// Where that is kept for the tile's next opening; nowhere for a private
     /// page.
     file: Option<PathBuf>,
-    /// The host of the page the tile shows.
-    host: RefCell<String>,
+    /// The hosts of the pages shown in this session, by their tile.
+    hosts: RefCell<BTreeMap<String, String>>,
     scheduled: Cell<bool>,
     running: Cell<bool>,
     /// Something changed while a copy was running.
@@ -93,8 +99,10 @@ struct Sync {
 
 impl TileSession {
     /// Keeps [session], a tile's, in step with [shared]; what is
-    /// known of their cookies is kept in [directory], if any. Nothing is copied before [`Self::start`].
+    /// known of their cookies is kept in [directory], if any. Nothing is
+    /// copied before [`Self::start`].
     pub fn new(
+        owner: &str,
         session: webkit6::NetworkSession,
         shared: &webkit6::NetworkSession,
         directory: Option<&Path>,
@@ -112,7 +120,7 @@ impl TileSession {
             _shared_session: shared.clone(),
             known: RefCell::new(known),
             file,
-            host: RefCell::new(String::new()),
+            hosts: RefCell::default(),
             scheduled: Cell::new(false),
             running: Cell::new(false),
             again: Cell::new(false),
@@ -129,7 +137,11 @@ impl TileSession {
                 (cookies.clone(), handler)
             })
             .into();
-        Some(Self { sync, handlers })
+        Some(Self {
+            owner: owner.to_owned(),
+            sync,
+            handlers,
+        })
     }
 
     pub fn session(&self) -> &webkit6::NetworkSession {
@@ -145,18 +157,34 @@ impl TileSession {
         });
     }
 
-    /// The tile now shows a page of [host].
-    pub fn set_host(&self, host: &str) {
-        if *self.sync.host.borrow() != host {
-            *self.sync.host.borrow_mut() = host.to_owned();
+    pub fn owner(&self) -> &str {
+        &self.owner
+    }
+
+    /// [tile] now shows a page of [host].
+    pub fn set_host(&self, tile: &str, host: &str) {
+        let before = self
+            .sync
+            .hosts
+            .borrow_mut()
+            .insert(tile.to_owned(), host.to_owned());
+        if before.as_deref() != Some(host) {
             self.sync.schedule();
         }
     }
 
-    /// Copies what changed now: the tile closes.
-    pub fn finish(&self) {
+    /// Copies what changed now: [tile] closes. Its site stays first-party
+    /// until then: a sign-in's pop-up closes as it signs the user in.
+    pub fn finish(&self, tile: &str) {
         let sync = self.sync.clone();
         glib::MainContext::default().spawn_local(async move { sync.run().await });
+        let weak = Rc::downgrade(&self.sync);
+        let tile = tile.to_owned();
+        glib::timeout_add_local_once(LEFT, move || {
+            if let Some(sync) = weak.upgrade() {
+                sync.hosts.borrow_mut().remove(&tile);
+            }
+        });
     }
 }
 
@@ -230,8 +258,13 @@ impl Sync {
                 in_shared.map(|(_, digest)| digest.as_str()),
                 in_tile.map(|(_, digest)| digest.as_str()),
                 before.agreed.get(key).map(String::as_str),
-                in_tile
-                    .is_some_and(|(cookie, _)| cookie.clone().domain_matches(&self.host.borrow())),
+                in_tile.is_some_and(|(cookie, _)| {
+                    let mut cookie = cookie.clone();
+                    self.hosts
+                        .borrow()
+                        .values()
+                        .any(|host| cookie.domain_matches(host))
+                }),
                 opening,
             );
             // One that cannot be copied does not hold the others back. It is

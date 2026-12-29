@@ -29,11 +29,7 @@ class HostedTileBody extends HookConsumerWidget {
     // The area keeps painting what it showed while it fades out, the
     // application taken out to a tile included: that tile now sizes the
     // window, and draws the content.
-    final isHosted = ref.watch(
-      hostedTilesProvider.select(
-        (tiles) => tiles.any((hosted) => hosted.tile == tileId),
-      ),
-    );
+    final isHosted = ref.watch(hostOfTileProvider(tileId)) != null;
     final NativeSource source;
     switch (window.source) {
       case final NativeSource native:

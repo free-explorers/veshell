@@ -23,12 +23,7 @@ FileChooserRequestMessage? fileChooserForWindow(Ref ref, WindowId windowId) {
   }
   final owner = ref.watch(metaWindowWindowMapProvider)[metaWindowId];
   final host = owner is ApplicationTileId
-      ? ref.watch(
-          hostedTilesProvider.select(
-            (tiles) =>
-                tiles.where((hosted) => hosted.tile == owner).firstOrNull?.host,
-          ),
-        )
+      ? ref.watch(hostOfTileProvider(owner))
       : null;
   return (host ?? owner) == windowId ? request : null;
 }

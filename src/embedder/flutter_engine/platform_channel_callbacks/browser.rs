@@ -7,7 +7,7 @@ use smithay::utils::Size;
 use crate::backend::Backend;
 use crate::browser::{
     self,
-    ipc::{Answer, Labels, Navigation, Settings},
+    ipc::{Answer, Navigation, Settings},
 };
 use crate::flutter_engine::platform_channels::method_call::MethodCall;
 use crate::flutter_engine::platform_channels::method_result::MethodResult;
@@ -29,8 +29,6 @@ struct PagePayload {
     block_ads: Option<bool>,
     #[serde(default)]
     third_party_cookies: Option<bool>,
-    #[serde(default)]
-    labels: Labels,
     /// The tile's size, in logical pixels: the page's window opens at it.
     #[serde(default)]
     width: Option<f64>,
@@ -72,7 +70,7 @@ fn answer(mut result: Box<dyn MethodResult<serde_json::Value>>, outcome: Result<
     }
 }
 
-/// `{tileId, url, private?, blockAds?, thirdPartyCookies?, labels?}`: opens
+/// `{tileId, url, private?, blockAds?, thirdPartyCookies?, width?, height?}`: opens
 /// the tile's page; its window comes tagged with the tile.
 fn browser_open<BackendData: Backend + 'static>(
     method_call: MethodCall<serde_json::Value>,
@@ -85,7 +83,6 @@ fn browser_open<BackendData: Backend + 'static>(
         private,
         block_ads,
         third_party_cookies,
-        labels,
         width,
         height,
         ..
@@ -109,7 +106,6 @@ fn browser_open<BackendData: Backend + 'static>(
             block_ads.unwrap_or(true),
             third_party_cookies.unwrap_or(false),
             size,
-            labels,
         ),
     );
 }

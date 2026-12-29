@@ -71,9 +71,8 @@ fn tile_of(download: &webkit6::Download) -> Option<String> {
 }
 
 /// Downloads what [view] goes to and cannot show, or is told to save (WebKit
-/// drops the former). A pop-up ([popup]) opened for that alone closes, as
-/// nothing ever shows in it.
-pub fn connect(view: &webkit6::WebView, popup: bool) {
+/// drops the former). [on_alone], if any, is called when nothing else ever showed in it.
+pub fn connect(view: &webkit6::WebView, on_alone: Option<impl Fn() + Clone + 'static>) {
     view.connect_decide_policy(move |view, decision, kind| {
         if kind != webkit6::PolicyDecisionType::Response {
             return false;
@@ -92,14 +91,9 @@ pub fn connect(view: &webkit6::WebView, popup: bool) {
         let is_empty = view
             .back_forward_list()
             .is_none_or(|list| list.current_item().is_none());
-        if popup && is_empty {
+        if let Some(on_alone) = on_alone.clone().filter(|_| is_empty) {
             // Once the download no longer needs the page it comes from.
-            let view = view.clone();
-            glib::idle_add_local_once(move || {
-                if let Some(window) = view.root().and_downcast::<gtk4::Window>() {
-                    window.destroy();
-                }
-            });
+            glib::idle_add_local_once(on_alone);
         }
         true
     });

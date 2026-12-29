@@ -13,6 +13,7 @@ import 'package:shell/browser_app/provider/browser_downloads.dart';
 import 'package:shell/browser_app/provider/browser_logins.dart';
 import 'package:shell/browser_app/provider/browser_media.dart';
 import 'package:shell/browser_app/provider/browser_notifications.dart';
+import 'package:shell/browser_app/provider/browser_opened_pages.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/browser_app.dart';
@@ -309,11 +310,11 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
                   ),
                 ) ||
                 ref.watch(browserLoginSiteProvider(windowId)).isNotEmpty)
-        ? (color) => Row(
+        ? Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              BrowserLoginButton(windowId: windowId, color: color),
-              BrowserDownloadsButton(windowId: windowId, color: color),
+              BrowserLoginButton(windowId: windowId),
+              BrowserDownloadsButton(windowId: windowId),
             ],
           )
         : null,
@@ -398,7 +399,8 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     ..listenManual(browserAsksProvider, (_, _) {})
     ..listenManual(browserNotificationsProvider, (_, _) {})
     ..listenManual(browserDownloadsProvider, (_, _) {})
-    ..listenManual(browserMediaProvider, (_, _) {});
+    ..listenManual(browserMediaProvider, (_, _) {})
+    ..listenManual(browserOpenedPagesProvider, (_, _) {});
 
   @override
   ApplicationTileId? tileOfPlayer(WidgetRef ref, MprisPlayer player) =>

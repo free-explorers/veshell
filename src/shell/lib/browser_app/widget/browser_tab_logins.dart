@@ -19,12 +19,9 @@ Object _tapGroup(ApplicationTileId windowId) => (BrowserTabLogins, windowId);
 /// available for the login its page shows, with their number, or that one may
 /// be; it opens their list ([BrowserTabLogins]). Nothing otherwise.
 class BrowserLoginButton extends ConsumerWidget {
-  const BrowserLoginButton({required this.windowId, this.color, super.key});
+  const BrowserLoginButton({required this.windowId, super.key});
 
   final ApplicationTileId windowId;
-
-  /// The color of the tab's buttons, when not the theme's.
-  final Color? color;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,7 +37,6 @@ class BrowserLoginButton extends ConsumerWidget {
       groupId: _tapGroup(windowId),
       child: IconButton(
         visualDensity: VisualDensity.compact,
-        color: color,
         tooltip: accounts == null
             ? context.l10n.vaultFillLogin
             : context.l10n.vaultAccountsAvailable(accounts),

@@ -42,7 +42,6 @@ import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/settings/provider/state/hotkeys_setting.dart';
 import 'package:shell/settings/provider/util/default_config_directory.dart';
 import 'package:shell/shared/widget/frosted_surface.dart';
-import 'package:shell/shared/widget/panel_tab.dart';
 import 'package:shell/wayland/model/wl_surface.dart';
 import 'package:shell/wayland/provider/wl_surface_state.dart';
 import 'package:shell/wayland/widget/surface.dart';
@@ -444,10 +443,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // One pill per dialog, and the newest is the default selection.
-    expect(find.byType(PanelTab), findsNWidgets(2));
-    // The close action lives in every pill. These dialogs' meta windows are
-    // untracked, so neither counts as a regular toplevel and no extract shows.
-    expect(findIcon(MdiIcons.close), findsNWidgets(2));
+    expect(find.byType(DialogTab), findsNWidgets(2));
+    // The selected tab closes, as a workspace's does. These dialogs' meta
+    // windows are untracked, so neither counts as a regular toplevel and no
+    // extract shows.
+    expect(findIcon(MdiIcons.close), findsOneWidget);
     expect(findIcon(MdiIcons.openInNew), findsNothing);
     expect(
       container.read(selectedDialogMetaWindowForWindowProvider(_parent)),
@@ -465,6 +465,32 @@ void main() {
       container.read(selectedDialogForWindowProvider(_parent)),
       const DialogWindowEntry(_dialogA),
     );
+  });
+
+  testWidgets("a dialog's tab has a tile's menu, which takes it out", (
+    tester,
+  ) async {
+    await _pumpFloatingDialogArea(
+      tester,
+      surfaceSize: const Size(320, 240),
+      // A regular toplevel, as the area tabs.
+      metaWindow: _regularDialogMetaWindow().copyWith(
+        id: _floatingMetaWindowId,
+        surfaceId: _floatingSurfaceId,
+      ),
+    );
+    final tab = find.widgetWithText(DialogTab, 'Beta');
+    final l10n = AppLocalizations.of(tester.element(tab));
+
+    expect(findIcon(MdiIcons.openInNew), findsOneWidget);
+    await tester.tap(tab, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.showExecutionLogs), findsOneWidget);
+    expect(find.text(l10n.extractToNewTile), findsOneWidget);
+    expect(find.text(l10n.close), findsOneWidget);
+    // It is the tile's choice, not its dialog's.
+    expect(find.text(l10n.displayMode), findsNothing);
   });
 
   testWidgets('the tile content stays tappable with no dialog open', (
@@ -519,8 +545,8 @@ void main() {
     );
 
     // Only the regular dialog is a tab; the modal floats over the tile.
-    expect(find.widgetWithText(PanelTab, 'Alpha'), findsOneWidget);
-    expect(find.widgetWithText(PanelTab, 'Beta'), findsNothing);
+    expect(find.widgetWithText(DialogTab, 'Alpha'), findsOneWidget);
+    expect(find.widgetWithText(DialogTab, 'Beta'), findsNothing);
     expect(find.byType(WindowDialogs), findsOneWidget);
     // A bare dialog gets the shell frame in the dialog overlay.
     expect(find.byType(ServerSideFrame), findsOneWidget);
@@ -603,8 +629,8 @@ void main() {
       ),
     );
 
-    expect(find.widgetWithText(PanelTab, 'Alpha'), findsOneWidget);
-    expect(find.widgetWithText(PanelTab, 'Beta'), findsNothing);
+    expect(find.widgetWithText(DialogTab, 'Alpha'), findsOneWidget);
+    expect(find.widgetWithText(DialogTab, 'Beta'), findsNothing);
     expect(find.byType(WindowDialogs), findsOneWidget);
     expect(
       container.read(selectedDialogMetaWindowForWindowProvider(_parent)),
@@ -641,7 +667,7 @@ void main() {
       tester.widget<FrostedSurface>(find.byType(FrostedSurface)).blurSigma,
       greaterThan(0),
     );
-    expect(find.widgetWithText(PanelTab, 'Alpha'), findsOneWidget);
+    expect(find.widgetWithText(DialogTab, 'Alpha'), findsOneWidget);
   });
 
   testWidgets('a floating tile floats its window and dialogs in one stack', (
@@ -708,7 +734,7 @@ void main() {
     // No dialog area and no tab bar: the displayed window and the regular
     // top-level are both independently framed floatables.
     expect(find.byType(WindowDialogArea), findsNothing);
-    expect(find.byType(PanelTab), findsNothing);
+    expect(find.byType(DialogTab), findsNothing);
     // The floating stack builds the FloatableWindow siblings directly; it does
     // not reuse the dialog-area container.
     expect(find.byType(WindowDialogs), findsNothing);
@@ -1196,7 +1222,7 @@ void main() {
 
     await tester.pumpWidget(_areaApp(container));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(PanelTab, 'Alpha'), findsOneWidget);
+    expect(find.widgetWithText(DialogTab, 'Alpha'), findsOneWidget);
 
     container
         .read(dialogSetForWindowProvider(_parent).notifier)
@@ -1204,7 +1230,7 @@ void main() {
     // One frame into the close: the panel is still mounted, fading with the
     // backdrop, so the tile is never left frosted over an empty panel.
     await tester.pump();
-    expect(find.widgetWithText(PanelTab, 'Alpha'), findsOneWidget);
+    expect(find.widgetWithText(DialogTab, 'Alpha'), findsOneWidget);
     expect(
       tester.widget<FrostedSurface>(find.byType(FrostedSurface)).blurSigma,
       greaterThan(0),
@@ -1212,7 +1238,7 @@ void main() {
 
     // Once the ramp finishes, both are gone.
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(PanelTab, 'Alpha'), findsNothing);
+    expect(find.widgetWithText(DialogTab, 'Alpha'), findsNothing);
     expect(
       tester.widget<FrostedSurface>(find.byType(FrostedSurface)).blurSigma,
       0,

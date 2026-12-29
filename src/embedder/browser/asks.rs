@@ -181,7 +181,6 @@ pub fn place(
         tile: tile.to_owned(),
         id,
         origin,
-        popup: false,
         ask: Ask::Save {
             name: name.to_owned(),
             folder: folder.to_string_lossy().into_owned(),
@@ -196,9 +195,8 @@ pub fn origin(view: &webkit6::WebView) -> String {
         .unwrap_or_default()
 }
 
-/// Gives the shell what [view] asks the user. A dialog of the tile ([popup])
-/// keeps WebKit's own menus and lists, which know where its window is.
-pub fn connect(helper: &Rc<Helper>, tile: &str, view: &webkit6::WebView, popup: bool) {
+/// Gives the shell what [view] asks the user.
+pub fn connect(helper: &Rc<Helper>, tile: &str, view: &webkit6::WebView) {
     let ask = {
         let weak = Rc::downgrade(helper);
         let tile = tile.to_owned();
@@ -209,7 +207,6 @@ pub fn connect(helper: &Rc<Helper>, tile: &str, view: &webkit6::WebView, popup: 
                 tile: tile.clone(),
                 id,
                 origin: origin(view),
-                popup,
                 ask,
             });
             Some(id)
@@ -324,10 +321,6 @@ pub fn connect(helper: &Rc<Helper>, tile: &str, view: &webkit6::WebView, popup: 
             .is_some()
         }
     });
-
-    if popup {
-        return;
-    }
 
     view.connect_show_option_menu({
         let ask = ask.clone();

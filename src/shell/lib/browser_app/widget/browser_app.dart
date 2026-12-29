@@ -60,7 +60,6 @@ class BrowserApp extends HookConsumerWidget {
       newPage.value = null;
     }
 
-    final openLinkInNewTab = context.l10n.browserOpenLinkInNewTab;
     // The tile's size as last laid out: the page's window opens at it.
     final size = useRef<Size?>(null);
     // The page opens as soon as the tile has an address, once the tile is laid
@@ -82,7 +81,6 @@ class BrowserApp extends HookConsumerWidget {
             blockAds: state.blockAds,
             thirdPartyCookies: state.thirdPartyCookies,
             size: size.value,
-            openLinkInNewTab: openLinkInNewTab,
           ),
         );
       });

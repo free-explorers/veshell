@@ -27,8 +27,8 @@ class HostedTile {
 }
 
 /// The native applications' tiles open over another tile rather than in a
-/// workspace: a link followed from a chat, a folder shown from a download,
-/// oldest first.
+/// workspace: a link followed from a chat, a folder shown from a download, a
+/// page a page opened, oldest first.
 ///
 /// Such a tile is a tile like any other (its state, its window, its
 /// application); only its place differs. Taking it out gives it one in its
@@ -55,9 +55,10 @@ class HostedTiles extends _$HostedTiles {
   ApplicationTileId open(
     NativeState nativeState, {
     required ApplicationTileId host,
+    ApplicationTileId? id,
   }) {
     final manager = ref.read(windowManagerProvider.notifier);
-    final tile = manager.createNativeWindow(nativeState);
+    final tile = manager.createNativeWindow(nativeState, id: id);
     manager.markHosted(tile, hosted: true);
     state = state.add(HostedTile(tile: tile, host: host));
     return tile;
@@ -116,6 +117,13 @@ class HostedTiles extends _$HostedTiles {
         .workspaceNotifier(workspaceId)
         .insertWindow(tile, index + distance, selectWindow: select);
   }
+}
+
+/// The tile [tile] is shown over; null when it has a place of its own.
+@riverpod
+ApplicationTileId? hostOfTile(Ref ref, ApplicationTileId tile) {
+  ref.watch(hostedTilesProvider);
+  return ref.read(hostedTilesProvider.notifier).hostOf(tile);
 }
 
 /// The tiles shown over [host], oldest first.
