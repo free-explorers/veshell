@@ -604,6 +604,10 @@ the profile's files open.
 
 ## Still to build
 
+- The new page merged into the launcher, with the bookmarks and the top sites
+  (see [ApplicationLauncherTileable](application_launcher.md#still-to-build)).
+- *Private* as an option of any tile (see [Tile options](tile_options.md)): a
+  private page keeps the bookmark it was launched on.
 - Asking where to save a download; resuming one that failed.
 - A URL typed in the overview search opens a Browser tile.
 - The shell's fonts followed by the pages.

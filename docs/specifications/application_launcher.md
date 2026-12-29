@@ -95,5 +95,60 @@ keyboard while the launcher is used:
 
 Launching an application, by keyboard or click, clears the search.
 
+## Still to build
+
+The launcher also becomes Web's [new page](browser.md#new-page): bookmarks and
+folders sit beside the applications, and its search leads to Web.
+
+- **Options**, beside the search field (below it in a narrow tile): the
+  display mode, *Persistent* and *Private*, for what is launched next. They
+  are the workspace's, remembered from one launch to the next, and copied to
+  each tile launched (see [Tile options](tile_options.md)).
+- **One grid**: applications, Web's bookmarks (`browser.bookmarks`) and the
+  folders bookmarked in Files (`gtk-3.0/bookmarks`), all the same size, in one
+  alphabetical order. The most used mix the three in the same way, and replace
+  Web's top sites.
+- **Filter**, at the head of the grid: *All*, *Applications*, *Sites*,
+  *Folders*. It applies to the grid alone, not to the most used nor to the
+  search, and is remembered with the workspace's options.
+- **Bookmarks**: the grid ends with *Add*, which takes an address or a folder
+  and an optional title (absent when only applications show). A bookmark's
+  menu renames and removes it.
+- **Web** is not listed: the search and the bookmarks open its pages. It stays
+  a native application, named *Web* in the settings and by its tiles.
+- **Search**: the results open below the field, over the grid, which does not
+  change. They are one list, without categories: applications, bookmarks,
+  folders and [visited pages](#visited-pages) together, those whose name or
+  address starts with the search first, then those with a word that does, the
+  most used first within each. Seven at most, then *Search in Web*, with the search engine to
+  choose. A result's icon and second line (address, folder) say what it is.
+  - `Up`/`Down` move the selection; `Enter` opens it, the first result at
+    first.
+  - `Ctrl+Enter` always searches in Web. With no other result, that entry is
+    the first one, so `Enter` does too.
+  - An address (the [address entry](browser.md#address-entry)'s rules) comes
+    first, as *Open*.
+  - `Escape` or a click outside closes the results and keeps the text.
+  - An empty field shows nothing below it, focused or clicked.
+  - Nothing typed leaves the shell before it is opened: no suggestion is asked
+    from the search engine.
+- The options' tooltips say what they do (*The tile goes when it is closed*);
+  no text in the launcher does.
+
+### Visited pages
+
+Web keeps the pages visited, as a browser's history: address, title, icon,
+number of visits and last one. Today it only keeps the most visited sites, by
+origin ([Top sites](browser.md#top-sites)), which this replaces.
+
+- A visit counts once a page has loaded, wherever it was opened from. Private
+  pages are never kept.
+- The launcher's search matches their titles and addresses (without the scheme
+  and `www.`), and ranks them by frecency, as the applications. A page that is
+  also bookmarked shows once, as the bookmark.
+- × on a visited page's result forgets it. Settings › Browser clears them all.
+- Pages not visited for 90 days are forgotten.
+- With *Private* on, the search shows none.
+
 ## Properties
 
