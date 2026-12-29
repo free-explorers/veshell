@@ -52,26 +52,25 @@ out over the window (see
 [a window of its own](native_application.md#a-window-of-its-own)). The
 tile's face (a tile grab) draws the same, without input.
 
-- **New page**:
-  - top left, the bookmarks button (named *Bookmarks* while there is none),
-    then the bookmarks (`browser.bookmarks`) as chips: a click opens one.
-    The button turns the new page into the bookmarks page (below);
-  - top right, the private switch (*Private*, with the incognito mark), for
-    the page about to open; the label toggles it too.
-  - in the middle, the search box, flat, with the search engine's menu at
-    its start (for a private page, a line above it saying what private
-    means). It has the keyboard whenever the tile does, outlined in the
-    primary color while it has;
-    Enter opens the tile on what was typed (the address entry's rules).
-    Below the search box, the top sites (below), unless the page is
-    private.
-- **Bookmarks page**, full tile in place of the new page: back (or
-  Escape) returns to it. The bookmarks, in order, each with its icon (its
-  own, else its site's from the top sites), title and address; a handle
-  drags one to another place, × removes it. Below, an address and an
-  optional title, and *Add* (or Enter): the address follows the address
-  entry's rules, so words make a search bookmark; with no title, its
-  address names it. An address already there moves to the end.
+In the middle, the search box, flat, with the search engine's menu at its
+start (for a private page, a line above it saying what private means). It has
+the keyboard whenever the tile does, outlined in the primary color while it
+has; Enter opens the tile on what was typed (the address entry's rules). Top
+right, the private switch (*Private*, with the incognito mark), for the page
+about to open; the label toggles it too.
+
+The [launcher](application_launcher.md) is the usual way to a page: it lists
+the bookmarks and searches the visited pages, and opens the tile on the page
+at once, with nothing but the background until its window comes. The new page
+is what Web opens on from the overview, and what a tile whose address was
+emptied goes back to.
+
+## Bookmarks
+
+`browser.bookmarks`, in the settings: an address, a title, and the page's
+favicon and [large icon](#large-icon) when it was bookmarked from its tab. The
+launcher lists them, adds, renames and removes them; one without an icon takes
+its page's or its site's from the visited pages.
 
 ## Placeholder
 
@@ -105,20 +104,11 @@ container), never on black.
   address (*Search or enter an address*): one typed there opens the tile on
   it; a click on the card opens the new page.
 
-## Top sites
+## Visited pages
 
-The sites visited in pages that are not private, by origin
-(`scheme://host[:port]`), with a frecency score (`BrowserTopSites`): each
-visit adds one, and the score halves every 14 days; a site under 0.05 (a
-single visit about two months old) is forgotten, and at most 64 are kept.
-A visit counts once a page has loaded, once per address; the site keeps its
-name (`og:site_name`, else its home page's title) and its icon. They are
-saved with the shell's other state (`browser_top_sites`).
-
-A new page offers the eight first: a tile each, the site's icon in a
-rounded box (its large icon, else its favicon) and its name (else its host without `www.`); a click opens its
-home page, and × (on hover) forgets the site. Nothing shows while none was
-visited.
+Web keeps the pages visited that are not private, for the launcher's search
+(see [Visited pages](application_launcher.md#visited-pages)). A visit counts
+once a page has loaded, once per address. Settings › Browser clears them all.
 
 ## What a page says of itself
 
@@ -128,13 +118,12 @@ script world of its own (the page's scripts cannot change what it sees):
 of 80 characters or more of its `article`/`main` (400 at most). The tile
 keeps it with its state; it is forgotten as the next load starts (kept
 through a reload of the same address). The placeholder's card no longer
-shows the description or the paragraph (the site name still names the top
-sites).
+shows the description or the paragraph.
 
 ## Large icon
 
 WebKit's favicon is made for a tab (16 or 32 pixels, often its own small
-mark in a square): the placeholder and the top sites show the site's large
+mark in a square): the placeholder and the launcher show the site's large
 icon instead, when it names one (`src/embedder/browser/page_icon.rs`). The
 same script reads the page's `icon` and `apple-touch-icon` links and its web
 app manifest's address; the helper then fetches the manifest and tries, in
@@ -604,8 +593,6 @@ the profile's files open.
 
 ## Still to build
 
-- The new page merged into the launcher, with the bookmarks and the top sites
-  (see [ApplicationLauncherTileable](application_launcher.md#still-to-build)).
 - *Private* as an option of any tile (see [Tile options](tile_options.md)): a
   private page keeps the bookmark it was launched on.
 - Asking where to save a download; resuming one that failed.

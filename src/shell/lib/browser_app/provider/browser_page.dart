@@ -9,7 +9,7 @@ import 'package:shell/browser_app/model/browser_ask.serializable.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
-import 'package:shell/browser_app/provider/browser_top_sites.dart';
+import 'package:shell/browser_app/provider/browser_visited_pages.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -138,7 +138,7 @@ abstract final class BrowserPages {
 /// tile reopens on them.
 @riverpod
 class BrowserPageState extends _$BrowserPageState {
-  /// The address last counted as a visit of its site.
+  /// The address last counted as a visit.
   String? _visited;
 
   /// Held while a page opened unseen, or over another tile, is open: nothing
@@ -218,21 +218,25 @@ class BrowserPageState extends _$BrowserPageState {
     );
   }
 
-  /// Counts a loaded page as a visit of its site (once per address in a
-  /// row), and learns its name and icon as they come.
+  /// Counts a loaded page as visited (once per address in a row), and learns
+  /// its title and icons as they come.
   void _recordVisit(BrowserPage page) {
-    final uri = Uri.tryParse(page.uri);
-    final isHome = uri != null && (uri.path.isEmpty || uri.path == '/');
-    // A site's name: what it says it is, else its home page's title.
-    final name = page.siteName.isNotEmpty
-        ? page.siteName
-        : (isHome ? page.title : '');
-    final sites = ref.read(browserTopSitesStateProvider.notifier);
+    final pages = ref.read(browserVisitedPagesStateProvider.notifier);
     if (page.uri != _visited) {
       _visited = page.uri;
-      sites.visit(page.uri, name: name, favicon: page.favicon, icon: page.icon);
+      pages.visit(
+        page.uri,
+        title: page.title,
+        favicon: page.favicon,
+        icon: page.icon,
+      );
     } else {
-      sites.learn(page.uri, name: name, favicon: page.favicon, icon: page.icon);
+      pages.learn(
+        page.uri,
+        title: page.title,
+        favicon: page.favicon,
+        icon: page.icon,
+      );
     }
   }
 

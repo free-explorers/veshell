@@ -124,6 +124,7 @@ class WindowManager extends _$WindowManager {
   ApplicationTileId createNativeWindow(
     NativeState nativeState, {
     ApplicationTileId? id,
+    bool persistent = true,
   }) {
     final windowId = id ?? ApplicationTileId(_uuidGenerator.v4());
     _log.info('Creating new native ApplicationTile $windowId');
@@ -134,6 +135,7 @@ class WindowManager extends _$WindowManager {
         title: nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
       ),
       source: TileSource.native(state: nativeState, isOpen: true),
+      persistent: persistent,
     );
     ref.applicationTileNotifier(windowId).initialize(applicationTile);
     state = state.copyWith(windows: state.windows.add(windowId));

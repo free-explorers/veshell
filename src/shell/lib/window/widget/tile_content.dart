@@ -37,7 +37,8 @@ typedef TileContent = ({
 /// [waitsForWindow]: that application waits for a window of its own, and
 /// the tile keeps what it showed meanwhile: its content, or its placeholder
 /// (the content then [TileContent.contentHidden]). [starting]: the tiled
-/// launcher started it, and it shows its launch full tile.
+/// launcher started it, and it shows its launch full tile: a native
+/// application's content, as it has nothing to resume.
 ///
 /// The content handing over to its window, and a launch shown full tile,
 /// fade out over the window ([TileContent.crossFades]); remembered from
@@ -51,6 +52,9 @@ TileContent useTileContent({
   final showsContent = useRef(false);
   final crossFades = useRef(false);
   final waiting = waitsForWindow && !hasWindow;
+  if (waiting && starting) {
+    showsContent.value = true;
+  }
   if (!waiting) {
     showsContent.value = nativeOpen && !hasWindow;
   }

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shell/application/model/app_launch_history.serializable.dart';
+import 'package:shell/shared/util/frecency.dart';
 
 void main() {
   final start = DateTime.utc(2026);
@@ -9,19 +10,16 @@ void main() {
     final history = empty.withLaunch('a', start);
     final score = history.scores['a']!;
     expect(score.scoreAt(start), 1);
-    expect(score.scoreAt(start.add(appLaunchHalfLife)), closeTo(0.5, 1e-9));
-    expect(
-      score.scoreAt(start.add(appLaunchHalfLife * 2)),
-      closeTo(0.25, 1e-9),
-    );
+    expect(score.scoreAt(start.add(frecencyHalfLife)), closeTo(0.5, 1e-9));
+    expect(score.scoreAt(start.add(frecencyHalfLife * 2)), closeTo(0.25, 1e-9));
   });
 
   test('repeated launches add up, after decaying', () {
     final history = empty
         .withLaunch('a', start)
-        .withLaunch('a', start.add(appLaunchHalfLife));
+        .withLaunch('a', start.add(frecencyHalfLife));
     expect(
-      history.scores['a']!.scoreAt(start.add(appLaunchHalfLife)),
+      history.scores['a']!.scoreAt(start.add(frecencyHalfLife)),
       closeTo(1.5, 1e-9),
     );
   });
@@ -37,13 +35,13 @@ void main() {
 
     // Five weeks later, a few launches of something new outrank the habit
     // that stopped.
-    final later = start.add(appLaunchHalfLife * 5);
+    final later = start.add(frecencyHalfLife * 5);
     history = history.withLaunch('new', later).withLaunch('new', later);
     expect(history.rankedIds(later).first, 'new');
   });
 
   test('a faded application is forgotten at the next launch', () {
-    final later = start.add(appLaunchHalfLife * 6);
+    final later = start.add(frecencyHalfLife * 6);
     final history = empty.withLaunch('old', start).withLaunch('new', later);
     expect(history.scores.keys, ['new']);
   });

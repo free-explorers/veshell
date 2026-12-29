@@ -38,6 +38,7 @@ class _Manager extends WindowManager {
   ApplicationTileId createNativeWindow(
     NativeState nativeState, {
     ApplicationTileId? id,
+    bool persistent = true,
   }) {
     states[id!] = nativeState;
     state = state.copyWith(windows: state.windows.add(id));

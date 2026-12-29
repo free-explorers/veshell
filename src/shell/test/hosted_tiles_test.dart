@@ -27,6 +27,7 @@ class _Manager extends WindowManager {
   ApplicationTileId createNativeWindow(
     NativeState nativeState, {
     ApplicationTileId? id,
+    bool persistent = true,
   }) => ApplicationTileId('page${++_created}');
 }
 

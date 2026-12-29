@@ -130,6 +130,40 @@ FilesPlace? _bookmark(String line) {
   );
 }
 
+/// [content] with a bookmark of the folder [path], named [label] (by the
+/// folder when empty): the one there is renamed in place, a new one goes to
+/// the end. The other lines stay as they are.
+String withGtkBookmark(String content, String path, {String label = ''}) {
+  final trimmed = label.trim();
+  final line = [
+    Uri.file(path).toString(),
+    if (trimmed.isNotEmpty && trimmed != p.basename(path)) trimmed,
+  ].join(' ');
+  final lines = _gtkBookmarkLines(content);
+  final index = lines.indexWhere((line) => _bookmark(line)?.path == path);
+  if (index < 0) {
+    lines.add(line);
+  } else {
+    lines[index] = line;
+  }
+  return _joinLines(lines);
+}
+
+/// [content] without the bookmark of the folder [path].
+String withoutGtkBookmark(String content, String path) => _joinLines(
+  _gtkBookmarkLines(
+    content,
+  ).where((line) => _bookmark(line)?.path != path).toList(),
+);
+
+List<String> _gtkBookmarkLines(String content) => [
+  for (final line in content.split('\n'))
+    if (line.trim().isNotEmpty) line.trim(),
+];
+
+String _joinLines(List<String> lines) =>
+    lines.isEmpty ? '' : '${lines.join('\n')}\n';
+
 /// Whether [folder] is a trash's `files/` directory, whose entries restore
 /// and delete for good rather than go to the trash.
 bool isTrashFilesFolder(String folder) {

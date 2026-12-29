@@ -5,12 +5,10 @@ fixture: two-apps
 size: 1280x800
 via: compositor
 steps:
-  - type: Web
-  - wait_for: {find: text=Web, visible: true}
-  - key: Enter
-  - wait_for: {find: text=Search or enter an address, visible: true}
+  - wait_for: {find: text=Beta, visible: true}
   - type: 'data:text/html,<a href="about:blank" target="_blank">link</a>'
     via: flutter
+  - wait_for: {find: type=LauncherResult, visible: true}
   - key: Enter
   - wait_for: {find: type=BrowserTabNavigation, count: 1}
   # The page takes touches once it is up.

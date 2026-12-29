@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
+import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/monitor/provider/platform_focused_view.dart';
@@ -118,6 +119,7 @@ void main() {
         ),
         monitorByViewIdProvider(1).overrideWithValue('M'),
         screenForViewProvider(1).overrideWithValue(_screen),
+        browserBookmarksProvider.overrideWithValue(const []),
         windowManagerProvider.overrideWith(_FakeWindowManager.new),
         focusIndicatorSettingProvider.overrideWithValue(FocusIndicator.none),
         statusBarSettingsProvider.overrideWithValue(statusBarSettingsFallback),

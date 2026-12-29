@@ -4,12 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/application/provider/app_drawer.dart';
 import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/launcher/model/launcher_item.dart';
+import 'package:shell/launcher/provider/launcher_items.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
@@ -75,13 +77,10 @@ class _Host extends ConsumerWidget {
       return ApplicationLauncherTileable(
         workspaceId: 'ws',
         isSelected: true,
-        onSelect: (entry) {
+        onSelect: (item) {
           final window = ApplicationTile(
             windowId: ApplicationTileId('tile-${launched.length}'),
-            properties: WindowProperties(
-              appId: entry.desktopEntry.id ?? '',
-              title: entry.entries[DesktopEntryKey.name.string],
-            ),
+            properties: WindowProperties(appId: item.id, title: item.name),
           );
           launched.add(window);
           (context as Element).markNeedsBuild();
@@ -127,6 +126,7 @@ Future<List<ApplicationTile>> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        browserBookmarksProvider.overrideWithValue(const []),
         workspaceStateProvider('ws').overrideWith(_Workspace.new),
         appDrawerDesktopEntriesProvider.overrideWith(
           (ref) async => [for (final name in names) _entry(name)],
@@ -153,11 +153,8 @@ Future<List<ApplicationTile>> _pump(
   return launched;
 }
 
-Finder _entryNamed(String name) => find.byWidgetPredicate(
-  (w) =>
-      w is AppEntry &&
-      w.desktopEntry.entries[DesktopEntryKey.name.string] == name,
-);
+Finder _entryNamed(String name) =>
+    find.byWidgetPredicate((w) => w is AppEntry && w.item.name == name);
 
 Finder get _morph => find.byType(LaunchMorph);
 
@@ -359,15 +356,17 @@ void main() {
     tester,
   ) async {
     Future<void> pumpEntry(Object? reappearing) => tester.pumpWidget(
-      MaterialApp(
-        home: Center(
-          child: SizedBox(
-            width: 120,
-            height: 150,
-            child: AppEntry(
-              desktopEntry: _entry('Alpha'),
-              onLaunch: (_, _) {},
-              reappearing: reappearing,
+      ProviderScope(
+        child: MaterialApp(
+          home: Center(
+            child: SizedBox(
+              width: 120,
+              height: 150,
+              child: AppEntry(
+                item: LauncherApplication(_entry('Alpha')),
+                onLaunch: (_, _) {},
+                reappearing: reappearing,
+              ),
             ),
           ),
         ),
@@ -417,8 +416,10 @@ void main() {
           appDrawerDesktopEntriesProvider.overrideWith(
             (ref) async => [_entry('Alpha'), _entry('Beta')],
           ),
-          appDrawerFrequentDesktopEntriesProvider.overrideWithValue(
-            AsyncData([_entry('Alpha')]),
+          browserBookmarksProvider.overrideWithValue(const []),
+          workspaceStateProvider('ws').overrideWith(_Workspace.new),
+          launcherFrequentItemsProvider.overrideWithValue(
+            <LauncherItem>[LauncherApplication(_entry('Alpha'))].lock,
           ),
           iconFileFromQueryProvider.overrideWith((ref, query) async => null),
         ],
@@ -428,14 +429,15 @@ void main() {
           home: Scaffold(
             body: Consumer(
               builder: (context, ref, _) => AppDrawer(
+                workspaceId: 'ws',
                 searchFocusNode: searchFocusNode,
                 // Registers the morph as the launcher does.
-                onSelect: (entry, origin) async => ref
+                onSelect: (item, origin) async => ref
                     .read(launchMorphsProvider.notifier)
                     .start(
                       const ApplicationTileId('tile'),
                       LaunchMorphRequest(
-                        entry: entry,
+                        item: item,
                         origin: origin!,
                         launcherRect: Rect.zero,
                       ),

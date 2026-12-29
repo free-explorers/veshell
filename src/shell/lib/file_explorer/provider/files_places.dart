@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/file_explorer/model/file_operations.dart';
 import 'package:shell/file_explorer/model/files_places.dart';
+import 'package:shell/file_explorer/provider/gtk_bookmarks.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/model/volume.dart';
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/udisks.dart';
@@ -18,10 +19,7 @@ part 'files_places.g.dart';
 Future<List<FilesPlace>> filesPlaces(Ref ref) async {
   final environment = Platform.environment;
   final home = environment['HOME'] ?? '/';
-  final configHome = switch (environment['XDG_CONFIG_HOME']) {
-    final String path when path.isNotEmpty && p.isAbsolute(path) => path,
-    _ => p.join(home, '.config'),
-  };
+  final configHome = userConfigDirectory(environment);
 
   Future<String> read(String path) async {
     try {
@@ -38,17 +36,14 @@ Future<List<FilesPlace>> filesPlaces(Ref ref) async {
     await read(p.join(configHome, 'user-dirs.dirs')),
     home: home,
   );
-  final bookmarks = parseGtkBookmarks(
-    await read(p.join(configHome, 'gtk-3.0', 'bookmarks')),
-  );
+  final bookmarks = await ref.watch(gtkBookmarksProvider.future);
   final mounts = parseMounts(await read('/proc/self/mountinfo'));
   return [
     const FilesPlace(path: '/', name: '/', kind: FilesPlaceKind.root),
     FilesPlace(path: home, name: p.basename(home), kind: FilesPlaceKind.home),
     for (final place in userDirectories)
       if (await isFolder(place.path)) place,
-    for (final place in bookmarks)
-      if (await isFolder(place.path)) place,
+    ...bookmarks,
     for (final mount in mounts)
       if (isUserMount(mount.path))
         FilesPlace(

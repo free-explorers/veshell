@@ -257,7 +257,8 @@ The Places level lists, in this order:
 - `/`, the home and the trash (`$XDG_DATA_HOME/Trash/files`, created when
   entered if needed);
 - the GTK bookmarks (`gtk-3.0/bookmarks`) outside the home, local ones only,
-  with their labels;
+  with their labels (the [launcher](application_launcher.md) lists them all,
+  adds, renames and removes them);
 - the volumes a user keeps files on (removable, or mounted under `/media`
   or `/run/media`) outside the home. The mounted ones come from
   `/proc/self/mountinfo`; the ones UDisks2 can mount are listed only while

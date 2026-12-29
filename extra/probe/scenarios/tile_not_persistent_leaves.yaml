@@ -10,7 +10,7 @@ steps:
   - screenshot: launcher
   # A launch that fails keeps its tile, to read why.
   - type: fail
-  - wait_for: {find: text=Gamma, count: 0}
+  - wait_for: {find: type=LauncherResult, visible: true}
   - key: Enter
   - wait_for: {find: text=The application did not open a window, visible: true, timeout: 10000}
   - tap: text=Close
@@ -18,7 +18,7 @@ steps:
   - settle: true
   # Files opens and closes; the launcher takes the keyboard back.
   - type: files
-  - wait_for: {find: text=Gamma, count: 0}
+  - wait_for: {find: type=LauncherResult, visible: true}
   - key: Enter
   - wait_for: {find: type=ApplicationTileable, count: 1}
   - settle: true

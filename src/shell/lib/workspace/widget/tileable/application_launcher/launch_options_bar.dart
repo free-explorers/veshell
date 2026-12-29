@@ -6,6 +6,7 @@ import 'package:shell/shared/widget/labeled_switch.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/widget/display_mode_menu.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/option_fill.dart';
 
 /// As tall as the search field beside it.
 const _height = 48.0;
@@ -57,7 +58,7 @@ class LaunchOptionsBar extends ConsumerWidget {
             ),
           ),
           _Pill(
-            child: _Fill(
+            child: OptionFill(
               isOn: options.persistent,
               child: LabeledSwitch(
                 icon: MdiIcons.pin,
@@ -95,24 +96,6 @@ class _Pill extends StatelessWidget {
   );
 }
 
-/// The color of what is on: the selected mode, an option.
-class _Fill extends StatelessWidget {
-  const _Fill({required this.isOn, required this.child});
-
-  final bool isOn;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    clipBehavior: Clip.antiAlias,
-    shape: const StadiumBorder(),
-    color: isOn
-        ? Theme.of(context).colorScheme.primaryContainer
-        : Colors.transparent,
-    child: child,
-  );
-}
-
 /// A display mode; the selected one says its name.
 class _Mode extends StatelessWidget {
   const _Mode({
@@ -136,7 +119,7 @@ class _Mode extends StatelessWidget {
       selected: isSelected,
       child: Tooltip(
         message: label,
-        child: _Fill(
+        child: OptionFill(
           isOn: isSelected,
           child: InkWell(
             mouseCursor: WidgetStateMouseCursor.clickable,

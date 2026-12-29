@@ -27,6 +27,7 @@ import 'package:shell/browser_app/widget/browser_save_page_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
 import 'package:shell/browser_app/widget/browser_tab_logins.dart';
 import 'package:shell/browser_app/widget/browser_tab_navigation.dart';
+import 'package:shell/browser_app/widget/browser_visited_pages_setting.dart';
 import 'package:shell/browser_app/widget/search_engine_icon.dart';
 import 'package:shell/default_applications/model/default_application.dart';
 import 'package:shell/l10n/l10n.dart';
@@ -128,6 +129,15 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
                     defaultValue: _defaultCookiePolicy,
                     label: _cookiePolicyLabel,
                   ),
+            ),
+      ),
+      'visitedPages': SettingProperty<bool>(
+        name: l10n.browserVisitedPages,
+        description: l10n.browserVisitedPagesDescription,
+        buildSearchResult: (context, path, property) =>
+            BrowserVisitedPagesSetting(
+              title: property.name,
+              description: property.description,
             ),
       ),
     },

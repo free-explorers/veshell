@@ -97,8 +97,8 @@ what a tile does without it.
   initial state, already open and named by it: there is no process to wait
   for. The launcher item's card grows into the whole tile, showing the
   application open in it, as for any application the launcher starts (see
-  [the launcher](application_launcher.md)): Web's new page
-  included (see [Web](browser.md)).
+  [the launcher](application_launcher.md)). The launcher does not list Web: it
+  creates its tiles already on a page, as Files' on a bookmarked folder.
 - Picking it in the overview, which opens other applications as ephemeral
   windows, opens a tile in the screen's selected workspace instead and hides
   the overview.

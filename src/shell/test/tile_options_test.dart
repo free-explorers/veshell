@@ -8,6 +8,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer.dart';
 import 'package:shell/application/provider/app_launch.dart';
+import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
@@ -337,6 +338,7 @@ void main() {
     ) async {
       final container = ProviderContainer(
         overrides: [
+          browserBookmarksProvider.overrideWithValue(const []),
           workspaceStateProvider('ws').overrideWith(_LauncherWorkspace.new),
           appDrawerFilteredDesktopEntriesProvider(
             '',

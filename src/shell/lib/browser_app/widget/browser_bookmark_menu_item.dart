@@ -39,6 +39,7 @@ class BrowserBookmarkMenuItem extends ConsumerWidget {
     final favicon = open && page.favicon.isNotEmpty
         ? page.favicon
         : state.favicon;
+    final icon = url == state.url ? state.icon : '';
     final bookmarks = ref.watch(browserBookmarksProvider);
     final isBookmarked = bookmarks.any((bookmark) => bookmark.url == url);
     // The menu closes, and this entry goes, before its action runs.
@@ -51,7 +52,7 @@ class BrowserBookmarkMenuItem extends ConsumerWidget {
         for (final bookmark in bookmarks)
           if (bookmark.url != url) bookmark,
         if (!isBookmarked)
-          BrowserBookmark(url: url, title: title, favicon: favicon),
+          BrowserBookmark(url: url, title: title, favicon: favicon, icon: icon),
       ]),
       child: Text(
         isBookmarked

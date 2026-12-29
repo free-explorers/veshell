@@ -28,6 +28,7 @@ class SearchField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.onEditingComplete,
+    this.onTap,
     this.onTapOutside,
     this.onClear,
   });
@@ -47,6 +48,7 @@ class SearchField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final VoidCallback? onEditingComplete;
+  final VoidCallback? onTap;
   final TapRegionCallback? onTapOutside;
 
   /// Clears the search: the controller emptied (and [onChanged] told) when
@@ -70,6 +72,7 @@ class SearchField extends StatelessWidget {
         onChanged: onChanged,
         onSubmitted: onSubmitted,
         onEditingComplete: onEditingComplete,
+        onTap: onTap,
         onTapOutside: onTapOutside,
         textInputAction: TextInputAction.search,
         style: isLarge ? theme.textTheme.titleLarge : null,

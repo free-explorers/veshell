@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
@@ -14,6 +13,7 @@ import 'package:shell/window/widget/window_placeholder.dart';
 import 'package:shell/workspace/model/launch_morph_request.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
 import 'package:shell/workspace/widget/tile_face.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launcher_item_icon.dart';
 
 export 'package:shell/workspace/model/launch_morph_request.dart'
     show LaunchMorphRequest, LaunchOrigin;
@@ -123,10 +123,8 @@ class LaunchMorph extends HookConsumerWidget {
     final landing = useState<_Landing?>(null);
     final grows = request.fillsTile;
 
-    final entry = request.entry;
     final appId = window.properties.appId;
-    final name = entry.entries[DesktopEntryKey.name.string] ?? '';
-    final iconPath = entry.entries[DesktopEntryKey.icon.string];
+    final name = request.item.name;
     // The tile sits where the launcher was: the launch's places, global,
     // shift into the tile by the launcher's corner.
     final shift = -request.launcherRect.topLeft;
@@ -406,7 +404,7 @@ class LaunchMorph extends HookConsumerWidget {
                           child: FittedBox(
                             child: SizedBox.fromSize(
                               size: targetIcon?.size ?? origin.icon.size,
-                              child: AppIconByPath(path: iconPath, title: name),
+                              child: LauncherItemIcon(item: request.item),
                             ),
                           ),
                         ),

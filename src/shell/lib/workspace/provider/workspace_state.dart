@@ -14,6 +14,7 @@ import 'package:riverpod_annotation/experimental/json_persist.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/launcher/model/launcher_filter.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -156,6 +157,10 @@ class WorkspaceState extends _$WorkspaceState {
   /// Sets what the launcher gives the next tiles; those there keep theirs.
   void setLaunchOptions(LaunchOptions options) {
     state = state.copyWith(launchOptions: options);
+  }
+
+  void setLauncherFilter(LauncherFilter filter) {
+    state = state.copyWith(launcherFilter: filter);
   }
 
   Future<void> delete() async {

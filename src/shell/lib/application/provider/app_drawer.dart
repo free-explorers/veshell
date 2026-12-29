@@ -1,5 +1,3 @@
-import 'dart:ui' show TextRange;
-
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
@@ -24,21 +22,6 @@ AsyncValue<List<LocalizedDesktopEntry>> appDrawerFilteredDesktopEntries(
         (entries) =>
             filterDesktopEntries(entries, filter, rankedIds: frequentIds),
       );
-}
-
-/// The installed applications launched most, most used first.
-@riverpod
-AsyncValue<List<LocalizedDesktopEntry>> appDrawerFrequentDesktopEntries(
-  Ref ref,
-) {
-  final frequentIds = ref.watch(frequentAppIdsProvider);
-  return ref.watch(appDrawerDesktopEntriesProvider).whenData((entries) {
-    final byId = {
-      for (final entry in entries)
-        if (entry.desktopEntry.id != null) entry.desktopEntry.id!: entry,
-    };
-    return [for (final id in frequentIds) ?byId[id]];
-  });
 }
 
 /// Orders the [entries] matching [query], case-insensitively.
@@ -97,30 +80,6 @@ List<LocalizedDesktopEntry> filterDesktopEntries(
     }
   }
   return [...nameMatched, ...namePartsMatched, ...keywordsMatched];
-}
-
-/// The parts of [name] matched by [query]: for each word of the name, the
-/// longest query word it starts with (case-insensitively), so the launcher can
-/// show why an entry is listed. A match through the keywords marks nothing.
-List<TextRange> matchedNameRanges(String name, String query) {
-  final queryWords = _words(query);
-  if (queryWords.isEmpty) {
-    return const [];
-  }
-  final ranges = <TextRange>[];
-  for (final word in RegExp(r'\S+').allMatches(name)) {
-    final lowerWord = word[0]!.toLowerCase();
-    var length = 0;
-    for (final queryWord in queryWords) {
-      if (queryWord.length > length && lowerWord.startsWith(queryWord)) {
-        length = queryWord.length;
-      }
-    }
-    if (length > 0) {
-      ranges.add(TextRange(start: word.start, end: word.start + length));
-    }
-  }
-  return ranges;
 }
 
 /// The entry's lower-cased name with its whitespace normalized, or `''` when

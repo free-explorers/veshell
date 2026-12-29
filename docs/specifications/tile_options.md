@@ -119,8 +119,7 @@ show at its edges.
 
 1. The options, per tile and per workspace, with tiles that are not
    persistent: built.
-2. The launcher (see
-   [its own design](application_launcher.md#still-to-build)).
+2. The launcher (see [its own page](application_launcher.md)): built.
 3. Private, what is saved.
 4. Private, captures.
 

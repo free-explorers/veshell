@@ -1,5 +1,6 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:shell/launcher/model/launcher_filter.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/workspace/model/launch_options.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
@@ -23,6 +24,11 @@ abstract class Workspace with _$Workspace {
     /// What its launcher gives the next tile, kept from one launch to the
     /// next.
     @Default(LaunchOptions()) LaunchOptions launchOptions,
+
+    /// What its launcher's grid lists.
+    @Default(LauncherFilter.all)
+    @JsonKey(unknownEnumValue: LauncherFilter.all)
+    LauncherFilter launcherFilter,
   }) = _Workspace;
   Workspace._();
 

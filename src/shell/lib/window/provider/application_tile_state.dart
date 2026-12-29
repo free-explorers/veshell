@@ -780,6 +780,8 @@ class ApplicationTileState extends _$ApplicationTileState
   void _closeNative() {
     if (state.source case final NativeSource native when native.isOpen) {
       ref.read(windowCloseRequestsProvider(windowId).notifier).request();
+      // Closed before the window it waited for came.
+      ref.read(startingTilesProvider.notifier).done(windowId);
       final app = nativeApplicationOf(native.state);
       app.onClose(ref, windowId, native.state);
       state = state.copyWith(source: native.copyWith(isOpen: false));

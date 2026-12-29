@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer.dart';
 import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
+import 'package:shell/browser_app/model/browser_url.dart';
+import 'package:shell/browser_app/provider/browser_settings.dart';
+import 'package:shell/file_explorer/provider/gtk_bookmarks.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/monitor/model/monitor.serializable.dart';
 import 'package:shell/monitor/provider/connected_monitor_list.dart';
@@ -160,6 +163,11 @@ void main() {
         appDrawerFilteredDesktopEntriesProvider(
           '',
         ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+        browserBookmarksProvider.overrideWithValue(const []),
+        browserSearchEngineProvider.overrideWithValue(
+          BrowserSearchEngine.duckduckgo,
+        ),
+        gtkBookmarksProvider.overrideWithBuild((_, _) async => const []),
       ],
     );
     addTearDown(container.dispose);
@@ -244,6 +252,11 @@ void main() {
         appDrawerFilteredDesktopEntriesProvider(
           '',
         ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+        browserBookmarksProvider.overrideWithValue(const []),
+        browserSearchEngineProvider.overrideWithValue(
+          BrowserSearchEngine.duckduckgo,
+        ),
+        gtkBookmarksProvider.overrideWithBuild((_, _) async => const []),
       ],
     );
     addTearDown(container.dispose);
@@ -325,6 +338,11 @@ void main() {
         appDrawerFilteredDesktopEntriesProvider(
           '',
         ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+        browserBookmarksProvider.overrideWithValue(const []),
+        browserSearchEngineProvider.overrideWithValue(
+          BrowserSearchEngine.duckduckgo,
+        ),
+        gtkBookmarksProvider.overrideWithBuild((_, _) async => const []),
         monitorByViewIdProvider(7).overrideWithValue('DP-1'),
         screenForViewProvider(7).overrideWithValue(screenA),
         monitorByViewIdProvider(8).overrideWithValue('HDMI-1'),
@@ -411,6 +429,11 @@ void main() {
         appDrawerFilteredDesktopEntriesProvider(
           '',
         ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+        browserBookmarksProvider.overrideWithValue(const []),
+        browserSearchEngineProvider.overrideWithValue(
+          BrowserSearchEngine.duckduckgo,
+        ),
+        gtkBookmarksProvider.overrideWithBuild((_, _) async => const []),
         monitorByViewIdProvider(7).overrideWithValue('DP-1'),
         screenForViewProvider(7).overrideWithValue(screenA),
         monitorByViewIdProvider(8).overrideWithValue('HDMI-1'),
@@ -582,6 +605,11 @@ void main() {
           appDrawerFilteredDesktopEntriesProvider(
             '',
           ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+          browserBookmarksProvider.overrideWithValue(const []),
+          browserSearchEngineProvider.overrideWithValue(
+            BrowserSearchEngine.duckduckgo,
+          ),
+          gtkBookmarksProvider.overrideWithBuild((_, _) async => const []),
         ],
       );
       container.read(platformFocusedViewIdProvider.notifier).set(1);

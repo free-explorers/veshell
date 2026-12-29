@@ -4,7 +4,9 @@ import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer.dart';
+import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/launcher/model/launcher_item.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
@@ -38,11 +40,11 @@ void main() {
 
     /// Builds the launcher's callback on every rebuild, as its workspace
     /// does: a new closure each time.
-    ApplicationTileId Function(LocalizedDesktopEntry entry) Function()?
-    onSelectOnBuild,
+    ApplicationTileId Function(LauncherItem item) Function()? onSelectOnBuild,
   }) async {
     final container = ProviderContainer(
       overrides: [
+        browserBookmarksProvider.overrideWithValue(const []),
         workspaceStateProvider('ws').overrideWith(_Workspace.new),
         appDrawerFilteredDesktopEntriesProvider(
           '',
