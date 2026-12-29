@@ -56,7 +56,7 @@ features = [
 
 [dependencies]
 
-smithay-drm-extras = { git = "https://github.com/Smithay/smithay.git", rev = "a38bb709a0400759b6a4fab6129e0f1dd72808c3" }
+smithay-drm-extras = { git = "https://github.com/Smithay/smithay.git", rev = "907cdaa774f9d7d62a2767a4de98bd4c6780df12" }
 rustix = "0.38.30"
 input-linux = "0.7.1"
 # Gamepad discovery and hotplug (libinput ignores joysticks).
