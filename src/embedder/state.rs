@@ -85,7 +85,7 @@ use crate::settings::{
 };
 use crate::texture_swap_chain::TextureSwapChain;
 use crate::wayland::wayland::{get_direct_subsurfaces, get_surface_id};
-use crate::wayland::xwayland::xwayland::XWaylandState;
+use crate::wayland::xwayland::xwayland::{XWaylandRestarts, XWaylandServer, XWaylandState};
 use crate::{flutter_engine, Backend, ClientState};
 
 /// The surface that owns an implicit X11 popup drag.
@@ -250,6 +250,8 @@ pub struct State<BackendData: Backend + 'static> {
     pub meta_window_state: MetaWindowState,
     pub xwayland_shell_state: xwayland_shell::XWaylandShellState,
     pub xwayland_state: Option<XWaylandState>,
+    pub xwayland_server: Option<XWaylandServer>,
+    pub xwayland_restarts: XWaylandRestarts,
     /// The X display number, known from the moment Xwayland is spawned: its
     /// sockets are bound by then, while [`Self::xwayland_state`] waits for the
     /// server to be ready.
@@ -870,6 +872,8 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             text_fields: Default::default(),
             xwayland_shell_state,
             xwayland_state: None,
+            xwayland_server: None,
+            xwayland_restarts: XWaylandRestarts::default(),
             x11_display: None,
             space: Space::default(),
             pointer_focus: None,

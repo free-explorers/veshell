@@ -10,6 +10,7 @@ import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/file_preview/model/file_preview.dart';
 import 'package:shell/file_preview/model/preview_tools.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/util/own_executable.dart';
 
 part 'file_preview.g.dart';
 
@@ -142,18 +143,9 @@ PreviewCache previewCache(Ref ref) {
 }
 
 /// The command that previews a file, followed by its kind, the file and the
-/// output directory: `veshell preview`, the compositor's own binary. Once the
-/// binary is replaced (a reinstall in a running session), its path reads
-/// `… (deleted)`: the running one is reached through `/proc/self/exe`, as the
-/// compositor's own helpers are (`own_executable`).
+/// output directory: `veshell preview`, the compositor's own binary.
 @Riverpod(keepAlive: true)
-List<String> previewHelperCommand(Ref ref) {
-  final executable = Platform.resolvedExecutable;
-  return [
-    if (File(executable).existsSync()) executable else '/proc/self/exe',
-    'preview',
-  ];
-}
+List<String> previewHelperCommand(Ref ref) => [ownExecutable(), 'preview'];
 
 /// Builds the preview for [path]. The result is cached by the provider while
 /// the selection stays on this path. A preview made in steps, a PDF's pages,

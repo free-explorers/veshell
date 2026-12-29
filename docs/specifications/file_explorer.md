@@ -501,7 +501,9 @@ There is no locations column, no grid and no properties pane.
 - A file entry is opened with the user's **default handler** by shelling out to
   `xdg-open <path>`, falling back to `gio open <path>` when `xdg-open` is not
   installed. Both resolve the handler through the desktop MIME database, so the
-  choice matches the rest of the session.
+  choice matches the rest of the session. The handler runs as an application,
+  in a scope of its own (`app-veshell-opened-<id>.scope`), not as a part of the
+  compositor: see [Memory](browser.md#memory).
 - A directory entry is opened by entering it.
 - Once a launcher starts, the overview is dismissed so the launched window is
   visible, the same way navigating to an application tile dismisses it.

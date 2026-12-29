@@ -55,4 +55,6 @@ check_teardown
 run "$repo/extra/assets/veshell-session-stop"
 check_teardown
 
+expect 'systemctl --user stop --no-block veshell-launch-*.service app-veshell-veshell.browser-*.scope app-veshell-opened-*.scope'
+
 printf 'Session teardown tests passed.\n'

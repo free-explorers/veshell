@@ -581,9 +581,12 @@ its pages, Web is soon what uses the most memory. When memory runs out
   the session with it. The scope outlives such an end (`OOMPolicy=continue`,
   systemd 253 or later): the page's tile alone shows *This page crashed*.
 - **The compositor goes last.** `veshell.service` has a lower OOM score than
-  the applications; the helper and the terminals' shells, which would inherit
-  it, take the applications' back. The unit goes on when one of its other
-  processes is ended, and asks `systemd-oomd` to pick another.
+  the applications; what it starts would inherit it, so the helper, the
+  terminals' shells, the application a file opens in and the file previews take
+  the applications' back. The unit goes on when one of its other processes is
+  ended, and asks `systemd-oomd` to pick another. If that one is Xwayland, its
+  windows close and it starts again on the same display (`DISPLAY`), up to
+  three times a minute.
 - **Less is used on a computer with little memory** (less than 10 GiB, so one
   sold with 8): WebKit's limit for a page's process
   (`MemoryPressureSettings`) is a sixth of the computer's memory instead of
@@ -591,7 +594,13 @@ its pages, Web is soon what uses the most memory. When memory runs out
   gives up all it can at half); and the pages a tile left are not kept alive
   for back and forward, which load them again.
 
-Without a systemd user manager, the helper stays with the compositor.
+The helper starts as `veshell application <scope> <command>`, which moves its
+own process to the scope, then becomes the command. When there is no scope to
+have (no systemd user manager on the user's bus, or one that refuses or does not answer within
+five seconds), it starts all the same, with the compositor. As the scope is not
+part of the compositor's unit, the session's teardown stops it
+(`veshell-session-stop`): a helper that hangs does not outlive the session with
+the profile's files open.
 
 ## Still to build
 

@@ -5,6 +5,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/shared/util/own_executable.dart';
 
 part 'file_opener.g.dart';
 
@@ -55,22 +56,28 @@ class FileOpener extends _$FileOpener {
     }
   }
 
-  /// Starts a launcher detached from the shell and does not wait for it.
+  /// Starts a launcher detached from the shell and does not wait for it: the
+  /// handler it becomes is an application, not a part of the compositor.
   Future<bool> _startDetached(
     String executable,
     List<String> arguments, {
     Map<String, String>? environment,
   }) async {
+    if (!isInstalled(executable)) {
+      fileExplorerLog.info('$executable is not installed');
+      return false;
+    }
+    final command = asApplication([executable, ...arguments]);
     try {
       await Process.start(
-        executable,
-        arguments,
+        command.first,
+        command.skip(1).toList(),
         environment: environment,
         mode: ProcessStartMode.detached,
       );
       return true;
     } on ProcessException catch (error) {
-      fileExplorerLog.info('$executable is unavailable: $error');
+      fileExplorerLog.warning('$executable is unavailable: $error');
       return false;
     }
   }

@@ -1,26 +1,38 @@
 //! The systemd scopes of the applications the compositor starts itself (a
-//! terminal's shell, Web's helper), out of its own unit: what the kernel or
+//! terminal's shell, Web's helper, what opens a file), out of its own unit: what the kernel or
 //! `systemd-oomd` ends there for lack of memory leaves the session.
 
+//!
+//! The process moves itself: it starts as `veshell application` ([`run`]),
+//! which asks the user manager for the scope, then becomes the application. An
+//! application whose scope cannot be made starts all the same.
+
+use std::error::Error;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::os::unix::process::CommandExt;
+use std::path::PathBuf;
 use std::process::Command;
-use std::sync::OnceLock;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use zbus::zvariant::{OwnedObjectPath, Value};
+
+use crate::cli::Cli;
+
+/// How long an application waits for its scope before it starts without it.
+const SCOPE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// A scope in `app.slice`, made as its command starts.
 pub struct ApplicationScope {
     unit: String,
 }
 
-/// A new scope for [application], or none without a systemd user manager: the
-/// application then stays with the compositor.
-pub fn new(application: &str) -> Option<ApplicationScope> {
-    has_systemd_user_manager().then(|| {
-        let id = uuid::Uuid::new_v4().simple().to_string();
-        ApplicationScope {
-            unit: format!("app-veshell-{application}-{}.scope", &id[..12]),
-        }
-    })
+/// A new scope for [application].
+pub fn new(application: &str) -> ApplicationScope {
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    ApplicationScope {
+        unit: format!("app-veshell-{application}-{}.scope", &id[..12]),
+    }
 }
 
 impl ApplicationScope {
@@ -28,58 +40,118 @@ impl ApplicationScope {
         &self.unit
     }
 
-    /// The command to put before the application's own. `systemd-run --scope`
-    /// execs it: it keeps the process and its open descriptors.
-    pub fn command(&self) -> Vec<String> {
-        let mut command: Vec<String> = [
-            "systemd-run",
-            "--user",
-            "--scope",
-            "--quiet",
-            "--collect",
-            "--slice=app.slice",
-        ]
-        .map(str::to_owned)
-        .to_vec();
-        command.push(format!("--unit={}", self.unit));
-        if scopes_outlive_kills() {
-            // A process ended for lack of memory leaves the others.
-            command.push("--property=OOMPolicy=continue".to_owned());
-        }
-        command.push("--".to_owned());
-        command
+    /// The arguments to give Veshell's own executable
+    /// ([`crate::cli::own_executable`]), before the application's command. It
+    /// execs it: the application keeps the process and its open descriptors.
+    pub fn arguments(&self) -> [String; 2] {
+        [Cli::APPLICATION.to_owned(), self.unit.clone()]
     }
 }
 
-fn has_systemd_user_manager() -> bool {
-    std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .is_some_and(|runtime| has_user_manager_in(&runtime))
-        && find_in_path("systemd-run").is_some()
+/// `veshell application`: moves this process to the scope [unit], gives it an
+/// application's OOM score, then becomes [command]. Returns only when
+/// [command] cannot be run, with the exit code of a shell.
+pub fn run(unit: &str, command: &[String]) -> i32 {
+    score_as_application();
+    if let Err(error) = enter(unit) {
+        eprintln!("veshell: {unit} not started, going on without it: {error}");
+    }
+    let error = Command::new(&command[0]).args(&command[1..]).exec();
+    eprintln!("veshell: {}: {error}", command[0]);
+    127
 }
 
-/// Whether a user manager listens in [runtime]: a session bus alone may have
-/// none (`dbus-run-session`), and `systemd-run` would then run nothing.
-fn has_user_manager_in(runtime: &Path) -> bool {
-    runtime.join("systemd").join("private").exists()
+/// Moves this process to the new scope [unit], waiting for the user manager
+/// no longer than [`SCOPE_TIMEOUT`].
+fn enter(unit: &str) -> Result<(), Box<dyn Error>> {
+    let address = user_bus(
+        std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from),
+        std::env::var("DBUS_SESSION_BUS_ADDRESS").ok(),
+    )
+    .ok_or("no user bus")?;
+    let deadline = Instant::now() + SCOPE_TIMEOUT;
+    let (sender, receiver) = mpsc::channel();
+    let name = unit.to_owned();
+    // A manager that hangs may never answer: the thread ends with the exec.
+    std::thread::spawn(move || {
+        let _ = sender.send(start_scope(&address, &name).map_err(|error| error.to_string()));
+    });
+    receiver.recv_timeout(SCOPE_TIMEOUT)??;
+    // The scope is only queued by then: the application must not start a
+    // process before it has moved.
+    while !is_in(unit, &fs::read_to_string("/proc/self/cgroup")?) {
+        if Instant::now() >= deadline {
+            return Err("it takes too long".into());
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    Ok(())
 }
 
-fn find_in_path(program: &str) -> Option<PathBuf> {
-    std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|path| path.join(program))
-            .find(|path| path.is_file())
-    })
+/// Whether [cgroups], a `/proc/<pid>/cgroup`, is of a process of [unit].
+fn is_in(unit: &str, cgroups: &str) -> bool {
+    cgroups
+        .lines()
+        .any(|line| line.rsplit('/').next() == Some(unit))
+}
+
+/// Asks the user manager, on the bus at [address], for the scope [unit] with
+/// this process in it.
+fn start_scope(address: &str, unit: &str) -> zbus::Result<()> {
+    let connection = zbus::blocking::connection::Builder::address(address)?.build()?;
+    let start = |outlives_kills: bool| {
+        let mut properties = vec![
+            ("PIDs", Value::from(vec![std::process::id()])),
+            ("Slice", Value::from("app.slice")),
+            ("CollectMode", Value::from("inactive-or-failed")),
+        ];
+        if outlives_kills {
+            // A process ended for lack of memory leaves the others.
+            properties.push(("OOMPolicy", Value::from("continue")));
+        }
+        let others: Vec<(&str, Vec<(&str, Value)>)> = Vec::new();
+        connection
+            .call_method(
+                Some("org.freedesktop.systemd1"),
+                "/org/freedesktop/systemd1",
+                Some("org.freedesktop.systemd1.Manager"),
+                "StartTransientUnit",
+                &(unit, "fail", properties, others),
+            )?
+            .body()
+            .deserialize::<OwnedObjectPath>()
+            .map(|_| ())
+    };
+    // Before systemd 253 a scope has no such policy, and is refused with it.
+    start(true).or_else(|_| start(false))
+}
+
+/// The address of the user manager's bus: the one of [runtime], the user's
+/// runtime directory, rather than [session], which may be a bus of its own
+/// without a manager (`dbus-run-session`).
+///
+/// Not the manager's private socket, which `systemd-run` uses: zbus panics on
+/// the messages it sends, whose sender is no name of a bus.
+fn user_bus(runtime: Option<PathBuf>, session: Option<String>) -> Option<String> {
+    runtime
+        .map(|runtime| runtime.join("bus"))
+        .filter(|socket| socket.exists())
+        .map(|socket| format!("unix:path={}", socket.display()))
+        .or(session)
 }
 
 /// The score adjustment systemd gives the applications of a user.
 const APPLICATION_SCORE: i32 = 200;
 
 /// The compositor has a lower OOM score than the applications
-/// (`extra/assets/veshell.service.in`), which what it starts inherits.
-/// Process [pid], and those it starts from now on, may be ended before the
+/// (`extra/assets/veshell.service.in`), which what it starts inherits. This
+/// process, and those it starts from now on, may be ended before the
 /// compositor, as any application: it keeps its score if it is higher.
-pub fn score_as_application(pid: u32) {
+pub fn score_as_application() {
+    raise_score(std::process::id());
+}
+
+fn raise_score(pid: u32) {
     let path = format!("/proc/{pid}/oom_score_adj");
     let current = fs::read_to_string(&path)
         .ok()
@@ -88,31 +160,6 @@ pub fn score_as_application(pid: u32) {
         // Raising a score needs no privilege.
         let _ = fs::write(&path, APPLICATION_SCORE.to_string());
     }
-}
-
-/// Whether a systemd scope can go on when the kernel ends one of its
-/// processes for lack of memory (`OOMPolicy=continue`): from systemd 253 on.
-/// An older `systemd-run` refuses the property, and runs nothing.
-fn scopes_outlive_kills() -> bool {
-    static ANSWER: OnceLock<bool> = OnceLock::new();
-    *ANSWER.get_or_init(|| {
-        Command::new("systemd-run")
-            .arg("--version")
-            .output()
-            .ok()
-            .and_then(|output| systemd_version(&String::from_utf8_lossy(&output.stdout)))
-            .is_some_and(|version| version >= 253)
-    })
-}
-
-/// The major version in what `systemd-run --version` prints
-/// (`systemd 252 (252.39-1~deb12u1)`).
-fn systemd_version(output: &str) -> Option<u32> {
-    let version = output.strip_prefix("systemd ")?;
-    let end = version
-        .find(|character: char| !character.is_ascii_digit())
-        .unwrap_or(version.len());
-    version[..end].parse().ok()
 }
 
 #[cfg(test)]
@@ -130,27 +177,43 @@ mod tests {
     }
 
     #[test]
-    fn a_session_bus_alone_is_not_a_user_manager() {
+    fn finds_the_bus_of_the_user_manager() {
         let runtime =
             std::env::temp_dir().join(format!("veshell-scope-{}", uuid::Uuid::new_v4().simple()));
-        fs::create_dir_all(runtime.join("systemd")).unwrap();
+        fs::create_dir_all(&runtime).unwrap();
+        let session = Some("unix:path=/tmp/nested".to_owned());
+        let without_bus = user_bus(Some(runtime.clone()), session.clone());
         fs::write(runtime.join("bus"), "").unwrap();
-        let with_bus = has_user_manager_in(&runtime);
-        fs::write(runtime.join("systemd").join("private"), "").unwrap();
-        let with_manager = has_user_manager_in(&runtime);
+        let with_bus = user_bus(Some(runtime.clone()), session.clone());
         fs::remove_dir_all(&runtime).unwrap();
-        assert!(!with_bus);
-        assert!(with_manager);
+        assert_eq!(without_bus, session);
+        assert_eq!(
+            with_bus,
+            Some(format!("unix:path={}", runtime.join("bus").display()))
+        );
+        assert_eq!(user_bus(None, None), None);
     }
 
     #[test]
-    fn reads_the_version_of_systemd() {
-        assert_eq!(
-            systemd_version("systemd 252 (252.39-1~deb12u1)\n+PAM"),
-            Some(252)
+    fn a_bus_that_does_not_answer_gives_no_scope() {
+        let socket =
+            std::env::temp_dir().join(format!("veshell-scope-{}", uuid::Uuid::new_v4().simple()));
+        // Left by one that died: nothing listens on it.
+        drop(std::os::unix::net::UnixListener::bind(&socket).unwrap());
+        let started = start_scope(
+            &format!("unix:path={}", socket.display()),
+            "app-veshell-test-0.scope",
         );
-        assert_eq!(systemd_version("systemd 262~rc1 (262)"), Some(262));
-        assert_eq!(systemd_version(""), None);
+        fs::remove_file(&socket).unwrap();
+        assert!(started.is_err());
+    }
+
+    #[test]
+    fn tells_the_unit_of_a_process() {
+        let cgroups = "0::/user.slice/user@1000.service/app.slice/app-veshell-terminal-1.scope\n";
+        assert!(is_in("app-veshell-terminal-1.scope", cgroups));
+        assert!(!is_in("app-veshell-terminal-2.scope", cgroups));
+        assert!(!is_in("app.slice", cgroups));
     }
 
     #[test]
@@ -161,10 +224,10 @@ mod tests {
             .spawn()
             .unwrap();
         let inherited = score(child.id());
-        score_as_application(child.id());
+        raise_score(child.id());
         let raised = score(child.id());
         fs::write(format!("/proc/{}/oom_score_adj", child.id()), "900").unwrap();
-        score_as_application(child.id());
+        raise_score(child.id());
         let kept = score(child.id());
         let _ = child.kill();
         let _ = child.wait();

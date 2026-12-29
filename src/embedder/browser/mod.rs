@@ -25,6 +25,7 @@ use std::io::Write;
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
+use std::path::PathBuf;
 use std::process::{Child, Command};
 
 use std::sync::Arc;
@@ -402,7 +403,7 @@ fn start_helper<BackendData: Backend + 'static>(
     // Packaging may start it through a wrapper giving it what WebKitGTK reads
     // at run time (GIO modules, GSettings schemas), without the compositor
     // and the applications it starts inheriting them.
-    let executable = match std::env::var_os(HELPER_ENV) {
+    let executable: PathBuf = match std::env::var_os(HELPER_ENV) {
         Some(helper) => helper.into(),
         None => crate::cli::own_executable(),
     };
@@ -410,16 +411,10 @@ fn start_helper<BackendData: Backend + 'static>(
     let (requests, helper_requests) = UnixStream::pair().map_err(|error| error.to_string())?;
     let wayland_fd = helper_wayland.as_raw_fd();
     let requests_fd = helper_requests.as_raw_fd();
-    let mut command = match application_scope::new(APP_ID) {
-        Some(scope) => {
-            let run = scope.command();
-            let mut command = Command::new(&run[0]);
-            command.args(&run[1..]).arg(executable);
-            command
-        }
-        None => Command::new(executable),
-    };
+    let mut command = Command::new(crate::cli::own_executable());
     command
+        .args(application_scope::new(APP_ID).arguments())
+        .arg(executable)
         .arg(crate::cli::Cli::BROWSER)
         .env("WAYLAND_SOCKET", wayland_fd.to_string())
         .env(ipc::SOCKET_FD_ENV, requests_fd.to_string())
@@ -439,7 +434,6 @@ fn start_helper<BackendData: Backend + 'static>(
     let mut child = command
         .spawn()
         .map_err(|error| format!("unable to start the browser: {error}"))?;
-    application_scope::score_as_application(child.id());
     drop(helper_wayland);
     drop(helper_requests);
     info!("Browser helper started, pid {}", child.id());
