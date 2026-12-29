@@ -88,8 +88,9 @@ container), never on black.
     a generic line), with the engine's own logo (shipped with the shell) in
     place of the page's icon;
   - below the title, its address, in full with its scheme (`http://` or
-    `https://`), with × to forget it (the card is then a new page's,
-    private or not as it was). A click makes it a field: Enter opens the tile on
+    `https://`), with × to empty it, for another address or a search: the
+    card is then a new page's, in a tile that keeps its choices (private, ad
+    blocker, third-party cookies), its history and its session. A click makes it a field: Enter opens the tile on
     what was typed (the address entry's rules), Escape or a click outside
     gives the address back;
   - at the bottom, *Click to start*, as on any placeholder: a click on the
@@ -192,6 +193,38 @@ helper, so sign-ins do; a session cookie ends with the helper.
   from, trackers mostly;
 - `none`.
 
+**One tile's exception**: while the setting is `noThirdParty`, the tab's menu
+offers *Allow third-party cookies in this tab*, then *Block third-party cookies
+in this tab* (`BrowserThirdPartyCookiesMenuItem`, absent from a new page), for a
+site that needs them: one showing its content in a frame of another site,
+which it opens with a cookie (WebKitGTK refuses a `Partitioned` cookie as any
+other). The choice is the tile's (`BrowserNativeState.thirdPartyCookies`), kept
+as the [ad blocker's](#content-blocking) is: from site to site, across
+restarts, not by a page opened from it in a new tile, and forgotten as a
+private page closes.
+
+WebKit's cookie policy is a session's, not a page's, so the tile has a session
+of its own (`tile_session.rs`), kept under `veshell/browser/tiles/<tile>` in
+the user's data and cache (in memory for a private page). The other tiles are
+as they were: neither their policy nor their cache changes, and what the tile
+gives third parties never reaches them.
+
+- **Cookies**: the user stays signed in. The shared session's cookies are
+  copied before the page loads, then each follows the other's changes,
+  removals included; the shared one wins when both changed. A cookie only the
+  tile has goes to the others if it belongs to the site shown (the user signed
+  in there); any other is a third party's and stays. What both agreed on is
+  kept hashed (`known-cookies.json`), so changes made while the tile was
+  closed are followed as it opens; so are the names of its `SameSite=None`
+  cookies, which WebKit saves as such but reads again as `Lax`.
+- **The rest of the site data** (`localStorage`, IndexedDB, service workers) is
+  the tile's own: a site that keeps its sign-in there asks for it again.
+- **Switching** makes the page anew, as WebKit gives a page its session once:
+  same window, address and history, but what was typed is lost and its dialogs
+  close.
+- It goes with the tile and with *Forget this page*, as its
+  [history](#back-and-forward) does. Blocking again keeps it, unused.
+
 The shell gives its Browser settings to the compositor as it starts and as
 they change (`browser_configure`); the compositor keeps them, and gives them
 to the helper as it starts, before any page, and as they change. Private
@@ -284,7 +317,8 @@ The tab's menu (right click or long press) goes on with *Bookmark this page*
 (`BrowserBookmarkMenuItem`): the page's address, title and icon go to the
 end of the bookmarks; on a page already kept it is *Remove bookmark*. A new
 page has neither. The ad blocker's entry follows it
-([Content blocking](#content-blocking)), then, on a site answered for good,
+([Content blocking](#content-blocking)), and third-party cookies'
+([Cookies and site data](#cookies-and-site-data)), then, on a site answered for good,
 *Forget this site's permissions* ([Permissions](#permissions)).
 
 ## What a page asks
@@ -415,10 +449,13 @@ while it goes on (`src/embedder/browser/downloads.rs`).
 A tile closed, or the shell restarted, reopens its page with the pages before
 and after it. The helper keeps them per tile, under the user's data
 (`veshell/browser/sessions/<tile>`, readable by the user alone), as each page
-finishes loading and as it closes. They go with the tile, with *Forget this
-page*, and, for tiles that no longer exist, as the shell starts. A tile opened
-on another address than the one it closed on goes there after them. A private
-page keeps none.
+finishes loading and as it closes. They go with the tile, and, for tiles that
+no longer exist, as the shell starts. A tile opened on another address than the
+one it closed on goes there after them. A private page keeps none.
+
+A page that came from a form (an order, a payment) never sends it again as it
+opens, nor as its tile changes session: its address is loaded instead
+(`never_send_again`), and back or forward passes over the form's answer.
 
 ## Keys
 
@@ -474,7 +511,8 @@ the tile's page, or when the page calls `window.close`.
   `ask_withdrawn`, `notified`, `notification_closed`) comes on the
   `veshell/browser` channel, which only the Web application listens to.
 - `ipc.rs`: one JSON object per line. Requests: open, load, navigate
-  (back, forward, reload, stop), block ads or not, close, configure (the shell's settings and the sites'
+  (back, forward, reload, stop), block ads or not,
+  third-party cookies or not, close, configure (the shell's settings and the sites'
   permissions), answer a question, a notification opened or dismissed, forget
   a tile, fill a login, the accounts shown below the login field or not.
   Events: the page's state, the address entry asked for, a page closed
@@ -489,6 +527,7 @@ the tile's page, or when the page calls `window.close`.
   app id `veshell.browser` whatever GTK sets.
 - `asks.rs` holds what the pages ask until it is answered; `sessions.rs` keeps
   their back and forward history.
+- `tile_session.rs` keeps the session of a tile allowed third-party cookies.
 - `logins.rs` finds the login a page shows, says where its field is when the
   user clicks in it, and fills it.
 - `helper.rs` is the helper: GTK 4 and WebKitGTK on its own main loop. It
@@ -505,7 +544,7 @@ A crash stays in the tiles:
   closed, is dismissed: no client's request may stop the compositor
   (`extra/probe/scenarios/orphan_popups_keep_session.yaml`).
 
-WebKitGTK 6.0, 2.40 or later (pkg-config `webkitgtk-6.0`), and GTK 4 are
+WebKitGTK 6.0, 2.42 or later (pkg-config `webkitgtk-6.0`), and GTK 4 are
 required at build time and at run time. Packaging may start the helper
 through a wrapper of its own (`VESHELL_BROWSER_HELPER`, run with `browser`),
 which gives it what WebKitGTK reads at run time without the session

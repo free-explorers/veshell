@@ -38,6 +38,7 @@ abstract final class BrowserPages {
     String url, {
     bool private = false,
     bool blockAds = true,
+    bool thirdPartyCookies = false,
     Size? size,
     String openLinkInNewTab = '',
   }) => _channel.invokeMethod<void>('browser_open', {
@@ -45,6 +46,7 @@ abstract final class BrowserPages {
     'url': url,
     'private': private,
     'blockAds': blockAds,
+    'thirdPartyCookies': thirdPartyCookies,
     if (size != null && size.isFinite && !size.isEmpty) ...{
       'width': size.width,
       'height': size.height,
@@ -90,6 +92,17 @@ abstract final class BrowserPages {
   }) => _channel.invokeMethod<void>('browser_block_ads', {
     'tileId': tile.uuid,
     'blockAds': blockAds,
+  });
+
+  /// Whether [tile]'s page takes third-party cookies, while the setting
+  /// refuses them: an open one is made again to follow, a closed one is told as
+  /// it opens.
+  static Future<void> thirdPartyCookies(
+    ApplicationTileId tile, {
+    required bool allowed,
+  }) => _channel.invokeMethod<void>('browser_third_party_cookies', {
+    'tileId': tile.uuid,
+    'thirdPartyCookies': allowed,
   });
 
   /// Closes [tile]'s page: its window, web view and web process go.

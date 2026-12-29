@@ -1,0 +1,36 @@
+# A page that came from a form is loaded again as its tile takes third-party
+# cookies, then as the tile is closed and opened: the form is not sent again,
+# and going back leads to the form.
+name: Web sends a form once
+fixture: two-apps
+size: 1280x800
+via: compositor
+steps:
+  - client: python3 extra/probe/scenarios/clients/order_form.py
+  - type: Web
+  - wait_for: {find: text=Web, visible: true}
+  - key: Enter
+  - wait_for: {find: text=Search or enter an address, visible: true}
+  - type: 'http://127.0.0.1:18733/form'
+    via: flutter
+  - key: Enter
+  - wait_for: {find: type=BrowserTabNavigation, count: 1, timeout: 20000}
+  - wait: 4000
+  - tap: {x: 700, y: 600}
+  - wait: 2500
+  - touch: {x: 76, y: 24, holdMs: 1200}
+  - wait_for: {find: text=Allow third-party cookies in this tab, visible: true}
+  - tap: text=Allow third-party cookies in this tab
+  - wait: 3500
+  # Closed, then opened again.
+  - tap: {x: 248, y: 24}
+  - wait: 2500
+  - tap: text=Click to start
+  - wait_for: {find: type=BrowserTabNavigation, count: 1, timeout: 20000}
+  - wait: 4000
+  # Back.
+  - tap: {x: 124, y: 24}
+  - wait: 2500
+expect:
+  - client:
+      - form-again-after-1-order

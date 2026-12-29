@@ -17,6 +17,7 @@ import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/browser_app.dart';
 import 'package:shell/browser_app/widget/browser_block_ads_menu_item.dart';
+import 'package:shell/browser_app/widget/browser_third_party_cookies_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_bookmark_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_downloads_button.dart';
 import 'package:shell/browser_app/widget/browser_permissions_menu_item.dart';
@@ -332,7 +333,8 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
   );
 
   /// The login its page shows, the page as a bookmark and as a file, whether
-  /// the tile blocks ads, and what its site was allowed.
+  /// the tile blocks ads and takes third-party cookies, and what its site was
+  /// allowed.
   @override
   List<Widget> menuItems(
     ApplicationTileId windowId,
@@ -342,6 +344,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     BrowserBookmarkMenuItem(windowId: windowId),
     BrowserSavePageMenuItem(windowId: windowId),
     BrowserBlockAdsMenuItem(windowId: windowId),
+    BrowserThirdPartyCookiesMenuItem(windowId: windowId),
     BrowserPermissionsMenuItem(windowId: windowId),
   ];
 

@@ -18,6 +18,7 @@ pub mod logins;
 pub mod memory;
 pub mod page_icon;
 pub mod sessions;
+pub mod tile_session;
 
 use std::collections::{HashMap, VecDeque};
 use std::io::Write;
@@ -111,15 +112,18 @@ impl Browser {
 }
 
 /// Opens [tile]'s page on [url], [private] or not, blocking ads or not
-/// ([block_ads], while the setting is on), its menus in the shell's
+/// ([block_ads], while the setting is on), taking third-party cookies or not
+/// ([third_party_cookies], while the setting refuses them), its menus in the shell's
 /// words ([labels]): its window comes as a new toplevel of the helper, tagged
 /// with [tile], at the tile's [size] when given.
+#[allow(clippy::too_many_arguments)]
 pub fn open<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
     tile: &str,
     url: &str,
     private: bool,
     block_ads: bool,
+    third_party_cookies: bool,
     size: Option<Size<i32, Logical>>,
     labels: Labels,
 ) -> Result<(), String> {
@@ -149,6 +153,7 @@ pub fn open<BackendData: Backend + 'static>(
             url: url.to_owned(),
             private,
             block_ads,
+            third_party_cookies,
             labels,
         },
     )
@@ -197,6 +202,25 @@ pub fn block_ads<BackendData: Backend + 'static>(
         &Request::BlockAds {
             tile: tile.to_owned(),
             block_ads,
+        },
+    )
+}
+
+/// Whether [tile]'s page takes third-party cookies, while the setting refuses
+/// them; nothing while it is not open, as it is told when it opens.
+pub fn third_party_cookies<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    tile: &str,
+    allowed: bool,
+) -> Result<(), String> {
+    if !state.browser.pages.contains_key(tile) {
+        return Ok(());
+    }
+    send(
+        state,
+        &Request::ThirdPartyCookies {
+            tile: tile.to_owned(),
+            allowed,
         },
     )
 }

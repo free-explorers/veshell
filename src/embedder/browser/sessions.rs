@@ -2,12 +2,16 @@
 //! own (`browser/sessions/<uuid>` in [`private_files::data_directory`]): its page
 //! opens with it again. WebKit writes it (addresses, titles, scroll
 //! positions, what was typed in forms). A private page has none.
+//!
+//! What is kept of a tile goes from here with it, its own session included
+//! ([`tile_session`]).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use tracing::warn;
 
+use super::tile_session;
 use crate::private_files;
 
 fn directory() -> Option<PathBuf> {
@@ -49,18 +53,22 @@ fn write(directory: &Path, path: &Path, session: &[u8]) -> std::io::Result<()> {
     private_files::write_private(path, session)
 }
 
-/// Removes tile [uuid]'s history: the tile is gone, or forgot its page.
+/// Removes tile [uuid]'s history and session: the tile is gone.
 pub fn forget(uuid: &str) {
+    tile_session::forget(uuid);
     if let Some(path) = directory().and_then(|directory| file(&directory, uuid)) {
         let _ = fs::remove_file(path);
     }
 }
 
-/// Removes the histories of tiles that no longer exist (their state file,
+/// Removes the histories and sessions of tiles that no longer exist (their state file,
 /// `persistent_window_<uuid>.json` in [persistence_directory], is gone): a
 /// crash between the tile's removal and its history's would leave them.
 pub fn sweep_orphans(persistence_directory: &Path) {
     if let Some(directory) = directory() {
+        sweep(&directory, persistence_directory);
+    }
+    for directory in tile_session::roots() {
         sweep(&directory, persistence_directory);
     }
 }
@@ -79,7 +87,12 @@ fn sweep(directory: &Path, persistence_directory: &Path) {
         {
             continue;
         }
-        if let Err(error) = fs::remove_file(&path) {
+        let removed = if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            fs::remove_dir_all(&path)
+        } else {
+            fs::remove_file(&path)
+        };
+        if let Err(error) = removed {
             warn!("Unable to remove {}: {error}", path.display());
         }
     }
@@ -108,6 +121,10 @@ mod tests {
         for uuid in [KEPT, GONE] {
             write(&sessions, &sessions.join(uuid), b"history").unwrap();
         }
+        let tiles = root.join("tiles");
+        for uuid in [KEPT, GONE] {
+            fs::create_dir_all(tiles.join(uuid).join("storage")).unwrap();
+        }
         fs::write(
             persistence.join(format!("persistent_window_{KEPT}.json")),
             "{}",
@@ -118,6 +135,9 @@ mod tests {
 
         assert_eq!(fs::read(sessions.join(KEPT)).unwrap(), b"history");
         assert!(!sessions.join(GONE).exists());
+        sweep(&tiles, &persistence);
+        assert!(tiles.join(KEPT).join("storage").exists());
+        assert!(!tiles.join(GONE).exists());
         fs::remove_dir_all(root).unwrap();
     }
 }

@@ -107,7 +107,7 @@ the prepared shell and engine instead; see [building and packaging](building.md)
       <td>libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev</td>
     </tr>
     <tr>
-      <td>WebKitGTK 6.0 >= 2.40 and GTK 4 (the Browser; build and run time)</td>
+      <td>WebKitGTK 6.0 >= 2.42 and GTK 4 (the Browser; build and run time)</td>
       <td>webkitgtk-6.0, gtk4</td>
       <td>webkitgtk6.0-devel, gtk4-devel</td>
       <td>libwebkitgtk-6.0-dev, libgtk-4-dev</td>

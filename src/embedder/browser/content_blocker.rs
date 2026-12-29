@@ -49,6 +49,12 @@ pub struct PageBlocker {
     blocks: Cell<bool>,
 }
 
+impl PageBlocker {
+    pub fn blocks(&self) -> bool {
+        self.blocks.get()
+    }
+}
+
 /// The blocker of the helper's pages.
 pub struct ContentBlocker {
     /// The open pages', private or not.
