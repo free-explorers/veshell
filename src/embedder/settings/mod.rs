@@ -1235,18 +1235,11 @@ impl<BackendData: Backend + 'static> SettingsManager<BackendData> {
         }
         let config_folder = Path::new(&config_folder_path);
 
-        let cache_folder_path = std::env::var("VESHELL_CACHE_DIR")
-            .or_else(|_| {
-                std::env::var("XDG_CACHE_HOME")
-                    .map(|xdg_cache_home| format!("{}/veshell", xdg_cache_home))
-                    .or_else(|_| {
-                        std::env::var("HOME").map(|home| format!("{}/.cache/veshell", home))
-                    })
-            })
-            .unwrap();
-        if std::env::var("VESHELL_CACHE_DIR").is_err() {
-            std::env::set_var("VESHELL_CACHE_DIR", &cache_folder_path);
-        }
+        let cache_folder_path = crate::private_files::cache_directory()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        std::env::set_var("VESHELL_CACHE_DIR", &cache_folder_path);
         // The previews of tiles removed while their window was still writing
         // one would otherwise stay forever.
         crate::capture::window_preview::sweep_orphan_previews(

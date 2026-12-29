@@ -68,8 +68,7 @@ cancels the closing. Floating tiles, and the shell with animations disabled,
 do neither.
 
 The tile's last frame is also persisted, as `window_previews/<uuid>.png` in the
-compositor's cache directory (`VESHELL_CACHE_DIR`, by default
-`$XDG_CACHE_HOME/veshell`): from the frame captured when the shell asks the
+compositor's [cache directory](state_manager.md#what-the-tiles-keep): from the frame captured when the shell asks the
 window to close, or else from the window's last committed frame when it is
 removed. Nothing is copied while the window lives. The compositor stores the
 window's content (without client-side decorations) averaged down to one pixel

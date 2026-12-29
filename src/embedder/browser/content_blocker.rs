@@ -68,8 +68,8 @@ pub struct ContentBlocker {
 
 impl ContentBlocker {
     pub fn new() -> Rc<Self> {
-        let directory = glib::user_cache_dir()
-            .join("veshell")
+        let directory = crate::private_files::cache_directory()
+            .unwrap_or_default()
             .join("browser")
             .join("content-blocker");
         let compiled = directory.join("compiled");

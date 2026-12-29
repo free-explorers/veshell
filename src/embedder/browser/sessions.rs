@@ -1,5 +1,5 @@
 //! The back and forward history of each Browser tile, kept in a file of its
-//! own (`veshell/browser/sessions/<uuid>` under the user's data): its page
+//! own (`browser/sessions/<uuid>` in [`private_files::data_directory`]): its page
 //! opens with it again. WebKit writes it (addresses, titles, scroll
 //! positions, what was typed in forms). A private page has none.
 
@@ -12,8 +12,7 @@ use crate::private_files;
 
 fn directory() -> Option<PathBuf> {
     Some(
-        private_files::data_home()?
-            .join("veshell")
+        private_files::data_directory()?
             .join("browser")
             .join("sessions"),
     )

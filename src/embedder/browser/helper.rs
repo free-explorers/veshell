@@ -25,6 +25,7 @@ use super::logins::{self, LoginState};
 use super::memory;
 use super::page_icon::{self, IconLink, PageIcons};
 use super::sessions;
+use crate::private_files;
 
 /// A page: its window and its web view.
 struct Page {
@@ -341,14 +342,18 @@ fn handle(helper: &Rc<Helper>, request: Request) {
     }
 }
 
-/// The pages' session, kept under the user's data and cache, in folders of
-/// the Browser's own (`veshell/browser/`): its cookies (`cookies.sqlite`, so
+/// The pages' session, kept in Veshell's data and cache, in folders of the
+/// Browser's own (`browser/`): its cookies (`cookies.sqlite`, so
 /// that sign-ins outlive the helper), storage, and cache. WebKit's default
 /// session keeps no cookies, and shares its folders with any WebKitGTK
 /// application.
 fn session() -> webkit6::NetworkSession {
-    let data = glib::user_data_dir().join("veshell").join("browser");
-    let cache = glib::user_cache_dir().join("veshell").join("browser");
+    let data = private_files::data_directory()
+        .unwrap_or_default()
+        .join("browser");
+    let cache = private_files::cache_directory()
+        .unwrap_or_default()
+        .join("browser");
     let session = webkit6::NetworkSession::new(data.to_str(), cache.to_str());
     if let (Some(cookies), Some(path)) = (
         session.cookie_manager(),

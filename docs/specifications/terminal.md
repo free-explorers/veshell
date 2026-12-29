@@ -151,8 +151,8 @@ A compositor crash or restart behaves like a close: the content is saved every
 
 ### Saved state
 
-One directory per tile, `$XDG_DATA_HOME/veshell/terminal/<uuid>/` (mode
-`0700`): `screen` (the content, written back as a VT stream of text and SGR
+One directory per tile, `terminal/<uuid>/` in Veshell's
+[data directory](state_manager.md#what-the-tiles-keep) (mode `0700`): `screen` (the content, written back as a VT stream of text and SGR
 sequences, which replays whatever the parser, and reflows at another width)
 and `history`, both `0600`: scrollback and commands often hold secrets. It is
 removed with the tile; the compositor also removes, at startup, the
@@ -172,7 +172,7 @@ When the kernel ends a command for lack of memory, the shell goes on
 the whole terminal closes, as when its shell exits.
 
 bash, zsh and fish get a small script (installed in
-`$XDG_DATA_HOME/veshell/terminal/integration/`), which reads the user's own
+`terminal/integration/` in Veshell's data directory), which reads the user's own
 configuration first, then:
 
 - loads the tile's history after the global one: the up arrow walks the
