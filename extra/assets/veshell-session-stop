@@ -10,7 +10,13 @@
 # their descendants) running in the background after logout. Queued without
 # blocking so a slow-to-die application cannot outlast TimeoutStopSec and
 # abort the rest of the teardown; the user manager finishes the stop jobs.
-systemctl --user stop --no-block 'veshell-launch-*.service' 2>/dev/null || true
+#
+# The scopes are Web's, whose helper leaves by itself unless it hangs, and
+# those of what the shell opened. The terminals' are left alone: their shells
+# are hung up with the compositor, and what outlives that was meant to.
+systemctl --user stop --no-block 'veshell-launch-*.service' \
+    'app-veshell-veshell.browser-*.scope' \
+    'app-veshell-opened-*.scope' 2>/dev/null || true
 
 # Force stop of graphical-session.target so the user manager never keeps an
 # orphaned active target after the compositor is gone.

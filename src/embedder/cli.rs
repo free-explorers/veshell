@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 /// The executable to run this binary's own subcommands with
-/// ([`Cli::BROWSER`], [`Cli::PREVIEW`]): its path, unless the file was replaced
+/// ([`Cli::BROWSER`], [`Cli::APPLICATION`], [`Cli::PREVIEW`]): its path, unless the file was replaced
 /// since it started (`make install-local` in a running session), in which case
 /// the running one, through `/proc/self/exe`. A helper must speak the
 /// protocol of the compositor that starts it, not the new one's; and the path
@@ -34,6 +34,9 @@ pub enum Action {
         path: PathBuf,
         directory: PathBuf,
     },
+    /// Become an application the shell starts, in a scope of its own (see
+    /// `crate::application_scope`).
+    Application { unit: String, command: Vec<String> },
     /// Run the Browser's helper, for the compositor (see `crate::browser`).
     Browser,
     /// Run a password manager's provider, for the compositor (see
@@ -80,6 +83,10 @@ Options:
     /// The subcommand the compositor runs as a password manager's provider.
     /// Not in [Self::USAGE] either.
     pub const VAULT_PROVIDER: &'static str = "vault-provider";
+
+    /// The subcommand the compositor and the shell start applications with.
+    /// Not in [Self::USAGE] either.
+    pub const APPLICATION: &'static str = "application";
 
     /// The subcommand the desktop files of the shell's applications run.
     const OPEN: &'static str = "open";
@@ -129,6 +136,13 @@ Options:
                 directory: directory.into(),
             }),
             (Self::PREVIEW, _) => Err("preview expects a kind, a file and a directory".to_string()),
+            (Self::APPLICATION, [unit, command @ ..]) if !command.is_empty() => {
+                Ok(Action::Application {
+                    unit: unit.clone(),
+                    command: command.to_vec(),
+                })
+            }
+            (Self::APPLICATION, _) => Err("application expects a unit and a command".to_string()),
             (Self::BROWSER, []) => Ok(Action::Browser),
             (Self::BROWSER, [extra, ..]) => Err(format!("unexpected argument `{extra}`")),
             (Self::VAULT_PROVIDER, [name]) => Ok(Action::VaultProvider { name: name.clone() }),
@@ -244,6 +258,21 @@ mod tests {
         assert!(parse(&["preview", "pdf"]).is_err());
         // Only as the first argument.
         assert!(parse(&["--session", "preview", "pdf", "/a", "/b"]).is_err());
+    }
+
+    #[test]
+    fn application_takes_a_unit_and_a_command() {
+        assert_eq!(
+            parse(&["application", "a.scope", "sh", "--version"])
+                .unwrap()
+                .action,
+            Action::Application {
+                unit: "a.scope".to_owned(),
+                command: vec!["sh".to_owned(), "--version".to_owned()],
+            }
+        );
+        assert!(parse(&["application", "a.scope"]).is_err());
+        assert!(parse(&["application"]).is_err());
     }
 
     #[test]

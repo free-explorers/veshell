@@ -131,7 +131,7 @@ pub fn activate_window<BackendData: Backend + 'static>(
                 );
                 return;
             };
-            x11_surface.set_activated(false).unwrap();
+            let _ = x11_surface.set_activated(false);
 
             let target = KeyboardFocusTarget::X11Surface(x11_surface);
             data.lock.forget_keyboard_focus(&target);
@@ -236,7 +236,7 @@ fn focus_surface_stacked<BackendData: Backend + 'static>(
                     format!("X11 Surface {surface_id} doesn't exist"),
                 ));
             };
-            x11_surface.set_activated(true).unwrap();
+            let _ = x11_surface.set_activated(true);
 
             if !x11_surface.is_override_redirect() {
                 if raise {

@@ -11,6 +11,7 @@ import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/meta_window/provider/process_info_state.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
+import 'package:shell/shared/util/own_executable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
@@ -307,8 +308,8 @@ class AppLaunch extends _$AppLaunch {
     return false;
   }
 
-  /// Plain exec fallback for systems without a systemd user manager: the
-  /// application is launched the historical way, without launch attribution.
+  /// Fallback for systems without a systemd user manager: the application is
+  /// the shell's child ([asApplication]), without launch attribution.
   ///
   /// Only used in two cases for tracked launches, both detectable *before*
   /// the application process exists — so the fallback can never spawn a
@@ -325,18 +326,16 @@ class AppLaunch extends _$AppLaunch {
   /// surface as `process exited with code N` in the placeholder's
   /// execution logs instead.
   Future<Process> _launchStandard(LaunchConfig config) {
-    final workingDirectory = config.workingDirectory;
-    if (config.argv.isNotEmpty) {
-      return Process.start(
-        config.argv.first,
-        config.argv.skip(1).toList(),
-        workingDirectory: workingDirectory,
-      );
-    }
-    return Process.start('/bin/sh', [
-      '-c',
-      config.command ?? '',
-    ], workingDirectory: workingDirectory);
+    final command = asApplication(
+      config.argv.isNotEmpty
+          ? config.argv
+          : ['/bin/sh', '-c', config.command ?? ''],
+    );
+    return Process.start(
+      command.first,
+      command.skip(1).toList(),
+      workingDirectory: config.workingDirectory,
+    );
   }
 
   Future<_Launch> _launchTracked(LaunchConfig config, String unitPrefix) async {

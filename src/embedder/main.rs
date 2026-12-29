@@ -94,8 +94,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             path,
             directory,
         } => {
-            // Nothing else of the compositor: this process only reads [path].
+            // Nothing else of the compositor: this process only reads [path],
+            // which may take a lot of memory.
+            application_scope::score_as_application();
             std::process::exit(preview::run(kind, path, directory));
+        }
+        Action::Application { unit, command } => {
+            std::process::exit(application_scope::run(&unit, &command));
         }
         Action::Browser => {
             // Nothing else of the compositor: the process is a GTK client.

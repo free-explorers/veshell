@@ -309,8 +309,14 @@ fn link_libflutter_engine(libflutter_engine_dir: &str) {
     if let Ok(lib_dir) = std::env::var("VESHELL_LIB_DIR") {
         println!("cargo:rustc-link-arg=-Wl,-rpath={}", lib_dir);
     } else {
-        // link when is running from source
-        println!("cargo:rustc-link-arg=-Wl,-rpath={}", libflutter_engine_dir);
+        // link when is running from source. Absolute: Veshell runs its own
+        // binary from other directories (a terminal's shell starts in its own).
+        let libflutter_engine_dir = std::path::absolute(libflutter_engine_dir)
+            .expect("Failed to resolve the Flutter engine's directory");
+        println!(
+            "cargo:rustc-link-arg=-Wl,-rpath={}",
+            libflutter_engine_dir.display()
+        );
     }
 }
 

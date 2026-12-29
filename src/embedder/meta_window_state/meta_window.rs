@@ -703,14 +703,11 @@ impl<BackendData: Backend + 'static> State<BackendData> {
                             {
                                 x11_fullscreen =
                                     Some(matches!(value.as_ref(), Some(DisplayMode::Fullscreen)));
+                                // Fails only once Xwayland has ended.
                                 match value {
                                     Some(DisplayMode::Maximized) => {
-                                        x11_surface
-                                            .set_maximized(true)
-                                            .expect("Failed to maximize window");
-                                        x11_surface
-                                            .set_fullscreen(false)
-                                            .expect("Failed to un-fullscreen window");
+                                        let _ = x11_surface.set_maximized(true);
+                                        let _ = x11_surface.set_fullscreen(false);
                                     }
                                     Some(DisplayMode::Fullscreen) => {
                                         // Like the xdg path: fullscreen only,
@@ -718,20 +715,12 @@ impl<BackendData: Backend + 'static> State<BackendData> {
                                         // window with both states as
                                         // maximized and keeps the work-area
                                         // size it had.
-                                        x11_surface
-                                            .set_maximized(false)
-                                            .expect("Failed to un-maximize window");
-                                        x11_surface
-                                            .set_fullscreen(true)
-                                            .expect("Failed to fullscreen window");
+                                        let _ = x11_surface.set_maximized(false);
+                                        let _ = x11_surface.set_fullscreen(true);
                                     }
                                     Some(DisplayMode::Floating) => {
-                                        x11_surface
-                                            .set_maximized(false)
-                                            .expect("Failed to un-maximize window");
-                                        x11_surface
-                                            .set_fullscreen(false)
-                                            .expect("Failed to un-fullscreen window");
+                                        let _ = x11_surface.set_maximized(false);
+                                        let _ = x11_surface.set_fullscreen(false);
                                     }
                                     None => {}
                                 }

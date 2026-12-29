@@ -141,7 +141,7 @@ struct Session {
     pty: OwnedFd,
     shell_pid: i32,
     /// The systemd scope the shell runs in, stopped with the terminal.
-    scope: Option<ApplicationScope>,
+    scope: ApplicationScope,
     directory: PathBuf,
     size: WindowSize,
     /// The foreground process last reported: none at the prompt.
@@ -410,16 +410,12 @@ pub fn open<BackendData: Backend + 'static>(
     env.insert("TERM_PROGRAM".to_owned(), "veshell".to_owned());
     env.insert("VESHELL_TERMINAL_SESSION".to_owned(), id.clone());
 
-    // `env` drops what alacritty's pty sets for its own windows; `systemd-run
-    // --scope` then execs the shell, which keeps the pty's process.
-    let mut arguments: Vec<String> = ["-u", "ALACRITTY_WINDOW_ID", "-u", "WINDOWID"]
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
+    // Each execs the next, down to the shell, which keeps the pty's process:
+    // Veshell moves it to its scope, and `env` drops what alacritty's pty sets
+    // for its own windows.
     let scope = application_scope::new("terminal");
-    if let Some(scope) = &scope {
-        arguments.extend(scope.command());
-    }
+    let mut arguments = scope.arguments().to_vec();
+    arguments.extend(["env", "-u", "ALACRITTY_WINDOW_ID", "-u", "WINDOWID"].map(str::to_owned));
     arguments.push(shell.clone());
     arguments.extend(shell_arguments);
 
@@ -428,13 +424,15 @@ pub fn open<BackendData: Backend + 'static>(
         .filter(|path| path.is_dir())
         .or_else(|| std::env::var_os("HOME").map(PathBuf::from));
     let options = Options {
-        shell: Some(Shell::new("env".to_owned(), arguments)),
+        shell: Some(Shell::new(
+            crate::cli::own_executable().to_string_lossy().into_owned(),
+            arguments,
+        )),
         working_directory,
         drain_on_exit: true,
         env,
     };
     let pty = tty::new(&options, size, 0).map_err(|error| error.to_string())?;
-    application_scope::score_as_application(pty.child().id());
     let shell_pid = pty.child().id() as i32;
     let controller = OwnedFd::from(pty.file().try_clone().map_err(|error| error.to_string())?);
     let cwd_sender = sender.clone();
@@ -484,18 +482,17 @@ pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, uui
     session.save();
     // The event loop's thread hangs the shell up (SIGHUP) as it ends.
     let _ = session.sender.send(Msg::Shutdown);
-    if let Some(scope) = session.scope.take() {
-        // What the shell left running (a background job, `nohup`) goes with
-        // the scope, once the shell had time to save its history.
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(3));
-            let _ = std::process::Command::new("systemctl")
-                .args(["--user", "stop", "--no-block", scope.unit()])
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status();
-        });
-    }
+    // What the shell left running (a background job, `nohup`) goes with the
+    // scope, once the shell had time to save its history.
+    let scope = session.scope;
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(3));
+        let _ = std::process::Command::new("systemctl")
+            .args(["--user", "stop", "--no-block", scope.unit()])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    });
     if state.terminals.focused.as_deref() == Some(uuid) {
         state.terminals.focused = None;
     }

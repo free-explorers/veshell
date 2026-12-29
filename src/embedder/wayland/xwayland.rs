@@ -12,6 +12,8 @@ pub mod xwayland {
     use serde_json::json;
     use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 
+    use smithay::reexports::calloop::generic::Generic;
+    use smithay::reexports::calloop::{Interest, Mode, PostAction, RegistrationToken};
     use smithay::reexports::wayland_server::Client;
 
     use smithay::utils::{Logical, Point, Rectangle, Size};
@@ -32,7 +34,9 @@ pub mod xwayland {
     };
     use std::borrow::Borrow;
     use std::cell::RefCell;
+    use std::collections::VecDeque;
     use std::os::fd::OwnedFd;
+    use std::time::{Duration, Instant};
     use uuid::Uuid;
 
     use tracing::{error, info, trace, warn};
@@ -44,6 +48,36 @@ pub mod xwayland {
         /// Cursor theme and pixel size last merged into the X resource
         /// database, so scale updates do not respawn `xrdb` for nothing.
         merged_cursor_resources: Option<(String, u32)>,
+    }
+
+    /// The Xwayland process, from its start until it has gone.
+    pub struct XWaylandServer {
+        /// Holds the display's lock and the server's Wayland client.
+        source: Option<RegistrationToken>,
+        /// Its window manager, while connected.
+        window_manager: Option<XwmId>,
+        has_exited: bool,
+    }
+
+    /// The last times Xwayland was started again.
+    #[derive(Default)]
+    pub struct XWaylandRestarts(VecDeque<Instant>);
+
+    impl XWaylandRestarts {
+        /// As many restarts in as long mean that it cannot run.
+        const MOST: usize = 3;
+        const WITHIN: Duration = Duration::from_secs(60);
+
+        /// Whether to start it again at [now], which then counts as one.
+        pub(crate) fn allow(&mut self, now: Instant) -> bool {
+            self.0
+                .retain(|restart| now.duration_since(*restart) < Self::WITHIN);
+            let allowed = self.0.len() < Self::MOST;
+            if allowed {
+                self.0.push_back(now);
+            }
+            allowed
+        }
     }
 
     impl XWaylandState {
@@ -157,21 +191,42 @@ pub mod xwayland {
 
     impl<BackendData: Backend> State<BackendData> {
         pub fn start_xwayland(data: &mut State<BackendData>) {
+            data.spawn_xwayland(None);
+        }
+
+        /// Starts Xwayland, on [display] when given and free.
+        fn spawn_xwayland(&mut self, display: Option<u32>) {
             use std::process::Stdio;
 
             //XWaylandKeyboardGrabState::new::<Self>(&self.display_handle.clone());
 
-            let (xwayland, client) = XWayland::spawn(
-                &data.display_handle,
-                None,
-                std::iter::empty::<(String, String)>(),
-                std::iter::empty::<String>(),
-                true,
-                Stdio::null(),
-                Stdio::null(),
-                |_| (),
-            )
-            .expect("failed to start XWayland");
+            let spawn = |display: Option<u32>| {
+                XWayland::spawn(
+                    &self.display_handle,
+                    display,
+                    std::iter::empty::<(String, String)>(),
+                    std::iter::empty::<String>(),
+                    true,
+                    Stdio::null(),
+                    Stdio::null(),
+                    |_| (),
+                )
+            };
+            let spawned = match spawn(display) {
+                Err(err) if display.is_some() => {
+                    warn!(?err, "X11 display not available, using another");
+                    spawn(None)
+                }
+                spawned => spawned,
+            };
+            let (xwayland, client) = match spawned {
+                Ok(spawned) => spawned,
+                Err(err) => {
+                    error!(?err, "Failed to start Xwayland: no X11 applications");
+                    self.set_x11_display(None);
+                    return;
+                }
+            };
 
             // Published before the server is ready: its sockets are already
             // bound, so an early client only waits for it. The session imports
@@ -179,60 +234,142 @@ pub mod xwayland {
             // `DISPLAY` set on readiness would never reach the applications
             // systemd and D-Bus start.
             let display_number = xwayland.display_number();
-            data.x11_display = Some(display_number);
-            std::env::set_var("DISPLAY", format!(":{display_number}"));
+            self.set_x11_display(Some(display_number));
 
-            let ret = data
-                .loop_handle
-                .insert_source(xwayland, move |event, _, data| match event {
-                    XWaylandEvent::Ready {
-                        x11_socket,
-                        display_number,
-                    } => {
-                        data.xwayland_state = Some(XWaylandState {
-                            client: client.clone(),
-                            xwm: None,
-                            display: display_number,
-                            merged_cursor_resources: None,
-                        });
-                        let wm = X11Wm::start_wm(
-                            data.loop_handle.clone(),
-                            &data.display_handle,
+            let exit = client
+                .get_data::<XWaylandClientData>()
+                .and_then(|data| data.pidfd())
+                .and_then(|pidfd| pidfd.try_clone_to_owned().ok());
+            let watches_exit = exit.is_some_and(|exit| {
+                self.loop_handle
+                    .insert_source(
+                        Generic::new(exit, Interest::READ, Mode::Level),
+                        |_, _, data: &mut State<BackendData>| {
+                            if let Some(server) = data.xwayland_server.as_mut() {
+                                server.has_exited = true;
+                            }
+                            data.restart_lost_xwayland();
+                            Ok(PostAction::Remove)
+                        },
+                    )
+                    .is_ok()
+            });
+
+            let source =
+                self.loop_handle
+                    .insert_source(xwayland, move |event, _, data| match event {
+                        XWaylandEvent::Ready {
                             x11_socket,
-                            client.clone(),
-                        )
-                        .expect("Failed to attach X11 Window Manager");
-                        data.xwayland_state.as_mut().unwrap().xwm = Some(wm);
-                        // Xwayland starts lazily, after `on_outputs_changed`
-                        // already ran, so the X toolkit settings (cursor size,
-                        // DPI, client scale) were never applied. Without them
-                        // the first X client falls back to its own defaults,
-                        // which on a multi-monitor setup made it use a 2x
-                        // cursor until an output change re-applied the scale.
-                        data.refresh_xwayland_settings();
+                            display_number,
+                        } => {
+                            let wm = match X11Wm::start_wm(
+                                data.loop_handle.clone(),
+                                &data.display_handle,
+                                x11_socket,
+                                client.clone(),
+                            ) {
+                                Ok(wm) => wm,
+                                Err(err) => {
+                                    // It ended meanwhile, or is of no use.
+                                    error!(?err, "Failed to attach X11 Window Manager");
+                                    data.disconnect_xwayland();
+                                    return;
+                                }
+                            };
+                            if let Some(server) = data.xwayland_server.as_mut() {
+                                server.window_manager = Some(wm.id());
+                            }
+                            data.xwayland_state = Some(XWaylandState {
+                                client: client.clone(),
+                                xwm: Some(wm),
+                                display: display_number,
+                                merged_cursor_resources: None,
+                            });
+                            // Xwayland starts lazily, after `on_outputs_changed`
+                            // already ran, so the X toolkit settings (cursor size,
+                            // DPI, client scale) were never applied. Without them
+                            // the first X client falls back to its own defaults,
+                            // which on a multi-monitor setup made it use a 2x
+                            // cursor until an output change re-applied the scale.
+                            data.refresh_xwayland_settings();
 
-                        if let Some(flutter_engine) = data.flutter_engine.as_mut() {
-                            flutter_engine.set_environment_variable(
-                                "DISPLAY",
-                                Some(format!(":{}", display_number).as_str()),
-                            );
+                            data.set_x11_display(Some(display_number));
                         }
-                    }
-                    XWaylandEvent::Error => {
-                        data.xwayland_state = None;
-                        data.x11_display = None;
-                        std::env::remove_var("DISPLAY");
-                        if let Some(flutter_engine) = data.flutter_engine.as_mut() {
-                            flutter_engine.set_environment_variable("DISPLAY", None);
-                        }
-                    }
-                });
-            if let Err(e) = ret {
-                tracing::error!(
-                    "Failed to insert the XWaylandSource into the event loop: {}",
-                    e
-                );
+                        XWaylandEvent::Error => data.disconnect_xwayland(),
+                    });
+            match source {
+                Ok(source) => {
+                    self.xwayland_server = Some(XWaylandServer {
+                        source: Some(source),
+                        window_manager: None,
+                        has_exited: !watches_exit,
+                    });
+                }
+                Err(err) => {
+                    error!("Failed to insert the XWaylandSource into the event loop: {err}");
+                    self.set_x11_display(None);
+                }
             }
+        }
+
+        /// Tells the applications started from now on which X11 display they
+        /// have.
+        fn set_x11_display(&mut self, display: Option<u32>) {
+            self.x11_display = display;
+            let name = display.map(|display| format!(":{display}"));
+            match &name {
+                Some(name) => std::env::set_var("DISPLAY", name),
+                None => std::env::remove_var("DISPLAY"),
+            }
+            if let Some(flutter_engine) = self.flutter_engine.as_mut() {
+                flutter_engine.set_environment_variable("DISPLAY", name.as_deref());
+            }
+        }
+
+        /// Lets go of the server: it exits if it has not yet, and its display
+        /// is free for the next one.
+        fn disconnect_xwayland(&mut self) {
+            if let Some(source) = self
+                .xwayland_server
+                .as_mut()
+                .and_then(|server| server.source.take())
+            {
+                self.loop_handle.remove(source);
+            }
+        }
+
+        /// Starts Xwayland again once the last one is gone: ended by the
+        /// kernel for lack of memory, or crashed. The compositor outlives it,
+        /// so X11 applications would not start until the next login.
+        ///
+        /// Both its process must have exited, which holds the display's
+        /// sockets until then, and its window manager must have handled what it
+        /// last sent, if it had one.
+        fn restart_lost_xwayland(&mut self) {
+            if !self
+                .xwayland_server
+                .as_ref()
+                .is_some_and(|server| server.has_exited && server.window_manager.is_none())
+            {
+                return;
+            }
+            self.disconnect_xwayland();
+            self.xwayland_server = None;
+            // [`Self::xwayland_state`] stays until the next server's replaces
+            // it: smithay still asks for the window manager, for a selection
+            // that was being sent.
+            if !self.xwayland_restarts.allow(Instant::now()) {
+                error!("Xwayland keeps ending: no X11 applications");
+                self.set_x11_display(None);
+                return;
+            }
+            warn!("Xwayland ended, starting it again");
+            // Once the sources removed above are dropped, and the lock of the
+            // display with them.
+            self.loop_handle.insert_idle(|data| {
+                let display = data.x11_display;
+                data.spawn_xwayland(display);
+            });
         }
 
         pub fn get_x11_surface_id(x11_surface: &X11Surface) -> u64 {
@@ -400,6 +537,36 @@ pub mod xwayland {
                 .unwrap()
         }
 
+        /// The server ended. What it showed goes, as its clients did; nothing
+        /// tells of each window.
+        fn disconnected(&mut self, xwm: XwmId) {
+            if self
+                .xwayland_server
+                .as_ref()
+                .and_then(|server| server.window_manager)
+                != Some(xwm)
+            {
+                return;
+            }
+            warn!("Xwayland disconnected");
+            let surfaces: Vec<X11Surface> = self.x11_surfaces.values().cloned().collect();
+            for surface in surfaces {
+                self.unmapped_window(xwm, surface.clone());
+                self.destroyed_window(xwm, surface);
+            }
+            self.x11_surface_per_wl_surface.clear();
+            for selection in [SelectionTarget::Clipboard, SelectionTarget::Primary] {
+                self.cleared_selection(xwm, selection);
+            }
+            if let Some(server) = self.xwayland_server.as_mut() {
+                server.window_manager = None;
+            }
+            self.disconnect_xwayland();
+            self.restart_lost_xwayland();
+        }
+
+        // What is asked of a window below fails once the server has ended, which
+        // [`Self::disconnected`] tells of a moment later.
         fn new_window(&mut self, _xwm: XwmId, surface: X11Surface) {
             info!("X11 new_window {:?}", surface);
 
@@ -411,7 +578,7 @@ pub mod xwayland {
             // it.
             let mut geometry = surface.geometry();
             geometry.loc = self.tiled_x11_root(None);
-            surface.configure(geometry).unwrap();
+            let _ = surface.configure(geometry);
 
             self.new_x11_surface(surface);
         }
@@ -422,8 +589,8 @@ pub mod xwayland {
         }
 
         fn map_window_request(&mut self, _xwm: XwmId, surface: X11Surface) {
-            surface.set_mapped(true).unwrap();
-            surface.set_activated(true).unwrap();
+            let _ = surface.set_mapped(true);
+            let _ = surface.set_activated(true);
         }
 
         fn map_window_notify(&mut self, _xwm: XwmId, surface: X11Surface) {
@@ -432,7 +599,7 @@ pub mod xwayland {
 
         fn mapped_override_redirect_window(&mut self, _xwm: XwmId, surface: X11Surface) {
             self.map_x11_surface(surface.clone());
-            surface.set_activated(true).unwrap();
+            let _ = surface.set_activated(true);
         }
 
         fn unmapped_window(&mut self, _: XwmId, surface: X11Surface) {
@@ -456,7 +623,7 @@ pub mod xwayland {
             }
 
             if !surface.is_override_redirect() {
-                surface.set_mapped(false).unwrap();
+                let _ = surface.set_mapped(false);
             }
         }
 
@@ -1066,7 +1233,7 @@ pub mod xwayland {
             if let Some(keyboard) = self.seat.get_keyboard() {
                 // check that an X11 window is focused
                 if let Some(KeyboardFocusTarget::X11Surface(surface)) = keyboard.current_focus() {
-                    if surface.xwm_id().unwrap() == xwm {
+                    if surface.xwm_id() == Some(xwm) {
                         return true;
                     }
                 }
@@ -1163,8 +1330,8 @@ pub mod xwayland {
             });
 
             info!("is_fullscreen {:?}", window.is_fullscreen());
-            window.set_fullscreen(true).unwrap();
-            window.configure(geometry).unwrap();
+            let _ = window.set_fullscreen(true);
+            let _ = window.configure(geometry);
 
             if let Some(id) = meta_window_id {
                 self.patch_meta_window(
@@ -1180,7 +1347,7 @@ pub mod xwayland {
             });
 
             info!("unfullscreen_request");
-            window.set_fullscreen(false).unwrap();
+            let _ = window.set_fullscreen(false);
 
             if let Some(id) = meta_window_id {
                 self.patch_meta_window(
@@ -1195,7 +1362,7 @@ pub mod xwayland {
                 .wl_surface()
                 .and_then(|surface| self.get_meta_window(get_surface_id(&surface)));
             let Some(meta_window) = meta_window else {
-                window.set_maximized(true).unwrap();
+                let _ = window.set_maximized(true);
                 return;
             };
             // Floating is the free-placement escape hatch: reject a client
@@ -1211,7 +1378,7 @@ pub mod xwayland {
                     true,
                 );
             } else {
-                window.set_maximized(true).unwrap();
+                let _ = window.set_maximized(true);
             }
         }
         fn unmaximize_request(&mut self, _xwm: XwmId, window: X11Surface) {
@@ -1220,7 +1387,7 @@ pub mod xwayland {
                 .wl_surface()
                 .and_then(|surface| self.get_meta_window(get_surface_id(&surface)));
             let Some(meta_window) = meta_window else {
-                window.set_maximized(false).unwrap();
+                let _ = window.set_maximized(false);
                 return;
             };
             if meta_window.is_floating() {
@@ -1233,7 +1400,7 @@ pub mod xwayland {
                     true,
                 );
             } else {
-                window.set_maximized(false).unwrap();
+                let _ = window.set_maximized(false);
             }
         }
     }
@@ -1369,7 +1536,22 @@ pub mod xwayland {
 
 #[cfg(test)]
 mod tests {
-    use super::xwayland::cursor_resources;
+    use std::time::{Duration, Instant};
+
+    use super::xwayland::{cursor_resources, XWaylandRestarts};
+
+    #[test]
+    fn a_server_that_keeps_ending_is_given_up() {
+        let start = Instant::now();
+        let after = |seconds| start + Duration::from_secs(seconds);
+        let mut restarts = XWaylandRestarts::default();
+        assert!(restarts.allow(after(0)));
+        assert!(restarts.allow(after(1)));
+        assert!(restarts.allow(after(2)));
+        assert!(!restarts.allow(after(3)));
+        // One that ends now and then is started each time.
+        assert!(restarts.allow(after(61)));
+    }
 
     #[test]
     fn cursor_resources_name_theme_and_size() {
