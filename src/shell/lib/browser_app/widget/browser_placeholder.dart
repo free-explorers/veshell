@@ -134,7 +134,13 @@ class BrowserAddressInput extends ConsumerWidget {
       _setState(
         ref,
         windowId,
-        BrowserNativeState(url: url, private: state.private),
+        // Another page: only the tile's choices are kept.
+        BrowserNativeState(
+          url: url,
+          private: state.private,
+          blockAds: state.blockAds,
+          thirdPartyCookies: state.thirdPartyCookies,
+        ),
       );
       ref.read(applicationTileStateProvider(windowId).notifier).openNative();
       return true;
