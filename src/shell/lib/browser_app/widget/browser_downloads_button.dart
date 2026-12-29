@@ -19,12 +19,9 @@ import 'package:shell/window/model/window_id.serializable.dart';
 /// ringed with the progress of what is under way, a check as one just ended,
 /// opening the list. Nothing while the list is empty.
 class BrowserDownloadsButton extends HookConsumerWidget {
-  const BrowserDownloadsButton({required this.windowId, this.color, super.key});
+  const BrowserDownloadsButton({required this.windowId, super.key});
 
   final ApplicationTileId windowId;
-
-  /// The color of the tab's buttons, when not the theme's.
-  final Color? color;
 
   static const double _menuWidth = 360;
 
@@ -84,7 +81,6 @@ class BrowserDownloadsButton extends HookConsumerWidget {
       ],
       builder: (context, controller, child) => IconButton(
         visualDensity: VisualDensity.compact,
-        color: color,
         tooltip: context.l10n.browserDownloads,
         onPressed: () {
           ref.read(browserEndedDownloadProvider(windowId).notifier).hide();

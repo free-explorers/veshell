@@ -51,8 +51,8 @@ application → xdg-open, portal, toolkit → veshell open veshell.browser URI�
 ## Over the window it came from
 
 The **origin** is the tile of the window the activation token names, else the
-one that has the keyboard. The application opens in its dialog area, as a tab
-with *Extract to new tile* and ×, and its tile is brought into view. It opens
+one that has the keyboard. The application opens in its dialog area, as its
+tile's tab with *Extract to new tile*, and its tile is brought into view. It opens
 in a tile of its own next to the selected one instead when the origin is
 closed, is a tile of the same application, or shows no dialog area (floating,
 game mode), or when there is none (the overview).

@@ -65,15 +65,14 @@ pub fn set_tile(view: &webkit6::WebView, tile: &str) {
     unsafe { view.set_data(TILE, tile.to_owned()) };
 }
 
-fn tile_of(download: &webkit6::Download) -> Option<String> {
-    let view = download.web_view()?;
+/// The tile what [view] downloads is of.
+pub fn tile_of(view: &webkit6::WebView) -> Option<String> {
     unsafe { view.data::<String>(TILE).map(|tile| tile.as_ref().clone()) }
 }
 
 /// Downloads what [view] goes to and cannot show, or is told to save (WebKit
-/// drops the former). A pop-up ([popup]) opened for that alone closes, as
-/// nothing ever shows in it.
-pub fn connect(view: &webkit6::WebView, popup: bool) {
+/// drops the former). [on_alone], if any, is called when nothing else ever showed in it.
+pub fn connect(view: &webkit6::WebView, on_alone: Option<impl Fn() + Clone + 'static>) {
     view.connect_decide_policy(move |view, decision, kind| {
         if kind != webkit6::PolicyDecisionType::Response {
             return false;
@@ -92,14 +91,9 @@ pub fn connect(view: &webkit6::WebView, popup: bool) {
         let is_empty = view
             .back_forward_list()
             .is_none_or(|list| list.current_item().is_none());
-        if popup && is_empty {
+        if let Some(on_alone) = on_alone.clone().filter(|_| is_empty) {
             // Once the download no longer needs the page it comes from.
-            let view = view.clone();
-            glib::idle_add_local_once(move || {
-                if let Some(window) = view.root().and_downcast::<gtk4::Window>() {
-                    window.destroy();
-                }
-            });
+            glib::idle_add_local_once(on_alone);
         }
         true
     });
@@ -136,7 +130,8 @@ pub fn save(helper: &Rc<Helper>, session: &webkit6::NetworkSession) {
     session.connect_download_started(move |session, download| {
         let (weak, session) = (weak.clone(), session.clone());
         // Its page may be gone later: a pop-up opened for a download closes.
-        let tile = tile_of(download);
+        let tile = download.web_view().and_then(|view| tile_of(&view));
+        let private = session.is_ephemeral();
         let id = uuid::Uuid::new_v4().to_string();
         let failed = Rc::new(Cell::new(None));
         download.connect_decide_destination({
@@ -165,6 +160,7 @@ pub fn save(helper: &Rc<Helper>, session: &webkit6::NetworkSession) {
                             &path,
                             &download,
                             DownloadStatus::Running,
+                            private,
                         );
                     }
                 };
@@ -222,6 +218,7 @@ pub fn save(helper: &Rc<Helper>, session: &webkit6::NetworkSession) {
                         &path,
                         download,
                         DownloadStatus::Running,
+                        private,
                     );
                 }
             }
@@ -254,7 +251,7 @@ pub fn save(helper: &Rc<Helper>, session: &webkit6::NetworkSession) {
                     DownloadStatus::Finished
                 }
             });
-            report(&helper, &tile, &id, &path, download, status);
+            report(&helper, &tile, &id, &path, download, status, private);
         });
     });
 }
@@ -315,6 +312,9 @@ fn write_page(helper: &Rc<Helper>, tile: String, view: &webkit6::WebView, path: 
         received: 0,
         total: 0,
         status: DownloadStatus::Failed,
+        private: view
+            .network_session()
+            .is_some_and(|session| session.is_ephemeral()),
     };
     let helper = helper.clone();
     // Its name is taken from now on, for another save asked meanwhile.
@@ -396,6 +396,7 @@ fn report(
     path: &Path,
     download: &webkit6::Download,
     status: DownloadStatus,
+    private: bool,
 ) {
     let Some(tile) = tile else {
         return;
@@ -411,6 +412,7 @@ fn report(
                 .map(|response| response.content_length())
                 .unwrap_or_default(),
             status,
+            private,
         },
     });
 }

@@ -412,10 +412,12 @@ bar lists them (in creation order) plus the trusted file chooser, and the
 selected entry fills a panel that overlays the tile. The tile behind the panel
 is blurred (`ImageFiltered`, the overview's recipe) and stops receiving pointer
 events; the panel is a portion of the tile, leaving a margin through which the
-blurred window stays visible. Actions for the selected entry — **extract** and
-**close** for a dialog, **cancel** for the chooser — float on the right of the
-panel, so a client-side-decorated dialog has an extract affordance even though
-it draws no shell titlebar.
+blurred window stays visible. Each entry's tab is a tile's (`TileTab`), on a
+pill: a tile shown over another has its own tab and menu there
+(`ApplicationTileTab`), a dialog the same less what only a tile has, the display
+mode and the saved context (`DialogWindowTab`). The selected one has **extract**
+and **close**, which the menu has too, so a client-side-decorated dialog has an
+extract affordance even though it draws no shell titlebar.
 
 A window the **client declares a dialog** — a client parent
 (`xdg_toplevel.set_parent`, X11 transient), a modal hint (`xdg_wm_dialog_v1`,

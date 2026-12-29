@@ -220,8 +220,8 @@ gives third parties never reaches them.
 - **The rest of the site data** (`localStorage`, IndexedDB, service workers) is
   the tile's own: a site that keeps its sign-in there asks for it again.
 - **Switching** makes the page anew, as WebKit gives a page its session once:
-  same window, address and history, but what was typed is lost and its dialogs
-  close.
+  same window, address and history, but what was typed is lost, WebKit's own
+  dialogs close, and a page it opened no longer answers to it.
 - It goes with the tile and with *Forget this page*, as its
   [history](#back-and-forward) does. Blocking again keeps it, unused.
 
@@ -354,9 +354,6 @@ A question takes the keyboard only from its own page: one asked by a page
 out of view, or in another tile, takes it once its tile has it. The page has
 it back once answered.
 
-A dialog of the tile asks the same way, over the dialogs; its context menu
-and its lists stay WebKitGTK's own.
-
 ## Permissions
 
 A site that wants to show notifications, know where the user is, use the
@@ -400,7 +397,7 @@ time: another page asking meanwhile gets no file. A file to
 What a page downloads goes to the user's downloads, numbered when its name is
 taken (`report (2).pdf`): a link that says so, *Save* in the context menu, and
 whatever a page goes to that WebKit cannot show or that the server sends as an
-attachment. A dialog opened for a download alone closes.
+attachment.
 
 What the user saves, *Save* in the context menu and *Save page*, asks where
 first, in the shell's file chooser over the page: with the file's name, in the
@@ -438,7 +435,7 @@ page. One that ends while its tile is in view says so below the tab for a few
 seconds (`BrowserEndedDownloadNotice`), selected or not, with the same actions
 as its entry in the list; the button turns into a check meanwhile. One that
 ends out of view is notified, without the
-file's name for a private page. One under way when the helper stops has
+file's name for a private page, its tile gone or not. One under way when the helper stops has
 failed.
 
 The helper reports each with `download_changed`, at most four times a second
@@ -477,8 +474,7 @@ every client the latter as the former.
 ## Links in new tabs
 
 A link followed with the middle button or `Ctrl`, the context menu's *Open
-link in new tab* (WebKit's link in a new window, named in the shell's
-language: the shell gives the words with each page it opens) open a new
+link in new tab* (WebKit's link in a new window) open a new
 Browser tile right after the page's own, in its workspace, without the
 selection: a tab in the background (`new_tile_requested`). It is
 private if the page is. The new page has no opener (`window.opener` is
@@ -488,15 +484,33 @@ what it says of itself reach its tile before it is selected
 (`BrowserPageState.openUnseen`). From a page shown
 [over another tile](default_applications.md), it opens in the next tab there.
 
-## Dialogs
+## Pages opened by a page
 
-A `target=_blank` link and `window.open` open a dialog of the tile instead:
-a page of the same session, its opener kept (sign-in pop-ups answer to it),
-in a window of its own, transient for the page's. It is a tab of the tile's
-dialog area with × (`isNativePopup`); it cannot be extracted. Its size is
-the one the page asked for, else 1024×768 (WebKit's 100×100 when none is
-asked is ignored). Its own new pages follow the same rules; it closes with
-the tile's page, or when the page calls `window.close`.
+A `target=_blank` link and `window.open` open a page like any other, in a tile
+of its own shown [over the opener's](default_applications.md#over-the-window-it-came-from)
+(`page_opened`, `BrowserOpenedPages`): it has a Web tile's tab and menu, and
+*Extract to new tile* gives it a place in the workspace, without loading it
+again. From a page itself shown over a tile, it opens in the next tab there.
+
+- It answers to its opener (`window.opener`: sign-in pop-ups), so it is made in
+  its opener's process and session: private if it is, blocking ads and taking
+  third-party cookies as it does, in the same
+  [session of its own](#cookies-and-site-data). Closed then opened again, it is
+  a page on its own. That session stays until the last page in it closes, even
+  when the opener's tile is removed first.
+- The helper names its tile and says so once the page is ready to show; the
+  shell makes the tile, which asks for the page's window as any does, at its own
+  size: the size the page asked for is ignored.
+- `window.close` closes its tile (`page_closed`), as × does: taken out, it goes
+  back to its placeholder.
+- One opened for a download alone closes. What it downloads before it shows
+  anything is its opener's: where to save it is asked over that one, whose list
+  has it.
+- WebKit gives it its opener's scripts and ad filters. Turning the ad blocker
+  on or off in one of them makes it a page of its own, loaded again: the other
+  keeps its choice, and neither answers to the other any more.
+- What fills a login (its shortcut included) is for the page shown over the
+  tile, not the one below.
 
 ## Compositor side
 
@@ -516,14 +530,17 @@ the tile's page, or when the page calls `window.close`.
   permissions), answer a question, a notification opened or dismissed, forget
   a tile, fill a login, the accounts shown below the login field or not.
   Events: the page's state, the address entry asked for, a page closed
-  by its window, a page asked for in a new tile, a question, a notification,
+  by its window or by itself, a page asked for in a new tile, a page opened by
+  another, a question, a notification,
   and either one withdrawn, where the login field the user clicked in is, a
   key pressed in it for the accounts. Pages are named by their
   tile's uuid.
 - Windows and tiles are paired in order: the helper creates the pages'
   windows in the order it is asked, and the compositor gives each new
   toplevel of the helper without a parent to the oldest page waiting for
-  one. A toplevel with a parent is a dialog of its parent's tile, under the
+  one. One opened by another page waits for the shell to ask for it too; closed
+  by then, an empty window comes in its place, and goes. A
+  toplevel with a parent (WebKit's own dialogs) is a dialog of its parent's tile, under the
   app id `veshell.browser` whatever GTK sets.
 - `asks.rs` holds what the pages ask until it is answered; `sessions.rs` keeps
   their back and forward history.
@@ -578,7 +595,6 @@ Without a systemd user manager, the helper stays with the compositor.
 
 ## Still to build
 
-- The context menu and the lists of a tile's dialogs, drawn by the shell.
 - Asking where to save a download; resuming one that failed.
 - A URL typed in the overview search opens a Browser tile.
 - The shell's fonts followed by the pages.

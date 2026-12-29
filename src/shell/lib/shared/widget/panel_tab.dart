@@ -4,13 +4,43 @@ import 'package:material_ui/material_ui.dart';
 /// mode) and its application's (Web's navigation, a login's key).
 const tabIconSize = 16.0;
 
+/// The pill a tab is drawn on where no bar holds it: the overview's content
+/// panel, and a tile's dialog area. Only the selected one is tinted.
+class TabPill extends StatelessWidget {
+  const TabPill({required this.isSelected, required this.child, super.key});
+
+  final bool isSelected;
+  final Widget child;
+
+  /// The color of what a pill shows.
+  static Color foreground(ThemeData theme, {required bool isSelected}) =>
+      isSelected
+      ? theme.colorScheme.onPrimaryContainer
+      : theme.colorScheme.onSurface;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      borderRadius: BorderRadius.circular(24),
+      color: isSelected
+          ? theme.colorScheme.primaryContainer
+          : theme.colorScheme.surfaceContainerLow,
+      textStyle: theme.textTheme.labelLarge?.copyWith(
+        color: foreground(theme, isSelected: isSelected),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+}
+
 /// A pill-shaped tab of a content panel: an icon, a label and an optional
 /// trailing action. Only the selected tab is tinted, and the foreground is
 /// handed to [trailingBuilder] so the trailing action matches.
 ///
-/// Shared by the overview's content panel and a tile's dialog area so both
-/// read the same. Kept free of feature imports: the caller supplies the icon
-/// and (localized) label.
+/// Kept free of feature imports: the caller supplies the icon and (localized)
+/// label.
 class PanelTab extends StatelessWidget {
   const PanelTab({
     required this.icon,
@@ -30,17 +60,10 @@ class PanelTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final foregroundColor = isSelected
-        ? colorScheme.onPrimaryContainer
-        : colorScheme.onSurface;
+    final foregroundColor = TabPill.foreground(theme, isSelected: isSelected);
 
-    return Material(
-      borderRadius: BorderRadius.circular(24),
-      color: isSelected
-          ? colorScheme.primaryContainer
-          : colorScheme.surfaceContainerLow,
-      clipBehavior: Clip.antiAlias,
+    return TabPill(
+      isSelected: isSelected,
       child: InkWell(
         mouseCursor: WidgetStateMouseCursor.clickable,
         onTap: onTap,

@@ -116,9 +116,13 @@ class WindowManager extends _$WindowManager {
   }
 
   /// Creates the tile of a native application, open on [nativeState]: a
-  /// Terminal opened from Files in a folder, a page a page opened.
-  ApplicationTileId createNativeWindow(NativeState nativeState) {
-    final windowId = ApplicationTileId(_uuidGenerator.v4());
+  /// Terminal opened from Files in a folder, a page a page opened. It is [id]
+  /// when the application named it already.
+  ApplicationTileId createNativeWindow(
+    NativeState nativeState, {
+    ApplicationTileId? id,
+  }) {
+    final windowId = id ?? ApplicationTileId(_uuidGenerator.v4());
     _log.info('Creating new native ApplicationTile $windowId');
     final applicationTile = ApplicationTile(
       windowId: windowId,

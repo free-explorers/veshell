@@ -1,0 +1,40 @@
+# A page another opens (`window.open`) is a tile shown over it: its tab is a
+# Web tile's, with its navigation and its menu. Closing itself, it goes; taken
+# out, it has a tab of its own in the workspace, on the same page.
+name: A page opened by another is a tile of its own
+fixture: two-apps
+size: 1280x800
+via: compositor
+steps:
+  - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - type: Web
+  - wait_for: {find: text=Web, visible: true}
+  - key: Enter
+  - wait_for: {find: text=Search or enter an address, visible: true}
+  - type: 'http://127.0.0.1:18732/opens.html'
+    via: flutter
+  - key: Enter
+  - wait_for: {find: type=BrowserTabNavigation, count: 1, timeout: 20000}
+  - wait: 4000
+  - tap: {x: 700, y: 600}
+  - wait_for: {find: type=DialogTab, count: 1}
+  - wait_for: {find: type=BrowserTabNavigation, count: 2}
+  - wait: 2000
+  - screenshot: {name: opened, compositor: true}
+  # It closes itself.
+  - tap: {x: 700, y: 600}
+  - wait_for: {find: type=DialogTab, count: 0}
+  - wait: 1500
+  - tap: {x: 700, y: 600}
+  - wait_for: {find: type=DialogTab, count: 1}
+  - wait: 2000
+  - touch: {x: 135, y: 88, holdMs: 1000}
+  - wait_for: {find: text=Bookmark this page, visible: true}
+  - screenshot: {name: menu, compositor: true}
+  - tap: text=Extract to new tile
+  - wait_for: {find: type=DialogTab, count: 0}
+  - wait: 1500
+  - screenshot: {name: extracted, compositor: true}
+expect:
+  - find: type=ApplicationTileTab
+    count: 2

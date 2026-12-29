@@ -137,11 +137,9 @@ what a tile does without it.
   out too, and the list is made again once it is. An application's own
   windows (Web's pages) are the one exception to "no window": the compositor
   tags each with its tile, and the shell attaches it there directly
-  ([Web](browser.md)). A window of the application that is no tile's
-  content (a page a page opened) is tabbed in the dialog area
-  (`isNativePopup`).
-- **Over another tile**: one opened for another application shows in that
-  one's dialog area, without a place in the workspace until it is extracted
+  ([Web](browser.md)).
+- **Over another tile**: one opened for another application, or a page a page
+  opened, shows in that one's dialog area, without a place in the workspace until it is extracted
   (see [Default applications](default_applications.md)).
 - **Drawn again**: the tile's face (`TileFace`) draws an open
   application again from its state (`NativeTile.isMirror`), without input;

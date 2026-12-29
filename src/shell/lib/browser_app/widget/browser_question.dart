@@ -43,22 +43,18 @@ class BrowserQuestion extends HookConsumerWidget {
     final password = useTextEditingController();
 
     useEffect(() {
-      // From the page, or from the dialog that asks.
-      final before = asked.popup
-          ? FocusManager.instance.primaryFocus
-          : focusNode;
       void take() {
-        if (context.mounted && (before?.hasPrimaryFocus ?? false)) {
+        if (context.mounted && focusNode.hasPrimaryFocus) {
           (scope.focusedChild ?? first).requestFocus();
         }
       }
 
       WidgetsBinding.instance.addPostFrameCallback((_) => take());
-      before?.addListener(take);
+      focusNode.addListener(take);
       return () {
-        before?.removeListener(take);
-        if (scope.hasFocus && (before?.canRequestFocus ?? false)) {
-          before!.requestFocus();
+        focusNode.removeListener(take);
+        if (scope.hasFocus && focusNode.canRequestFocus) {
+          focusNode.requestFocus();
         }
       };
     }, const []);

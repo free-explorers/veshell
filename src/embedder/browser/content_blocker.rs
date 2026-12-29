@@ -42,7 +42,7 @@ fn filter_id(index: usize) -> String {
 /// How often the lists are checked while the helper runs.
 const UPDATE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// A page's content, filtered or not. A dialog shares its opener's.
+/// A page's content, filtered or not.
 pub struct PageBlocker {
     pub manager: webkit6::UserContentManager,
     /// Whether the page blocks, while the blocker is on.

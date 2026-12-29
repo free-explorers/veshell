@@ -5,7 +5,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/file_chooser/model/file_chooser_request/file_chooser_request.serializable.dart';
 import 'package:shell/file_chooser/provider/file_chooser_for_window.dart';
 import 'package:shell/file_chooser/provider/file_chooser_request.dart';
@@ -14,24 +13,25 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
-import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/platform/model/request/activate_window/activate_window.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/shared/widget/frosted_surface.dart';
-import 'package:shell/shared/widget/panel_tab.dart';
+import 'package:shell/shared/widget/panel_tab.dart' show TabPill;
 import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/theme/provider/theme.dart' show panelSize;
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/window/provider/selected_dialog_for_window.dart';
+import 'package:shell/window/widget/application_tile_tab.dart';
+import 'package:shell/window/widget/dialog_window_tab.dart';
 import 'package:shell/window/widget/hosted_tile_body.dart';
+import 'package:shell/window/widget/tile_tab.dart';
 import 'package:shell/window/widget/window.dart';
 import 'package:shell/window/widget/window_dialogs.dart';
-import 'package:shell/window/widget/window_icon.dart';
 
 /// Fraction of a tile's shortest side left as a frosted margin around the
 /// dialog panel.
@@ -41,9 +41,8 @@ import 'package:shell/window/widget/window_icon.dart';
 /// large one.
 const _panelMarginFactor = 0.06;
 
-/// Height of the dialog tab bar, taken from `PanelTab`'s layout: a 40px action
-/// button plus 8px of vertical padding on each side. Pre-computed rather than
-/// measured so the content centring lands right on the first frame.
+/// Room left above the panel for its tabs, pre-computed rather than measured so
+/// the content centring lands right on the first frame.
 const _dialogTabBarHeight = 56.0;
 
 /// Whether a tile in [displayMode] shows its native dialogs.
@@ -295,7 +294,7 @@ class WindowDialogArea extends HookConsumerWidget {
     if (metaWindowId == null) {
       return;
     }
-    final metaWindow = _readMetaWindow(ref, metaWindowId);
+    final metaWindow = ref.readMetaWindowOrNull(metaWindowId);
     if (metaWindow == null) {
       return;
     }
@@ -418,18 +417,11 @@ class _DialogPanel extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                // The chrome is click-only: keeping it out of the focus order
-                // leaves the tile's own focus node in charge, so selecting a
-                // tab (or pressing one of its actions) does not deactivate the
-                // dialog it acts on. The body is left focusable for the
-                // chooser's own autofocus.
-                ExcludeFocus(
-                  child: _DialogTabBar(
-                    entries: entries,
-                    selected: selected,
-                    chooser: chooser,
-                    onSelect: onSelect,
-                  ),
+                _DialogTabBar(
+                  entries: entries,
+                  selected: selected,
+                  chooser: chooser,
+                  onSelect: onSelect,
                 ),
                 const SizedBox(height: 16),
                 Expanded(
@@ -474,7 +466,7 @@ class _DialogTabBar extends StatelessWidget {
           children: [
             for (final (index, entry) in entries.indexed) ...[
               if (index > 0) const SizedBox(width: 8),
-              _DialogTab(
+              DialogTab(
                 entry: entry,
                 chooser: chooser,
                 isSelected: entry.id == selected.id,
@@ -488,12 +480,14 @@ class _DialogTabBar extends StatelessWidget {
   }
 }
 
-class _DialogTab extends ConsumerWidget {
-  const _DialogTab({
+/// An entry's tab: the one its tile has in a workspace, on a pill.
+class DialogTab extends ConsumerWidget {
+  const DialogTab({
     required this.entry,
     required this.chooser,
     required this.isSelected,
     required this.onTap,
+    super.key,
   });
 
   final DialogAreaEntry entry;
@@ -503,187 +497,60 @@ class _DialogTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return switch (entry) {
-      DialogWindowEntry(:final dialogWindowId) => _dialogTab(
-        context,
-        ref,
-        dialogWindowId,
+    final foreground = TabPill.foreground(
+      Theme.of(context),
+      isSelected: isSelected,
+    );
+    void cancelChooser() =>
+        ref.read(fileChooserRequestProvider.notifier).cancel();
+    final (tab, menu) = switch (entry) {
+      HostedTileEntry(:final tileId) => (
+        ApplicationTileTab(windowId: tileId, isSelected: isSelected),
+        applicationTileMenuItems(context, ref, tileId),
       ),
-      HostedTileEntry(:final tileId) => _hostedTab(context, ref, tileId),
-      FileChooserEntry() => _chooserTab(context, ref),
+      DialogWindowEntry(:final dialogWindowId) => (
+        DialogWindowTab(windowId: dialogWindowId, isSelected: isSelected),
+        dialogWindowMenuItems(context, ref, dialogWindowId),
+      ),
+      FileChooserEntry() => (
+        TileTab(
+          icon: const ShellIcon(MdiIcons.folderOpen),
+          title: switch (chooser) {
+            final chooser? => fileChooserTitle(context.l10n, chooser),
+            null => context.l10n.openFile,
+          },
+          isSelected: isSelected,
+          onClose: cancelChooser,
+        ),
+        [CloseMenuItem(onPressed: cancelChooser)],
+      ),
     };
-  }
-
-  /// A native application's tab: what its tile's tab shows, taken out or
-  /// closed here.
-  Widget _hostedTab(
-    BuildContext context,
-    WidgetRef ref,
-    ApplicationTileId tileId,
-  ) {
-    final window = ref.watch(applicationTileStateProvider(tileId));
-    final nativeState = window.native?.state;
-    if (nativeState == null) {
-      return const SizedBox.shrink();
-    }
-    final app = nativeApplicationOf(nativeState);
-    final progress = app.progress(ref, tileId);
-    final nativeTab = app.tab(
-      ref,
-      tileId,
-      nativeState,
+    return TabPill(
       isSelected: isSelected,
-      isOpen: window.isOpen,
-      hasWindow: window.metaWindowId != null,
-    );
-    final tab = PanelTab(
-      icon: Stack(
-        fit: StackFit.expand,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(4),
-            child: WindowIcon(window: window),
-          ),
-          if (progress != null)
-            CircularProgressIndicator(value: progress.value, strokeWidth: 2),
-        ],
-      ),
-      label:
-          app.liveTitle(ref, tileId) ??
-          window.properties.title ??
-          context.l10n.unknown,
-      isSelected: isSelected,
-      onTap: onTap,
-      trailingBuilder: (foregroundColor) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ?nativeTab.action?.call(foregroundColor),
-          _PillActionButton(
-            color: foregroundColor,
-            tooltip: context.l10n.extractToNewTile,
-            icon: MdiIcons.openInNew,
-            onPressed: () => unawaited(
-              ref.read(hostedTilesProvider.notifier).extract(tileId),
+      child: SizedBox(
+        height: panelSize,
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground),
+          child: IconButtonTheme(
+            data: IconButtonThemeData(
+              style: IconButton.styleFrom(
+                foregroundColor: foreground,
+                disabledForegroundColor: foreground.withValues(alpha: 0.38),
+              ).merge(IconButtonTheme.of(context).style),
+            ),
+            // The chrome is click-only: keeping it out of the focus order
+            // leaves the tile's own focus node in charge, so selecting a tab
+            // (or pressing one of its actions) does not deactivate the dialog
+            // it acts on.
+            child: TileTabButton(
+              takesFocus: false,
+              onTap: onTap,
+              menuChildren: menu,
+              child: IntrinsicWidth(child: tab),
             ),
           ),
-          _PillActionButton(
-            color: foregroundColor,
-            tooltip: context.l10n.close,
-            icon: MdiIcons.close,
-            onPressed: () => ref
-                .read(applicationTileStateProvider(tileId).notifier)
-                .closeWindow(),
-          ),
-        ],
+        ),
       ),
-    );
-    return nativeTab.wrap?.call(tab) ?? tab;
-  }
-
-  Widget _dialogTab(
-    BuildContext context,
-    WidgetRef ref,
-    DialogWindowId dialogWindowId,
-  ) {
-    final dialog = ref.watch(dialogWindowStateProvider(dialogWindowId));
-
-    // Extract is offered only for a regular top-level window attached as a
-    // dialog, never for a real dialog: a modal one, or one declaring a parent
-    // (a portal chooser, an About box). A dialog whose meta window is gone is
-    // treated the same as a genuine dialog and gets no extract.
-    var canExtract = false;
-    try {
-      canExtract = isExtractableDialog(
-        ref.watch(metaWindowStateProvider(dialog.metaWindowId)),
-      );
-    } on Object {
-      canExtract = false;
-    }
-
-    return PanelTab(
-      icon: Padding(
-        padding: const EdgeInsets.all(4),
-        child: AppIconById(id: dialog.properties.appId),
-      ),
-      label: dialog.properties.title ?? context.l10n.unknown,
-      isSelected: isSelected,
-      onTap: onTap,
-      trailingBuilder: (foregroundColor) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (canExtract)
-            _PillActionButton(
-              color: foregroundColor,
-              tooltip: context.l10n.extractToNewTile,
-              icon: MdiIcons.openInNew,
-              onPressed: () => unawaited(
-                ref
-                    .read(dialogWindowStateProvider(dialogWindowId).notifier)
-                    .extractToTile(),
-              ),
-            ),
-          _PillActionButton(
-            color: foregroundColor,
-            tooltip: context.l10n.close,
-            icon: MdiIcons.close,
-            onPressed: () => ref
-                .read(metaWindowStateProvider(dialog.metaWindowId).notifier)
-                .requestToClose(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _chooserTab(BuildContext context, WidgetRef ref) {
-    final chooser = this.chooser;
-    return PanelTab(
-      icon: const Padding(
-        padding: EdgeInsets.all(4),
-        child: ShellIcon(MdiIcons.folderOpen),
-      ),
-      label: chooser != null
-          ? fileChooserTitle(context.l10n, chooser)
-          : context.l10n.openFile,
-      isSelected: isSelected,
-      onTap: onTap,
-      trailingBuilder: (foregroundColor) => _PillActionButton(
-        color: foregroundColor,
-        tooltip: context.l10n.close,
-        icon: MdiIcons.close,
-        onPressed: () => ref.read(fileChooserRequestProvider.notifier).cancel(),
-      ),
-    );
-  }
-}
-
-/// A compact action inside a dialog pill: extract or close for a dialog,
-/// cancel for the chooser.
-///
-/// Tinted with the pill's foreground so it reads on both the selected (filled)
-/// and unselected pills. The pill's `InkWell` still handles taps outside the
-/// icons, so an action never also selects the tab.
-class _PillActionButton extends StatelessWidget {
-  const _PillActionButton({
-    required this.color,
-    required this.tooltip,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final Color color;
-  final String tooltip;
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      color: color,
-      visualDensity: VisualDensity.compact,
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: ShellIcon(icon, size: tabIconSize),
     );
   }
 }
@@ -830,15 +697,6 @@ MetaWindow? _readDialogMetaWindow(
 MetaWindowId? _readDialogMetaWindowId(WidgetRef ref, DialogWindowId windowId) {
   try {
     return ref.read(dialogWindowStateProvider(windowId)).metaWindowId;
-  } on Object {
-    return null;
-  }
-}
-
-/// Reads a meta window, or `null` when it is gone.
-MetaWindow? _readMetaWindow(WidgetRef ref, MetaWindowId metaWindowId) {
-  try {
-    return ref.read(metaWindowStateProvider(metaWindowId));
   } on Object {
     return null;
   }

@@ -66,12 +66,14 @@ BrowserDownload _download(
   int received = 0,
   int total = 100,
   BrowserDownloadStatus status = BrowserDownloadStatus.running,
+  bool private = false,
 }) => BrowserDownload(
   id: id,
   path: '/downloads/$id.pdf',
   received: received,
   total: total,
   status: status,
+  private: private,
 );
 
 void main() {
@@ -145,6 +147,16 @@ void main() {
     );
     expect(container.read(browserDownloadsProvider), isEmpty);
     expect(_Notifications.shown, [('gone', 'a.pdf')]);
+  });
+
+  test("a private page's leaves no name, even once its tile is gone", () {
+    for (final tile in ['tile', 'gone']) {
+      report(
+        _download('a', status: BrowserDownloadStatus.finished, private: true),
+        tile: tile,
+      );
+    }
+    expect(_Notifications.shown, [('tile', ''), ('gone', '')]);
   });
 
   test('one that ends in view is told by its tab, for a while', () {

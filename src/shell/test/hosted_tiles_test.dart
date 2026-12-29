@@ -24,8 +24,10 @@ class _Manager extends WindowManager {
   WindowManagerState build() => WindowManagerState(windows: <WindowId>{}.lock);
 
   @override
-  ApplicationTileId createNativeWindow(NativeState nativeState) =>
-      ApplicationTileId('page${++_created}');
+  ApplicationTileId createNativeWindow(
+    NativeState nativeState, {
+    ApplicationTileId? id,
+  }) => ApplicationTileId('page${++_created}');
 }
 
 class _Workspace extends WorkspaceState {

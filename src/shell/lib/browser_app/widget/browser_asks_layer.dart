@@ -1,4 +1,3 @@
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/model/browser_ask.serializable.dart';
@@ -62,66 +61,18 @@ class BrowserAsksLayer extends ConsumerWidget {
             focusNode: focusNode,
           ),
         if (permission != null)
-          _OverDialogs(
+          Align(
             key: ValueKey(permission.id),
-            enabled: permission.popup,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: BrowserPermissionCard(asked: permission),
-            ),
+            alignment: Alignment.topCenter,
+            child: BrowserPermissionCard(asked: permission),
           ),
         if (question != null)
-          _OverDialogs(
+          BrowserQuestion(
             key: ValueKey(question.id),
-            enabled: question.popup,
-            child: BrowserQuestion(asked: question, focusNode: focusNode),
+            asked: question,
+            focusNode: focusNode,
           ),
       ],
-    );
-  }
-}
-
-/// [child] over the tile, and, when [enabled], over the tile's dialogs too:
-/// one of them asks, and they cover the tile.
-class _OverDialogs extends HookWidget {
-  const _OverDialogs({required this.enabled, required this.child, super.key});
-
-  final bool enabled;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = useMemoized(OverlayPortalController.new);
-    final link = useMemoized(LayerLink.new);
-    useEffect(() {
-      if (enabled) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) {
-            controller.show();
-          }
-        });
-      }
-      return null;
-    }, const []);
-    if (!enabled) {
-      return child;
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) => CompositedTransformTarget(
-        link: link,
-        child: OverlayPortal(
-          controller: controller,
-          overlayChildBuilder: (context) => Align(
-            alignment: Alignment.topLeft,
-            child: CompositedTransformFollower(
-              link: link,
-              showWhenUnlinked: false,
-              child: SizedBox.fromSize(size: constraints.biggest, child: child),
-            ),
-          ),
-          child: const SizedBox.expand(),
-        ),
-      ),
     );
   }
 }

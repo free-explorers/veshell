@@ -26,11 +26,11 @@ steps:
   - wait_for: {find: text=Save link, visible: true}
   - wait: 1000
   # What the link opens would show over the page, under a tab.
-  - wait_for: {find: type=PanelTab, count: 0, timeout: 100}
+  - wait_for: {find: type=DialogTab, count: 0, timeout: 100}
   - key: Escape
   - wait_for: {find: text=Save link, count: 0}
   - touch: {x: 68, y: 67}
-  - wait_for: {find: type=PanelTab, count: 1}
+  - wait_for: {find: type=DialogTab, count: 1}
 expect:
-  - find: type=PanelTab
+  - find: type=DialogTab
     count: 1

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/workspace/widget/tileable/application_tile/tab_label.dart';
+import 'package:shell/window/widget/tab_label.dart';
 
 const _label = ValueKey('label');
 const _controls = SizedBox(key: ValueKey('controls'), width: 120, height: 20);

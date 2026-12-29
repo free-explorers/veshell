@@ -1,0 +1,29 @@
+# A page another opens only to download a file closes at once: where to save it
+# is asked over the page that opened it, whose tab lists the download.
+name: A page opened to download leaves its download to its opener
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings: {browser: {askDownloadLocation: true}}
+steps:
+  - client: python3 -m http.server 18734 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - type: Web
+  - wait_for: {find: text=Web, visible: true}
+  - key: Enter
+  - wait_for: {find: text=Search or enter an address, visible: true}
+  - type: 'http://localhost:18734/opens.html#file.bin'
+    via: flutter
+  - key: Enter
+  - wait_for: {find: type=BrowserTabNavigation, count: 1, timeout: 20000}
+  - wait: 4000
+  - tap: {x: 700, y: 600}
+  - wait_for: {find: type=FileChooserDialog, visible: true}
+  - wait: 1500
+  - screenshot: {name: asked, compositor: true}
+  - tap: {x: 1159, y: 699}
+  - wait_for: {find: type=FileChooserDialog, count: 0}
+  - wait_for: {find: type=BrowserDownloadsButton, count: 1}
+  - screenshot: {name: saved, compositor: true}
+expect:
+  - find: type=DialogTab
+    count: 0

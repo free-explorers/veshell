@@ -56,6 +56,11 @@ fn write(directory: &Path, path: &Path, session: &[u8]) -> std::io::Result<()> {
 /// Removes tile [uuid]'s history and session: the tile is gone.
 pub fn forget(uuid: &str) {
     tile_session::forget(uuid);
+    forget_history(uuid);
+}
+
+/// Removes tile [uuid]'s history alone.
+pub fn forget_history(uuid: &str) {
     if let Some(path) = directory().and_then(|directory| file(&directory, uuid)) {
         let _ = fs::remove_file(path);
     }

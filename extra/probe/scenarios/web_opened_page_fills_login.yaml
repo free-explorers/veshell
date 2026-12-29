@@ -1,0 +1,41 @@
+# The shortcut that fills a login is for the page the user types in: the one
+# shown over another, whose login it is. The vault is the fake provider's,
+# opened with `master`.
+name: The shortcut fills the login of a page opened by another
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings:
+  passwordManagers: {profiles: [{id: fake, kind: fake}]}
+steps:
+  - client: python3 -m http.server 18735 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - type: Web
+  - wait_for: {find: text=Web, visible: true}
+  - key: Enter
+  - wait_for: {find: text=Search or enter an address, visible: true}
+  - type: 'http://localhost:18735/opens.html#login.html'
+    via: flutter
+  - key: Enter
+  - wait_for: {find: type=BrowserTabNavigation, count: 1, timeout: 20000}
+  - wait: 4000
+  - tap: {x: 700, y: 600}
+  - wait_for: {find: type=DialogTab, count: 1}
+  - wait_for: {find: type=BrowserLoginButton, count: 1, timeout: 20000}
+  - wait: 1500
+  - screenshot: {name: login, compositor: true}
+  - key: Meta+P
+  - wait_for: {find: type=VaultBrowser, visible: true}
+  - settle: true
+  - key: Enter
+  - wait_for: {find: type=VaultUnlockField, visible: true}
+  - type: master
+  - key: Enter
+  - wait_for: {find: text=bob, visible: true}
+  - settle: true
+  - key: Enter
+  - wait_for: {find: type=VaultBrowser, count: 0}
+  - wait: 1000
+expect:
+  - client:
+      - told-user-bob
+      - told-password-bob-password

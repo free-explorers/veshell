@@ -250,3 +250,27 @@ extension MetaWindowStateAccess on Ref {
     void Function(T? previous, T next) listener,
   ) => listen(metaWindowStateProvider(id).select(select), listener);
 }
+
+/// The state of a window that may be gone.
+///
+/// [metaWindowStateProvider] throws by design until its window is created and
+/// after it is destroyed. A tile can briefly outlive the window it points at
+/// (a mis-route or a teardown race), so what could run after the window is
+/// gone goes through here instead of crashing.
+extension MaybeMetaWindow on WidgetRef {
+  MetaWindow? watchMetaWindowOrNull(MetaWindowId id) {
+    try {
+      return watch(metaWindowStateProvider(id));
+    } on Object {
+      return null;
+    }
+  }
+
+  MetaWindow? readMetaWindowOrNull(MetaWindowId id) {
+    try {
+      return read(metaWindowStateProvider(id));
+    } on Object {
+      return null;
+    }
+  }
+}

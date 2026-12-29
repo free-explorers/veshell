@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/notification/provider/notification_channel.dart';
 import 'package:shell/notification/widget/notification_area.dart';
 import 'package:shell/shared/widget/cross_reorderable_list.dart';
+import 'package:shell/window/widget/tile_tab.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/current_workspace_id.dart';
 import 'package:shell/workspace/widget/tab_squeeze.dart';
@@ -89,45 +90,29 @@ class _TileableTabs extends HookConsumerWidget {
 
     Widget buildItem(BuildContext context, Tileable tileable) {
       final index = tileableList.indexOf(tileable);
-      return HookBuilder(
-        builder: (context) {
-          final menuController = useMemoized(MenuController.new);
-          final panelWidget = tileable.buildPanelWidget(context, ref);
-          final tileableWidget = tileable is ApplicationTileable
-              ? NotificationArea(
-                  channel: windowNotificationChannel(tileable.windowId),
-                  anchor: NotificationAnchor.below,
-                  child: panelWidget,
-                )
-              : panelWidget;
-          final tileableMenuChildren = tileable.buildMenuChildren(context, ref);
-          return SqueezableTab(
-            layout: layout,
-            tabKey: _panelKey(tileable),
-            child: SizedBox(
-              height: double.infinity,
-              child: InkWell(
-                mouseCursor: WidgetStateMouseCursor.clickable,
-                onTap: index < 0
-                    ? null
-                    : () => ref
-                          .read(workspaceStateProvider(workspaceId).notifier)
-                          .setSelectedIndex(index),
-                onLongPress: menuController.open,
-                onSecondaryTap: menuController.open,
-                child: MenuAnchor(
-                  controller: menuController,
-                  // The workspace hosts a local Overlay for notification popups;
-                  // keep the tile context menu on the root overlay so it is not
-                  // clipped by the workspace.
-                  useRootOverlay: true,
-                  menuChildren: tileableMenuChildren,
-                  child: tileableWidget,
-                ),
-              ),
-            ),
-          );
-        },
+      final panelWidget = tileable.buildPanelWidget(context, ref);
+      final tileableWidget = tileable is ApplicationTileable
+          ? NotificationArea(
+              channel: windowNotificationChannel(tileable.windowId),
+              anchor: NotificationAnchor.below,
+              child: panelWidget,
+            )
+          : panelWidget;
+      return SqueezableTab(
+        layout: layout,
+        tabKey: _panelKey(tileable),
+        child: SizedBox(
+          height: double.infinity,
+          child: TileTabButton(
+            onTap: index < 0
+                ? null
+                : () => ref
+                      .read(workspaceStateProvider(workspaceId).notifier)
+                      .setSelectedIndex(index),
+            menuChildren: tileable.buildMenuChildren(context, ref),
+            child: tileableWidget,
+          ),
+        ),
       );
     }
 

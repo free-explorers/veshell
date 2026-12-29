@@ -5,7 +5,6 @@ import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/browser_app/browser_application.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
-import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
 import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/default_applications/model/open_request.dart';
@@ -79,9 +78,6 @@ class BrowserDownloads extends _$BrowserDownloads {
     required bool tileExists,
   }) {
     final l10n = ref.read(shellLocalizationsProvider);
-    final page = tileExists
-        ? ref.read(applicationTileStateProvider(tile)).native?.state
-        : null;
     final notified = ref
         .read(notificationManagerProvider.notifier)
         .notifyForTile(
@@ -92,9 +88,7 @@ class BrowserDownloads extends _$BrowserDownloads {
               ? l10n.browserDownloadFinished
               : l10n.browserDownloadFailed,
           // A private page's leaves no name behind.
-          body: page is BrowserNativeState && page.private
-              ? ''
-              : p.basename(download.path),
+          body: download.private ? '' : p.basename(download.path),
         );
     if (!notified && tileExists) {
       ref.read(browserEndedDownloadProvider(tile).notifier).show(download);

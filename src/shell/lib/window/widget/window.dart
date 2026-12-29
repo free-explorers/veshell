@@ -59,7 +59,7 @@ class WindowWidget extends HookConsumerWidget {
     final activateWindow = useCallback((bool value) {
       // The callback can outlive the window (focus change, leftover effect);
       // reading a destroyed MetaWindowState throws by design.
-      final metaWindow = _readMetaWindow(ref, metaWindowToActivate);
+      final metaWindow = ref.readMetaWindowOrNull(metaWindowToActivate);
       if (metaWindow == null) {
         return;
       }
@@ -197,7 +197,9 @@ class WindowWidget extends HookConsumerWidget {
                       WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
                         // The window may have closed between the frame and this
                         // callback; reading its destroyed state throws.
-                        final metaWindow = _readMetaWindow(ref, metaWindowId);
+                        final metaWindow = ref.readMetaWindowOrNull(
+                          metaWindowId,
+                        );
                         if (metaWindow == null) {
                           return;
                         }
@@ -309,20 +311,5 @@ class WindowWidget extends HookConsumerWidget {
         'DisplayMode.floating is rendered by FloatingWindowArea',
       ),
     };
-  }
-}
-
-/// Reads the state of [metaWindowId], or `null` when the shell no longer tracks
-/// that window.
-///
-/// [metaWindowStateProvider] throws by design until its window is created and
-/// after it is destroyed. A tile can briefly outlive the window it points at
-/// (a mis-route or a teardown race), so any read that could run after the
-/// window is gone goes through here instead of crashing the caller.
-MetaWindow? _readMetaWindow(WidgetRef ref, MetaWindowId metaWindowId) {
-  try {
-    return ref.read(metaWindowStateProvider(metaWindowId));
-  } on Object {
-    return null;
   }
 }
