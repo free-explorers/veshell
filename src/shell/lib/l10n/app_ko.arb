@@ -673,7 +673,7 @@
   "browserSearchEngineDescription": "주소가 아닌 입력을 검색할 곳",
   "browserPrivate": "비공개",
   "browserPrivateDescription": "비공개 페이지는 닫으면 아무것도 남지 않습니다",
-  "browserForgetPage": "이 페이지 지우기",
+  "browserNewAddress": "새 주소 또는 검색",
   "browserOpenLinkInNewTab": "새 탭에서 링크 열기",
   "defaultApplications": "기본 애플리케이션",
   "defaultWebBrowser": "웹 브라우저",

@@ -673,7 +673,7 @@
   "browserSearchEngineDescription": "Dónde buscar lo que no es una dirección",
   "browserPrivate": "Privado",
   "browserPrivateDescription": "No se guarda nada de una página privada al cerrarla",
-  "browserForgetPage": "Olvidar esta página",
+  "browserNewAddress": "Nueva dirección o búsqueda",
   "browserOpenLinkInNewTab": "Abrir enlace en una pestaña nueva",
   "defaultApplications": "Aplicaciones predeterminadas",
   "defaultWebBrowser": "Navegador web",

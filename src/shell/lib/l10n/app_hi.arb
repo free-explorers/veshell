@@ -674,7 +674,7 @@
   "browserSearchEngineDescription": "जो पता नहीं है उसे कहाँ खोजें",
   "browserPrivate": "निजी",
   "browserPrivateDescription": "निजी पेज बंद होने के बाद उसका कुछ भी नहीं रखा जाता",
-  "browserForgetPage": "यह पेज भूल जाएँ",
+  "browserNewAddress": "नया पता या खोज",
   "browserOpenLinkInNewTab": "लिंक नए टैब में खोलें",
   "defaultApplications": "डिफ़ॉल्ट ऐप्लिकेशन",
   "defaultWebBrowser": "वेब ब्राउज़र",

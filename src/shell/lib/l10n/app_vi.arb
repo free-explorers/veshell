@@ -673,7 +673,7 @@
   "browserSearchEngineDescription": "Nơi tìm kiếm những gì không phải địa chỉ",
   "browserPrivate": "Riêng tư",
   "browserPrivateDescription": "Không gì của trang riêng tư được giữ lại sau khi đóng",
-  "browserForgetPage": "Quên trang này",
+  "browserNewAddress": "Địa chỉ hoặc tìm kiếm mới",
   "browserOpenLinkInNewTab": "Mở liên kết trong thẻ mới",
   "defaultApplications": "Ứng dụng mặc định",
   "defaultWebBrowser": "Trình duyệt web",

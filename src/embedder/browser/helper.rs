@@ -1002,6 +1002,7 @@ fn show_page(
     // filtered, and signed in where the others are.
     let url = url.to_owned();
     let load = move || {
+        never_send_again(&view, &url, if replaces { 2 } else { 1 });
         if replaces {
             load_anew(&view);
         }
@@ -1021,6 +1022,89 @@ fn show_page(
             when_filtered();
         }
     }
+}
+
+/// Keeps the page [view] opens again on, [url], from sending the form it came
+/// from once more (an order, a payment), or a frame's: its address is loaded
+/// instead. Until its first [loads] are done: the user's own come after. The
+/// form's page is then still next to it in the history, which passes over it.
+fn never_send_again(view: &webkit6::WebView, url: &str, loads: u32) {
+    let committed = Rc::new(std::cell::Cell::new(0));
+    let is_over = Rc::new(std::cell::Cell::new(false));
+    let shown = Rc::new(RefCell::new(None));
+    view.connect_load_changed({
+        let (is_over, shown) = (is_over.clone(), shown.clone());
+        move |view, event| match event {
+            webkit6::LoadEvent::Committed => {
+                committed.set(committed.get() + 1);
+                *shown.borrow_mut() = view
+                    .back_forward_list()
+                    .and_then(|history| history.current_item());
+            }
+            webkit6::LoadEvent::Finished if committed.get() >= loads => is_over.set(true),
+            _ => {}
+        }
+    });
+    let url = url.to_owned();
+    view.connect_decide_policy(move |view, decision, kind| {
+        if kind != webkit6::PolicyDecisionType::NavigationAction {
+            return false;
+        }
+        let Some(mut action) = decision
+            .downcast_ref::<webkit6::NavigationPolicyDecision>()
+            .and_then(|decision| decision.navigation_action())
+        else {
+            return false;
+        };
+        let sends_again = matches!(
+            action.navigation_type(),
+            webkit6::NavigationType::BackForward
+                | webkit6::NavigationType::Reload
+                | webkit6::NavigationType::FormResubmitted
+        ) && action
+            .request()
+            .and_then(|request| request.http_method())
+            .is_some_and(|method| method != "GET");
+        if !sends_again {
+            return false;
+        }
+        if is_over.get() {
+            let Some(next) = past_the_same_page(view, &mut action, shown.borrow().as_ref()) else {
+                return false;
+            };
+            decision.ignore();
+            if let Some(next) = next {
+                let view = view.clone();
+                glib::idle_add_local_once(move || view.go_to_back_forward_list_item(&next));
+            }
+            return true;
+        }
+        is_over.set(true);
+        decision.ignore();
+        let (view, url) = (view.clone(), url.clone());
+        glib::idle_add_local_once(move || view.load_uri(&url));
+        true
+    });
+}
+
+/// Where [action], back or forward from [shown] to a page at its address, goes
+/// past it, if there is any further; none for any other.
+fn past_the_same_page(
+    view: &webkit6::WebView,
+    action: &mut webkit6::NavigationAction,
+    shown: Option<&webkit6::BackForwardListItem>,
+) -> Option<Option<webkit6::BackForwardListItem>> {
+    if action.navigation_type() != webkit6::NavigationType::BackForward
+        || shown?.uri()? != action.request()?.uri()?
+    {
+        return None;
+    }
+    // The page gone to is already the current one.
+    let history = view.back_forward_list()?;
+    let step = [-1, 1]
+        .into_iter()
+        .find(|step| history.nth_item(-step).as_ref() == shown)?;
+    Some(history.nth_item(step))
 }
 
 /// Has [view] load its first page twice: from the history it is given, the

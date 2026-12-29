@@ -53,8 +53,7 @@ fn write(directory: &Path, path: &Path, session: &[u8]) -> std::io::Result<()> {
     private_files::write_private(path, session)
 }
 
-/// Removes tile [uuid]'s history and session: the tile is gone, or forgot its
-/// page.
+/// Removes tile [uuid]'s history and session: the tile is gone.
 pub fn forget(uuid: &str) {
     tile_session::forget(uuid);
     if let Some(path) = directory().and_then(|directory| file(&directory, uuid)) {

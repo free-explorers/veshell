@@ -673,7 +673,7 @@
   "browserSearchEngineDescription": "Tempat mencari yang bukan alamat",
   "browserPrivate": "Pribadi",
   "browserPrivateDescription": "Tidak ada yang disimpan dari halaman pribadi setelah ditutup",
-  "browserForgetPage": "Lupakan halaman ini",
+  "browserNewAddress": "Alamat atau pencarian baru",
   "browserOpenLinkInNewTab": "Buka tautan di tab baru",
   "defaultApplications": "Aplikasi bawaan",
   "defaultWebBrowser": "Peramban web",

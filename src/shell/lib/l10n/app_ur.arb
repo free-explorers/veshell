@@ -673,7 +673,7 @@
   "browserSearchEngineDescription": "جو پتہ نہیں اسے کہاں تلاش کیا جائے",
   "browserPrivate": "نجی",
   "browserPrivateDescription": "نجی صفحہ بند ہونے کے بعد اس کا کچھ بھی محفوظ نہیں رہتا",
-  "browserForgetPage": "یہ صفحہ بھول جائیں",
+  "browserNewAddress": "نیا پتہ یا تلاش",
   "browserOpenLinkInNewTab": "لنک نئے ٹیب میں کھولیں",
   "defaultApplications": "ڈیفالٹ ایپلیکیشنز",
   "defaultWebBrowser": "ویب براؤزر",

@@ -87,6 +87,8 @@ struct Sync {
     running: Cell<bool>,
     /// Something changed while a copy was running.
     again: Cell<bool>,
+    /// Until a copy went through: see [`merge`].
+    opening: Cell<bool>,
 }
 
 impl TileSession {
@@ -114,6 +116,7 @@ impl TileSession {
             scheduled: Cell::new(false),
             running: Cell::new(false),
             again: Cell::new(false),
+            opening: Cell::new(true),
         });
         let handlers = [&sync.tile, &sync.shared]
             .map(|cookies| {
@@ -137,7 +140,7 @@ impl TileSession {
     pub fn start(&self, ready: impl FnOnce() + 'static) {
         let sync = self.sync.clone();
         glib::MainContext::default().spawn_local(async move {
-            sync.run(true).await;
+            sync.run().await;
             ready();
         });
     }
@@ -153,7 +156,7 @@ impl TileSession {
     /// Copies what changed now: the tile closes.
     pub fn finish(&self) {
         let sync = self.sync.clone();
-        glib::MainContext::default().spawn_local(async move { sync.run(false).await });
+        glib::MainContext::default().spawn_local(async move { sync.run().await });
     }
 }
 
@@ -174,25 +177,23 @@ impl Sync {
         glib::timeout_add_local_once(SETTLE, move || {
             if let Some(sync) = weak.upgrade() {
                 sync.scheduled.set(false);
-                glib::MainContext::default().spawn_local(async move { sync.run(false).await });
+                glib::MainContext::default().spawn_local(async move { sync.run().await });
             }
         });
     }
 
-    /// Copies the changes both ways, one copy at a time. [opening]: see
-    /// [`merge`].
-    async fn run(&self, opening: bool) {
+    /// Copies the changes both ways, one copy at a time.
+    async fn run(&self) {
         if self.running.replace(true) {
             self.again.set(true);
             return;
         }
-        let mut opening = opening;
         loop {
             self.again.set(false);
-            if let Err(error) = self.copy(opening).await {
-                eprintln!("veshell browser: a tile's cookies: {error}");
+            match self.copy(self.opening.get()).await {
+                Ok(()) => self.opening.set(false),
+                Err(error) => eprintln!("veshell browser: a tile's cookies: {error}"),
             }
-            opening = false;
             if !self.again.get() {
                 break;
             }
@@ -210,7 +211,10 @@ impl Sync {
                     && cookie.same_site_policy() != soup::SameSitePolicy::None
                 {
                     cookie.set_same_site_policy(soup::SameSitePolicy::None);
-                    self.tile.add_cookie_future(cookie).await?;
+                    // It still is its page's own, if not its frames'.
+                    if self.tile.add_cookie_future(cookie).await.is_err() {
+                        eprintln!("veshell browser: a cookie could not be given back");
+                    }
                 }
             }
         }
@@ -255,6 +259,10 @@ impl Sync {
                 _ => Ok(()),
             };
             if copied.is_err() {
+                if step == Step::ToTile && in_tile.is_none() {
+                    // Not removed by the tile, which never had it.
+                    agreed.remove(key);
+                }
                 // Without its name: it may tell the sites visited.
                 eprintln!("veshell browser: a cookie could not be copied");
             }
@@ -405,5 +413,7 @@ mod tests {
     #[test]
     fn a_tile_that_lost_its_data_signs_out_nowhere() {
         assert_eq!(merge(OLD, None, OLD, false, true), Step::ToTile);
+        // Nor once open, one that could not be given back: agreed on no more.
+        assert_eq!(merge(OLD, None, None, false, false), Step::ToTile);
     }
 }

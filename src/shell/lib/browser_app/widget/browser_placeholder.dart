@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -6,7 +5,6 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
-import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/browser_site_icon.dart';
 import 'package:shell/browser_app/widget/search_engine_icon.dart';
@@ -103,9 +101,9 @@ class BrowserPageIcon extends StatelessWidget {
 
 /// A page's address, in full with its scheme, as its placeholder's input:
 /// Enter opens the tile on what was typed (the address entry's rules),
-/// Escape or a click outside gives the address back; × forgets the page (the
-/// tile opens on a new page, private or not as it was). A new page's is
-/// empty: the tile opens on the new page.
+/// Escape or a click outside gives the address back; × empties it, for
+/// another address or a search: the tile keeps its choices and its history. A
+/// new page's is empty: the tile opens on the new page.
 class BrowserAddressInput extends ConsumerWidget {
   const BrowserAddressInput({
     required this.windowId,
@@ -131,35 +129,27 @@ class BrowserAddressInput extends ConsumerWidget {
       if (url.isEmpty) {
         return false;
       }
-      _setState(
-        ref,
-        windowId,
-        // Another page: only the tile's choices are kept.
-        BrowserNativeState(
-          url: url,
-          private: state.private,
-          blockAds: state.blockAds,
-          thirdPartyCookies: state.thirdPartyCookies,
-        ),
-      );
+      _setState(ref, windowId, _on(url));
       ref.read(applicationTileStateProvider(windowId).notifier).openNative();
       return true;
     },
     trailing: [
       if (state.url.isNotEmpty)
         IconButton(
-          tooltip: context.l10n.browserForgetPage,
-          onPressed: () {
-            _setState(
-              ref,
-              windowId,
-              BrowserNativeState(private: state.private),
-            );
-            unawaited(BrowserPages.forget(windowId));
-          },
+          tooltip: context.l10n.browserNewAddress,
+          onPressed: () => _setState(ref, windowId, _on('')),
           icon: const ShellIcon(MdiIcons.close),
         ),
     ],
+  );
+
+  /// The tile on another page: its choices stay, as do its history and its
+  /// session.
+  BrowserNativeState _on(String url) => BrowserNativeState(
+    url: url,
+    private: state.private,
+    blockAds: state.blockAds,
+    thirdPartyCookies: state.thirdPartyCookies,
   );
 }
 

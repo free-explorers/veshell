@@ -673,7 +673,7 @@
   "browserSearchEngineDescription": "アドレスでない入力を検索する場所",
   "browserPrivate": "プライベート",
   "browserPrivateDescription": "プライベートページは閉じると何も残りません",
-  "browserForgetPage": "このページを忘れる",
+  "browserNewAddress": "新しいアドレスまたは検索",
   "browserOpenLinkInNewTab": "リンクを新しいタブで開く",
   "defaultApplications": "デフォルトのアプリケーション",
   "defaultWebBrowser": "ウェブブラウザー",

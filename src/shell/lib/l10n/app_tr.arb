@@ -673,7 +673,7 @@
   "browserSearchEngineDescription": "Adres olmayan şeylerin nerede aranacağı",
   "browserPrivate": "Gizli",
   "browserPrivateDescription": "Gizli bir sayfa kapandığında ondan hiçbir şey saklanmaz",
-  "browserForgetPage": "Bu sayfayı unut",
+  "browserNewAddress": "Yeni adres veya arama",
   "browserOpenLinkInNewTab": "Bağlantıyı yeni sekmede aç",
   "defaultApplications": "Varsayılan uygulamalar",
   "defaultWebBrowser": "Web tarayıcısı",

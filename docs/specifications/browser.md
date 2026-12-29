@@ -88,8 +88,9 @@ container), never on black.
     a generic line), with the engine's own logo (shipped with the shell) in
     place of the page's icon;
   - below the title, its address, in full with its scheme (`http://` or
-    `https://`), with × to forget it (the card is then a new page's,
-    private or not as it was). A click makes it a field: Enter opens the tile on
+    `https://`), with × to empty it, for another address or a search: the
+    card is then a new page's, in a tile that keeps its choices (private, ad
+    blocker, third-party cookies), its history and its session. A click makes it a field: Enter opens the tile on
     what was typed (the address entry's rules), Escape or a click outside
     gives the address back;
   - at the bottom, *Click to start*, as on any placeholder: a click on the
@@ -448,10 +449,13 @@ while it goes on (`src/embedder/browser/downloads.rs`).
 A tile closed, or the shell restarted, reopens its page with the pages before
 and after it. The helper keeps them per tile, under the user's data
 (`veshell/browser/sessions/<tile>`, readable by the user alone), as each page
-finishes loading and as it closes. They go with the tile, with *Forget this
-page*, and, for tiles that no longer exist, as the shell starts. A tile opened
-on another address than the one it closed on goes there after them. A private
-page keeps none.
+finishes loading and as it closes. They go with the tile, and, for tiles that
+no longer exist, as the shell starts. A tile opened on another address than the
+one it closed on goes there after them. A private page keeps none.
+
+A page that came from a form (an order, a payment) never sends it again as it
+opens, nor as its tile changes session: its address is loaded instead
+(`never_send_again`), and back or forward passes over the form's answer.
 
 ## Keys
 

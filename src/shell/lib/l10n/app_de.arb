@@ -674,7 +674,7 @@
   "browserSearchEngineDescription": "Wo gesucht wird, was keine Adresse ist",
   "browserPrivate": "Privat",
   "browserPrivateDescription": "Von einer privaten Seite bleibt nach dem Schließen nichts erhalten",
-  "browserForgetPage": "Diese Seite vergessen",
+  "browserNewAddress": "Neue Adresse oder Suche",
   "browserOpenLinkInNewTab": "Link in neuem Tab öffnen",
   "defaultApplications": "Standardanwendungen",
   "defaultWebBrowser": "Webbrowser",

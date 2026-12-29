@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,17 +35,16 @@ class _Tile extends ApplicationTileState {
 }
 
 void main() {
-  testWidgets("an address typed on a closed tile's card keeps its choices", (
-    tester,
-  ) async {
-    const page = BrowserNativeState(
-      url: 'https://a.org/',
-      title: 'A',
-      description: 'About A',
-      icon: '/a.png',
-      blockAds: false,
-      thirdPartyCookies: true,
-    );
+  const page = BrowserNativeState(
+    url: 'https://a.org/',
+    title: 'A',
+    description: 'About A',
+    icon: '/a.png',
+    blockAds: false,
+    thirdPartyCookies: true,
+  );
+
+  Future<ProviderContainer> show(WidgetTester tester) async {
     final container = ProviderContainer(
       overrides: [
         applicationTileStateProvider(_windowId).overrideWith(() => _Tile(page)),
@@ -71,7 +71,13 @@ void main() {
         ),
       ),
     );
+    return container;
+  }
 
+  testWidgets("an address typed on a closed tile's card keeps its choices", (
+    tester,
+  ) async {
+    final container = await show(tester);
     await tester.tap(find.text('https://a.org/'));
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'https://b.org/');
@@ -89,5 +95,30 @@ void main() {
         thirdPartyCookies: true,
       ),
     );
+  });
+
+  testWidgets('emptying the address only makes room for another', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    const channel = MethodChannel('platform', JSONMethodCodec());
+    final messenger = tester.binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return null;
+      });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final container = await show(tester);
+    await tester.tap(find.byTooltip('New address or search'));
+    await tester.pump();
+
+    final tile = container.read(applicationTileStateProvider(_windowId));
+    expect(tile.isOpen, isFalse);
+    expect(
+      tile.native!.state,
+      const BrowserNativeState(blockAds: false, thirdPartyCookies: true),
+    );
+    // Its history and its session stay.
+    expect(calls, isEmpty);
   });
 }
