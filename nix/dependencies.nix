@@ -13,5 +13,5 @@
   };
 
   # Verified with rustPlatform.fetchCargoVendor (nixpkgs 26f4107e47e3).
-  cargoHash = "sha256-i8pd3xgvJ9AZ0MKgoTJecBF+Genr+TqjJ7pPEauswj8=";
+  cargoHash = "sha256-bAPZRw5DpQ7SXv3BGe5Pjiu3buCCtUAmpJ1BbBPBZ/0=";
 }
