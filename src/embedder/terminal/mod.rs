@@ -47,6 +47,7 @@ use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::calloop::RegistrationToken;
 use tracing::{info, warn};
 
+use crate::application_scope::{self, ApplicationScope};
 use crate::backend::Backend;
 use crate::flutter_engine::platform_channel_callbacks::get_environment_variables::launch_environment;
 use crate::keyboard::compose::{ComposeOutcome, Composer};
@@ -140,7 +141,7 @@ struct Session {
     pty: OwnedFd,
     shell_pid: i32,
     /// The systemd scope the shell runs in, stopped with the terminal.
-    scope: Option<String>,
+    scope: Option<ApplicationScope>,
     directory: PathBuf,
     size: WindowSize,
     /// The foreground process last reported: none at the prompt.
@@ -316,22 +317,6 @@ fn window_size(columns: usize, rows: usize, cell_width: f64, cell_height: f64) -
     }
 }
 
-/// Whether the shell can run in a systemd scope of its own.
-fn has_systemd_user_manager() -> bool {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-    let bus = runtime.is_some_and(|runtime| runtime.join("bus").exists())
-        || std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some();
-    bus && find_in_path("systemd-run").is_some()
-}
-
-fn find_in_path(program: &str) -> Option<PathBuf> {
-    std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|path| path.join(program))
-            .find(|path| path.is_file())
-    })
-}
-
 /// Opens the terminal of tile [request.id]: its saved content first, then a
 /// new shell in [request.cwd].
 pub fn open<BackendData: Backend + 'static>(
@@ -431,31 +416,9 @@ pub fn open<BackendData: Backend + 'static>(
         .into_iter()
         .map(str::to_owned)
         .collect();
-    let scope = has_systemd_user_manager().then(|| {
-        format!(
-            "app-veshell-terminal-{}",
-            uuid::Uuid::new_v4()
-                .simple()
-                .to_string()
-                .get(..12)
-                .unwrap_or_default()
-        )
-    });
+    let scope = application_scope::new("terminal");
     if let Some(scope) = &scope {
-        arguments.extend(
-            [
-                "systemd-run",
-                "--user",
-                "--scope",
-                "--quiet",
-                "--collect",
-                "--slice=app.slice",
-            ]
-            .into_iter()
-            .map(str::to_owned),
-        );
-        arguments.push(format!("--unit={scope}"));
-        arguments.push("--".to_owned());
+        arguments.extend(scope.command());
     }
     arguments.push(shell.clone());
     arguments.extend(shell_arguments);
@@ -471,6 +434,7 @@ pub fn open<BackendData: Backend + 'static>(
         env,
     };
     let pty = tty::new(&options, size, 0).map_err(|error| error.to_string())?;
+    application_scope::score_as_application(pty.child().id());
     let shell_pid = pty.child().id() as i32;
     let controller = OwnedFd::from(pty.file().try_clone().map_err(|error| error.to_string())?);
     let cwd_sender = sender.clone();
@@ -526,7 +490,7 @@ pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, uui
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(3));
             let _ = std::process::Command::new("systemctl")
-                .args(["--user", "stop", "--no-block", &format!("{scope}.scope")])
+                .args(["--user", "stop", "--no-block", scope.unit()])
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .status();

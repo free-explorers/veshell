@@ -15,6 +15,7 @@ pub mod downloads;
 pub mod helper;
 pub mod ipc;
 pub mod logins;
+pub mod memory;
 pub mod page_icon;
 pub mod sessions;
 
@@ -35,6 +36,7 @@ use smithay::reexports::wayland_server::Client;
 use smithay::utils::{Logical, Size};
 use tracing::{info, warn};
 
+use crate::application_scope;
 use crate::backend::Backend;
 use crate::meta_window_state::NativeWindow;
 use crate::state::State;
@@ -393,7 +395,15 @@ fn start_helper<BackendData: Backend + 'static>(
     let (requests, helper_requests) = UnixStream::pair().map_err(|error| error.to_string())?;
     let wayland_fd = helper_wayland.as_raw_fd();
     let requests_fd = helper_requests.as_raw_fd();
-    let mut command = Command::new(executable);
+    let mut command = match application_scope::new(APP_ID) {
+        Some(scope) => {
+            let run = scope.command();
+            let mut command = Command::new(&run[0]);
+            command.args(&run[1..]).arg(executable);
+            command
+        }
+        None => Command::new(executable),
+    };
     command
         .arg(crate::cli::Cli::BROWSER)
         .env("WAYLAND_SOCKET", wayland_fd.to_string())
@@ -414,6 +424,7 @@ fn start_helper<BackendData: Backend + 'static>(
     let mut child = command
         .spawn()
         .map_err(|error| format!("unable to start the browser: {error}"))?;
+    application_scope::score_as_application(child.id());
     drop(helper_wayland);
     drop(helper_requests);
     info!("Browser helper started, pid {}", child.id());

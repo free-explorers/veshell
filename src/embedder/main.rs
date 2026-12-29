@@ -22,6 +22,7 @@ use crate::flutter_engine::FlutterEngine;
 use crate::mouse_button_tracker::MouseButtonTracker;
 use crate::state::State;
 
+mod application_scope;
 mod backend;
 mod brightness;
 mod browser;

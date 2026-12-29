@@ -65,6 +65,8 @@ for prefix in /usr '/opt/veshell prefix&pipe|' '/opt/percent%quote"back\ dollar$
     fi
     grep -Fx "ExecStart=\"$service_prefix/bin/veshell\" --session" "$root/lib/systemd/user/veshell.service"
     grep -Fx "ExecStop=\"$service_prefix/bin/veshell-session-stop\"" "$root/lib/systemd/user/veshell.service"
+    # One process ended for lack of memory must not stop the session.
+    grep -Fx 'OOMPolicy=continue' "$root/lib/systemd/user/veshell.service"
     grep -Fx "Exec=$desktop_prefix/bin/veshell-session" "$root/share/wayland-sessions/veshell.desktop"
     for app in veshell.browser veshell.files; do
         grep -Fx "Exec=$desktop_prefix/bin/veshell open $app %U" "$root/share/applications/$app.desktop"
