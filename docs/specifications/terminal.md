@@ -162,9 +162,14 @@ directories of tiles that no longer exist.
 
 The shell is the user's (`$SHELL`, else the passwd entry). It runs in a
 systemd scope of its own (`app-veshell-terminal-<id>.scope` in `app.slice`),
-out of the compositor's cgroup, with the environment of launched applications
+out of the compositor's cgroup and with the applications' OOM score, not the
+compositor's lower one, with the environment of launched applications
 and `TERM=xterm-256color`, `COLORTERM=truecolor`, `TERM_PROGRAM=veshell`,
 `VESHELL_TERMINAL_SESSION=<tile uuid>`.
+
+When the kernel ends a command for lack of memory, the shell goes on
+(`OOMPolicy=continue`). Before systemd 253, whose scopes have no such policy,
+the whole terminal closes, as when its shell exits.
 
 bash, zsh and fish get a small script (installed in
 `$XDG_DATA_HOME/veshell/terminal/integration/`), which reads the user's own

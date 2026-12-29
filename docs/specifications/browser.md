@@ -511,6 +511,32 @@ through a wrapper of its own (`VESHELL_BROWSER_HELPER`, run with `browser`),
 which gives it what WebKitGTK reads at run time without the session
 inheriting it.
 
+## Memory
+
+Each page has a process of its own, often of several hundred megabytes: with
+its pages, Web is soon what uses the most memory. When memory runs out
+(`src/embedder/application_scope.rs`, `src/embedder/browser/memory.rs`):
+
+- **A page may end, not the session.** The helper, and WebKit's processes with
+  it, run in a systemd scope of its own
+  (`app-veshell-veshell.browser-<id>.scope`, in `app.slice`): systemd stops a
+  unit when the kernel ends one of its processes for lack of memory, and
+  `systemd-oomd` ends whole units, so in the compositor's one heavy page took
+  the session with it. The scope outlives such an end (`OOMPolicy=continue`,
+  systemd 253 or later): the page's tile alone shows *This page crashed*.
+- **The compositor goes last.** `veshell.service` has a lower OOM score than
+  the applications; the helper and the terminals' shells, which would inherit
+  it, take the applications' back. The unit goes on when one of its other
+  processes is ended, and asks `systemd-oomd` to pick another.
+- **Less is used on a computer with little memory** (less than 10 GiB, so one
+  sold with 8): WebKit's limit for a page's process
+  (`MemoryPressureSettings`) is a sixth of the computer's memory instead of
+  3 GiB (it starts to free what it can do without at a third of the limit, and
+  gives up all it can at half); and the pages a tile left are not kept alive
+  for back and forward, which load them again.
+
+Without a systemd user manager, the helper stays with the compositor.
+
 ## Still to build
 
 - The context menu and the lists of a tile's dialogs, drawn by the shell.

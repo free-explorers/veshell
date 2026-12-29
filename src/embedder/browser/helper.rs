@@ -22,6 +22,7 @@ use super::content_blocker::{ContentBlocker, PageBlocker};
 use super::downloads::{self, Downloads};
 use super::ipc::{self, CookiePolicy, Event, Labels, Navigation, PageState, Request, Settings};
 use super::logins::{self, LoginState};
+use super::memory;
 use super::page_icon::{self, IconLink, PageIcons};
 use super::sessions;
 
@@ -91,6 +92,8 @@ const PAGE_META_SCRIPT: &str = r#"(() => {
 /// The helper's state, on GTK's thread.
 pub struct Helper {
     pages: RefCell<HashMap<String, Page>>,
+    /// The pages' context ([`memory::context`]).
+    context: webkit6::WebContext,
     /// The pages' session ([`session`]).
     session: webkit6::NetworkSession,
     /// The pages' content: the content blocker's rules.
@@ -143,10 +146,12 @@ pub fn run() -> i32 {
     let Ok(events) = socket.try_clone() else {
         return 1;
     };
+    let context = memory::context();
     let helper = Rc::new(Helper {
         pages: RefCell::new(HashMap::new()),
         session: session(),
         blocker: ContentBlocker::new(),
+        context,
         asks: Asks::default(),
         downloads: Downloads::default(),
         notifications: RefCell::new(HashMap::new()),
@@ -416,29 +421,28 @@ fn navigate(page: &Page, action: Navigation) {
 /// they know without asking (`Notification.permission`,
 /// `navigator.permissions`).
 fn follow_permissions(helper: &Rc<Helper>) {
-    let Some(context) = webkit6::WebContext::default() else {
-        return;
-    };
     let weak = Rc::downgrade(helper);
-    context.connect_initialize_notification_permissions(move |context| {
-        let Some(helper) = weak.upgrade() else {
-            return;
-        };
-        let settings = helper.settings.borrow();
-        let origins = |allowed: bool| -> Vec<webkit6::SecurityOrigin> {
-            settings
-                .permissions
-                .iter()
-                .filter(|(_, answers)| answers.get("notifications") == Some(&allowed))
-                .map(|(origin, _)| webkit6::SecurityOrigin::for_uri(origin))
-                .collect()
-        };
-        let (allowed, denied) = (origins(true), origins(false));
-        context.initialize_notification_permissions(
-            &allowed.iter().collect::<Vec<_>>(),
-            &denied.iter().collect::<Vec<_>>(),
-        );
-    });
+    helper
+        .context
+        .connect_initialize_notification_permissions(move |context| {
+            let Some(helper) = weak.upgrade() else {
+                return;
+            };
+            let settings = helper.settings.borrow();
+            let origins = |allowed: bool| -> Vec<webkit6::SecurityOrigin> {
+                settings
+                    .permissions
+                    .iter()
+                    .filter(|(_, answers)| answers.get("notifications") == Some(&allowed))
+                    .map(|(origin, _)| webkit6::SecurityOrigin::for_uri(origin))
+                    .collect()
+            };
+            let (allowed, denied) = (origins(true), origins(false));
+            context.initialize_notification_permissions(
+                &allowed.iter().collect::<Vec<_>>(),
+                &denied.iter().collect::<Vec<_>>(),
+            );
+        });
 }
 
 /// The state of permission [name] for [origin], as the user answered it.
@@ -596,12 +600,11 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
         helper.session.clone()
     };
     let view = webkit6::WebView::builder()
+        .web_context(&helper.context)
         .network_session(&session)
         .user_content_manager(&blocker.manager)
         .build();
-    if let Some(settings) = WebViewExt::settings(&view) {
-        settings.set_enable_smooth_scrolling(true);
-    }
+    configure_page(&view);
     // The shell's color until the page draws, never a white flash; then
     // white where the page draws nothing, as it was written for.
     let drawn = Rc::new(std::cell::Cell::new(false));
@@ -803,6 +806,14 @@ fn open(helper: &Rc<Helper>, tile: String, url: &str, private: bool, block_ads: 
             login,
         },
     );
+}
+
+/// WebKit's settings for every page, a tile's or a dialog's.
+fn configure_page(view: &webkit6::WebView) {
+    if let Some(settings) = WebViewExt::settings(view) {
+        settings.set_enable_smooth_scrolling(true);
+        settings.set_enable_page_cache(memory::keeps_left_pages());
+    }
 }
 
 /// Loads [url] in [view] with the back and forward history it had
@@ -1046,9 +1057,7 @@ fn open_dialog(
     opener: &webkit6::WebView,
 ) -> webkit6::WebView {
     let popup = webkit6::WebView::builder().related_view(opener).build();
-    if let Some(settings) = WebViewExt::settings(&popup) {
-        settings.set_enable_smooth_scrolling(true);
-    }
+    configure_page(&popup);
     let window = gtk4::Window::builder()
         .decorated(false)
         .transient_for(parent)
