@@ -359,10 +359,8 @@ pub fn configure<BackendData: Backend + 'static>(
 
 /// Closes [tile]'s page: its window, web view and web process go.
 pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, tile: &str) {
-    state
-        .browser
-        .awaiting_window
-        .retain(|waiting| waiting.tile != tile);
+    // Its window, if still awaited, comes nonetheless: the helper makes one
+    // for each page asked for.
     remove_page(state, tile);
     // Even one never shown: a page another opened, whose tile went first.
     let _ = send(

@@ -150,12 +150,21 @@ class ApplicationTileable extends Tileable {
 
     final nativeState = window.native?.state;
     final app = nativeState == null ? null : nativeApplicationOf(nativeState);
-    // A native application hears of its tile being left.
+    final hostedTile = shownHosted == null
+        ? null
+        : ref.watch(applicationTileStateProvider(shownHosted));
+    final hostedState = hostedTile?.native?.state;
+    final hostedApp = hostedState == null
+        ? null
+        : nativeApplicationOf(hostedState);
+    // A native application hears of its tile being left, the one shown over
+    // the tile too.
     useEffect(() {
-      if (!isSelected && app != null) {
+      if (!isSelected && (app != null || hostedApp != null)) {
         Future.microtask(() {
           if (context.mounted) {
-            app.onDeselected(ref, windowId);
+            app?.onDeselected(ref, windowId);
+            hostedApp?.onDeselected(ref, shownHosted!);
           }
         });
       }
@@ -411,27 +420,33 @@ class ApplicationTileable extends Tileable {
     // once when it ends: the morph has grown into it.
     final idleLink = useMemoized(LayerLink.new);
 
-    // The window a login is typed into: the dialog the tile's focus drives,
-    // if one is open. Neither a game nor a native application's own content.
-    final loginWindow =
-        window.displayMode == DisplayMode.game ||
-            (app != null && tileContent.shows != TileShows.window)
+    // What a login is filled in: the native application shown over the tile,
+    // if any.
+    final loginTile = hostedTile ?? window;
+    final loginTileId = shownHosted ?? windowId;
+    final loginApp = shownHosted == null ? app : hostedApp;
+    // The window it is typed into: the dialog the tile's focus drives, if one
+    // is open. Neither a game nor a native application's own content.
+    final loginWindow = hostedTile != null
+        ? hostedTile.metaWindowId
+        : window.displayMode == DisplayMode.game ||
+              (app != null && tileContent.shows != TileShows.window)
         ? null
         : selectedDialogMetaWindow ?? metaWindowId;
     final loginFocus = window.displayMode == DisplayMode.floating
         ? floatingFocusNode
-        : primaryFocusNode;
+        : contentFocusNode;
 
     // The shortcut: a native application lists its own logins (Web, its
     // page's); another window, its application's; a page without a login
     // its script found, its site's, typed in as into another window.
-    final loginSite = app?.loginSite(ref, windowId);
+    final loginSite = loginApp?.loginSite(ref, loginTileId);
     void fillLogin() {
-      if (app != null && app.fillLogin(ref, windowId)) {
+      if (loginApp != null && loginApp.fillLogin(ref, loginTileId)) {
         return;
       }
-      if ((app == null || loginSite != null) && loginWindow != null) {
-        ref.read(vaultWindowLoginListProvider(windowId).notifier).show();
+      if ((loginApp == null || loginSite != null) && loginWindow != null) {
+        ref.read(vaultWindowLoginListProvider(loginTileId).notifier).show();
       }
     }
 
@@ -529,9 +544,9 @@ class ApplicationTileable extends Tileable {
                               RepaintBoundary(key: frameKey, child: area),
                               if (loginWindow case final loginWindow?)
                                 VaultWindowLogins(
-                                  tile: windowId,
+                                  tile: loginTileId,
                                   window: loginWindow,
-                                  appId: window.properties.appId,
+                                  appId: loginTile.properties.appId,
                                   site: loginSite,
                                   windowFocus: loginFocus,
                                 ),

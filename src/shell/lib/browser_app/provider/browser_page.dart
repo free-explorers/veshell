@@ -10,7 +10,6 @@ import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
 import 'package:shell/browser_app/provider/browser_top_sites.dart';
-import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -241,17 +240,10 @@ class BrowserPageState extends _$BrowserPageState {
   void reset() => state = null;
 
   /// Opens the tile's page on [url] before its tile is shown: it loads, and its
-  /// title and icon come, meanwhile. It opens at the size of [openerWindow],
-  /// the window of the page it comes from: their tiles are as large.
-  void openUnseen(
-    String url, {
-    required bool private,
-    required MetaWindowId? openerWindow,
-  }) {
+  /// title and icon come, meanwhile. It opens at [size], that of the page it
+  /// comes from ([browserWindowSizeProvider]): their tiles are as large.
+  void openUnseen(String url, {required bool private, required Size? size}) {
     _unseenLink ??= ref.keepAlive();
-    final size = openerWindow == null
-        ? null
-        : ref.read(metaWindowStateProvider(openerWindow)).geometry?.size;
     unawaited(BrowserPages.open(windowId, url, private: private, size: size));
   }
 
@@ -274,6 +266,8 @@ class BrowserPageState extends _$BrowserPageState {
       BrowserNativeState(:final private) => private,
       _ => false,
     };
+    // Read now: the page may be gone once its tile is made.
+    final size = ref.read(browserWindowSizeProvider(windowId));
     final nativeState = BrowserNativeState(url: url, private: private);
     final ApplicationTileId tile;
     if (workspaceId == null) {
@@ -294,14 +288,17 @@ class BrowserPageState extends _$BrowserPageState {
     }
     ref
         .read(browserPageStateProvider(tile).notifier)
-        .openUnseen(
-          url,
-          private: private,
-          openerWindow: ref
-              .read(applicationTileStateProvider(windowId))
-              .metaWindowId,
-        );
+        .openUnseen(url, private: private, size: size);
   }
+}
+
+/// The size of the window of Browser tile [windowId], if it has one.
+@riverpod
+Size? browserWindowSize(Ref ref, ApplicationTileId windowId) {
+  final window = ref.watch(applicationTileStateProvider(windowId)).metaWindowId;
+  return window == null
+      ? null
+      : ref.watch(metaWindowStateProvider(window)).geometry?.size;
 }
 
 /// Where Browser tile [windowId]'s tab is, for its address entry to attach

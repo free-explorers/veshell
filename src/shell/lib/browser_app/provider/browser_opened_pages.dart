@@ -60,6 +60,8 @@ class BrowserOpenedPages extends _$BrowserOpenedPages {
     );
     selectInDialogArea(ref, host, HostedTileEntry(tile));
     final page = ref.read(browserPageStateProvider(tile).notifier);
+    // Read now: its opener may close as soon as it has opened it.
+    final size = ref.read(browserWindowSizeProvider(opener.windowId));
     // The tile asks for the page's window as it is laid out, at its size: on
     // the second frame, as the area draws nothing on the first of its fade.
     // One that is not shown does not.
@@ -68,11 +70,7 @@ class BrowserOpenedPages extends _$BrowserOpenedPages {
     if (!ref.mounted || _openTile(tile) == null) {
       return;
     }
-    page.openUnseen(
-      event.url,
-      private: openerState.private,
-      openerWindow: opener.metaWindowId,
-    );
+    page.openUnseen(event.url, private: openerState.private, size: size);
   }
 
   void _close(ApplicationTileId tile) {

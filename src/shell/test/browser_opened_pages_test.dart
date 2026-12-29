@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -9,6 +10,8 @@ import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
 import 'package:shell/browser_app/provider/browser_opened_pages.dart';
+import 'package:shell/meta_window/model/meta_window.serializable.dart';
+import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -20,6 +23,7 @@ import 'package:shell/window/provider/window_manager/window_manager.dart';
 
 const _opener = ApplicationTileId('opener');
 const _opened = ApplicationTileId('opened');
+const _window = 'window';
 
 class _Manager extends WindowManager {
   _Manager(this.states);
@@ -52,10 +56,30 @@ class _Tile extends ApplicationTileState {
     windowId: windowId,
     properties: const WindowProperties(appId: BrowserApplication.id),
     source: TileSource.native(state: states[windowId]!, isOpen: true),
+    metaWindowId: windowId == _opener ? _window : null,
   );
 
   @override
   void closeWindow({bool forceRemove = false}) => closed.add(windowId);
+}
+
+/// The opener's window, until it is [gone].
+class _Window extends MetaWindowState {
+  static bool gone = false;
+
+  @override
+  MetaWindow build(String id) => gone
+      ? super.build(id)
+      : const MetaWindow(
+          id: _window,
+          pid: 1,
+          mapped: true,
+          surfaceId: 0,
+          needDecoration: false,
+          gameModeActivated: false,
+          scaleRatio: 1,
+          geometry: Rect.fromLTWH(0, 0, 800, 600),
+        );
 }
 
 void main() {
@@ -72,6 +96,7 @@ void main() {
   late StreamController<BrowserEvent> events;
 
   ProviderContainer start(WidgetTester tester) {
+    _Window.gone = false;
     states = {_opener: allowed};
     closed = [];
     calls = [];
@@ -95,6 +120,7 @@ void main() {
         browserEventsProvider.overrideWithValue(events.stream),
         windowManagerProvider.overrideWith(() => _Manager(states)),
         applicationTileStateProvider.overrideWith(() => _Tile(states, closed)),
+        metaWindowStateProvider(_window).overrideWith(_Window.new),
       ],
     )..listen(browserOpenedPagesProvider, (_, _) {});
     addTearDown(container.dispose);
@@ -134,6 +160,19 @@ void main() {
     // Its window is asked for even while nothing shows it.
     expect(calls.single.method, 'browser_open');
     expect((calls.single.arguments as Map)['tileId'], _opened.uuid);
+  });
+
+  testWidgets('a page opens though its opener closes at once', (tester) async {
+    final container = start(tester);
+    open();
+    await tester.pump();
+    _Window.gone = true;
+    container.invalidate(metaWindowStateProvider(_window));
+    await settle(tester);
+
+    final arguments = calls.single.arguments as Map;
+    expect(arguments['tileId'], _opened.uuid);
+    expect((arguments['width'], arguments['height']), (800, 600));
   });
 
   testWidgets('a page whose opener went is closed', (tester) async {

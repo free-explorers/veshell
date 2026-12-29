@@ -39,6 +39,22 @@ const SCRIPT: &str = r#"{
   const DELAY = 300;
   const SHADOW_ROOTS = new Set();
 
+  // The page is told its name as it is shown: what is said before waits.
+  let unsaid = [];
+  const say = (message, text) => {
+    if (globalThis.pageName) {
+      webkit.messageHandlers[message].postMessage(
+        JSON.stringify({ page: globalThis.pageName, text }));
+    } else {
+      unsaid.push([message, text]);
+    }
+  };
+  globalThis.pageNamed = () => {
+    const waiting = unsaid;
+    unsaid = [];
+    waiting.forEach(([message, text]) => say(message, text));
+  };
+
   const tokens = (input) =>
     (input.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/);
   const isUsable = (input) =>
@@ -127,7 +143,7 @@ const SCRIPT: &str = r#"{
       const text = found ? JSON.stringify({ origin: self.origin, code: !!found.code }) : '';
       if (text !== said) {
         said = text;
-        webkit.messageHandlers.login.postMessage(text);
+        say('login', text);
       }
     }, DELAY);
   };
@@ -198,7 +214,7 @@ const SCRIPT: &str = r#"{
     }
     if (text !== fieldSaid) {
       fieldSaid = text;
-      webkit.messageHandlers.loginField.postMessage(text);
+      say('loginField', text);
     }
   };
   const followField = () => {
@@ -239,7 +255,7 @@ const SCRIPT: &str = r#"{
       event.preventDefault();
       event.stopImmediatePropagation();
       selected = key === 'down' || key === 'up' || (key === 'enter' && selected);
-      webkit.messageHandlers.loginKey.postMessage(key);
+      say('loginKey', key);
       if (key === 'escape' || key === 'enter') {
         hideField();
       }
@@ -325,6 +341,22 @@ pub struct PageLogin {
     pub is_code: bool,
 }
 
+/// What the script says, and the page it runs in: the pages a page opens share
+/// its scripts, and what they say comes to each of them.
+#[derive(Deserialize)]
+struct Said {
+    page: String,
+    text: String,
+}
+
+/// What the script said in [value], if it is the one of [page].
+fn said_by(page: &str, value: &str) -> Option<String> {
+    serde_json::from_str::<Said>(value)
+        .ok()
+        .filter(|said| said.page == page)
+        .map(|said| said.text)
+}
+
 /// The login a page shows, as the script last said it.
 pub type LoginState = Rc<RefCell<PageLogin>>;
 
@@ -343,11 +375,12 @@ pub fn add_script(manager: &webkit6::UserContentManager) {
     ));
 }
 
-/// Keeps [login] to the site of the login [view] shows, and [report]s its
+/// Keeps [login] to the site of the login [view], named [page], shows, and [report]s its
 /// changes; tells [field] where the login field the user is in is, and
 /// [key] what they pressed in it for the shell's list.
 pub fn connect(
     manager: &webkit6::UserContentManager,
+    page: &str,
     view: &webkit6::WebView,
     login: &LoginState,
     report: &(impl Fn() + Clone + 'static),
@@ -358,12 +391,13 @@ pub fn connect(
         let view = view.downgrade();
         let login = login.clone();
         let field = field.clone();
+        let page = page.to_owned();
         move |_, value| {
-            let Some(view) = view.upgrade() else {
+            let (Some(view), Some(said)) = (view.upgrade(), said_by(&page, &value.to_str())) else {
                 return;
             };
             // Only for a login the page is known to show, of WebKit's site.
-            let place = Some(value.to_str().to_string())
+            let place = Some(said)
                 .filter(|_| !login.borrow().origin.is_empty())
                 .and_then(|text| serde_json::from_str::<PageField>(&text).ok())
                 .and_then(|place| place.in_view(view.width(), view.height()));
@@ -372,8 +406,12 @@ pub fn connect(
     });
     manager.connect_script_message_received(Some(KEY_MESSAGE), {
         let login = login.clone();
+        let page = page.to_owned();
         move |_, value| {
-            let pressed = match value.to_str().as_str() {
+            let pressed = match said_by(&page, &value.to_str())
+                .as_deref()
+                .unwrap_or_default()
+            {
                 "down" => LoginKey::Down,
                 "up" => LoginKey::Up,
                 "enter" => LoginKey::Enter,
@@ -389,12 +427,13 @@ pub fn connect(
         let view = view.downgrade();
         let login = login.clone();
         let report = report.clone();
+        let page = page.to_owned();
         move |_, value| {
-            let Some(view) = view.upgrade() else {
+            let (Some(view), Some(said)) = (view.upgrade(), said_by(&page, &value.to_str())) else {
                 return;
             };
             // The site is WebKit's: what the script says only counts for it.
-            let known = serde_json::from_str::<PageLogin>(&value.to_str())
+            let known = serde_json::from_str::<PageLogin>(&said)
                 .ok()
                 .filter(|said| is_target(&said.origin) && said.origin == asks::origin(&view))
                 .unwrap_or_default();
@@ -406,8 +445,16 @@ pub fn connect(
     view.connect_load_changed({
         let login = login.clone();
         let report = report.clone();
-        move |_, event| {
+        let name = serde_json::Value::from(page).to_string();
+        move |view, event| {
             if event == webkit6::LoadEvent::Committed {
+                view.evaluate_javascript(
+                    &format!("globalThis.pageName = {name}; globalThis.pageNamed?.();"),
+                    Some(WORLD),
+                    None,
+                    gtk4::gio::Cancellable::NONE,
+                    |_| {},
+                );
                 field(None);
                 if !login.take().origin.is_empty() {
                     report();
@@ -548,6 +595,14 @@ mod tests {
             view_width: 1000.0,
             view_height: 500.0,
         }
+    }
+
+    #[test]
+    fn a_page_hears_only_its_own_script() {
+        let said = r#"{"page":"a","text":"down"}"#;
+        assert_eq!(said_by("a", said).as_deref(), Some("down"));
+        assert_eq!(said_by("b", said), None);
+        assert_eq!(said_by("a", "down"), None);
     }
 
     #[test]

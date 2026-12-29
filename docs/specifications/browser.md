@@ -435,7 +435,7 @@ page. One that ends while its tile is in view says so below the tab for a few
 seconds (`BrowserEndedDownloadNotice`), selected or not, with the same actions
 as its entry in the list; the button turns into a check meanwhile. One that
 ends out of view is notified, without the
-file's name for a private page. One under way when the helper stops has
+file's name for a private page, its tile gone or not. One under way when the helper stops has
 failed.
 
 The helper reports each with `download_changed`, at most four times a second
@@ -503,7 +503,14 @@ again. From a page itself shown over a tile, it opens in the next tab there.
   size: the size the page asked for is ignored.
 - `window.close` closes its tile (`page_closed`), as × does: taken out, it goes
   back to its placeholder.
-- One opened for a download alone closes.
+- One opened for a download alone closes. What it downloads before it shows
+  anything is its opener's: where to save it is asked over that one, whose list
+  has it.
+- WebKit gives it its opener's scripts and ad filters. Turning the ad blocker
+  on or off in one of them makes it a page of its own, loaded again: the other
+  keeps its choice, and neither answers to the other any more.
+- What fills a login (its shortcut included) is for the page shown over the
+  tile, not the one below.
 
 ## Compositor side
 
@@ -531,7 +538,8 @@ again. From a page itself shown over a tile, it opens in the next tab there.
 - Windows and tiles are paired in order: the helper creates the pages'
   windows in the order it is asked, and the compositor gives each new
   toplevel of the helper without a parent to the oldest page waiting for
-  one. One opened by another page waits for the shell to ask for it too. A
+  one. One opened by another page waits for the shell to ask for it too; closed
+  by then, an empty window comes in its place, and goes. A
   toplevel with a parent (WebKit's own dialogs) is a dialog of its parent's tile, under the
   app id `veshell.browser` whatever GTK sets.
 - `asks.rs` holds what the pages ask until it is answered; `sessions.rs` keeps

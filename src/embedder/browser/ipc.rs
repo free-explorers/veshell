@@ -338,6 +338,8 @@ pub struct DownloadState {
     /// Those to receive; 0 while the server does not say.
     pub total: u64,
     pub status: DownloadStatus,
+    /// A private page's: its name is told nowhere it would stay.
+    pub private: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -621,12 +623,13 @@ mod tests {
                 received: 1,
                 total: 2,
                 status: DownloadStatus::Running,
+                private: true,
             },
         };
         let line = serde_json::to_string(&event).unwrap();
         assert_eq!(
             line,
-            r#"{"type":"download","tile":"t","download":{"id":"d","path":"/a.pdf","received":1,"total":2,"status":"running"}}"#
+            r#"{"type":"download","tile":"t","download":{"id":"d","path":"/a.pdf","received":1,"total":2,"status":"running","private":true}}"#
         );
         assert_eq!(serde_json::from_str::<Event>(&line).unwrap(), event);
     }

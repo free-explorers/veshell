@@ -89,6 +89,8 @@ struct Sync {
     file: Option<PathBuf>,
     /// The hosts of the pages shown in this session, by their tile.
     hosts: RefCell<BTreeMap<String, String>>,
+    /// The tiles whose page closed, until their host goes ([`LEFT`]).
+    leaving: RefCell<BTreeMap<String, glib::SourceId>>,
     scheduled: Cell<bool>,
     running: Cell<bool>,
     /// Something changed while a copy was running.
@@ -121,6 +123,7 @@ impl TileSession {
             known: RefCell::new(known),
             file,
             hosts: RefCell::default(),
+            leaving: RefCell::default(),
             scheduled: Cell::new(false),
             running: Cell::new(false),
             again: Cell::new(false),
@@ -163,6 +166,7 @@ impl TileSession {
 
     /// [tile] now shows a page of [host].
     pub fn set_host(&self, tile: &str, host: &str) {
+        self.sync.stay(tile);
         let before = self
             .sync
             .hosts
@@ -178,13 +182,18 @@ impl TileSession {
     pub fn finish(&self, tile: &str) {
         let sync = self.sync.clone();
         glib::MainContext::default().spawn_local(async move { sync.run().await });
-        let weak = Rc::downgrade(&self.sync);
-        let tile = tile.to_owned();
-        glib::timeout_add_local_once(LEFT, move || {
-            if let Some(sync) = weak.upgrade() {
-                sync.hosts.borrow_mut().remove(&tile);
+        self.sync.stay(tile);
+        let left = glib::timeout_add_local_once(LEFT, {
+            let weak = Rc::downgrade(&self.sync);
+            let tile = tile.to_owned();
+            move || {
+                if let Some(sync) = weak.upgrade() {
+                    sync.leaving.borrow_mut().remove(&tile);
+                    sync.hosts.borrow_mut().remove(&tile);
+                }
             }
         });
+        self.sync.leaving.borrow_mut().insert(tile.to_owned(), left);
     }
 }
 
@@ -197,6 +206,13 @@ impl Drop for TileSession {
 }
 
 impl Sync {
+    /// [tile] shows a page again before its last one was forgotten.
+    fn stay(&self, tile: &str) {
+        if let Some(left) = self.leaving.borrow_mut().remove(tile) {
+            left.remove();
+        }
+    }
+
     fn schedule(self: &Rc<Self>) {
         if self.scheduled.replace(true) {
             return;

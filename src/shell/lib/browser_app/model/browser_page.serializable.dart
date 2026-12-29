@@ -211,6 +211,9 @@ abstract class BrowserDownload with _$BrowserDownload {
     /// Those to receive; 0 while the server does not say.
     required int total,
     required BrowserDownloadStatus status,
+
+    /// A private page's: its name is told nowhere it would stay.
+    @Default(false) bool private,
   }) = _BrowserDownload;
   const BrowserDownload._();
 

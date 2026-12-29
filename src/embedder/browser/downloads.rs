@@ -65,8 +65,8 @@ pub fn set_tile(view: &webkit6::WebView, tile: &str) {
     unsafe { view.set_data(TILE, tile.to_owned()) };
 }
 
-fn tile_of(download: &webkit6::Download) -> Option<String> {
-    let view = download.web_view()?;
+/// The tile what [view] downloads is of.
+pub fn tile_of(view: &webkit6::WebView) -> Option<String> {
     unsafe { view.data::<String>(TILE).map(|tile| tile.as_ref().clone()) }
 }
 
@@ -130,7 +130,8 @@ pub fn save(helper: &Rc<Helper>, session: &webkit6::NetworkSession) {
     session.connect_download_started(move |session, download| {
         let (weak, session) = (weak.clone(), session.clone());
         // Its page may be gone later: a pop-up opened for a download closes.
-        let tile = tile_of(download);
+        let tile = download.web_view().and_then(|view| tile_of(&view));
+        let private = session.is_ephemeral();
         let id = uuid::Uuid::new_v4().to_string();
         let failed = Rc::new(Cell::new(None));
         download.connect_decide_destination({
@@ -159,6 +160,7 @@ pub fn save(helper: &Rc<Helper>, session: &webkit6::NetworkSession) {
                             &path,
                             &download,
                             DownloadStatus::Running,
+                            private,
                         );
                     }
                 };
@@ -216,6 +218,7 @@ pub fn save(helper: &Rc<Helper>, session: &webkit6::NetworkSession) {
                         &path,
                         download,
                         DownloadStatus::Running,
+                        private,
                     );
                 }
             }
@@ -248,7 +251,7 @@ pub fn save(helper: &Rc<Helper>, session: &webkit6::NetworkSession) {
                     DownloadStatus::Finished
                 }
             });
-            report(&helper, &tile, &id, &path, download, status);
+            report(&helper, &tile, &id, &path, download, status, private);
         });
     });
 }
@@ -309,6 +312,9 @@ fn write_page(helper: &Rc<Helper>, tile: String, view: &webkit6::WebView, path: 
         received: 0,
         total: 0,
         status: DownloadStatus::Failed,
+        private: view
+            .network_session()
+            .is_some_and(|session| session.is_ephemeral()),
     };
     let helper = helper.clone();
     // Its name is taken from now on, for another save asked meanwhile.
@@ -390,6 +396,7 @@ fn report(
     path: &Path,
     download: &webkit6::Download,
     status: DownloadStatus,
+    private: bool,
 ) {
     let Some(tile) = tile else {
         return;
@@ -405,6 +412,7 @@ fn report(
                 .map(|response| response.content_length())
                 .unwrap_or_default(),
             status,
+            private,
         },
     });
 }

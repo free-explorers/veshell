@@ -190,9 +190,17 @@ pub fn place(
 
 /// The site [view] is on, as the shell names it: `https://example.org`.
 pub fn origin(view: &webkit6::WebView) -> String {
-    view.uri()
-        .map(|uri| webkit6::SecurityOrigin::for_uri(&uri).to_str().to_string())
-        .unwrap_or_default()
+    origin_of(&view.uri().unwrap_or_default())
+}
+
+/// The site of [uri], empty for a page of none (`about:blank`, one that has
+/// loaded nothing yet): WebKit has no text for its origin.
+fn origin_of(uri: &str) -> String {
+    match url::Url::parse(uri) {
+        Ok(uri) if uri.origin().is_tuple() => uri.origin().ascii_serialization(),
+        Ok(uri) if uri.scheme() == "file" => "file://".to_owned(),
+        _ => String::new(),
+    }
 }
 
 /// Gives the shell what [view] asks the user.
@@ -630,6 +638,17 @@ fn copy_image(view: &webkit6::WebView, url: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_page_of_no_site_has_no_origin() {
+        assert_eq!(origin_of("https://a.org/b?c"), "https://a.org");
+        assert_eq!(origin_of("http://localhost:80/"), "http://localhost");
+        assert_eq!(origin_of("http://localhost:8080/"), "http://localhost:8080");
+        assert_eq!(origin_of("file:///tmp/a.html"), "file://");
+        for uri in ["", "about:blank", "data:text/html,a"] {
+            assert_eq!(origin_of(uri), "");
+        }
+    }
 
     #[test]
     fn every_media_entry_has_a_script() {
