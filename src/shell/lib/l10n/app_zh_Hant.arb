@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, other{{count} 個帳號}}",
   "vaultProfiles": "密碼庫",
   "vaultProfilesDescription": "Bitwarden 帳號和 KeePass 檔案",
-  "vaultShowEntry": "顯示項目"
+  "vaultShowEntry": "顯示項目",
+  "persistentTile": "保留",
+  "persistentTileOn": "關閉後平鋪項目仍保留",
+  "persistentTileOff": "關閉後平鋪項目消失"
 }

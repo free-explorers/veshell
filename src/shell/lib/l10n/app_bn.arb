@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, other{{count}টি অ্যাকাউন্ট}}",
   "vaultProfiles": "ভল্ট",
   "vaultProfilesDescription": "Bitwarden অ্যাকাউন্ট ও KeePass ফাইল",
-  "vaultShowEntry": "এন্ট্রি দেখান"
+  "vaultShowEntry": "এন্ট্রি দেখান",
+  "persistentTile": "স্থায়ী",
+  "persistentTileOn": "বন্ধ করলেও টাইল থেকে যায়",
+  "persistentTileOff": "বন্ধ করলে টাইল চলে যায়"
 }

@@ -31,8 +31,10 @@ import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
 import 'package:shell/window/provider/hosted_tiles.dart';
+import 'package:shell/window/provider/restored_tiles.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/title_reassociation.dart';
+import 'package:shell/workspace/model/launch_options.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:uuid/uuid.dart';
 
@@ -54,26 +56,25 @@ class WindowManager extends _$WindowManager {
       options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),
     );
 
-    // What the last session had open over another tile went with it.
+    // What the last session had open over another tile went with it, and so
+    // did the tiles that are not persistent. One whose state file is missing
+    // cannot be restored: reading its provider would throw forever.
     final hosted = stateOrNull?.hosted ?? const ISetConst<String>({});
-    for (final uuid in hosted) {
-      unawaited(
-        Future.value(
-          storage.delete(applicationTileStorageKey(ApplicationTileId(uuid))),
-        ),
-      );
+    final gone = {
+      for (final uuid in hosted) ApplicationTileId(uuid),
+      ...?stateOrNull?.windows.whereType<ApplicationTileId>().where(
+        (id) => !isTileRestored(storage, id),
+      ),
+    };
+    for (final id in gone) {
+      unawaited(Future.value(storage.delete(applicationTileStorageKey(id))));
     }
 
     return stateOrNull?.copyWith(
           hosted: const ISetConst({}),
           windows: state.windows
               .whereType<ApplicationTileId>()
-              .where((id) => !hosted.contains(id.uuid))
-              // Drop ids whose state file is missing: such a tile cannot be
-              // restored and reading its provider would throw forever.
-              .where(
-                (id) => storage.read(applicationTileStorageKey(id)) != null,
-              )
+              .where((id) => !gone.contains(id))
               // Widen back to `WindowId`: `whereType` would otherwise leave an
               // `ISet<ApplicationTileId>` behind and adding a dialog/ephemeral
               // id to it throws at runtime.
@@ -83,10 +84,11 @@ class WindowManager extends _$WindowManager {
         WindowManagerState(windows: <WindowId>{}.lock);
   }
 
-  /// Create application tile for desktop entry
+  /// Create application tile for desktop entry, with a copy of [options].
   ApplicationTileId createApplicationTileForDesktopEntry(
-    LocalizedDesktopEntry entry,
-  ) {
+    LocalizedDesktopEntry entry, {
+    LaunchOptions options = const LaunchOptions(),
+  }) {
     final windowId = ApplicationTileId(_uuidGenerator.v4());
     _log.info('Creating new ApplicationTile $windowId');
     final appId = entry.desktopEntry.id ?? '';
@@ -105,8 +107,9 @@ class WindowManager extends _$WindowManager {
             : nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
       ),
       source: nativeState == null
-          ? const TileSource.client()
+          ? TileSource.client(displayMode: options.displayMode)
           : TileSource.native(state: nativeState, isOpen: true),
+      persistent: options.persistent,
     );
 
     ref.applicationTileNotifier(windowId).initialize(applicationTile);

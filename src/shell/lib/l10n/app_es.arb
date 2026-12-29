@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, =1{1 cuenta} other{{count} cuentas}}",
   "vaultProfiles": "Bóvedas",
   "vaultProfilesDescription": "Cuentas de Bitwarden y archivos de KeePass",
-  "vaultShowEntry": "Mostrar la entrada"
+  "vaultShowEntry": "Mostrar la entrada",
+  "persistentTile": "Persistente",
+  "persistentTileOn": "El mosaico permanece al cerrarlo",
+  "persistentTileOff": "El mosaico desaparece al cerrarlo"
 }

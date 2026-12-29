@@ -26,6 +26,7 @@ import 'package:shell/window/model/window_manager_state.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
+import 'package:shell/workspace/model/launch_options.serializable.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/application_launcher.dart';
@@ -46,8 +47,9 @@ class _FakeWindowManager extends WindowManager {
 
   @override
   ApplicationTileId createApplicationTileForDesktopEntry(
-    LocalizedDesktopEntry entry,
-  ) => const ApplicationTileId('new');
+    LocalizedDesktopEntry entry, {
+    LaunchOptions options = const LaunchOptions(),
+  }) => const ApplicationTileId('new');
 }
 
 class _FakeWindowState extends ApplicationTileState {

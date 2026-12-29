@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, other{{count} 个账户}}",
   "vaultProfiles": "密码库",
   "vaultProfilesDescription": "Bitwarden 账户和 KeePass 文件",
-  "vaultShowEntry": "显示条目"
+  "vaultShowEntry": "显示条目",
+  "persistentTile": "保留",
+  "persistentTileOn": "关闭后平铺项仍保留",
+  "persistentTileOff": "关闭后平铺项消失"
 }

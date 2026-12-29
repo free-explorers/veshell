@@ -27,6 +27,7 @@ class TileFace extends ConsumerWidget {
     this.focused = false,
     this.elevation = 0,
     this.radius = 0,
+    this.showsCard = true,
     super.key,
   });
 
@@ -42,6 +43,10 @@ class TileFace extends ConsumerWidget {
   /// Draws the focused placeholder look regardless of the real focus.
   final bool focused;
 
+  /// Whether the placeholder has its card, which offers to start the
+  /// application: not for a tile that goes with it.
+  final bool showsCard;
+
   final double elevation;
   final double radius;
 
@@ -52,6 +57,7 @@ class TileFace extends ConsumerWidget {
         isSelected: true,
         window: window,
         displayFocused: focused,
+        part: showsCard ? null : PlaceholderPart.background,
       ),
     );
     final metaWindowId = window.metaWindowId;

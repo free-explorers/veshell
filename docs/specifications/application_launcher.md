@@ -5,12 +5,18 @@
 The ApplicationLauncherTileable is the [Tileable](tileable.md) that ends every
 workspace's tile row. It holds no application: it starts new ones, each in an
 [ApplicationTile](application_tile.md) that stays in the layout even when the
-application is closed.
+application is closed, unless launched otherwise.
 
 ## Layout
 
 - The search field sits above the application grid and grows to at most
   720 px. While it holds text, a clear button empties it.
+- Beside it (below it when the launcher is narrower than 800 px), the launch
+  options: the display mode, the one in use showing its name, and
+  *Persistent*, a switch (`LabeledSwitch`, as Web's *Private*). They are the workspace's, remembered from one launch to the
+  next, and copied to each tile launched (see
+  [Tile options](tile_options.md)). A click on one leaves the keyboard in the
+  search field.
 - With an empty search, the most used applications sit in a card of their own:
   one row, as many as fit, above the card of the alphabetical list. It is
   hidden while searching.
@@ -100,10 +106,8 @@ Launching an application, by keyboard or click, clears the search.
 The launcher also becomes Web's [new page](browser.md#new-page): bookmarks and
 folders sit beside the applications, and its search leads to Web.
 
-- **Options**, beside the search field (below it in a narrow tile): the
-  display mode, *Persistent* and *Private*, for what is launched next. They
-  are the workspace's, remembered from one launch to the next, and copied to
-  each tile launched (see [Tile options](tile_options.md)).
+- **Private**, with the other launch options (see
+  [Tile options](tile_options.md#private)).
 - **One grid**: applications, Web's bookmarks (`browser.bookmarks`) and the
   folders bookmarked in Files (`gtk-3.0/bookmarks`), all the same size, in one
   alphabetical order. The most used mix the three in the same way, and replace
@@ -132,8 +136,6 @@ folders sit beside the applications, and its search leads to Web.
   - An empty field shows nothing below it, focused or clicked.
   - Nothing typed leaves the shell before it is opened: no suggestion is asked
     from the search engine.
-- The options' tooltips say what they do (*The tile goes when it is closed*);
-  no text in the launcher does.
 
 ### Visited pages
 

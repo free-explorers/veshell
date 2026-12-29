@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/experimental/persist.dart';
@@ -48,7 +49,7 @@ part 'application_tile_state.g.dart';
 String applicationTileStorageKey(ApplicationTileId windowId) =>
     'persistent_window_${windowId.uuid}';
 
-/// A tile that survives compositor restarts.
+/// A tile that survives compositor restarts, unless it is not persistent.
 ///
 /// Identity & persistence rules that make it distinct from native windows:
 ///
@@ -109,6 +110,20 @@ class ApplicationTileState extends _$ApplicationTileState
     _launch?.cancel();
     _launch = null;
   }
+
+  /// Whether the tile displayed a window since its application last started:
+  /// a launch that never showed one keeps its tile, whose logs say why.
+  bool _hasShownWindow = false;
+
+  /// Whether the shell asked the last displayed window to close: the
+  /// application is not replacing it, even if it goes on in the background.
+  bool _isCloseRequested = false;
+
+  /// The dialogs a tile that is to leave still waits for.
+  ProviderSubscription<ISet<DialogWindowId>>? _remainingDialogs;
+
+  /// Whether [removeWindow] ran: the state may outlive it for a moment.
+  bool _isRemoved = false;
 
   /// Whether a shell-requested close is waiting for a fresh process snapshot.
   ///
@@ -232,6 +247,10 @@ class ApplicationTileState extends _$ApplicationTileState
     }
 
     _stopResumeTracking();
+    _hasShownWindow = false;
+    // The tracked launch outlives the window: once it ends, no other window
+    // can come (see [_leaveOnceClosed]).
+    unawaited(process.exitCode.then((_) => _leaveOnceClosed()));
     _updateClient(
       (client) => client.copyWith(
         resumeContext: plan.context.copyWith(
@@ -509,13 +528,29 @@ class ApplicationTileState extends _$ApplicationTileState
 
   /// Whether the tile's last frame may be stored, by the compositor or the
   /// shell: always for a client, as its application says for a native one
-  /// (`NativeApplication.keepsPreview`).
-  bool get keepsPreview => switch (state.source) {
-    NativeSource(state: final nativeState) => nativeApplicationOf(
-      nativeState,
-    ).keepsPreview(nativeState),
-    _ => true,
-  };
+  /// (`NativeApplication.keepsPreview`). Never for a tile that is not
+  /// persistent, which shows no placeholder once closed.
+  bool get keepsPreview =>
+      state.persistent &&
+      switch (state.source) {
+        NativeSource(state: final nativeState) => nativeApplicationOf(
+          nativeState,
+        ).keepsPreview(nativeState),
+        _ => true,
+      };
+
+  /// Sets whether the tile stays once its application is closed. A tile
+  /// already closed stays until its application is opened and closed again,
+  /// or the session ends.
+  void setPersistent({required bool persistent}) {
+    if (state.persistent == persistent) {
+      return;
+    }
+    state = state.copyWith(persistent: persistent);
+    if (state.metaWindowId case final metaWindowId?) {
+      unawaited(_setWindowPreview(metaWindowId, attach: keepsPreview));
+    }
+  }
 
   /// Removes the tile's preview files, once nothing writes them any more.
   void _deleteWindowPreview(Future<void> detached) {
@@ -582,6 +617,8 @@ class ApplicationTileState extends _$ApplicationTileState
       updateMetaWindowDisplayMode();
       return;
     }
+    _hasShownWindow = true;
+    _isCloseRequested = false;
     final metaWindow = ref.read(metaWindowStateProvider(metaWindowId));
     _stopResumeTracking();
     // The application is shown: it is no longer starting once its window
@@ -644,6 +681,65 @@ class ApplicationTileState extends _$ApplicationTileState
     _captureFromPid(metaWindow.pid);
   }
 
+  @override
+  void onMetaWindowRemoved(MetaWindowId metaWindowId) {
+    if (metaWindowId == state.metaWindowId) {
+      _isCloseRequested = ref
+          .read(metaWindowStateProvider(metaWindowId).notifier)
+          .closeRequested;
+    }
+    super.onMetaWindowRemoved(metaWindowId);
+    unawaited(_leaveOnceClosed());
+  }
+
+  /// Removes a tile that is not persistent once its application is closed:
+  /// the launch is over, or the shell asked the window to close. Until then,
+  /// the application may be replacing its window (a splash handing over).
+  ///
+  /// Its dialogs are part of the application: the last one closes it.
+  Future<void> _leaveOnceClosed() async {
+    if (!ref.mounted || state.persistent) {
+      return;
+    }
+    // Lets a dialog that was the application's real window take the place of
+    // the one that left first (`WindowProviderMixin` promotes it).
+    await Future<void>.delayed(Duration.zero);
+    if (!ref.mounted ||
+        _isRemoved ||
+        state.persistent ||
+        state.isOpen ||
+        !_hasShownWindow ||
+        _isSessionLeaving) {
+      return;
+    }
+    if (!_isCloseRequested &&
+        ref.read(appLaunchProvider.notifier).hasLiveLaunch(windowId)) {
+      return;
+    }
+    final dialogs = dialogSetForWindowProvider(windowId);
+    if (ref.read(dialogs).isNotEmpty) {
+      _remainingDialogs ??= ref.listen(dialogs, (_, remaining) {
+        if (remaining.isEmpty) {
+          _remainingDialogs?.close();
+          _remainingDialogs = null;
+          unawaited(_leaveOnceClosed());
+        }
+      });
+      return;
+    }
+    removeWindow();
+  }
+
+  /// The user is done with a launch that failed: a tile that is not
+  /// persistent leaves; another goes back to its placeholder.
+  void dismissFailedLaunch() {
+    if (state.persistent) {
+      ref.read(startingTilesProvider.notifier).done(windowId);
+    } else {
+      removeWindow();
+    }
+  }
+
   /// Opens a native tile on its saved state.
   void openNative() {
     if (state.source case final NativeSource native when !native.isOpen) {
@@ -688,11 +784,14 @@ class ApplicationTileState extends _$ApplicationTileState
       app.onClose(ref, windowId, native.state);
       state = state.copyWith(source: native.copyWith(isOpen: false));
       updateNativeState(app.stateAfterClose(native.state));
-      // Shown over another tile, it has no placeholder to go back to.
+      // Shown over another tile, it has no placeholder to go back to; not
+      // persistent, it does not go back to it.
       final hostedTiles = ref.read(hostedTilesProvider.notifier);
-      if (hostedTiles.hostOf(windowId) != null) {
+      bool leaves() =>
+          !state.persistent || hostedTiles.hostOf(windowId) != null;
+      if (leaves()) {
         scheduleMicrotask(() {
-          if (ref.mounted && hostedTiles.hostOf(windowId) != null) {
+          if (ref.mounted && !_isRemoved && leaves()) {
             removeWindow();
           }
         });
@@ -794,6 +893,7 @@ class ApplicationTileState extends _$ApplicationTileState
 
   @override
   void removeWindow() {
+    _isRemoved = true;
     _stopResumeTracking();
     if (state.source case NativeSource(state: final nativeState)) {
       nativeApplicationOf(nativeState).onRemove(ref, windowId);

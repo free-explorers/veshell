@@ -1,3 +1,4 @@
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -5,8 +6,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/workspace/model/workspace.serializable.dart';
+import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_drawer.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/application_launcher.dart';
+
+/// The launcher's workspace, without persisted storage.
+class _Workspace extends WorkspaceState {
+  @override
+  Workspace build(WorkspaceId workspaceId) => Workspace(
+    workspaceId: workspaceId,
+    applicationTiles: const IListConst([]),
+    selectedIndex: 0,
+    visibleLength: 1,
+  );
+}
 
 void main() {
   List<LocalizedDesktopEntry> appEntries() => [
@@ -29,6 +43,7 @@ void main() {
   }) async {
     final container = ProviderContainer(
       overrides: [
+        workspaceStateProvider('ws').overrideWith(_Workspace.new),
         appDrawerFilteredDesktopEntriesProvider(
           '',
         ).overrideWith((ref) => AsyncData(appEntries())),
@@ -48,6 +63,7 @@ void main() {
             body: ValueListenableBuilder<bool>(
               valueListenable: selected,
               builder: (context, isSelected, _) => ApplicationLauncherTileable(
+                workspaceId: 'ws',
                 isSelected: isSelected,
                 onSelect:
                     onSelectOnBuild?.call() ??

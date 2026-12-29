@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, =1{1 konto} few{{count} konta} many{{count} kont} other{{count} konta}}",
   "vaultProfiles": "Sejfy",
   "vaultProfilesDescription": "Konta Bitwarden i pliki KeePass",
-  "vaultShowEntry": "Pokaż wpis"
+  "vaultShowEntry": "Pokaż wpis",
+  "persistentTile": "Trwały",
+  "persistentTileOn": "Kafelek pozostaje po zamknięciu",
+  "persistentTileOff": "Kafelek znika po zamknięciu"
 }

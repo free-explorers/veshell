@@ -1204,5 +1204,11 @@
   "vaultProfilesDescription": "Bitwarden accounts and KeePass files",
   "@vaultProfilesDescription": {"description": "Setting description"},
   "vaultShowEntry": "Show the entry",
-  "@vaultShowEntry": {"description": "Button beside a login in a list: opens the page of its vault entry"}
+  "@vaultShowEntry": {"description": "Button beside a login in a list: opens the page of its vault entry"},
+  "persistentTile": "Persistent",
+  "@persistentTile": {"description": "An option of a tile, and of what the launcher opens next: the tile stays once its application is closed"},
+  "persistentTileOn": "The tile stays when it is closed",
+  "@persistentTileOn": {"description": "Tooltip of the Persistent option while it is on"},
+  "persistentTileOff": "The tile goes when it is closed",
+  "@persistentTileOff": {"description": "Tooltip of the Persistent option while it is off"}
 }

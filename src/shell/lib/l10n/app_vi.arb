@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, other{{count} tài khoản}}",
   "vaultProfiles": "Kho mật khẩu",
   "vaultProfilesDescription": "Tài khoản Bitwarden và tệp KeePass",
-  "vaultShowEntry": "Hiển thị mục"
+  "vaultShowEntry": "Hiển thị mục",
+  "persistentTile": "Giữ lại",
+  "persistentTileOn": "Ô vẫn còn khi đóng",
+  "persistentTileOff": "Ô biến mất khi đóng"
 }

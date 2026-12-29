@@ -73,7 +73,9 @@ class ApplicationTileTab extends ConsumerWidget {
       hasWindow: metaWindowId != null,
     );
     final isHosted = ref.watch(hostOfTileProvider(windowId)) != null;
+    // One shown over another tile goes with its closing whatever its options.
     final tab = TileTab(
+      isTitleItalic: !window.persistent && !isHosted,
       icon: WindowIcon(window: window),
       title: title ?? context.l10n.unknown,
       isSelected: isSelected,
@@ -100,16 +102,6 @@ class ApplicationTileTab extends ConsumerWidget {
             width: 32,
           ),
         if (metaWindowId != null) StopRecordingAction(window: metaWindowId),
-        // The selected tab offers the display modes: a tile the launcher
-        // opened skipped its placeholder, where they are too.
-        if (isSelected && window.client != null)
-          SizedBox(
-            width: 32,
-            child: DisplayModeMenuButton(
-              selectedMode: window.displayMode,
-              onSelected: notifier.setDisplayMode,
-            ),
-          ),
         if (isSelected && isHosted)
           ExtractTabAction(onPressed: () => _extract(ref, windowId)),
       ],
@@ -160,6 +152,23 @@ List<Widget> applicationTileMenuItems(
       ).menuItems(windowId, nativeState),
       ClientSource() => _clientMenuItems(context, ref, windowId),
     },
+    Consumer(
+      builder: (context, subref, child) {
+        if (subref.watch(hostOfTileProvider(windowId)) != null) {
+          return const SizedBox.shrink();
+        }
+        return PersistentMenuItem(
+          persistent: subref.watch(
+            applicationTileStateProvider(
+              windowId,
+            ).select((window) => window.persistent),
+          ),
+          onChanged: (persistent) => ref
+              .read(applicationTileStateProvider(windowId).notifier)
+              .setPersistent(persistent: persistent),
+        );
+      },
+    ),
     Consumer(
       builder: (context, subref, child) =>
           subref.watch(hostOfTileProvider(windowId)) != null

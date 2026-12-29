@@ -121,12 +121,14 @@ class WorkspaceWidget extends HookConsumerWidget {
     }, [isSelected, selectedTile]);
 
     final appLauncher = ApplicationLauncherTileable(
+      workspaceId: workspaceId,
       isSelected:
           workspaceState.selectedIndex ==
           workspaceState.applicationTiles.length,
       onSelect: (entry) {
         final newWindowId = windowManager.createApplicationTileForDesktopEntry(
           entry,
+          options: ref.read(workspaceStateProvider(workspaceId)).launchOptions,
         );
         // An installed application starts at once, as a native one opens:
         // the tile shows it starting, then its window.

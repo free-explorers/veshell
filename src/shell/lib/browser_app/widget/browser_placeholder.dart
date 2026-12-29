@@ -9,6 +9,7 @@ import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/browser_site_icon.dart';
 import 'package:shell/browser_app/widget/search_engine_icon.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/widget/labeled_switch.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -27,28 +28,12 @@ class BrowserPrivateToggle extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: context.l10n.browserPrivateDescription,
-    // One control: the label and the icon toggle it as the switch does.
-    child: MergeSemantics(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
-        onTap: () => onChanged(!private),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const ShellIcon(MdiIcons.incognito, size: 18),
-              const SizedBox(width: 8),
-              Text(context.l10n.browserPrivate),
-              const SizedBox(width: 8),
-              Switch(value: private, onChanged: onChanged),
-            ],
-          ),
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => LabeledSwitch(
+    icon: MdiIcons.incognito,
+    label: context.l10n.browserPrivate,
+    tooltip: context.l10n.browserPrivateDescription,
+    value: private,
+    onChanged: onChanged,
   );
 }
 

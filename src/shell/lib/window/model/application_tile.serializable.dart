@@ -12,8 +12,9 @@ part 'application_tile.serializable.g.dart';
 
 enum DisplayMode { maximized, fullscreen, game, floating }
 
-/// A tileable that holds an application and stays in its workspace while the
-/// application is closed (see `docs/specifications/application_tile.md`).
+/// A tileable that holds an application and, unless it is not [persistent],
+/// stays in its workspace while the application is closed (see
+/// `docs/specifications/application_tile.md`).
 ///
 /// What it holds is its [source]: a Wayland client or an application the
 /// shell draws itself. The rest is the same for both: the tab, the
@@ -25,6 +26,10 @@ abstract class ApplicationTile extends Window with _$ApplicationTile {
     required WindowProperties properties,
     MetaWindowId? metaWindowId,
     @TileSourceConverter() @Default(TileSource.client()) TileSource source,
+
+    /// Whether the tile stays once its application is closed, and in the next
+    /// session. Its own: a tile moved elsewhere keeps it.
+    @Default(true) bool persistent,
   }) = _ApplicationTile;
 
   const ApplicationTile._();

@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, other{{count} akun}}",
   "vaultProfiles": "Brankas",
   "vaultProfilesDescription": "Akun Bitwarden dan file KeePass",
-  "vaultShowEntry": "Tampilkan entri"
+  "vaultShowEntry": "Tampilkan entri",
+  "persistentTile": "Tetap",
+  "persistentTileOn": "Petak tetap ada saat ditutup",
+  "persistentTileOff": "Petak hilang saat ditutup"
 }

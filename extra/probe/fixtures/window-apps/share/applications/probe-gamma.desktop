@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Gamma
+Comment=A veshell-probe fixture application that opens a window
+Exec=zenity --info --text=Gamma --title=Gamma
+Categories=Utility;

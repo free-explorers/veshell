@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, =1{1 اکاؤنٹ} other{{count} اکاؤنٹس}}",
   "vaultProfiles": "والٹ",
   "vaultProfilesDescription": "Bitwarden اکاؤنٹس اور KeePass فائلیں",
-  "vaultShowEntry": "اندراج دکھائیں"
+  "vaultShowEntry": "اندراج دکھائیں",
+  "persistentTile": "مستقل",
+  "persistentTileOn": "بند کرنے پر ٹائل باقی رہتی ہے",
+  "persistentTileOff": "بند کرنے پر ٹائل ہٹ جاتی ہے"
 }

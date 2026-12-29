@@ -851,5 +851,8 @@
   "vaultAccountCount": "{count, plural, =1{1 Konto} other{{count} Konten}}",
   "vaultProfiles": "Tresore",
   "vaultProfilesDescription": "Bitwarden-Konten und KeePass-Dateien",
-  "vaultShowEntry": "Eintrag anzeigen"
+  "vaultShowEntry": "Eintrag anzeigen",
+  "persistentTile": "Dauerhaft",
+  "persistentTileOn": "Die Kachel bleibt nach dem Schließen",
+  "persistentTileOff": "Die Kachel verschwindet beim Schließen"
 }

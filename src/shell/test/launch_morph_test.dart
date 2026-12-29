@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -14,10 +15,23 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/widget/window_placeholder.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
+import 'package:shell/workspace/model/workspace.serializable.dart';
+import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_drawer.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_grid.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/application_launcher.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/launch_morph.dart';
+
+/// The launcher's workspace, without persisted storage.
+class _Workspace extends WorkspaceState {
+  @override
+  Workspace build(WorkspaceId workspaceId) => Workspace(
+    workspaceId: workspaceId,
+    applicationTiles: const IListConst([]),
+    selectedIndex: 0,
+    visibleLength: 1,
+  );
+}
 
 class _NoLocalizedEntry extends LocalizedDesktopEntryForId {
   @override
@@ -59,6 +73,7 @@ class _Host extends ConsumerWidget {
     final morphs = ref.watch(launchMorphsProvider);
     if (launched.isEmpty) {
       return ApplicationLauncherTileable(
+        workspaceId: 'ws',
         isSelected: true,
         onSelect: (entry) {
           final window = ApplicationTile(
@@ -112,6 +127,7 @@ Future<List<ApplicationTile>> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        workspaceStateProvider('ws').overrideWith(_Workspace.new),
         appDrawerDesktopEntriesProvider.overrideWith(
           (ref) async => [for (final name in names) _entry(name)],
         ),

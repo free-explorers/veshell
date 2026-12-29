@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, other{계정 {count}개}}",
   "vaultProfiles": "보관함",
   "vaultProfilesDescription": "Bitwarden 계정 및 KeePass 파일",
-  "vaultShowEntry": "항목 보기"
+  "vaultShowEntry": "항목 보기",
+  "persistentTile": "유지",
+  "persistentTileOn": "닫아도 타일이 남습니다",
+  "persistentTileOff": "닫으면 타일이 사라집니다"
 }

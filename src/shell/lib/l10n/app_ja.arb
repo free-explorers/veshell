@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, other{{count} 件のアカウント}}",
   "vaultProfiles": "保管庫",
   "vaultProfilesDescription": "Bitwarden アカウントと KeePass ファイル",
-  "vaultShowEntry": "エントリを表示"
+  "vaultShowEntry": "エントリを表示",
+  "persistentTile": "常に残す",
+  "persistentTileOn": "閉じてもタイルは残ります",
+  "persistentTileOff": "閉じるとタイルは消えます"
 }

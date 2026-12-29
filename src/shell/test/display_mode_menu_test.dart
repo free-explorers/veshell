@@ -5,35 +5,32 @@ import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/widget/display_mode_menu.dart';
 
 void main() {
-  testWidgets('the tab button opens the modes, and picks another', (
+  testWidgets('the menu picks another mode, and whether the tile stays', (
     tester,
   ) async {
     final picked = <DisplayMode>[];
+    final persistent = <bool>[];
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: Center(
-            child: DisplayModeMenuButton(
-              selectedMode: DisplayMode.maximized,
-              onSelected: picked.add,
+          body: Builder(
+            builder: (context) => Column(
+              children: [
+                ...displayModeMenuItems(
+                  context,
+                  selectedMode: DisplayMode.maximized,
+                  onSelected: picked.add,
+                ),
+                PersistentMenuItem(persistent: true, onChanged: persistent.add),
+              ],
             ),
           ),
         ),
       ),
     );
 
-    // Closed, it says the mode it is in.
-    expect(find.byTooltip('Maximized'), findsOneWidget);
-    expect(find.byType(MenuItemButton), findsNothing);
-
-    await tester.tap(find.byType(IconButton));
-    await tester.pumpAndSettle();
-    expect(
-      find.byType(MenuItemButton),
-      findsNWidgets(DisplayMode.values.length),
-    );
     // The mode it is in is not picked again.
     final current = tester.widget<MenuItemButton>(
       find.widgetWithText(MenuItemButton, 'Maximized'),
@@ -43,6 +40,9 @@ void main() {
     await tester.tap(find.widgetWithText(MenuItemButton, 'Game'));
     await tester.pumpAndSettle();
     expect(picked, [DisplayMode.game]);
-    expect(find.byType(MenuItemButton), findsNothing);
+
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Persistent'));
+    await tester.pumpAndSettle();
+    expect(persistent, [false]);
   });
 }

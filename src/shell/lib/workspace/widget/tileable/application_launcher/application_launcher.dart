@@ -10,7 +10,9 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/workspace/model/launch_morph_request.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
+import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_drawer.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launch_options_bar.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 import 'package:shell/workspace/widget/workspace_focusable.dart';
 
@@ -19,10 +21,14 @@ import 'package:shell/workspace/widget/workspace_focusable.dart';
 class ApplicationLauncherTileable extends Tileable {
   /// Const constructor
   const ApplicationLauncherTileable({
+    required this.workspaceId,
     required this.onSelect,
     required super.isSelected,
     super.key,
   });
+
+  /// The workspace it launches into, whose launch options it shows.
+  final WorkspaceId workspaceId;
 
   /// Creates the tile for the given entry, in the launcher's place; returns
   /// its window.
@@ -84,8 +90,9 @@ class ApplicationLauncherTileable extends Tileable {
       () => AppDrawer(
         onSelect: (entry, origin) => latestLaunch.value(entry, origin),
         searchFocusNode: searchFocusNode,
+        options: LaunchOptionsBar(workspaceId: workspaceId),
       ),
-      [searchFocusNode],
+      [searchFocusNode, workspaceId],
     );
 
     // The focus gates live on the scope widget below, not on the node: a

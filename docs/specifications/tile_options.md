@@ -1,7 +1,7 @@
 # Tile options
 
-Status: designed, not built yet. The [steps](#steps) say in what order; what
-is described elsewhere is what the shell does today.
+Status: *Display mode* and *Persistent* are built; *Private* is designed, not
+built yet (see the [steps](#steps)).
 
 ## Description
 
@@ -24,26 +24,42 @@ Three options say how an [ApplicationTile](application_tile.md) behaves:
 - A tile moved to another workspace keeps its own options, and takes none from
   the launcher there.
 
-The selected tile's tab changes its options at any time: the menu of its
-display mode (`DisplayModeMenuButton`) also holds *Persistent* and *Private*.
+They are stored as `ApplicationTile.persistent`, the client source's
+`displayMode`, and `Workspace.launchOptions`.
+
+A tile's options change at any time from its tab's menu (right click or long
+press): *Display mode* and *Persistent* (and *Private*). The tab has no button
+for them: they are chosen in the launcher, before.
 
 Native applications are always maximized: the launcher's display mode does not
-apply to them, and their tab's menu lists no mode. They follow the other two
-options.
+apply to them, and their tab's menu lists no mode. They follow the other
+two options.
+
+A tile that opens otherwise (a window the user did not launch from here, a
+page or a folder opened by another tile, the overview's search) takes no
+launch options: it is persistent, and maximized unless told otherwise.
 
 ## Persistent
 
 A tile that is not persistent leaves the layout when its application closes
-(its window, or the native application itself), and is not restored when the
-shell starts. Its tab's title is in italics, with a pin that makes the tile
-persistent.
+(its window and the window's dialogs, or the native application itself), and is
+not restored when the shell starts. Its tab's title is in italics. It leaves without going back to its
+placeholder: nothing offers to start it again.
 
 - A window hand-off (an application closing one window to open the next, as a
   splash does) does not remove the tile while its launch still runs, as for an
-  [EphemeralWindow](ephemeral_window.md).
-- A launch that fails keeps its tile until its logs are dismissed: they are
-  what explains the failure.
-- The tile's preview, if any, is removed with it.
+  [EphemeralWindow](ephemeral_window.md). A window the shell asked to close
+  does, whether the application goes on in the background or not.
+- A launch that fails keeps its tile until its logs are dismissed (their
+  button, or *Close* in place of *Forget saved context*): they are what
+  explains the failure.
+- No preview of it is stored, and what was stored before is removed with it.
+- Turned off on a tile whose application is closed, it does not remove the tile
+  at once: it leaves the next time its application closes, or with the
+  session.
+- The end of the session closes the applications but removes no tile: they are
+  dropped as the next one starts (`isTileRestored`), so a cancelled shutdown
+  loses none.
 
 ## Private
 
@@ -102,7 +118,7 @@ show at its edges.
 ## Steps
 
 1. The options, per tile and per workspace, with tiles that are not
-   persistent.
+   persistent: built.
 2. The launcher (see
    [its own design](application_launcher.md#still-to-build)).
 3. Private, what is saved.

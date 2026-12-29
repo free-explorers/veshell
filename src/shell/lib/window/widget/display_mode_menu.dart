@@ -1,9 +1,7 @@
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
-import 'package:shell/shared/widget/panel_tab.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:vector_graphics/vector_graphics_compat.dart'
@@ -32,7 +30,8 @@ String displayModeLabel(BuildContext context, DisplayMode mode) =>
     };
 
 /// The display modes, as menu entries: the [selectedMode] checked, another
-/// picked with [onSelected]. The tab's button and the tile's menu list them.
+/// picked with [onSelected]. The menu of the
+/// tile's tab lists them.
 List<Widget> displayModeMenuItems(
   BuildContext context, {
   required DisplayMode selectedMode,
@@ -53,41 +52,28 @@ List<Widget> displayModeMenuItems(
     ),
 ];
 
-/// A selected tile's display mode, in its tab: its icon, and a click opens
-/// the menu of the modes to pick another. The application launches at once,
-/// without its placeholder (where the modes are too), so the tab offers them.
-class DisplayModeMenuButton extends HookWidget {
-  const DisplayModeMenuButton({
-    required this.selectedMode,
-    required this.onSelected,
+/// Whether a tile stays once its application is closed, as a menu entry.
+class PersistentMenuItem extends StatelessWidget {
+  const PersistentMenuItem({
+    required this.persistent,
+    required this.onChanged,
     super.key,
   });
 
-  final DisplayMode selectedMode;
-  final ValueChanged<DisplayMode> onSelected;
+  final bool persistent;
+  final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final controller = useMemoized(MenuController.new);
-    return MenuAnchor(
-      controller: controller,
-      consumeOutsideTap: true,
-      // Below the tab, as a menu of its own: the button sits in the middle of
-      // the tab's height.
-      style: const MenuStyle(alignment: AlignmentDirectional.bottomStart),
-      alignmentOffset: const Offset(0, 8),
-      menuChildren: displayModeMenuItems(
-        context,
-        selectedMode: selectedMode,
-        onSelected: onSelected,
-      ),
-      builder: (context, controller, child) => IconButton(
-        visualDensity: VisualDensity.compact,
-        tooltip: displayModeLabel(context, selectedMode),
-        onPressed: () =>
-            controller.isOpen ? controller.close() : controller.open(),
-        icon: displayModeIcon(selectedMode, size: tabIconSize),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MenuItemButton(
+    leadingIcon: ShellIcon(persistent ? MdiIcons.pin : MdiIcons.pinOff),
+    trailingIcon: persistent
+        ? ShellIcon(
+            MdiIcons.check,
+            size: 18,
+            color: Theme.of(context).colorScheme.primary,
+          )
+        : null,
+    onPressed: () => onChanged(!persistent),
+    child: Text(context.l10n.persistentTile),
+  );
 }

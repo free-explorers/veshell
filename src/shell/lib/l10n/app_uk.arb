@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, one{{count} обліковий запис} few{{count} облікові записи} many{{count} облікових записів} other{{count} облікового запису}}",
   "vaultProfiles": "Сховища",
   "vaultProfilesDescription": "Облікові записи Bitwarden і файли KeePass",
-  "vaultShowEntry": "Показати запис"
+  "vaultShowEntry": "Показати запис",
+  "persistentTile": "Постійна",
+  "persistentTileOn": "Плитка залишається після закриття",
+  "persistentTileOff": "Плитка зникає після закриття"
 }

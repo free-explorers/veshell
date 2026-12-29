@@ -27,6 +27,10 @@ enum _Section { frequent, list }
 /// divider rather than a field.
 const _maxSearchFieldWidth = 720.0;
 
+/// The launcher's width from which the options fit beside the search field,
+/// below it otherwise.
+const _minWidthForOptionsBeside = 800.0;
+
 /// The launcher's search field above the grid of matching applications.
 ///
 /// With an empty search, the most used applications sit in a card of their
@@ -41,9 +45,13 @@ class AppDrawer extends HookConsumerWidget {
   const AppDrawer({
     required this.onSelect,
     required this.searchFocusNode,
+    this.options,
     super.key,
   });
   final AppDrawerLaunchCallback onSelect;
+
+  /// The launch options, beside the search field.
+  final Widget? options;
 
   /// The launcher tile's search node.
   ///
@@ -279,9 +287,10 @@ class AppDrawer extends HookConsumerWidget {
               sliver: SliverMainAxisGroup(
                 slivers: [
                   SliverToBoxAdapter(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ConstrainedBox(
+                    child: _SearchRow(
+                      width: constraints.maxWidth - 2 * margin,
+                      options: options,
+                      field: ConstrainedBox(
                         constraints: const BoxConstraints(
                           maxWidth: _maxSearchFieldWidth,
                         ),
@@ -343,6 +352,43 @@ class AppDrawer extends HookConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The search [field] with the [options] beside it, or below it in a narrow
+/// launcher.
+class _SearchRow extends StatelessWidget {
+  const _SearchRow({
+    required this.width,
+    required this.field,
+    required this.options,
+  });
+
+  final double width;
+  final Widget field;
+  final Widget? options;
+
+  @override
+  Widget build(BuildContext context) {
+    final options = this.options;
+    if (options == null) {
+      return Align(alignment: AlignmentDirectional.centerStart, child: field);
+    }
+    // Always a flex around the field: resizing the tile must not take the
+    // keyboard from it.
+    final isBeside = width >= _minWidthForOptionsBeside;
+    return Flex(
+      direction: isBeside ? Axis.horizontal : Axis.vertical,
+      crossAxisAlignment: isBeside
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      mainAxisSize: isBeside ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        Flexible(flex: isBeside ? 1 : 0, child: field),
+        SizedBox.square(dimension: isBeside ? 16 : 8),
+        options,
+      ],
     );
   }
 }

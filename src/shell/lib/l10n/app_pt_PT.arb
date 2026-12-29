@@ -850,5 +850,8 @@
   "vaultAccountCount": "{count, plural, =1{1 conta} other{{count} contas}}",
   "vaultProfiles": "Cofres",
   "vaultProfilesDescription": "Contas Bitwarden e ficheiros KeePass",
-  "vaultShowEntry": "Mostrar a entrada"
+  "vaultShowEntry": "Mostrar a entrada",
+  "persistentTile": "Persistente",
+  "persistentTileOn": "O bloco permanece quando é fechado",
+  "persistentTileOff": "O bloco desaparece quando é fechado"
 }

@@ -26,6 +26,7 @@ class TileTab extends HookWidget {
     this.controls,
     this.controlsWidth,
     this.actions = const [],
+    this.isTitleItalic = false,
     super.key,
   });
 
@@ -51,6 +52,9 @@ class TileTab extends HookWidget {
   /// Before the button that closes it, right after the title.
   final List<Widget> actions;
 
+  /// For a tab that goes with what it shows.
+  final bool isTitleItalic;
+
   @override
   Widget build(BuildContext context) {
     final isHovered = useState(false);
@@ -62,6 +66,9 @@ class TileTab extends HookWidget {
         // The whole tab shows a cut title in full on hover.
         child: EllipsizedText(
           title,
+          style: isTitleItalic
+              ? const TextStyle(fontStyle: FontStyle.italic)
+              : null,
           builder: (context, label) => Padding(
             padding: const EdgeInsets.only(left: 16, right: 8),
             child: Opacity(
