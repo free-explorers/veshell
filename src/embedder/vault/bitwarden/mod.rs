@@ -185,7 +185,9 @@ pub const DIRECTORY_ENV: &str = "VESHELL_BITWARDEN_DIRECTORY";
 
 /// Where the profiles' directories are.
 pub fn vaults_directory() -> PathBuf {
-    gtk4::glib::user_data_dir().join("veshell").join("vaults")
+    crate::private_files::data_directory()
+        .unwrap_or_default()
+        .join("vaults")
 }
 
 impl Bitwarden {

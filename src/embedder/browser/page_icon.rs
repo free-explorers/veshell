@@ -249,7 +249,7 @@ pub(super) fn save(bytes: &[u8], extension: &str) -> Option<String> {
 
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     bytes.hash(&mut hasher);
-    let directory = glib::user_cache_dir().join("veshell").join("favicons");
+    let directory = crate::private_files::cache_directory()?.join("favicons");
     let path = directory.join(format!("{:016x}.{extension}", hasher.finish()));
     if !path.exists() {
         std::fs::create_dir_all(&directory).ok()?;

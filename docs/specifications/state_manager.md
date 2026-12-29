@@ -22,6 +22,23 @@ This includes personal data: window titles, working directories and document
 paths. The directory is created with mode `0700` and every file with mode
 `0600`, so other local users cannot read it. Nothing is encrypted at rest.
 
+## What the tiles keep
+
+What a tile keeps besides its state is in Veshell's data and cache directories,
+and is removed as the tile goes, or at the next start when a crash prevented it:
+the terminals' content, Web's histories, the windows' previews. Web's cookies
+and storage, and the vaults' data, are there too. They go with the
+configuration directory (`src/embedder/private_files.rs`):
+
+| Configuration directory | Data | Cache |
+| --- | --- | --- |
+| the default one | `$XDG_DATA_HOME/veshell` | `$XDG_CACHE_HOME/veshell` |
+| another (`VESHELL_CONFIG_DIR`) | its `data/` | its `cache/` |
+
+`VESHELL_CACHE_DIR` names another cache directory. An instance with its own
+tiles (a development build) would otherwise take the data of the others' for
+those of removed tiles.
+
 ## Schema and migrations
 
 Every file is wrapped in an envelope:

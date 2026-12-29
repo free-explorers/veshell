@@ -232,9 +232,9 @@ impl Terminals {
 }
 
 /// The directory of the terminals' saved state: `terminal/` in Veshell's data
-/// directory (`$XDG_DATA_HOME/veshell`).
+/// directory ([`private_files::data_directory`]).
 pub fn terminals_directory() -> Option<PathBuf> {
-    Some(private_files::data_home()?.join("veshell").join("terminal"))
+    Some(private_files::data_directory()?.join("terminal"))
 }
 
 /// The directory of tile [uuid]'s terminal, refused for anything but a uuid.
