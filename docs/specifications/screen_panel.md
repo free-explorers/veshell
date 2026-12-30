@@ -34,8 +34,9 @@ setting:
 
 A native application's tile may show an icon of its own (a Web page's favicon,
 `NativeApplication.icon`): the button then shows it in place of the
-application's, and counts the tiles by it (`iconKey`). `hybrid` still goes by
-applications: a workspace of Web pages alone shows their icons.
+application's, and counts the tiles by it (`iconKey`). In `hybrid`, it does so
+for a single site only, whatever its number of pages: from two on, a workspace
+of Web pages shows Web's icon.
 
 An empty workspace shows `+`.
 

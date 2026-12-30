@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter_test/flutter_test.dart';
@@ -7,7 +9,10 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart' hide Notification;
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
+import 'package:shell/browser_app/provider/browser_page.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/capture/provider/recording_workspaces.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/notification/model/notification.serializable.dart';
@@ -30,7 +35,7 @@ const _screen = 'screen-1';
 const _workspace = 'ws-1';
 
 /// Windows `w0`, `w1`... of the applications named by this map.
-final _appIdOfWindow = {
+Map<String, String> get _appIdOfWindow => {
   'w0': 'editor',
   'w1': 'browser',
   'w2': 'editor',
@@ -41,10 +46,10 @@ final _appIdOfWindow = {
 };
 
 /// The pages of the Web tiles among them, by their window.
-const _pageOfWindow = {
-  'page': BrowserNativeState(url: 'https://a.org'),
-  'private1': BrowserNativeState(url: 'https://b.org', private: true),
-  'private2': BrowserNativeState(url: 'https://c.org', private: true),
+final _pageOfWindow = {
+  'page': const BrowserNativeState(url: 'https://a.org'),
+  'private1': const BrowserNativeState(url: 'https://b.org', private: true),
+  'private2': const BrowserNativeState(url: 'https://c.org', private: true),
 };
 
 class _FixedScreenState extends ScreenState {
@@ -61,14 +66,28 @@ class _FixedWindowState extends ApplicationTileState {
   ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
     windowId: windowId,
     properties: WindowProperties(appId: _appIdOfWindow[windowId.uuid]!),
+    private: _pageOfWindow[windowId.uuid]?.private ?? false,
     source: switch (_pageOfWindow[windowId.uuid]) {
-      final page? => TileSource.native(state: page),
+      final page? => TileSource.native(state: page, isOpen: page.private),
       null => const TileSource.client(),
     },
   );
 
   void show(BrowserNativeState page) =>
       state = state.copyWith(source: TileSource.native(state: page));
+}
+
+/// A PNG of one pixel.
+const _privateIcon =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGA'
+    'WjR9awAAAABJRU5ErkJggg==';
+
+/// What the open pages report: the private site has an icon.
+class _FakePageState extends BrowserPageState {
+  @override
+  BrowserPage? build(ApplicationTileId windowId) => BrowserPage(
+    faviconData: windowId.uuid == 'site-private' ? _privateIcon : '',
+  );
 }
 
 class _NoLocalizedEntry extends LocalizedDesktopEntryForId {
@@ -116,6 +135,7 @@ Future<_FakeWorkspaceState> _pumpButton(
         screenStateProvider(_screen).overrideWith(_FixedScreenState.new),
         workspaceStateProvider(_workspace).overrideWith(() => state),
         applicationTileStateProvider.overrideWith2((_) => _FixedWindowState()),
+        browserPageStateProvider.overrideWith2((_) => _FakePageState()),
         localizedDesktopEntryForIdProvider.overrideWith2(
           (_) => _NoLocalizedEntry(),
         ),
@@ -159,23 +179,100 @@ WorkspaceCategory? _shownCategory(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('a Web tile counts by what its icon shows', (tester) async {
-    await _pumpButton(
-      tester,
-      _workspaceOf(0).copyWith(
-        applicationTiles: [
-          for (final id in _pageOfWindow.keys) ApplicationTileId(id),
-        ].lock,
-      ),
-      WorkspaceDisplayMode.hybrid,
-    );
+  group('sites with icons of their own', () {
+    late Directory directory;
+    setUp(() {
+      directory = Directory.systemTemp.createTempSync('workspace-icon-test');
+      for (final id in ['a', 'b']) {
+        final icon = File('${directory.path}/$id.png')..writeAsBytesSync([]);
+        _pageOfWindow['site-$id'] = BrowserNativeState(
+          url: 'https://$id.org',
+          favicon: icon.path,
+        );
+      }
+    });
+    tearDown(() {
+      _pageOfWindow.removeWhere((id, _) => id.startsWith('site-'));
+      directory.deleteSync(recursive: true);
+    });
 
-    // One application: its icon, not the category. Private or not, the pages
-    // without an icon of their own show Web's.
-    expect(_shownCategory(tester), isNull);
-    final icons = tester.widget<SplitIcon>(find.byType(SplitIcon)).children;
-    expect(icons, hasLength(1));
-    expect(icons.single, isA<AppIconById>());
+    Future<List<Widget>> iconsIn(
+      WidgetTester tester,
+      WorkspaceDisplayMode mode, {
+      Iterable<String>? tiles,
+    }) async {
+      await _pumpButton(
+        tester,
+        _workspaceOf(0).copyWith(
+          applicationTiles: [
+            for (final id in tiles ?? _pageOfWindow.keys) ApplicationTileId(id),
+          ].lock,
+        ),
+        mode,
+      );
+      expect(_shownCategory(tester), isNull);
+      return tester.widget<SplitIcon>(find.byType(SplitIcon)).children;
+    }
+
+    testWidgets('hybrid: a single one shows its own, whatever its pages', (
+      tester,
+    ) async {
+      _pageOfWindow['site-a2'] = _pageOfWindow['site-a']!.copyWith(
+        url: 'https://a.org/2',
+      );
+      final icons = await iconsIn(
+        tester,
+        WorkspaceDisplayMode.hybrid,
+        tiles: ['site-a', 'site-a2'],
+      );
+      expect((icons.single as AppIconByPath).path, '${directory.path}/a.png');
+    });
+
+    testWidgets('hybrid: a private one shows the icon its page reports', (
+      tester,
+    ) async {
+      _pageOfWindow['site-private'] = const BrowserNativeState(
+        url: 'https://p.org',
+        private: true,
+      );
+      final icons = await iconsIn(
+        tester,
+        WorkspaceDisplayMode.hybrid,
+        tiles: ['site-private'],
+      );
+      expect((icons.single as AppIconByData).data, _privateIcon);
+      expect(
+        tester
+            .widget<HiddenFromCaptures>(
+              find.ancestor(
+                of: find.byType(AppIconByData),
+                matching: find.byType(HiddenFromCaptures),
+              ),
+            )
+            .hidden,
+        isTrue,
+      );
+    });
+
+    testWidgets('hybrid: from two on, they are Web', (tester) async {
+      final icons = await iconsIn(
+        tester,
+        WorkspaceDisplayMode.hybrid,
+        tiles: ['site-a', 'site-b'],
+      );
+      expect((icons.single as AppIconById).id, 'veshell.browser');
+    });
+
+    testWidgets('application: each shows its own, the others Web', (
+      tester,
+    ) async {
+      final icons = await iconsIn(tester, WorkspaceDisplayMode.application);
+      expect(icons.whereType<AppIconById>(), hasLength(1));
+      expect(icons.whereType<AppIconByPath>().map((icon) => icon.path), [
+        '${directory.path}/a.png',
+        '${directory.path}/b.png',
+      ]);
+    });
   });
 
   test('applications rank by presence, ties in order of appearance', () {

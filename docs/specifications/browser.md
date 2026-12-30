@@ -267,8 +267,8 @@ its window's title, and the compositor stores no last frame of its window.
 Closing it makes its tile a new private page, or the bookmark it was launched
 on. Its tab shows the page's icon with the private badge
 ([Private tiles](tile_options.md#private)). The helper gives that icon in memory, not
-as a file: only the open tab, which captures do not show, draws it. Elsewhere
-the tile has Web's own icon.
+as a file: only the open tab and the workspace's icon, which captures do not
+show, draw it. Elsewhere the tile has Web's own icon.
 
 The switch on the placeholder and on a new page sets it, and *Private* in the
 tab's menu. An open page cannot change session: it is made again in the other

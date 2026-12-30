@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/logs_for_pid.dart';
+import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/capture/provider/recording_workspaces.dart';
 import 'package:shell/capture/provider/screen_cast_indicator.dart';
 import 'package:shell/capture/widget/hidden_from_captures.dart';
@@ -73,11 +74,14 @@ class ApplicationTileTab extends ConsumerWidget {
       isOpen: window.native?.isOpen ?? false,
       hasWindow: metaWindowId != null,
     );
+    final privateIcon = window.private && window.isOpen
+        ? app?.privateIcon(ref, windowId)
+        : null;
     final isHosted = ref.watch(hostOfTileProvider(windowId)) != null;
     final tab = TileTab(
-      icon:
-          (window.isOpen ? app?.liveIcon(ref, windowId) : null) ??
-          WindowIcon(window: window),
+      icon: privateIcon == null
+          ? WindowIcon(window: window)
+          : AppIconByData(data: privateIcon),
       badge: window.private ? MdiIcons.incognito : null,
       title: title ?? context.l10n.unknown,
       isSelected: isSelected,

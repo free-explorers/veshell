@@ -264,14 +264,13 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     ),
   );
 
-  /// A private page's own icon, which its tile does not keep: only what the
-  /// page reports has it.
+  /// The page's own icon, as it reports it.
   @override
-  Widget? liveIcon(WidgetRef ref, ApplicationTileId windowId) {
+  String? privateIcon(WidgetRef ref, ApplicationTileId windowId) {
     final data = ref.watch(
       browserPageStateProvider(windowId).select((page) => page?.faviconData),
     );
-    return data == null || data.isEmpty ? null : AppIconByData(data: data);
+    return data == null || data.isEmpty ? null : data;
   }
 
   /// A page loading rings the icon with its progress.

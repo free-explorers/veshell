@@ -158,9 +158,10 @@ abstract class NativeApplication<S extends NativeState> {
   /// [title].
   String? liveTitle(WidgetRef ref, ApplicationTileId windowId) => null;
 
-  /// The open tile's icon only its tab shows, live (a private page's); null for
-  /// its [icon].
-  Widget? liveIcon(WidgetRef ref, ApplicationTileId windowId) => null;
+  /// The icon of the open private tile [windowId], which nothing saves: a PNG in
+  /// base64 (see `AppIconByData`); null for its [icon]. Only what is hidden from
+  /// captures may show it.
+  String? privateIcon(WidgetRef ref, ApplicationTileId windowId) => null;
 
   /// The long work the tab's icon is ringed with (a copy, a page loading);
   /// null while there is none.
