@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/browser_app/model/browser_bookmark.dart';
@@ -25,8 +26,11 @@ import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_drawer.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_grid.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launch_options_bar.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/launcher_bookmark_dialog.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/launcher_results.dart';
+
+import 'support/finders.dart';
 
 /// The launcher's workspace, without persisted storage.
 class _Workspace extends WorkspaceState {
@@ -540,12 +544,20 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await pumpDrawer(tester, width: 1200);
       await search(tester, 'be');
-      for (final option in ['Persistent', 'Private']) {
+      for (final (name, icon, effect) in [
+        ('Persistent', MdiIcons.pin, 'The tile stays when it is closed'),
+        (
+          'Private',
+          MdiIcons.incognito,
+          'What it shows may be saved and captured',
+        ),
+      ]) {
+        // Its tooltip names it, as nothing else does.
+        expect(find.text(name), findsNothing);
+        expect(find.byTooltip('$name – $effect'), findsOneWidget);
+        final option = find.byKey(ValueKey('launch$name'));
         final button = find.descendant(
-          of: find.ancestor(
-            of: find.text(option),
-            matching: find.byType(LabeledSwitch),
-          ),
+          of: option,
           matching: find.byType(Switch),
         );
         // As much room at its end as above and below it.
@@ -563,7 +575,7 @@ void main() {
         final track = tester.getRect(button).deflate(4);
         expect(fill.right - track.right, (fill.height - 32) / 2);
         final before = tester.widget<Switch>(button).value;
-        await tester.tap(find.text(option));
+        await tester.tap(find.descendant(of: option, matching: findIcon(icon)));
         await tester.pumpAndSettle();
         expect(tester.widget<Switch>(button).value, !before);
         expect(selectedResult(tester), 'Beta');
@@ -636,6 +648,22 @@ void main() {
         tester.getRect(selected).bottom,
         lessThanOrEqualTo(tester.getSize(find.byType(AppDrawer)).height),
       );
+    });
+
+    testWidgets('the options end where the grid does in a wide launcher', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(2000, 900);
+      addTearDown(tester.view.reset);
+      await pumpDrawer(tester, width: 2000);
+
+      final field = tester.getRect(find.byType(TextField));
+      final options = tester.getRect(find.byType(LaunchOptionsBar));
+      // As far from the right as the field is from the left.
+      expect(options.right, moreOrLessEquals(2000 - field.left));
+      expect(options.left, greaterThan(field.right + 100));
     });
 
     testWidgets('a short list still fills the card to the bottom', (

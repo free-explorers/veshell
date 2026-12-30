@@ -586,6 +586,10 @@ class _SearchRow extends StatelessWidget {
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
       mainAxisSize: isBeside ? MainAxisSize.max : MainAxisSize.min,
+      // The options end where the grid does, however wide the launcher.
+      mainAxisAlignment: isBeside
+          ? MainAxisAlignment.spaceBetween
+          : MainAxisAlignment.start,
       children: [
         Flexible(flex: isBeside ? 1 : 0, child: field),
         SizedBox.square(dimension: isBeside ? 16 : 8),

@@ -41,16 +41,12 @@ class LaunchOptionsBar extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final mode in DisplayMode.values)
-                  // Only the selected one's label gives way in a narrow tile.
-                  Flexible(
-                    flex: mode == options.displayMode ? 1 : 0,
-                    child: _Mode(
-                      icon: displayModeIcon(mode),
-                      label: displayModeLabel(context, mode),
-                      isSelected: mode == options.displayMode,
-                      onTap: () => notifier.setLaunchOptions(
-                        options.copyWith(displayMode: mode),
-                      ),
+                  _Mode(
+                    icon: displayModeIcon(mode),
+                    label: displayModeLabel(context, mode),
+                    isSelected: mode == options.displayMode,
+                    onTap: () => notifier.setLaunchOptions(
+                      options.copyWith(displayMode: mode),
                     ),
                   ),
               ],
@@ -59,6 +55,8 @@ class LaunchOptionsBar extends ConsumerWidget {
           _Pill(
             isOn: options.persistent,
             child: LabeledSwitch(
+              key: const ValueKey('launchPersistent'),
+              showsLabel: false,
               icon: MdiIcons.pin,
               label: context.l10n.persistentTile,
               tooltip: options.persistent
@@ -73,6 +71,8 @@ class LaunchOptionsBar extends ConsumerWidget {
           _Pill(
             isOn: options.private,
             child: LabeledSwitch(
+              key: const ValueKey('launchPrivate'),
+              showsLabel: false,
               icon: MdiIcons.incognito,
               label: context.l10n.privateTile,
               tooltip: options.private
@@ -97,17 +97,15 @@ class _Pill extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Material(
-    clipBehavior: Clip.antiAlias,
-    color: isOn
-        ? Theme.of(context).colorScheme.primaryContainer
-        : Theme.of(context).colorScheme.surface,
-    shape: const StadiumBorder(),
+  Widget build(BuildContext context) => OptionFill(
+    isOn: isOn,
+    offColor: Theme.of(context).colorScheme.surface,
     child: SizedBox(height: _height, child: child),
   );
 }
 
-/// A display mode; the selected one says its name.
+/// A display mode, in a [Row]; the selected one says its name, which opens as
+/// the one selected before folds its own.
 class _Mode extends StatelessWidget {
   const _Mode({
     required this.icon,
@@ -123,42 +121,60 @@ class _Mode extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      button: true,
-      inMutuallyExclusiveGroup: true,
-      selected: isSelected,
-      child: Tooltip(
-        message: label,
-        child: OptionFill(
-          isOn: isSelected,
-          child: InkWell(
-            mouseCursor: WidgetStateMouseCursor.clickable,
-            onTap: onTap,
-            child: SizedBox(
-              height: _height,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(padding: const EdgeInsets.all(12), child: icon),
-                  if (isSelected)
-                    Flexible(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 16),
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyMedium,
+    return TweenAnimationBuilder(
+      tween: Tween<double>(end: isSelected ? 1 : 0),
+      duration: optionDuration(context),
+      curve: Easing.standard,
+      // Only the labels give way in a narrow tile.
+      builder: (context, opening, _) =>
+          Flexible(flex: opening > 0 ? 1 : 0, child: _build(context, opening)),
+    );
+  }
+
+  /// With the label [opening], from 0 (none) to 1.
+  Widget _build(BuildContext context, double opening) => Semantics(
+    button: true,
+    inMutuallyExclusiveGroup: true,
+    selected: isSelected,
+    child: Tooltip(
+      message: label,
+      child: OptionFill(
+        isOn: isSelected,
+        child: InkWell(
+          mouseCursor: WidgetStateMouseCursor.clickable,
+          onTap: onTap,
+          child: SizedBox(
+            height: _height,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(padding: const EdgeInsets.all(12), child: icon),
+                if (opening > 0)
+                  Flexible(
+                    child: ClipRect(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        widthFactor: opening,
+                        child: Opacity(
+                          opacity: opening,
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 16),
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

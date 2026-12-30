@@ -6,7 +6,10 @@ fixture: window-apps
 size: 1280x800
 steps:
   - wait_for: {find: text=Gamma, visible: true}
-  - tap: text=Persistent
+  - tap: key=launchPersistent
+  # Its tooltip stays, saying what the option does now.
+  - wait_for: {find: "text=Persistent – The tile goes when it is closed", visible: true}
+  - wait: 500
   - screenshot: launcher
   # A launch that fails keeps its tile, to read why.
   - type: fail

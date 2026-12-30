@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -376,15 +377,24 @@ void main() {
 
       await pump(1200);
       final field = find.byType(TextField);
-      final persistent = find.text('Persistent');
+      final persistent = find.byKey(const ValueKey('launchPersistent'));
       expect(
         tester.getCenter(persistent).dy,
         moreOrLessEquals(tester.getCenter(field).dy, epsilon: 1),
       );
       expect(find.text('Maximized'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Floating'));
+      final floating = find.byTooltip('Floating');
+      final closed = tester.getSize(floating).width;
+      await tester.tap(floating);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      // One name folds as the other opens.
+      final opening = tester.getSize(floating).width;
+      expect(opening, greaterThan(closed));
+      expect(find.text('Maximized'), findsOneWidget);
       await tester.pumpAndSettle();
+      expect(tester.getSize(floating).width, greaterThan(opening));
       expect(options().displayMode, DisplayMode.floating);
       expect(find.text('Maximized'), findsNothing);
       expect(find.text('Floating'), findsOneWidget);
@@ -392,8 +402,30 @@ void main() {
       await tester.tap(persistent);
       await tester.pumpAndSettle();
       expect(options().persistent, isFalse);
-      expect(find.byTooltip('The tile goes when it is closed'), findsOneWidget);
+      expect(
+        find.byTooltip('Persistent – The tile goes when it is closed'),
+        findsOneWidget,
+      );
       expect(fieldHasFocus(), isTrue);
+
+      // Pointed at, a click changes what its tooltip says without closing it.
+      const goes = 'Persistent – The tile goes when it is closed';
+      const stays = 'Persistent – The tile stays when it is closed';
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(persistent));
+      await mouse.moveTo(tester.getCenter(persistent) + const Offset(1, 0));
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
+      expect(find.text(goes), findsOneWidget);
+      await mouse.down(tester.getCenter(persistent));
+      await mouse.up();
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
+      expect(options().persistent, isTrue);
+      expect(find.text(goes), findsNothing);
+      expect(find.text(stays), findsOneWidget);
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
+      expect(find.text(stays), findsNothing);
+      await mouse.removePointer();
 
       // Below the field in a narrow tile, down to the narrowest.
       for (final width in [700.0, 320.0, 240.0]) {
@@ -402,7 +434,14 @@ void main() {
           tester.getTopLeft(persistent).dy,
           greaterThan(tester.getBottomLeft(field).dy),
         );
-        expect(tester.takeException(), isNull);
+        // Nor does it overflow while a mode takes the place of another.
+        for (final mode in ['Maximized', 'Floating']) {
+          await tester.tap(find.byTooltip(mode));
+          for (var i = 0; i < 12; i++) {
+            await tester.pump(const Duration(milliseconds: 20));
+            expect(tester.takeException(), isNull, reason: '$width, $i');
+          }
+        }
         expect(fieldHasFocus(), isTrue);
       }
     });

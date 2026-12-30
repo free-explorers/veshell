@@ -11,11 +11,12 @@ the layout even when the application is closed, unless launched otherwise.
 
 - The search field sits above the grid and grows to at most 720 px. While it
   holds text, a clear button empties it. Its [results](#search) open below it.
-- Beside it (below it when the launcher is narrower than 800 px), the launch
-  options: the display mode, the one in use showing its name, and
-  *Persistent* and *Private*, two switches (`LabeledSwitch`). They are the
-  workspace's, remembered from one launch to the next, and copied to each tile
-  launched (see [Tile options](tile_options.md)). A click on one leaves the
+- Beside it, at the right edge of the grid (below it when the launcher is
+  narrower than 800 px), the launch options: the display mode, the one in use
+  showing its name (which opens as the previous one's folds), and *Persistent* and *Private*, two switches
+  with their icon, which their tooltip names and explains (`LabeledSwitch`). They
+  are the workspace's, remembered from one launch to the next, and copied to each
+  tile launched (see [Tile options](tile_options.md)). A click on one leaves the
   keyboard in the search field, and the results open.
 - The most used items sit in a card of their own: one row, as many as fit,
   above the card of the grid.
