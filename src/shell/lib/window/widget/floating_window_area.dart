@@ -5,6 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/file_chooser/provider/file_chooser_for_window.dart';
 import 'package:shell/file_chooser/widget/file_chooser_dialog.dart';
 import 'package:shell/l10n/l10n.dart';
@@ -478,33 +479,37 @@ class _FloatingTaskBarItem extends StatelessWidget {
     return Padding(
       key: ValueKey('floating-taskbar-${metaWindow.id}'),
       padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Material(
-        color: isTop
-            ? theme.colorScheme.primaryContainer
-            : theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(6),
-        child: InkWell(
-          mouseCursor: WidgetStateMouseCursor.clickable,
+      child: PrivateWindowArea(
+        metaWindowId: metaWindow.id,
+        isLine: true,
+        child: Material(
+          color: isTop
+              ? theme.colorScheme.primaryContainer
+              : theme.colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(6),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox.square(
-                  dimension: 16,
-                  child: AppIconById(id: metaWindow.appId),
-                ),
-                const SizedBox(width: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 140),
-                  child: Text(
-                    metaWindow.title ?? context.l10n.unknown,
-                    overflow: TextOverflow.ellipsis,
+          child: InkWell(
+            mouseCursor: WidgetStateMouseCursor.clickable,
+            borderRadius: BorderRadius.circular(6),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox.square(
+                    dimension: 16,
+                    child: AppIconById(id: metaWindow.appId),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: Text(
+                      metaWindow.title ?? context.l10n.unknown,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

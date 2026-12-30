@@ -227,6 +227,14 @@ abstract class NativeApplication<S extends NativeState> {
     required bool private,
   }) {}
 
+  /// Whether the open tile asks the user before it becomes private, or no
+  /// longer is: it then sets it itself once answered.
+  bool asksPrivacy(
+    ProviderContainer container,
+    ApplicationTileId windowId,
+    S state,
+  ) => false;
+
   /// The tile is removed: what the application kept for it goes too.
   void onRemove(Ref ref, ApplicationTileId windowId) {}
 

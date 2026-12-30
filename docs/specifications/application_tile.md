@@ -115,7 +115,7 @@ The actions row keeps its height without actions, so the middle sits at the
 same place for every application.
 
 The menu of the tile's tab (right click or long press) offers its display mode
-too, and *Persistent*. A tile the tiled launcher opened starts at once, without
+too, *Persistent* and *Private*. A tile the tiled launcher opened starts at once, without
 showing its card, on the options chosen there. A native tile, always maximized,
 has no mode to choose.
 

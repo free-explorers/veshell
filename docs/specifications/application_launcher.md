@@ -13,7 +13,7 @@ the layout even when the application is closed, unless launched otherwise.
   holds text, a clear button empties it. Its [results](#search) open below it.
 - Beside it (below it when the launcher is narrower than 800 px), the launch
   options: the display mode, the one in use showing its name, and
-  *Persistent*, a switch (`LabeledSwitch`, as Web's *Private*). They are the
+  *Persistent* and *Private*, two switches (`LabeledSwitch`). They are the
   workspace's, remembered from one launch to the next, and copied to each tile
   launched (see [Tile options](tile_options.md)). A click on one leaves the
   keyboard in the search field, and the results open.
@@ -78,7 +78,7 @@ title, icons, number of visits and last one.
 - A visit counts once a page has loaded, once per address, wherever it was
   opened from. Only `http` and `https` pages are kept, without the user name
   and password an address may carry, and none of more than 2048 characters.
-  Private pages are never kept.
+  Private pages are never kept. With *Private* on, the search shows none.
 - The search matches their titles and addresses (without the scheme and
   `www.`), and ranks them by frecency, as the rest. A page that is also
   bookmarked shows once, as the bookmark.
@@ -150,12 +150,6 @@ keyboard while the launcher is used:
   first one, so `Enter` does too.
 
 Launching, by keyboard or click, clears the search.
-
-## Still to build
-
-- **Private**, with the other launch options (see
-  [Tile options](tile_options.md#private)). With it on, the search shows no
-  visited page.
 
 ## Properties
 

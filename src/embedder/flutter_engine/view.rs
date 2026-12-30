@@ -7,9 +7,9 @@ use crate::flutter_engine::embedder::{
     FlutterEngineSendWindowMetricsEvent, FlutterRemoveViewInfo, FlutterRemoveViewResult,
     FlutterWindowMetricsEvent,
 };
-use crate::{backend::Backend, flutter_engine::FlutterEngine};
+use crate::{backend::Backend, capture::private_mask::FrameMask, flutter_engine::FlutterEngine};
 use smithay::backend::allocator::dmabuf::{AnyError, AsDmabuf, Dmabuf};
-use smithay::backend::allocator::{Allocator, Slot, Swapchain};
+use smithay::backend::allocator::{Allocator, Buffer as _, Slot, Swapchain};
 use smithay::backend::egl::{fence::EGLFence, ffi, EGLDisplay};
 use smithay::backend::renderer::element::Id;
 use smithay::backend::renderer::gles::GlesTexture;
@@ -18,7 +18,7 @@ use smithay::backend::renderer::utils::{DamageBag, DamageSnapshot};
 use smithay::backend::renderer::Texture;
 use smithay::output::Output;
 use smithay::reexports::calloop::channel;
-use smithay::utils::{Buffer, Rectangle, SerialCounter, Size};
+use smithay::utils::{Buffer, Physical, Rectangle, SerialCounter, Size};
 use std::os::fd::OwnedFd;
 use tracing::debug;
 pub struct OutputViewIdWrapper {
@@ -54,6 +54,17 @@ pub struct BackingStoreId {
 pub enum Frame {
     Dmabuf(Dmabuf),
     Texture(GlesTexture),
+}
+
+impl Frame {
+    /// Its size, in pixels.
+    pub fn size(&self) -> Size<i32, Physical> {
+        let size = match self {
+            Self::Dmabuf(dmabuf) => dmabuf.size(),
+            Self::Texture(texture) => texture.size(),
+        };
+        (size.w, size.h).into()
+    }
 }
 
 /// The fence Flutter's raster thread creates after rendering a frame, with the
@@ -119,6 +130,8 @@ pub struct PresentedFrame {
     /// What changed in the view's frames, frame after frame: the compositor
     /// repaints only that part of the output.
     pub damage: DamageSnapshot<i32, Buffer>,
+    /// Where it shows private tiles, which captures cover.
+    pub mask: FrameMask,
 }
 
 pub struct AcquiredBackingStore {
@@ -238,6 +251,8 @@ pub struct VeshellView {
     last_rendered_slot: Option<Slot<Dmabuf>>,
     /// When Flutter's rendering of `last_rendered` completes.
     last_rendered_sync: SyncPoint,
+    /// Where `last_rendered` shows private tiles.
+    last_rendered_mask: FrameMask,
     pub last_rendered_generation: Option<u64>,
     /// Render-element identity of this view's frame (see [`PresentedFrame`]).
     element_id: Id,
@@ -257,6 +272,7 @@ impl VeshellView {
             sync: self.last_rendered_sync.clone(),
             element_id: self.element_id.clone(),
             damage: self.damage.snapshot(),
+            mask: self.last_rendered_mask.clone(),
         })
     }
 
@@ -296,12 +312,13 @@ impl VeshellView {
     }
 
     /// Shows a submitted frame; `damage` is what it changed from the frame
-    /// before it (`None`: anything).
+    /// before it (`None`: anything), `mask` where it shows private tiles.
     pub fn present_backing_store(
         &mut self,
         id: BackingStoreId,
         sync: SyncPoint,
         damage: Option<Rectangle<i32, Buffer>>,
+        mask: FrameMask,
     ) -> bool {
         if id.view_id != self.view_id {
             return false;
@@ -319,6 +336,7 @@ impl VeshellView {
         }
         self.last_rendered_generation = Some(id.generation);
         self.last_rendered_sync = sync;
+        self.last_rendered_mask = mask;
         match self.take_unshown_damage(damage) {
             Some(rects) => self.damage.add(rects),
             None => self.damage.reset(),
@@ -421,6 +439,7 @@ impl<BackendData: Backend + 'static> FlutterEngine<BackendData> {
                             last_rendered: None,
                             last_rendered_slot: None,
                             last_rendered_sync: SyncPoint::signaled(),
+                            last_rendered_mask: FrameMask::default(),
                             last_rendered_generation: None,
                             element_id: Id::new(),
                             damage: DamageBag::default(),

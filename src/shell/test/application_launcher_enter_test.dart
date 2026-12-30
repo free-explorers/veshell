@@ -20,6 +20,7 @@ import 'package:shell/files_app/model/files_state.serializable.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/launcher/model/launcher_filter.dart';
 import 'package:shell/launcher/model/launcher_item.dart';
+import 'package:shell/shared/widget/labeled_switch.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_drawer.dart';
@@ -539,9 +540,34 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await pumpDrawer(tester, width: 1200);
       await search(tester, 'be');
-      await tester.tap(find.text('Persistent'));
-      await tester.pumpAndSettle();
-      expect(selectedResult(tester), 'Beta');
+      for (final option in ['Persistent', 'Private']) {
+        final button = find.descendant(
+          of: find.ancestor(
+            of: find.text(option),
+            matching: find.byType(LabeledSwitch),
+          ),
+          matching: find.byType(Switch),
+        );
+        // As much room at its end as above and below it.
+        final fill = tester.getRect(
+          find
+              .ancestor(
+                of: find.ancestor(
+                  of: button,
+                  matching: find.byType(LabeledSwitch),
+                ),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        final track = tester.getRect(button).deflate(4);
+        expect(fill.right - track.right, (fill.height - 32) / 2);
+        final before = tester.widget<Switch>(button).value;
+        await tester.tap(find.text(option));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Switch>(button).value, !before);
+        expect(selectedResult(tester), 'Beta');
+      }
     });
 
     testWidgets('the engine is chosen from its menu', (tester) async {

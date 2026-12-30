@@ -38,6 +38,7 @@ import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/window/provider/window_navigation.dart';
+import 'package:shell/window/util/private_process.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 
 part 'notification_manager.g.dart';
@@ -213,21 +214,11 @@ class NotificationManager extends _$NotificationManager {
   /// comes from a private tile. An application with several windows does not say
   /// which one it is about: any private one counts.
   bool _isPrivate(WindowId? target, {int? pid}) {
-    for (final tileId
-        in ref
-            .read(windowManagerProvider)
-            .windows
-            .whereType<ApplicationTileId>()) {
-      final tile = ref.readApplicationTile(tileId);
-      if (tile.private &&
-          (tileId == target ||
-              (pid != null &&
-                  tile.metaWindowId != null &&
-                  tile.properties.pid == pid))) {
-        return true;
-      }
-    }
-    return false;
+    final windows = ref.read(windowManagerProvider).windows;
+    return (target is ApplicationTileId &&
+            windows.contains(target) &&
+            ref.readApplicationTile(target).private) ||
+        ref.runsPrivateTile(windows, pid);
   }
 
   /// Tile [windowId] became private: its notifications leave the history, and

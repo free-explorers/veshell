@@ -5,17 +5,22 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_launch.dart';
 import 'package:shell/browser_app/browser_application.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/provider/browser_visited_pages.dart';
+import 'package:shell/capture/provider/private_windows.dart';
 import 'package:shell/files_app/model/files_state.serializable.dart';
+import 'package:shell/l10n/l10n.dart';
 import 'package:shell/launcher/model/launcher_item.dart';
 import 'package:shell/launcher/provider/launcher_items.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
+import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/notification/model/notification_close_reason.dart';
 import 'package:shell/notification/provider/notification_list.dart';
@@ -28,20 +33,26 @@ import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/shared/util/file.dart';
+import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/systemd/provider/session_guard.dart';
 import 'package:shell/terminal_app/model/terminal_state.serializable.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
+import 'package:shell/window/model/dialog_window.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
+import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/window/provider/window_preview_image.dart';
+import 'package:shell/window/util/private_process.dart';
+import 'package:shell/window/widget/application_tile_tab.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 const _tile = ApplicationTileId('a');
 const _window = 'meta-1';
+const _dialogWindow = 'meta-2';
 
 /// What the tiles do here that must not be found on disk.
 const _secret = 'SECRET';
@@ -113,6 +124,9 @@ void main() {
           BrowserSearchEngine.values.first,
         ),
         metaWindowStateProvider(_window).overrideWith(_FakeMetaWindow.new),
+        metaWindowStateProvider(
+          _dialogWindow,
+        ).overrideWith(_FakeMetaWindow.new),
       ],
     );
     addTearDown(() async {
@@ -419,6 +433,82 @@ void main() {
       await pumpEventQueue();
       expect(known(), isEmpty);
       expect(await disk(), isNot(contains(_secret)));
+    });
+  });
+
+  group('Captures', () {
+    const dialog = DialogWindowId('d');
+
+    setUp(() {
+      notifierOf(_tile).initialize(
+        const ApplicationTile(
+          windowId: _tile,
+          properties: WindowProperties(appId: 'app', pid: 1),
+          metaWindowId: _window,
+          source: TileSource.client(),
+        ),
+      );
+      container
+          .read(dialogWindowStateProvider(dialog).notifier)
+          .initialize(
+            const DialogWindow(
+              windowId: dialog,
+              properties: WindowProperties(appId: 'app'),
+              metaWindowId: _dialogWindow,
+              parentWindowId: _tile,
+            ),
+          );
+      container.read(metaWindowWindowMapProvider.notifier)
+        ..set(_window, _tile)
+        ..set(_dialogWindow, dialog);
+    });
+
+    test('hide the windows of a private tile, its dialogs too', () async {
+      container.listen(privateWindowsProvider, (_, _) {});
+      expect(container.read(privateWindowsProvider), isEmpty);
+      notifierOf(_tile).setPrivate(private: true);
+      await pumpEventQueue();
+      expect(
+        container.read(privateWindowsProvider),
+        {_window, _dialogWindow}.lock,
+      );
+      notifierOf(_tile).setPrivate(private: false);
+      await pumpEventQueue();
+      expect(container.read(privateWindowsProvider), isEmpty);
+    });
+
+    test('hide a further window of its process', () {
+      bool runs(int pid) => container.read(
+        Provider((ref) => ref.runsPrivateTile(const [_tile, dialog], pid)),
+      );
+      expect(runs(1), isFalse);
+      notifierOf(_tile).setPrivate(private: true);
+      expect(runs(1), isTrue);
+      expect(runs(2), isFalse);
+    });
+
+    testWidgets('are told from the tab menu', (tester) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            localizationsDelegates: shellLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: PrivateMenuItem(windowId: _tile)),
+          ),
+        ),
+      );
+      final checked = find.byWidgetPredicate(
+        (widget) => widget is ShellIcon && widget.icon == MdiIcons.check,
+      );
+      expect(checked, findsNothing);
+      await tester.tap(find.text('Private'));
+      await tester.pumpAndSettle();
+      expect(tileOf(_tile).private, isTrue);
+      expect(checked, findsOneWidget);
+      await tester.tap(find.text('Private'));
+      await tester.pumpAndSettle();
+      expect(tileOf(_tile).private, isFalse);
     });
   });
 

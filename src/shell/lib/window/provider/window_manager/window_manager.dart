@@ -34,6 +34,7 @@ import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/window/provider/restored_tiles.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/title_reassociation.dart';
+import 'package:shell/window/util/private_process.dart';
 import 'package:shell/workspace/model/launch_options.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:uuid/uuid.dart';
@@ -242,6 +243,8 @@ class WindowManager extends _$WindowManager {
       source: TileSource.client(
         displayMode: displayMode ?? DisplayMode.maximized,
       ),
+      // A further window of a private tile's application.
+      private: ref.runsPrivateTile(state.windows, metaWindow.pid),
     );
 
     // The matcher chose this tile for the native window; if a late relation

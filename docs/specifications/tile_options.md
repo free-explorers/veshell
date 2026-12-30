@@ -1,8 +1,6 @@
 # Tile options
 
-Status: *Display mode* and *Persistent* are built. Of *Private*, what is saved
-is built; captures are not, so only Web offers it yet (see the
-[steps](#steps)).
+Status: built (see the [steps](#steps)).
 
 ## Description
 
@@ -124,13 +122,41 @@ screenshots and recordings included: to capture the tile, turn *Private* off.
   window out of its tile's bounds, fullscreen and game modes, its frosted or
   morphing copies (the overview's backdrop, the opening and closing
   animations, a tile being grabbed), its notifications and its media card.
-- A frame whose mask is not known yet is not captured without it: the mask
-  errs on the side of hiding.
+- What names the tile elsewhere is hidden too: the button of its workspace, its
+  line in the media card's list of players.
+- What is drawn over a private tile is hidden with it: the menus, and the
+  overview, opened over one.
+- A further window of the application's process, that no tile waits for, opens
+  in a tile that is private too. A client's player does not say its window: it
+  is hidden while any private tile runs its application.
+
+Out of reach: the overview's frost spreads the tile's colors a little past the
+mask, too blurred to read; an X11 client can read the other X11 windows
+without the compositor; the logs dialog shows what a private application
+printed.
+
+#### How the mask follows the tile
 
 The compositor composes captures from the shell's own frame, where a client's
-window is already drawn (`src/embedder/capture/mod.rs`): the shell has to
-report the rects to mask with the frame they belong to, or a moving tile would
-show at its edges.
+window is already drawn: the rects to cover must be those of the very frame
+captured, or a moving tile would show at its edges.
+
+- `HiddenFromCaptures` marks what shows a private tile with a layer of its own
+  (`PrivateLayer`). `PrivateMarks` reads where those layers are off each frame
+  once it is painted, before it is submitted (`VeshellBinding`): moved, scaled,
+  clipped or left out as the frame has them. An image of the desktop has no
+  layers: who draws one lays the marks again (`PrivateMarks.within`, for the
+  overview's backdrop).
+- It tells the compositor by a direct call (`private_mask::report`): a message
+  could come after the frame. The raster thread may be a few frames behind, so
+  a frame is presented with the union of the last four reports; the shell draws
+  as many once nothing moves, for the excess to go.
+- Every capture of an output (screenshots, recordings, screen sharing) goes
+  through `capture_frame_elements`, which draws the mask
+  (`src/embedder/capture/private_mask.rs`) over the frame, below the pointer.
+  A private game, drawn over the shell's frame, has the whole output covered.
+- `privateTilesReporter` sends the windows of private tiles, which are not
+  shared, and what the mask looks like in the current theme and language.
 
 ## Steps
 
@@ -138,8 +164,7 @@ show at its edges.
    persistent: built.
 2. The launcher (see [its own page](application_launcher.md)): built.
 3. Private, what is saved: built.
-4. Private, captures.
+4. Private, captures: built.
 
-*Private* is offered for applications, and in the launcher, once both its steps
-are done: before that, it would promise more than it does. Web has its switch
-and an entry in its tab's menu already.
+*Private* is offered in the launcher and in the menu of every tile's tab; a
+page of Web also has its switch on its card.

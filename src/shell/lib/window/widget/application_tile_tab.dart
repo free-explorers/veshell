@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/logs_for_pid.dart';
 import 'package:shell/capture/provider/recording_workspaces.dart';
 import 'package:shell/capture/provider/screen_cast_indicator.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
@@ -110,7 +111,56 @@ class ApplicationTileTab extends ConsumerWidget {
     // application's, a page's without a login found.
     return VaultTabAnchor(
       tile: windowId,
-      child: nativeTab?.wrap?.call(tab) ?? tab,
+      child: HiddenFromCaptures(
+        hidden: window.private,
+        isLine: true,
+        child: nativeTab?.wrap?.call(tab) ?? tab,
+      ),
+    );
+  }
+}
+
+/// Whether tile [windowId] is private, as a menu entry; nothing for one shown
+/// over another tile, which is private as that one is.
+class PrivateMenuItem extends ConsumerWidget {
+  const PrivateMenuItem({required this.windowId, super.key});
+
+  final ApplicationTileId windowId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(hostOfTileProvider(windowId)) != null) {
+      return const SizedBox.shrink();
+    }
+    final private = ref.watch(
+      applicationTileStateProvider(windowId).select((window) => window.private),
+    );
+    // The menu closes, and this entry goes, before its action runs.
+    final container = ProviderScope.containerOf(context, listen: false);
+    return MenuItemButton(
+      leadingIcon: const ShellIcon(MdiIcons.incognito),
+      trailingIcon: private
+          ? ShellIcon(
+              MdiIcons.check,
+              size: 18,
+              color: Theme.of(context).colorScheme.primary,
+            )
+          : null,
+      onPressed: () {
+        final native = container
+            .read(applicationTileStateProvider(windowId))
+            .native;
+        if (native == null ||
+            !native.isOpen ||
+            !nativeApplicationOf(
+              native.state,
+            ).asksPrivacy(container, windowId, native.state)) {
+          container
+              .read(applicationTileStateProvider(windowId).notifier)
+              .setPrivate(private: !private);
+        }
+      },
+      child: Text(context.l10n.privateTile),
     );
   }
 }
@@ -169,6 +219,7 @@ List<Widget> applicationTileMenuItems(
         );
       },
     ),
+    PrivateMenuItem(windowId: windowId),
     Consumer(
       builder: (context, subref, child) =>
           subref.watch(hostOfTileProvider(windowId)) != null

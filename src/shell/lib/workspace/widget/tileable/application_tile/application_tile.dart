@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/file_chooser/provider/file_chooser_for_window.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
@@ -463,7 +464,7 @@ class ApplicationTileable extends Tileable {
       hostedTile: shownHosted,
     );
 
-    return TilePopupOwner(
+    final tileWidget = TilePopupOwner(
       metaWindowIds: popupMetaWindowIds,
       child: CompositedTransformTarget(
         link: launchMorph?.link ?? idleLink,
@@ -581,6 +582,7 @@ class ApplicationTileable extends Tileable {
         ),
       ),
     );
+    return HiddenFromCaptures(hidden: window.private, child: tileWidget);
   }
 
   @override

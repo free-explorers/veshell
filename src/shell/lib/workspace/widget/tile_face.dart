@@ -1,6 +1,7 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/native_app/model/native_state.dart';
@@ -61,7 +62,7 @@ class TileFace extends ConsumerWidget {
       ),
     );
     final metaWindowId = window.metaWindowId;
-    return Material(
+    final face = Material(
       elevation: elevation,
       color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(radius),
@@ -102,6 +103,7 @@ class TileFace extends ConsumerWidget {
         ),
       ),
     );
+    return HiddenFromCaptures(hidden: window.private, child: face);
   }
 }
 

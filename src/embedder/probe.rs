@@ -396,6 +396,7 @@ fn linux_key_code(name: &str) -> Option<u32> {
         "tab" => keys::KEY_TAB,
         "backspace" => keys::KEY_BACKSPACE,
         "delete" => keys::KEY_DELETE,
+        "printscreen" => keys::KEY_SYSRQ,
         "space" => keys::KEY_SPACE,
         "up" | "arrowup" => keys::KEY_UP,
         "down" | "arrowdown" => keys::KEY_DOWN,

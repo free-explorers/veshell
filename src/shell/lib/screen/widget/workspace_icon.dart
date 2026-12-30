@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/native_app/native_application.dart';
@@ -40,6 +41,16 @@ class WorkspaceIcon extends ConsumerWidget {
     final forcedCategory = workspaceState.forcedCategory;
     if (forcedCategory != null) return CategoryIcon(category: forcedCategory);
 
+    // It would name the application of a private tile, or its category.
+    final hasPrivate = workspaceState.applicationTiles
+        .map(
+          (windowId) => ref.watch(
+            applicationTileStateProvider(windowId).select((w) => w.private),
+          ),
+        )
+        .toList()
+        .contains(true);
+
     final rankedIcons = rankApplications(icons);
     final hasOneApplication =
         icons.map((icon) => icon.appId).toSet().length == 1;
@@ -49,7 +60,7 @@ class WorkspaceIcon extends ConsumerWidget {
       ],
     );
 
-    return switch (displayMode) {
+    final icon = switch (displayMode) {
       WorkspaceDisplayMode.hybrid =>
         hasOneApplication || workspaceState.category == null
             ? applicationIcon()
@@ -59,6 +70,7 @@ class WorkspaceIcon extends ConsumerWidget {
       ),
       WorkspaceDisplayMode.application => applicationIcon(),
     };
+    return HiddenFromCaptures(hidden: hasPrivate, child: icon);
   }
 }
 
