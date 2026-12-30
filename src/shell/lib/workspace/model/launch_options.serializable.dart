@@ -16,6 +16,9 @@ abstract class LaunchOptions with _$LaunchOptions {
 
     /// See [ApplicationTile.persistent].
     @Default(true) bool persistent,
+
+    /// See [ApplicationTile.private].
+    @Default(false) bool private,
   }) = _LaunchOptions;
 
   factory LaunchOptions.fromJson(Map<String, dynamic> json) =>

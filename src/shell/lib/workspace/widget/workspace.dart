@@ -139,7 +139,9 @@ class WorkspaceWidget extends HookConsumerWidget {
             ),
           LauncherItem(:final nativeState) => windowManager.createNativeWindow(
             nativeState!,
+            launchedOn: item is LauncherBookmark ? item.nativeState : null,
             persistent: options.persistent,
+            private: options.private,
           ),
         };
         // An installed application starts at once, as a native one opens:

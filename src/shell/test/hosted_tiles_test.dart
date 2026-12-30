@@ -3,9 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/native_app/model/native_state.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_manager_state.serializable.dart';
+import 'package:shell/window/model/window_properties.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/window/provider/selected_dialog_for_window.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
@@ -20,6 +23,9 @@ const _other = ApplicationTileId('other');
 class _Manager extends WindowManager {
   int _created = 0;
 
+  /// The tiles made private.
+  final private = <ApplicationTileId>{};
+
   @override
   WindowManagerState build() => WindowManagerState(windows: <WindowId>{}.lock);
 
@@ -27,8 +33,26 @@ class _Manager extends WindowManager {
   ApplicationTileId createNativeWindow(
     NativeState nativeState, {
     ApplicationTileId? id,
+    NativeState? launchedOn,
     bool persistent = true,
-  }) => ApplicationTileId('page${++_created}');
+    bool private = false,
+  }) {
+    final tile = ApplicationTileId('page${++_created}');
+    if (private) {
+      this.private.add(tile);
+    }
+    return tile;
+  }
+}
+
+/// [_other] is private.
+class _Tile extends ApplicationTileState {
+  @override
+  ApplicationTile build(ApplicationTileId windowId) => ApplicationTile(
+    windowId: windowId,
+    properties: const WindowProperties(appId: 'app'),
+    private: windowId == _other,
+  );
 }
 
 class _Workspace extends WorkspaceState {
@@ -68,6 +92,7 @@ void main() {
         windowManagerProvider.overrideWith(_Manager.new),
         workspaceStateProvider(_workspace).overrideWith(_Workspace.new),
         windowWorkspaceMapProvider.overrideWith(_Map.new),
+        applicationTileStateProvider.overrideWith2((_) => _Tile()),
       ],
     )..listen(workspaceStateProvider(_workspace), (_, _) {});
     addTearDown(container.dispose);
@@ -89,6 +114,18 @@ void main() {
     expect(container.read(hostedTilesOfProvider(_host)), [tile]);
     expect(workspace().applicationTiles, [_host, _other]);
     expect(marked(), {tile.uuid});
+  });
+
+  test('is private when its host is', () {
+    open();
+    final manager = container.read(windowManagerProvider.notifier) as _Manager;
+    expect(manager.private, isEmpty);
+
+    final tile = hosted().open(
+      const BrowserNativeState(url: 'https://a.org'),
+      host: _other,
+    );
+    expect(manager.private, {tile});
   });
 
   test('extracted, takes the place after its host, selected', () async {

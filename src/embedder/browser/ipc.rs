@@ -105,6 +105,12 @@ pub enum Request {
         tile: String,
         allowed: bool,
     },
+    /// Whether the page is private: it is made again, in the private session
+    /// or out of it. What was kept of the tile goes as it becomes private.
+    Private {
+        tile: String,
+        private: bool,
+    },
     /// The user's answer to what a page asked ([`Event::Asked`]).
     Answer {
         id: u64,

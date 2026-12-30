@@ -221,6 +221,38 @@ pub fn third_party_cookies<BackendData: Backend + 'static>(
     )
 }
 
+/// Whether [tile] is private: its page, if open, is made again in the session
+/// it goes with, and what was kept of a tile that becomes private is removed.
+pub fn set_private<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    tile: &str,
+    private: bool,
+) -> Result<(), String> {
+    for window in &mut state.browser.awaiting_window {
+        if window.tile == tile {
+            window.no_preview = private;
+        }
+    }
+    for window in state.meta_window_state.meta_windows.values_mut() {
+        if window.native_tile.as_deref() == Some(tile) {
+            window.no_preview = private;
+        }
+    }
+    if state.browser.pages.contains_key(tile) {
+        send(
+            state,
+            &Request::Private {
+                tile: tile.to_owned(),
+                private,
+            },
+        )?;
+    }
+    if private {
+        forget(state, tile)?;
+    }
+    Ok(())
+}
+
 /// The user's [answer] to what a page asked under [id]; moot once the helper
 /// is gone, and its pages with it.
 pub fn answer<BackendData: Backend + 'static>(

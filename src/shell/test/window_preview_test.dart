@@ -190,6 +190,7 @@ void main() {
         state: BrowserNativeState(url: 'https://a.org', private: true),
         isOpen: true,
       ),
+      private: true,
     );
     final tile = _TestApplicationTileState(private);
     final container = ProviderContainer(

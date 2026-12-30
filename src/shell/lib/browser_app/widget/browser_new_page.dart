@@ -48,14 +48,6 @@ class BrowserNewPage extends HookConsumerWidget {
   }
 }
 
-void _setState(
-  WidgetRef ref,
-  ApplicationTileId windowId,
-  BrowserNativeState state,
-) => ref
-    .read(applicationTileStateProvider(windowId).notifier)
-    .updateNativeState(state);
-
 /// A new page: where to go.
 class _NewPage extends ConsumerWidget {
   const _NewPage({
@@ -81,7 +73,9 @@ class _NewPage extends ConsumerWidget {
             child: BrowserPrivateToggle(
               private: state.private,
               onChanged: (private) {
-                _setState(ref, windowId, state.copyWith(private: private));
+                ref
+                    .read(applicationTileStateProvider(windowId).notifier)
+                    .setPrivate(private: private);
                 searchFocus.requestFocus();
               },
             ),

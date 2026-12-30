@@ -23,6 +23,7 @@ import 'package:shell/browser_app/widget/browser_bookmark_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_downloads_button.dart';
 import 'package:shell/browser_app/widget/browser_permissions_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_placeholder.dart';
+import 'package:shell/browser_app/widget/browser_private_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_save_page_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
 import 'package:shell/browser_app/widget/browser_tab_logins.dart';
@@ -269,7 +270,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
         private: state.private,
         onChanged: (private) => ref
             .read(applicationTileStateProvider(windowId).notifier)
-            .updateNativeState(state.copyWith(private: private)),
+            .setPrivate(private: private),
       ),
     ],
     input: (maxWidth) => BrowserAddressInput(
@@ -357,6 +358,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     BrowserBlockAdsMenuItem(windowId: windowId),
     BrowserThirdPartyCookiesMenuItem(windowId: windowId),
     BrowserPermissionsMenuItem(windowId: windowId),
+    BrowserPrivateMenuItem(windowId: windowId),
   ];
 
   /// A tile left closes its address entry and its accounts: they do not wait
@@ -426,14 +428,21 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     }
   }
 
-  /// A private page leaves nothing behind: its tile is a new private page.
   @override
-  BrowserNativeState stateAfterClose(BrowserNativeState state) =>
-      state.private ? const BrowserNativeState(private: true) : state;
+  BrowserNativeState withPrivacy(
+    BrowserNativeState state, {
+    required bool private,
+  }) => state.copyWith(private: private);
 
-  /// Not even its last frame.
+  /// The page loads again in the other session; the pages it went back and
+  /// forward to, and the tile's own session, go as it becomes private.
   @override
-  bool keepsPreview(BrowserNativeState state) => !state.private;
+  void onPrivacyChanged(
+    Ref ref,
+    ApplicationTileId windowId,
+    BrowserNativeState state, {
+    required bool private,
+  }) => unawaited(BrowserPages.setPrivate(windowId, private: private));
 
   /// The pages it went back and forward to, and the list of what they
   /// downloaded.

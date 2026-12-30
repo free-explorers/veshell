@@ -82,6 +82,10 @@ pub fn terminal<BackendData: Backend + 'static>(
             terminal::forget(&id);
             None
         }
+        "terminal_make_private" => {
+            terminal::make_private(data, &id);
+            None
+        }
         "terminal_saved_at" => terminal::saved_at(&id).map(|millis| json!(millis)),
         "terminal_resize" => {
             terminal::resize(

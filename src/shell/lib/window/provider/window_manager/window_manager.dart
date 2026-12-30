@@ -108,8 +108,15 @@ class WindowManager extends _$WindowManager {
       ),
       source: nativeState == null
           ? TileSource.client(displayMode: options.displayMode)
-          : TileSource.native(state: nativeState, isOpen: true),
+          : TileSource.native(
+              state: nativeStateWithPrivacy(
+                nativeState,
+                private: options.private,
+              ),
+              isOpen: true,
+            ),
       persistent: options.persistent,
+      private: options.private,
     );
 
     ref.applicationTileNotifier(windowId).initialize(applicationTile);
@@ -121,21 +128,32 @@ class WindowManager extends _$WindowManager {
   /// Creates the tile of a native application, open on [nativeState]: a
   /// Terminal opened from Files in a folder, a page a page opened. It is [id]
   /// when the application named it already.
+  ///
+  /// [launchedOn] is [nativeState] when it is a bookmark of the user's, which
+  /// a [private] tile may keep.
   ApplicationTileId createNativeWindow(
     NativeState nativeState, {
     ApplicationTileId? id,
+    NativeState? launchedOn,
     bool persistent = true,
+    bool private = false,
   }) {
     final windowId = id ?? ApplicationTileId(_uuidGenerator.v4());
     _log.info('Creating new native ApplicationTile $windowId');
+    final shown = nativeStateWithPrivacy(nativeState, private: private);
     final applicationTile = ApplicationTile(
       windowId: windowId,
       properties: WindowProperties(
         appId: nativeApplicationOf(nativeState).appId,
-        title: nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
+        title: nativeTitle(shown, ref.read(shellLocalizationsProvider)),
       ),
-      source: TileSource.native(state: nativeState, isOpen: true),
+      source: TileSource.native(
+        state: shown,
+        launchedOn: launchedOn,
+        isOpen: true,
+      ),
       persistent: persistent,
+      private: private,
     );
     ref.applicationTileNotifier(windowId).initialize(applicationTile);
     state = state.copyWith(windows: state.windows.add(windowId));

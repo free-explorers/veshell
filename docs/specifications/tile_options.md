@@ -1,7 +1,8 @@
 # Tile options
 
-Status: *Display mode* and *Persistent* are built; *Private* is designed, not
-built yet (see the [steps](#steps)).
+Status: *Display mode* and *Persistent* are built. Of *Private*, what is saved
+is built; captures are not, so only Web offers it yet (see the
+[steps](#steps)).
 
 ## Description
 
@@ -83,13 +84,29 @@ the words themselves say what the page was.
 The application itself runs as usual, with the user's accounts and settings.
 What it writes on its own (its recent files, its history) is out of the
 shell's reach. Only Web has a session of its own for it (see
-[Private pages](browser.md#private-pages)).
+[Private pages](browser.md#private-pages)), and Terminal keeps no command (see
+[its history](terminal.md#shell-integration)).
+
+While its application is open, the tile is complete in memory: its tab says
+what it shows. What is written goes through one place, `encode` in
+`ApplicationTileState.build`, which drops the traces. Closed, it says nothing
+of what it showed: a native application goes back to the bookmark it was
+launched on (`NativeSource.launchedOn`), else to its first screen.
+
+What a private tile opens is private: a page in a new tab, a tile shown over
+it. A tile shown over another follows it, and has no option of its own.
+
+A notification is private when it names the tile, or comes from its process:
+an application with several windows does not say which one it is about, so any
+private one counts. It has its popup, but no place in the notification center.
 
 ### Changing it on an open tile
 
 - On: what was already saved is erased (title, preview, resume context, the
-  notifications in the history).
-- Off: saving starts from there; nothing from before is recovered.
+  notifications in the history). Pages visited before stay in the visited
+  pages: the launcher's menu, or Settings, forgets them.
+- Off: saving starts from there; nothing from before is recovered. A running
+  shell of a Terminal keeps nothing until it is opened again.
 - A Web page cannot change session: it is loaded again in the other one, so
   what was typed in it is lost. A `TileQuestion` asks first.
 
@@ -120,8 +137,9 @@ show at its edges.
 1. The options, per tile and per workspace, with tiles that are not
    persistent: built.
 2. The launcher (see [its own page](application_launcher.md)): built.
-3. Private, what is saved.
+3. Private, what is saved: built.
 4. Private, captures.
 
-*Private* is offered for applications once both its steps are done: before
-that, it would promise more than it does.
+*Private* is offered for applications, and in the launcher, once both its steps
+are done: before that, it would promise more than it does. Web has its switch
+and an entry in its tab's menu already.

@@ -100,6 +100,16 @@ abstract final class BrowserPages {
     'thirdPartyCookies': allowed,
   });
 
+  /// Whether [tile] is private: an open page is made again in the session it
+  /// goes with; what was kept of a tile that becomes private is removed.
+  static Future<void> setPrivate(
+    ApplicationTileId tile, {
+    required bool private,
+  }) => _channel.invokeMethod<void>('browser_private', {
+    'tileId': tile.uuid,
+    'private': private,
+  });
+
   /// Closes [tile]'s page: its window, web view and web process go.
   static Future<void> close(ApplicationTileId tile) =>
       _channel.invokeMethod<void>('browser_close', {'tileId': tile.uuid});
@@ -263,16 +273,10 @@ class BrowserPageState extends _$BrowserPageState {
     if (workspaceId == null && host == null) {
       return;
     }
-    final private = switch (ref
-        .read(applicationTileStateProvider(windowId))
-        .native
-        ?.state) {
-      BrowserNativeState(:final private) => private,
-      _ => false,
-    };
+    final private = ref.read(applicationTileStateProvider(windowId)).private;
     // Read now: the page may be gone once its tile is made.
     final size = ref.read(browserWindowSizeProvider(windowId));
-    final nativeState = BrowserNativeState(url: url, private: private);
+    final nativeState = BrowserNativeState(url: url);
     final ApplicationTileId tile;
     if (workspaceId == null) {
       keepDialogAreaSelection(ref, host!);
@@ -280,7 +284,7 @@ class BrowserPageState extends _$BrowserPageState {
     } else {
       tile = ref
           .read(windowManagerProvider.notifier)
-          .createNativeWindow(nativeState);
+          .createNativeWindow(nativeState, private: private);
       final workspace = ref.read(workspaceStateProvider(workspaceId).notifier);
       final before = ref.read(workspaceStateProvider(workspaceId));
       final index = before.applicationTiles.indexOf(windowId) + 1;
@@ -329,6 +333,37 @@ class BrowserAddressEntry extends _$BrowserAddressEntry {
   void hide() => state = false;
 
   void toggle() => state = !state;
+}
+
+/// Whether the open page of Browser tile [windowId] waits for the user's word
+/// before it changes session: private, or no longer.
+@Riverpod(keepAlive: true)
+class BrowserPrivacyQuestion extends _$BrowserPrivacyQuestion {
+  @override
+  bool build(ApplicationTileId windowId) {
+    // The page went: there is nothing to ask any more.
+    ref.listen(
+      applicationTileStateProvider(windowId).select((window) => window.isOpen),
+      (_, isOpen) {
+        if (!isOpen) {
+          ref.invalidateSelf();
+        }
+      },
+    );
+    return false;
+  }
+
+  void ask() => state = true;
+
+  void cancel() => state = false;
+
+  void accept() {
+    state = false;
+    final tile = ref.read(applicationTileStateProvider(windowId));
+    ref
+        .read(applicationTileStateProvider(windowId).notifier)
+        .setPrivate(private: !tile.private);
+  }
 }
 
 /// The large icon the tile of [page] shows, after [previous]: the page's own

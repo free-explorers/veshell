@@ -5,9 +5,85 @@ import 'package:shell/browser_app/model/browser_ask.serializable.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_asks.dart';
+import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/form/password_field.dart';
 import 'package:shell/shared/widget/tile_question.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
+
+/// Takes the keyboard from the page when it has it, or gets it: to [first] in
+/// the question's [scope]; gives it back to the page ([focusNode]) after.
+void _useKeyboardOf(
+  FocusNode focusNode, {
+  required FocusScopeNode scope,
+  required FocusNode first,
+}) {
+  final context = useContext();
+  useEffect(() {
+    void take() {
+      if (context.mounted && focusNode.hasPrimaryFocus) {
+        (scope.focusedChild ?? first).requestFocus();
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => take());
+    focusNode.addListener(take);
+    return () {
+      focusNode.removeListener(take);
+      if (scope.hasFocus && focusNode.canRequestFocus) {
+        focusNode.requestFocus();
+      }
+    };
+  }, const []);
+}
+
+/// What the shell asks before the page of tile [windowId] becomes private, or
+/// no longer is: it loads again.
+class BrowserPrivacyDialog extends HookConsumerWidget {
+  const BrowserPrivacyDialog({
+    required this.windowId,
+    required this.focusNode,
+    super.key,
+  });
+
+  final ApplicationTileId windowId;
+
+  /// The tile's: the page has the keyboard while it has.
+  final FocusNode focusNode;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final scope = useFocusScopeNode();
+    final first = useFocusNode();
+    _useKeyboardOf(focusNode, scope: scope, first: first);
+    final private = ref.watch(
+      applicationTileStateProvider(windowId).select((window) => window.private),
+    );
+    final question = ref.read(
+      browserPrivacyQuestionProvider(windowId).notifier,
+    );
+    return TileQuestion(
+      focusScopeNode: scope,
+      title: private ? l10n.browserLeavePrivate : l10n.browserMakePrivate,
+      content: Text(
+        private
+            ? l10n.browserLeavePrivateDescription
+            : l10n.browserMakePrivateDescription,
+      ),
+      onCancel: question.cancel,
+      actions: [
+        TextButton(onPressed: question.cancel, child: Text(l10n.cancel)),
+        FilledButton(
+          focusNode: first,
+          onPressed: question.accept,
+          child: Text(l10n.browserReload),
+        ),
+      ],
+    );
+  }
+}
 
 /// A question the page waits for: `alert`, `confirm`, `prompt`, leaving it,
 /// and the user name and password of a server.
@@ -42,22 +118,7 @@ class BrowserQuestion extends HookConsumerWidget {
     );
     final password = useTextEditingController();
 
-    useEffect(() {
-      void take() {
-        if (context.mounted && focusNode.hasPrimaryFocus) {
-          (scope.focusedChild ?? first).requestFocus();
-        }
-      }
-
-      WidgetsBinding.instance.addPostFrameCallback((_) => take());
-      focusNode.addListener(take);
-      return () {
-        focusNode.removeListener(take);
-        if (scope.hasFocus && focusNode.canRequestFocus) {
-          focusNode.requestFocus();
-        }
-      };
-    }, const []);
+    _useKeyboardOf(focusNode, scope: scope, first: first);
 
     void answer(BrowserAnswer answer) =>
         ref.read(browserAsksProvider.notifier).answer(asked, answer);

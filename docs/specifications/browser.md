@@ -259,13 +259,19 @@ every page, private ones included.
 
 ## Private pages
 
-A tile's page is private when the toggle was on as it opened
-(`BrowserNativeState.private`). Its cookies, cache and storage live in an
-ephemeral WebKit session, in memory, dropped with the last private page. Nothing
-of it is written down: the tile keeps only the address it opened on, not the
-page's address, title, icon or metadata as it goes, not its window's title,
-and the compositor stores no last frame of its window. Closing it makes its
-tile a new private page. Its tab shows the incognito mark.
+A page is private when its tile is (see [Tile options](tile_options.md#private);
+`BrowserNativeState.private` follows it). Its cookies, cache and storage live
+in an ephemeral WebKit session, in memory, dropped with the last private page.
+Nothing of it is written down: not its address, title, icon or metadata, not
+its window's title, and the compositor stores no last frame of its window.
+Closing it makes its tile a new private page, or the bookmark it was launched
+on. Its tab shows the incognito mark.
+
+The switch on the placeholder and on a new page sets it, and *Private* in the
+tab's menu. An open page cannot change session: it is made again in the other
+one, on the same address, once the user said so (`BrowserPrivacyDialog`).
+Turned on, its back and forward pages go with it, in memory, and those saved
+are erased, with the tile's own session; turned off, it starts without any.
 
 ## Address entry
 
@@ -593,8 +599,6 @@ the profile's files open.
 
 ## Still to build
 
-- *Private* as an option of any tile (see [Tile options](tile_options.md)): a
-  private page keeps the bookmark it was launched on.
 - Asking where to save a download; resuming one that failed.
 - A URL typed in the overview search opens a Browser tile.
 - The shell's fonts followed by the pages.

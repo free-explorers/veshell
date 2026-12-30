@@ -94,6 +94,10 @@ A new session keeps only the history: every restored notification is loaded as
 read and closed (its window belonged to a previous session anyway) and
 synthesized entries are dropped.
 
+One of a [private tile](tile_options.md#private) (`isPrivate`) is never
+written, is not listed, and leaves with its popup. Those of a tile that becomes
+private leave the history.
+
 ## Routing
 
 A notification is routed to the workspace/window of the application that sent

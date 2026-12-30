@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
@@ -18,6 +19,7 @@ import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/process_info_state.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/native_app/native_applications.dart';
+import 'package:shell/notification/provider/notification_manager.dart';
 import 'package:shell/platform/model/event/meta_window_patches/meta_window_patches.serializable.dart';
 import 'package:shell/platform/model/event/process_info/process_info.serializable.dart';
 import 'package:shell/platform/model/request/window_preview/window_preview.serializable.dart';
@@ -28,6 +30,7 @@ import 'package:shell/systemd/provider/session_guard.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_preview_path.dart';
+import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/hosted_tiles.dart';
@@ -62,6 +65,9 @@ String applicationTileStorageKey(ApplicationTileId windowId) =>
 ///   it again even after the window closed.
 /// - Display-mode preferences persist like `displayMode` and are re-applied
 ///   to whatever native window becomes displayed.
+/// - What is written of a private tile is its application, its place, its
+///   options and the bookmark it was launched on: see `_withoutTraces`. In
+///   memory it is a tile like any other while its application is open.
 /// - `build` restores without a window: `metaWindowId` and what the source
 ///   keeps of a launch (see [TileSource]) are runtime-only, cleared on boot.
 @riverpod
@@ -151,6 +157,7 @@ class ApplicationTileState extends _$ApplicationTileState
     persist(
       key: _persistKey,
       ref.watch(persistentStorageStateProvider).requireValue,
+      encode: (tile) => jsonEncode(tile.private ? _withoutTraces(tile) : tile),
       options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),
     );
     ref.onDispose(_stopResumeTracking);
@@ -367,7 +374,7 @@ class ApplicationTileState extends _$ApplicationTileState
   /// Captures process facts into the tile's resume context.
   void captureResumeContext(ProcessInfoMessage? info) {
     final client = _client;
-    if (_isSessionLeaving || info == null || client == null) {
+    if (_isSessionLeaving || info == null || client == null || state.private) {
       return;
     }
     final ownsCommand = ref
@@ -527,17 +534,84 @@ class ApplicationTileState extends _$ApplicationTileState
       );
 
   /// Whether the tile's last frame may be stored, by the compositor or the
-  /// shell: always for a client, as its application says for a native one
-  /// (`NativeApplication.keepsPreview`). Never for a tile that is not
-  /// persistent, which shows no placeholder once closed.
-  bool get keepsPreview =>
-      state.persistent &&
-      switch (state.source) {
-        NativeSource(state: final nativeState) => nativeApplicationOf(
-          nativeState,
-        ).keepsPreview(nativeState),
-        _ => true,
-      };
+  /// shell: never for a private tile, nor for one that is not persistent,
+  /// which shows no placeholder once closed.
+  bool get keepsPreview => state.persistent && !state.private;
+
+  /// What is written of the private [tile]: nothing that says what was done
+  /// in it.
+  ApplicationTile _withoutTraces(ApplicationTile tile) {
+    final native = tile.native;
+    final kept = native == null ? null : _privateStart(native);
+    return tile.copyWith(
+      properties: WindowProperties(
+        appId: tile.properties.appId,
+        title: kept == null
+            ? null
+            : nativeTitle(kept, ref.read(shellLocalizationsProvider)),
+      ),
+      source: switch (tile.source) {
+        final ClientSource client => client.copyWith(resumeContext: null),
+        final NativeSource native => native.copyWith(state: kept!),
+      },
+    );
+  }
+
+  /// What a private native tile opens on again: the bookmark it was launched
+  /// on, else its application's first screen.
+  static NativeState _privateStart(NativeSource native) =>
+      nativeStateWithPrivacy(
+        native.launchedOn ??
+            nativeApplicationOf(
+              native.state,
+            ).initialState(home: Platform.environment['HOME'] ?? '/'),
+        private: true,
+      );
+
+  /// Sets whether the tile is private. Once it is, what was saved of it is
+  /// erased; once it no longer is, saving starts from what it then shows.
+  ///
+  /// What is open over the tile follows it.
+  void setPrivate({required bool private}) {
+    if (state.private == private) {
+      return;
+    }
+    // Written as it changes: a private tile, without its traces.
+    state = _withClient(
+      state.copyWith(private: private),
+      // Closed, it has nothing left to resume.
+      (client) => private && !state.isOpen && !client.isWaitingForSurface
+          ? client.copyWith(resumeContext: null)
+          : client,
+    );
+    final metaWindowId = state.metaWindowId;
+    if (private && _client != null && metaWindowId == null) {
+      _forgetTitle();
+    }
+    final preview = metaWindowId == null
+        ? Future<void>.value()
+        : _setWindowPreview(metaWindowId, attach: keepsPreview);
+    if (private) {
+      _deleteWindowPreview(preview);
+      ref.read(notificationManagerProvider.notifier).makePrivate(windowId);
+    } else {
+      unawaited(preview);
+    }
+    if (state.source case NativeSource(state: final nativeState)) {
+      updateNativeState(nativeState);
+      nativeApplicationOf(
+        nativeState,
+      ).onPrivacyChanged(ref, windowId, nativeState, private: private);
+    }
+    ref
+        .read(hostedTilesProvider.notifier)
+        .setPrivate(windowId, private: private);
+  }
+
+  /// A private tile that is closed says nothing of what it showed.
+  void _forgetTitle() => state = state.copyWith(
+    properties: state.properties.copyWith(title: null),
+  );
 
   /// Sets whether the tile stays once its application is closed. A tile
   /// already closed stays until its application is opened and closed again,
@@ -579,6 +653,9 @@ class ApplicationTileState extends _$ApplicationTileState
             // frosted file for the next start's sweep.
           }
         }
+        if (ref.mounted) {
+          ref.invalidate(windowPreviewImageProvider(windowId));
+        }
       }),
     );
   }
@@ -612,8 +689,14 @@ class ApplicationTileState extends _$ApplicationTileState
       // destroyed MetaWindowState (and updateMetaWindowDisplayMode patch it).
       state = _withClient(
         state.copyWith(metaWindowId: null),
-        (client) => client.copyWith(isWaitingForSurface: false),
+        (client) => client.copyWith(
+          isWaitingForSurface: false,
+          resumeContext: state.private ? null : client.resumeContext,
+        ),
       );
+      if (state.private && _client != null) {
+        _forgetTitle();
+      }
       updateMetaWindowDisplayMode();
       return;
     }
@@ -749,13 +832,15 @@ class ApplicationTileState extends _$ApplicationTileState
 
   /// Replaces the saved state of a native tile; the tile's title follows it,
   /// so the tab and the placeholder name what the tile shows.
+  ///
+  /// Whether it is private is the tile's to say, not the application's.
   void updateNativeState(NativeState nativeState) {
-    if (state.source case final NativeSource native
-        when native.state != nativeState) {
+    final next = nativeStateWithPrivacy(nativeState, private: state.private);
+    if (state.source case final NativeSource native when native.state != next) {
       state = state.copyWith(
-        source: native.copyWith(state: nativeState),
+        source: native.copyWith(state: next),
         properties: state.properties.copyWith(
-          title: nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
+          title: nativeTitle(next, ref.read(shellLocalizationsProvider)),
         ),
       );
     }
@@ -774,7 +859,8 @@ class ApplicationTileState extends _$ApplicationTileState
     }
   }
 
-  /// Back to the placeholder, with what the application keeps of its state.
+  /// Back to the placeholder, on the state it had; a private tile, on what it
+  /// was launched on.
   /// The tile captures its last frame on the request, before the application
   /// is torn down.
   void _closeNative() {
@@ -785,7 +871,9 @@ class ApplicationTileState extends _$ApplicationTileState
       final app = nativeApplicationOf(native.state);
       app.onClose(ref, windowId, native.state);
       state = state.copyWith(source: native.copyWith(isOpen: false));
-      updateNativeState(app.stateAfterClose(native.state));
+      if (state.private) {
+        updateNativeState(_privateStart(native));
+      }
       // Shown over another tile, it has no placeholder to go back to; not
       // persistent, it does not go back to it.
       final hostedTiles = ref.read(hostedTilesProvider.notifier);

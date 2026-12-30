@@ -122,7 +122,8 @@ class TerminalController extends ChangeNotifier {
   bool _disposed = false;
 
   /// Starts the shell, in [cwd], the saved content first with the line
-  /// [restoredLabel] gives for its date; or resizes the running one.
+  /// [restoredLabel] gives for its date; or resizes the running one. In a
+  /// [private] tile, nothing of it is saved.
   Future<void> ensureOpen({
     required int columns,
     required int rows,
@@ -130,6 +131,7 @@ class TerminalController extends ChangeNotifier {
     required double cellHeight,
     required String cwd,
     required String Function(DateTime savedAt) restoredLabel,
+    bool private = false,
   }) async {
     final size = (
       columns: columns,
@@ -165,6 +167,7 @@ class TerminalController extends ChangeNotifier {
         'cellWidth': current.cellWidth,
         'cellHeight': current.cellHeight,
         'restoredLabel': label,
+        'private': private,
       });
       if (_disposed) {
         return;
@@ -206,6 +209,10 @@ class TerminalController extends ChangeNotifier {
     screen.clear();
     notifyListeners();
   }
+
+  /// Removes what the terminal saved, and saves nothing more of a running
+  /// one.
+  void makePrivate() => unawaited(channel.request('make_private', {'id': id}));
 
   /// Ends the shell and removes what it saved: the tile is gone.
   void forget() {

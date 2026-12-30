@@ -12,6 +12,7 @@ import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/browser_asks_layer.dart';
 import 'package:shell/browser_app/widget/browser_field_logins.dart';
 import 'package:shell/browser_app/widget/browser_new_page.dart';
+import 'package:shell/browser_app/widget/browser_question.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -196,6 +197,8 @@ class _BrowserOverlays extends ConsumerWidget {
         if (page != null && page.hasCrashed) _CrashedPage(onReload: onReload),
         BrowserFieldLogins(windowId: windowId),
         BrowserAsksLayer(windowId: windowId, focusNode: focusNode),
+        if (ref.watch(browserPrivacyQuestionProvider(windowId)))
+          BrowserPrivacyDialog(windowId: windowId, focusNode: focusNode),
       ],
     );
   }

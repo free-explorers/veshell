@@ -30,12 +30,16 @@ abstract class ApplicationTile extends Window with _$ApplicationTile {
     /// Whether the tile stays once its application is closed, and in the next
     /// session. Its own: a tile moved elsewhere keeps it.
     @Default(true) bool persistent,
+
+    /// Whether nothing done in the tile is written down: only its application,
+    /// its place and its options are. Its own, as [persistent].
+    @Default(false) bool private,
   }) = _ApplicationTile;
 
   const ApplicationTile._();
 
   factory ApplicationTile.fromJson(Map<String, dynamic> json) =>
-      _$ApplicationTileFromJson(json);
+      _$ApplicationTileFromJson(_withPrivacyOfPage(json));
 
   /// The client the tile holds, or null for a native application.
   ClientSource? get client => switch (source) {
@@ -66,6 +70,15 @@ abstract class ApplicationTile extends Window with _$ApplicationTile {
       };
 }
 
+/// A Web tile saved before the tiles had the option says it in its page's
+/// state alone.
+Map<String, dynamic> _withPrivacyOfPage(Map<String, dynamic> json) =>
+    switch (json) {
+      {'private': bool()} => json,
+      {'source': {'state': {'private': true}}} => {...json, 'private': true},
+      _ => json,
+    };
+
 /// What an [ApplicationTile] holds.
 @Freezed(unionKey: 'kind')
 sealed class TileSource with _$TileSource {
@@ -88,9 +101,13 @@ sealed class TileSource with _$TileSource {
   /// clients: the only window it holds is its application's own, put there
   /// by the shell.
   ///
+  /// [launchedOn] is the bookmark it was launched on, if any: what a private
+  /// tile goes back to.
+  ///
   /// [isOpen] is runtime-only: cleared on boot.
   const factory TileSource.native({
     @_KnownNativeStateConverter() required NativeState state,
+    @NativeStateConverter() NativeState? launchedOn,
     @Default(false) bool isOpen,
   }) = NativeSource;
 

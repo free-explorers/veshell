@@ -1,0 +1,45 @@
+# A Web tile's menu makes its page private, and no longer: it loads again, once
+# the user said so. Cancelled, nothing changes.
+name: A Web tile turns private and back from its menu
+fixture: two-apps
+size: 1280x800
+via: compositor
+steps:
+  - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - wait_for: {find: text=Beta, visible: true}
+  - type: 'http://127.0.0.1:18732/opens.html'
+    via: flutter
+  - wait_for: {find: type=LauncherResult, visible: true}
+  - key: Enter
+  - wait_for: {find: type=BrowserTabNavigation, count: 1, timeout: 20000}
+  - wait: 3000
+  - touch: {x: 76, y: 24, holdMs: 1000}
+  - wait_for: {find: text=Private, visible: true}
+  - settle: true
+  - tap: text=Private
+  - wait_for: {find: text=Make this page private?, visible: true}
+  - key: Escape
+  - wait_for: {find: type=BrowserPrivacyDialog, count: 0}
+  - touch: {x: 76, y: 24, holdMs: 1000}
+  - wait_for: {find: text=Private, visible: true}
+  - settle: true
+  - tap: text=Private
+  # Still not private: the cancelled question changed nothing.
+  - wait_for: {find: text=Make this page private?, visible: true}
+  - settle: true
+  - key: Enter
+  - wait_for: {find: type=BrowserPrivacyDialog, count: 0}
+  - wait: 2500
+  - screenshot: {name: private, compositor: true}
+  - touch: {x: 76, y: 24, holdMs: 1000}
+  - wait_for: {find: text=Private, visible: true}
+  - settle: true
+  - tap: text=Private
+  - wait_for: {find: type=BrowserPrivacyDialog, visible: true}
+  - settle: true
+  - screenshot: {name: question, compositor: true}
+  - key: Enter
+  - wait_for: {find: type=BrowserPrivacyDialog, count: 0}
+expect:
+  - find: type=ApplicationTileTab
+    count: 1

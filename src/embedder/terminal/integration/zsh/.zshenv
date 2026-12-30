@@ -5,6 +5,9 @@
 # after the global one: the up arrow walks the tile's commands first while
 # Ctrl+R still finds every command. Each command is also appended to the
 # tile's file, and the working directory is reported at each prompt (OSC 7).
+#
+# Without the tile's file (the tile is private, or became so), no command is
+# kept, in either history.
 
 if [[ -n ${VESHELL_ZDOTDIR+set} ]]; then
     ZDOTDIR=$VESHELL_ZDOTDIR
@@ -23,6 +26,11 @@ if [[ -o interactive && -n $VESHELL_TERMINAL_HISTORY ]]; then
 
     __veshell_add() {
         local line=${1%%$'\n'}
+        if [[ ! -e $__veshell_history ]]; then
+            unset HISTFILE
+            # In this shell's memory only.
+            return 2
+        fi
         [[ -n $line ]] || return 0
         # The history file's own format: a newline inside a command is
         # escaped.
@@ -42,6 +50,8 @@ if [[ -o interactive && -n $VESHELL_TERMINAL_HISTORY ]]; then
         add-zsh-hook -d precmd __veshell_setup
         if [[ -r $__veshell_history ]]; then
             fc -R $__veshell_history
+        else
+            unset HISTFILE
         fi
         add-zsh-hook zshaddhistory __veshell_add
         add-zsh-hook precmd __veshell_cwd

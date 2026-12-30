@@ -48,6 +48,7 @@ pub fn browser<BackendData: Backend + 'static>(
         "browser_navigate" => browser_navigate(method_call, result, data),
         "browser_block_ads" => browser_block_ads(method_call, result, data),
         "browser_third_party_cookies" => browser_third_party_cookies(method_call, result, data),
+        "browser_private" => browser_private(method_call, result, data),
         "browser_answer" => browser_answer(method_call, result, data),
         "browser_notification" => browser_notification(method_call, result, data),
         "browser_cancel_download" => browser_cancel_download(method_call, result, data),
@@ -193,6 +194,21 @@ fn browser_third_party_cookies<BackendData: Backend + 'static>(
         result,
         browser::third_party_cookies(data, &tile_id, allowed),
     );
+}
+
+/// `{tileId, private}`: whether the tile is private.
+fn browser_private<BackendData: Backend + 'static>(
+    method_call: MethodCall<serde_json::Value>,
+    result: Box<dyn MethodResult<serde_json::Value>>,
+    data: &mut State<BackendData>,
+) {
+    let Some(PagePayload {
+        tile_id, private, ..
+    }) = arguments::<PagePayload>(&method_call)
+    else {
+        return invalid_arguments(result, "browser_private");
+    };
+    answer(result, browser::set_private(data, &tile_id, private));
 }
 
 /// `{id, answer}`: the user's answer to what a page asked.

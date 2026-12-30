@@ -102,9 +102,14 @@ IList<LauncherItem> launcherFrequentItems(Ref ref) {
 /// it (see [searchLauncherItems]), and searching it in Web, always last.
 /// Nothing for an empty search.
 ///
-/// A visited page that is bookmarked shows once, as the bookmark.
+/// A visited page that is bookmarked shows once, as the bookmark. None shows
+/// without [withVisitedPages] (the next tile is private).
 @riverpod
-List<LauncherItem> launcherResults(Ref ref, String query) {
+List<LauncherItem> launcherResults(
+  Ref ref,
+  String query, {
+  bool withVisitedPages = true,
+}) {
   final text = query.trim();
   if (text.isEmpty) {
     return const [];
@@ -121,8 +126,9 @@ List<LauncherItem> launcherResults(Ref ref, String query) {
     ...searchLauncherItems(
       [
         ...items,
-        for (final page in visited.values)
-          if (!bookmarked.contains(page.url)) LauncherPage(page),
+        if (withVisitedPages)
+          for (final page in visited.values)
+            if (!bookmarked.contains(page.url)) LauncherPage(page),
       ],
       text,
       scoreOf: ref.watch(launcherScoresProvider),

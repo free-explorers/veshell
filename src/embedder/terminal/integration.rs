@@ -92,6 +92,9 @@ pub fn install_scripts(directory: &Path) -> io::Result<()> {
 /// How to start [shell] with its integration: its arguments and the variables
 /// to set, given the scripts' [scripts] directory, the tile's [history] file
 /// and the [fish_history] session name.
+///
+/// The scripts keep commands only while [history] exists: a private tile has
+/// none, and one that becomes private while its shell runs loses it.
 pub fn shell_invocation(
     shell: &str,
     scripts: &Path,
@@ -133,8 +136,15 @@ pub fn shell_invocation(
             variables.insert("XDG_DATA_DIRS".to_owned(), data_dirs);
             variables.insert("VESHELL_XDG_DATA_DIRS".to_owned(), original);
             variables.insert("VESHELL_FISH_HISTORY".to_owned(), fish_history.to_owned());
+            variables.insert("VESHELL_TERMINAL_HISTORY".to_owned(), history);
         }
-        ShellKind::Other => {}
+        // It has no script to look at the file: one that keeps its commands
+        // where `HISTFILE` says loses them.
+        ShellKind::Other => {
+            if !Path::new(&history).exists() {
+                variables.insert("HISTFILE".to_owned(), "/dev/null".to_owned());
+            }
+        }
     }
     (arguments, variables)
 }
@@ -150,6 +160,8 @@ pub fn fish_history_file(name: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::process::CommandExt;
+
     use super::*;
 
     #[test]
@@ -183,10 +195,111 @@ mod tests {
         );
         assert_eq!(variables["VESHELL_XDG_DATA_DIRS"], "");
         assert_eq!(variables["VESHELL_FISH_HISTORY"], "veshell_u");
+        assert_eq!(
+            variables["VESHELL_TERMINAL_HISTORY"],
+            "/data/terminal/u/history"
+        );
 
         let (arguments, variables) =
             shell_invocation("/bin/dash", scripts, history, "veshell_u", &environment);
-        assert!(arguments.is_empty() && variables.is_empty());
+        assert!(arguments.is_empty());
+        // Nothing keeps its commands: the tile's file does not exist.
+        assert_eq!(
+            variables,
+            HashMap::from([("HISTFILE".to_owned(), "/dev/null".to_owned())])
+        );
+    }
+
+    /// Runs `echo first`, then `echo second`, in an interactive [shell] with its
+    /// script, in a home of its own; the tile is private from the start, or
+    /// becomes so between the two. Gives the tile's history and the user's, or
+    /// `None` without that shell here.
+    fn commands_kept(
+        shell: &str,
+        starts_private: bool,
+        becomes_private: bool,
+    ) -> Option<(String, String)> {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+
+        let home = std::env::temp_dir().join(format!(
+            "veshell-history-{shell}-{starts_private}-{becomes_private}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&home);
+        let scripts = home.join("scripts");
+        install_scripts(&scripts).unwrap();
+        let (history, global) = (home.join("tile"), home.join("global"));
+        let configuration = format!(
+            "HISTFILE='{}'\nHISTSIZE=100\nSAVEHIST=100\n",
+            global.display()
+        );
+        for file in [".bashrc", ".zshrc"] {
+            fs::write(home.join(file), &configuration).unwrap();
+        }
+        if !starts_private {
+            fs::write(&history, "").unwrap();
+        }
+        let (arguments, variables) =
+            shell_invocation(shell, &scripts, &history, "veshell_u", &HashMap::new());
+        let spawned = Command::new(shell)
+            .args(arguments)
+            .arg("-i")
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+            .env("HOME", &home)
+            .env("TERM", "dumb")
+            .envs(variables)
+            .current_dir(&home)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            // Out of the terminal the tests may run in.
+            .process_group(0)
+            .spawn();
+        let Ok(mut child) = spawned else {
+            fs::remove_dir_all(&home).unwrap();
+            return None;
+        };
+        let remove = if becomes_private {
+            format!(" command rm -f '{}'\n", history.display())
+        } else {
+            String::new()
+        };
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(format!("echo first\n{remove}echo second\nexit\n").as_bytes())
+            .unwrap();
+        child.wait().unwrap();
+        let read = |path: &Path| fs::read_to_string(path).unwrap_or_default();
+        let kept = (read(&history), read(&global));
+        if starts_private || becomes_private {
+            assert!(!history.exists(), "{shell} made the tile's file again");
+        }
+        fs::remove_dir_all(&home).unwrap();
+        Some(kept)
+    }
+
+    #[test]
+    fn a_private_tile_keeps_no_command() {
+        for shell in ["bash", "zsh"] {
+            let Some((tile, global)) = commands_kept(shell, false, false) else {
+                eprintln!("skipped: no {shell} here");
+                continue;
+            };
+            assert!(tile.contains("echo first") && tile.contains("echo second"));
+            assert!(global.contains("echo first") && global.contains("echo second"));
+
+            let (_, global) = commands_kept(shell, true, false).unwrap();
+            assert_eq!(global, "", "{shell} kept a private command");
+
+            // What bash wrote before stays; zsh writes as it ends, so nothing.
+            let (_, global) = commands_kept(shell, false, true).unwrap();
+            assert_eq!(global.contains("echo first"), shell == "bash", "{global}");
+            assert!(!global.contains("echo second"), "{shell}: {global}");
+        }
     }
 
     #[test]

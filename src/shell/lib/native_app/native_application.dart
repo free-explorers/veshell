@@ -214,13 +214,18 @@ abstract class NativeApplication<S extends NativeState> {
   /// application runs for it ends.
   void onClose(Ref ref, ApplicationTileId windowId, S state) {}
 
-  /// What the tile keeps of [state] once closed.
-  S stateAfterClose(S state) => state;
+  /// [state] in a tile that is [private] or not, for an application that
+  /// shows it, or runs differently: the tile keeps its state up to date.
+  S withPrivacy(S state, {required bool private}) => state;
 
-  /// Whether the tile's last frame is stored as its preview while it shows
-  /// [state], by the shell or, for a window of the application's own, by the
-  /// compositor. A private Web page leaves nothing on disk.
-  bool keepsPreview(S state) => true;
+  /// The tile, showing [state], became [private], or no longer is: what the
+  /// application kept for it goes, and what it runs follows.
+  void onPrivacyChanged(
+    Ref ref,
+    ApplicationTileId windowId,
+    S state, {
+    required bool private,
+  }) {}
 
   /// The tile is removed: what the application kept for it goes too.
   void onRemove(Ref ref, ApplicationTileId windowId) {}

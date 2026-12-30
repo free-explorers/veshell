@@ -82,6 +82,11 @@ class AppDrawer extends HookConsumerWidget {
         workspaceId,
       ).select((workspace) => workspace.launcherFilter),
     );
+    final private = ref.watch(
+      workspaceStateProvider(
+        workspaceId,
+      ).select((workspace) => workspace.launchOptions.private),
+    );
     final items = ref.watch(launcherGridItemsProvider(filter));
     final frequentItems = ref.watch(launcherFrequentItemsProvider);
 
@@ -97,7 +102,9 @@ class AppDrawer extends HookConsumerWidget {
     // search changes or is asked for again.
     final isSearching = useState(false);
     final resultSelection = useState(0);
-    final results = ref.watch(launcherResultsProvider(query));
+    final results = ref.watch(
+      launcherResultsProvider(query, withVisitedPages: !private),
+    );
     final showsResults = isSearching.value && results.isNotEmpty;
     final resultIndex = results.isEmpty
         ? 0
@@ -210,6 +217,8 @@ class AppDrawer extends HookConsumerWidget {
           LaunchOrigin? origin, {
           _Section? section,
         }) async {
+          // As it is launched: the option may change meanwhile.
+          final isPrivate = private;
           await onSelect(
             item,
             origin == null
@@ -224,8 +233,10 @@ class AppDrawer extends HookConsumerWidget {
           if (!context.mounted) {
             return;
           }
-          // The rest is counted by its visit, once loaded.
-          if (item is LauncherApplication || item is LauncherBookmark) {
+          // The rest is counted by its visit, once loaded. A private launch is
+          // not counted.
+          if (!isPrivate &&
+              (item is LauncherApplication || item is LauncherBookmark)) {
             ref
                 .read(appLaunchHistoryStateProvider.notifier)
                 .recordLaunchOf(item.id);

@@ -275,6 +275,7 @@ fn handle(helper: &Rc<Helper>, request: Request) {
         Request::ThirdPartyCookies { tile, allowed } => {
             allow_third_party_cookies(helper, &tile, allowed)
         }
+        Request::Private { tile, private } => set_private(helper, &tile, private),
         Request::Answer { id, answer } => helper.asks.answer(helper, id, &answer),
         Request::Notification { id, opened } => {
             let notification = helper
@@ -569,7 +570,7 @@ impl Helper {
             .forgotten
             .borrow()
             .iter()
-            .filter(|tile| self.own_session(tile).is_none())
+            .filter(|tile| self.own_session(tile, false).is_none())
             .cloned()
             .collect();
         for tile in tiles {
@@ -581,7 +582,7 @@ impl Helper {
             glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
                 if weak
                     .upgrade()
-                    .is_some_and(|helper| helper.own_session(&tile).is_none())
+                    .is_some_and(|helper| helper.own_session(&tile, false).is_none())
                 {
                     tile_session::forget(&tile);
                 }
@@ -655,20 +656,20 @@ impl Helper {
         }
     }
 
-    /// The session kept for [tile], while a page is in it: its own, or one it
-    /// opened.
-    fn own_session(&self, tile: &str) -> Option<Rc<TileSession>> {
+    /// The session kept for [tile], [private] or not, while a page is in it:
+    /// its own, or one it opened.
+    fn own_session(&self, tile: &str, private: bool) -> Option<Rc<TileSession>> {
         self.pages
             .borrow()
             .values()
             .filter_map(|page| page.own_session.clone())
-            .find(|own| own.owner() == tile)
+            .find(|own| own.owner() == tile && own.session().is_ephemeral() == private)
     }
 
     /// The session of [tile]'s page alone, which takes third-party cookies: a
     /// private one leaves nothing on disk, as the others.
     fn tile_session(self: &Rc<Self>, tile: &str, private: bool) -> Option<Rc<TileSession>> {
-        if let Some(own) = self.own_session(tile) {
+        if let Some(own) = self.own_session(tile, private) {
             return Some(own);
         }
         let directories = (!private).then(|| tile_session::directories(tile));
@@ -834,9 +835,24 @@ fn allow_third_party_cookies(helper: &Rc<Helper>, tile: &str, allowed: bool) {
         Some(page) if page.own_session.is_some() != allowed => page.blocker.blocks(),
         _ => return,
     };
-    replace_page(helper, tile, block_ads, |helper, page| {
+    replace_page(helper, tile, block_ads, None, |helper, page| {
         allowed
             .then(|| helper.tile_session(tile, page.private))
+            .flatten()
+    });
+}
+
+/// Whether [tile]'s page is private: it loads again in the other session, and
+/// a page that is private no more takes nothing of what it was.
+fn set_private(helper: &Rc<Helper>, tile: &str, private: bool) {
+    let block_ads = match helper.pages.borrow().get(tile) {
+        Some(page) if page.private != private => page.blocker.blocks(),
+        _ => return,
+    };
+    replace_page(helper, tile, block_ads, Some(private), |helper, page| {
+        page.own_session
+            .is_some()
+            .then(|| helper.tile_session(tile, private))
             .flatten()
     });
 }
@@ -858,17 +874,20 @@ fn block_ads(helper: &Rc<Helper>, tile: &str, blocks: bool) {
         }
     }
     // The others keep theirs.
-    replace_page(helper, tile, blocks, |_, page| page.own_session.clone());
+    replace_page(helper, tile, blocks, None, |_, page| {
+        page.own_session.clone()
+    });
 }
 
 /// Puts another web view in place of [tile]'s, in its window, on the same page,
 /// with the same history: one that blocks ads or not ([block_ads]), in the
-/// session [own_session] gives for the page that goes. The pages it opened, or
-/// that opened it, answer to it no more.
+/// session [own_session] gives for the page that goes, [private] or not when it
+/// changes. The pages it opened, or that opened it, answer to it no more.
 fn replace_page(
     helper: &Rc<Helper>,
     tile: &str,
     block_ads: bool,
+    private: Option<bool>,
     own_session: impl FnOnce(&Rc<Helper>, &Page) -> Option<Rc<TileSession>>,
 ) {
     helper.leave(tile);
@@ -889,9 +908,11 @@ fn replace_page(
         .map(String::from)
         .filter(|url| !url.is_empty())
         .unwrap_or_else(|| page.url.clone());
-    let history = page
-        .view
-        .session_state()
+    // A history made in private would be saved with the page it goes on with.
+    let private = private.unwrap_or(page.private);
+    let history = (private || !page.private)
+        .then(|| page.view.session_state())
+        .flatten()
         .and_then(|state| state.serialize())
         .map(|state| state.to_vec());
     let own_session = own_session(helper, &page);
@@ -900,7 +921,7 @@ fn replace_page(
         tile.to_owned(),
         &page.window,
         &url,
-        page.private,
+        private,
         Start::Address {
             block_ads,
             own_session,
@@ -908,6 +929,7 @@ fn replace_page(
         },
     );
     drop(page);
+    helper.forget_private_session();
     helper.clear_forgotten();
 }
 

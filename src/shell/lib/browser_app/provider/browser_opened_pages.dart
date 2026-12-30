@@ -51,7 +51,6 @@ class BrowserOpenedPages extends _$BrowserOpenedPages {
       // In its opener's session: what that one was set to holds here too.
       BrowserNativeState(
         url: event.url,
-        private: openerState.private,
         blockAds: openerState.blockAds,
         thirdPartyCookies: openerState.thirdPartyCookies,
       ),
@@ -70,7 +69,7 @@ class BrowserOpenedPages extends _$BrowserOpenedPages {
     if (!ref.mounted || _openTile(tile) == null) {
       return;
     }
-    page.openUnseen(event.url, private: openerState.private, size: size);
+    page.openUnseen(event.url, private: opener.private, size: size);
   }
 
   void _close(ApplicationTileId tile) {
