@@ -46,7 +46,17 @@ class ScreenState extends _$ScreenState {
     // one. A restore can violate that (the previous session ended with
     // windows in its last workspace), and so does a fresh screen's empty
     // list: normalize before the UI builds.
+    final lastRestored = state.workspaceList.lastOrNull;
     _ensureNewWorkspaceSlot();
+    final last = state.workspaceList.last;
+    if (lastRestored != null && lastRestored != last) {
+      // No provider may change another while it builds.
+      unawaited(
+        Future.microtask(() {
+          if (ref.mounted) _copyLaunchOptions(from: lastRestored, to: last);
+        }),
+      );
+    }
     state = state.copyWith(
       selectedIndex: state.selectedIndex.clamp(
         0,
@@ -63,7 +73,7 @@ class ScreenState extends _$ScreenState {
     listenSelf((prev, next) {
       if (next.workspaceList == prev?.workspaceList) return;
       _syncWorkspaceListeners(next.workspaceList);
-      _ensureNewWorkspaceSlot();
+      _addNewWorkspaceSlot();
     });
 
     return state;
@@ -76,6 +86,24 @@ class ScreenState extends _$ScreenState {
     if (last != null && _isEmpty(last)) return;
     createNewWorkspace();
   }
+
+  /// [_ensureNewWorkspaceSlot], once built: the launcher of a blank workspace
+  /// added starts with the options of the one before.
+  void _addNewWorkspaceSlot() {
+    final before = state.workspaceList.lastOrNull;
+    _ensureNewWorkspaceSlot();
+    final last = state.workspaceList.last;
+    if (before != null && before != last) {
+      _copyLaunchOptions(from: before, to: last);
+    }
+  }
+
+  void _copyLaunchOptions({
+    required WorkspaceId from,
+    required WorkspaceId to,
+  }) => ref
+      .read(workspaceStateProvider(to).notifier)
+      .setLaunchOptions(ref.read(workspaceStateProvider(from)).launchOptions);
 
   bool _isEmpty(WorkspaceId workspaceId) =>
       ref.read(workspaceStateProvider(workspaceId)).applicationTiles.isEmpty;
@@ -108,7 +136,7 @@ class ScreenState extends _$ScreenState {
       return;
     }
     final workspaceListener = ref.listen(workspaceStateProvider(workspaceId), (
-      _,
+      previous,
       workspace,
     ) {
       final isLast = state.workspaceList.last == workspaceId;
@@ -117,7 +145,19 @@ class ScreenState extends _$ScreenState {
           state.workspaceList[state.workspaceList.length - 2] == workspaceId;
 
       // The blank last workspace got a window: a new blank one follows.
-      if (isLast) _ensureNewWorkspaceSlot();
+      if (isLast) _addNewWorkspaceSlot();
+
+      // The blank one was there before these options were chosen: it follows
+      // them, unless its own were.
+      if (isBeforeLast &&
+          previous != null &&
+          previous.launchOptions != workspace.launchOptions) {
+        final last = state.workspaceList.last;
+        if (ref.read(workspaceStateProvider(last)).launchOptions ==
+            previous.launchOptions) {
+          _copyLaunchOptions(from: workspaceId, to: last);
+        }
+      }
 
       // if the before last workspace become empty
       // and the last empty workspace is not focused

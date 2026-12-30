@@ -18,8 +18,9 @@ Three options say how an [ApplicationTile](application_tile.md) behaves:
   [launcher](application_launcher.md), saved with the workspace. They are
   *launch* options, not a setting its tiles share: a tile gets a copy as it is
   launched, and changing them later changes no existing tile. Launching does
-  not reset them. A new workspace starts with maximized, persistent, not
-  private.
+  not reset them. A new workspace copies those of the workspace before it, and
+  follows them while it is empty, until its own are changed. The first of a
+  screen starts with maximized, persistent, not private.
 - A tile moved to another workspace keeps its own options, and takes none from
   the launcher there.
 

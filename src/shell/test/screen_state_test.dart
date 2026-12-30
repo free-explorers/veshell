@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/workspace/model/launch_options.serializable.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
@@ -53,10 +55,12 @@ void main() {
     String id,
     List<String> windowIds, {
     String? forcedCategory,
+    LaunchOptions? launchOptions,
   }) {
     writeJson('workspace_$id', {
       'workspaceId': id,
       'forcedCategory': ?forcedCategory,
+      'launchOptions': ?launchOptions?.toJson(),
       'tileableWindowList': [
         for (final windowId in windowIds)
           {'uuid': windowId, 'runtimeType': 'persistent'},
@@ -319,6 +323,86 @@ void main() {
             .applicationTiles,
         [windows.last],
       );
+    });
+  });
+
+  group("a new workspace's launch options", () {
+    const chosen = LaunchOptions(
+      displayMode: DisplayMode.floating,
+      persistent: false,
+    );
+    LaunchOptions optionsOf(ProviderContainer container, int index) => container
+        .read(
+          workspaceStateProvider(
+            container.read(screenStateProvider(screenId)).workspaceList[index],
+          ),
+        )
+        .launchOptions;
+    void choose(ProviderContainer container, int index, LaunchOptions options) {
+      container
+          .read(
+            workspaceStateProvider(
+              container
+                  .read(screenStateProvider(screenId))
+                  .workspaceList[index],
+            ).notifier,
+          )
+          .setLaunchOptions(options);
+    }
+
+    test('are those of the one before', () async {
+      writeWindow('window-1');
+      writeWorkspace(populatedWorkspaceId, const []);
+      writeScreen([populatedWorkspaceId]);
+      final container = await start();
+      choose(container, 0, chosen);
+
+      await container
+          .read(workspaceStateProvider(populatedWorkspaceId).notifier)
+          .addWindow(const ApplicationTileId('window-1'));
+      await container.pump();
+
+      expect(
+        container.read(screenStateProvider(screenId)).workspaceList,
+        hasLength(2),
+      );
+      expect(optionsOf(container, 1), chosen);
+    });
+
+    test(
+      'are those of the one before, added as the screen is restored',
+      () async {
+        writeWindow('window-1');
+        writeWorkspace(populatedWorkspaceId, [
+          'window-1',
+        ], launchOptions: chosen);
+        writeScreen([populatedWorkspaceId]);
+        final container = await start();
+        await container.pump();
+
+        expect(optionsOf(container, 1), chosen);
+      },
+    );
+
+    test('follow them until its own are changed', () async {
+      writeWindow('window-1');
+      writeWorkspace(populatedWorkspaceId, ['window-1']);
+      writeScreen([populatedWorkspaceId]);
+      final container = await start();
+      await container.pump();
+
+      choose(container, 0, chosen);
+      await container.pump();
+      expect(optionsOf(container, 1), chosen);
+
+      const own = LaunchOptions(private: true);
+      choose(container, 1, own);
+      await container.pump();
+      expect(optionsOf(container, 0), chosen);
+
+      choose(container, 0, const LaunchOptions());
+      await container.pump();
+      expect(optionsOf(container, 1), own);
     });
   });
 
