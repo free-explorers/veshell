@@ -35,7 +35,7 @@ class TileTab extends HookWidget {
   final bool isSelected;
   final VoidCallback onClose;
 
-  /// Over the icon's corner: one of the icons in a disc.
+  /// Over the icon's corner, in a disc.
   final IconData? badge;
 
   /// Dimmed otherwise.
@@ -135,34 +135,24 @@ class TileTab extends HookWidget {
   }
 }
 
-/// A mark over the corner of a [TileTab]'s icon: [icon] is a disc, its drawing
-/// cut out of it.
+/// A mark over the corner of a [TileTab]'s icon: [icon] in a disc.
 class _TabBadge extends StatelessWidget {
   const _TabBadge({required this.icon});
 
   final IconData icon;
 
-  static const _size = 18.0;
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // Behind what is cut out, not the application's icon: short of the
-        // disc's edge, which is at a twelfth of the icon.
-        SizedBox.square(
-          dimension: _size * 3 / 4,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colorScheme.primaryContainer,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ),
-        ShellIcon(icon, size: _size, color: colorScheme.onPrimaryContainer),
-      ],
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.onPrimaryContainer,
+        shape: BoxShape.circle,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: ShellIcon(icon, size: 14, color: colorScheme.primaryContainer),
+      ),
     );
   }
 }

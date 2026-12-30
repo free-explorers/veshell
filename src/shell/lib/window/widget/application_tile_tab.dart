@@ -78,7 +78,7 @@ class ApplicationTileTab extends ConsumerWidget {
       icon:
           (window.isOpen ? app?.liveIcon(ref, windowId) : null) ??
           WindowIcon(window: window),
-      badge: window.private ? MdiIcons.incognitoCircle : null,
+      badge: window.private ? MdiIcons.incognito : null,
       title: title ?? context.l10n.unknown,
       isSelected: isSelected,
       isRunning: window.isOpen,

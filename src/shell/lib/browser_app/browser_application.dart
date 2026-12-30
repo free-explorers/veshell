@@ -264,8 +264,8 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     ),
   );
 
-  /// A private page's own icon: its tab is hidden from captures, unlike where
-  /// else its tile's icon shows.
+  /// A private page's own icon, which its tile does not keep: only what the
+  /// page reports has it.
   @override
   Widget? liveIcon(WidgetRef ref, ApplicationTileId windowId) {
     final data = ref.watch(

@@ -54,6 +54,8 @@ import 'package:shell/window/widget/application_tile_tab.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
+import 'support/finders.dart';
+
 const _tile = ApplicationTileId('a');
 const _window = 'meta-1';
 const _dialogWindow = 'meta-2';
@@ -540,10 +542,7 @@ void main() {
         ),
       ),
     );
-    final badge = find.byWidgetPredicate(
-      (widget) =>
-          widget is ShellIcon && widget.icon == MdiIcons.incognitoCircle,
-    );
+    final badge = findIcon(MdiIcons.incognito);
     expect(badge, findsNothing);
     notifierOf(_tile).setPrivate(private: true);
     await tester.pump();
