@@ -1,20 +1,21 @@
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/shared/icon/grid_fit.dart';
+import 'package:shell/shared/icon/icon_drawing.dart';
 import 'package:shell/shared/widget/physical_pixel_snap.dart';
 import 'package:vector_graphics_compiler/vector_graphics_compiler.dart' as vg;
 
-/// Draws [instructions] grid-fitted into a square of [size] logical pixels:
-/// at the exact size, with straight edges on whole physical pixels.
+/// Draws [instructions] in a square of [size] logical pixels, at the exact size
+/// (see [IconDrawing]).
 ///
 /// The square is always [size], centred in whatever box the parent gives:
 /// a parent's tight constraints (a 48-pixel `InputDecoration` icon slot, a
 /// fixed-size button) never stretch the icon. The square starts on a whole
-/// physical pixel (`PhysicalPixelSnap`), which the fit assumes. A non-null
+/// physical pixel (`PhysicalPixelSnap`), so an icon whose size is a multiple of
+/// its design's is as sharp as it was designed. A non-null
 /// [color] replaces the icon's own colours, as an `Icon` does for a symbol.
-class GridFittedVector extends StatelessWidget {
-  const GridFittedVector({
+class VectorIcon extends StatelessWidget {
+  const VectorIcon({
     required this.instructions,
     required this.size,
     this.color,
@@ -33,7 +34,7 @@ class GridFittedVector extends StatelessWidget {
         child: PhysicalPixelSnap(
           child: CustomPaint(
             size: Size.square(size),
-            painter: _GridFitPainter(
+            painter: _VectorIconPainter(
               instructions: instructions,
               size: size,
               devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
@@ -46,8 +47,8 @@ class GridFittedVector extends StatelessWidget {
   }
 }
 
-class _GridFitPainter extends CustomPainter {
-  _GridFitPainter({
+class _VectorIconPainter extends CustomPainter {
+  _VectorIconPainter({
     required this.instructions,
     required this.size,
     required this.devicePixelRatio,
@@ -66,16 +67,15 @@ class _GridFitPainter extends CustomPainter {
   void paint(Canvas canvas, Size box) {
     final pixels = size * devicePixelRatio;
     if (pixels <= 0) return;
-    final image = _GridFitCache.image(instructions, pixels, color);
+    final image = _IconImageCache.image(instructions, pixels, color);
     canvas
       ..save()
       // Like an SVG viewport, keep the icon to its square: paths past the
       // view box would otherwise paint over neighbouring widgets.
       ..clipRect(Offset.zero & Size.square(size))
-      // Draw in physical pixels, where the fit happened: on the pixel grid,
-      // the image lands one to one. Off it (a transform, an animation),
-      // bilinear sampling keeps the icon smooth instead of snapping it a
-      // whole pixel.
+      // Draw in physical pixels: on the pixel grid, the image lands one
+      // to one. Off it (a transform, an animation), bilinear sampling keeps
+      // the icon smooth instead of snapping it a whole pixel.
       ..scale(1 / devicePixelRatio)
       ..drawImage(
         image,
@@ -86,14 +86,14 @@ class _GridFitPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_GridFitPainter oldDelegate) =>
+  bool shouldRepaint(_VectorIconPainter oldDelegate) =>
       !identical(oldDelegate.instructions, instructions) ||
       oldDelegate.size != size ||
       oldDelegate.devicePixelRatio != devicePixelRatio ||
       oldDelegate.color != color;
 }
 
-/// Fitted icons rasterized, by icon, pixel size and colour.
+/// Icons rasterized, by icon, pixel size and colour.
 ///
 /// A picture rasterized with `toImageSync` renders in a multisampled
 /// offscreen pass, once; every frame after that draws a plain image, which is
@@ -104,7 +104,7 @@ class _GridFitPainter extends CustomPainter {
 /// Least-recently-used, bounded by bytes: an icon animated through many sizes
 /// leaves one image per size. Evicted images are disposed; a frame that
 /// already drew one keeps its own reference to the pixels.
-abstract final class _GridFitCache {
+abstract final class _IconImageCache {
   static const _budgetBytes = 32 << 20;
   static final _images = <_Key, ui.Image>{};
   static int _bytes = 0;
@@ -121,7 +121,7 @@ abstract final class _GridFitCache {
       return cached;
     }
     final extent = pixels.ceil();
-    final picture = GridFit(instructions, pixels).record(color: color);
+    final picture = IconDrawing(instructions, pixels).record(color: color);
     final image = picture.toImageSync(extent, extent);
     picture.dispose();
     _images[key] = image;

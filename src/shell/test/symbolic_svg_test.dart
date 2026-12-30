@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/util/symbolic_svg.dart';
-import 'package:shell/application/widget/grid_fit_svg_icon.dart';
-import 'package:shell/shared/icon/grid_fitted_vector.dart';
+import 'package:shell/application/widget/svg_icon.dart';
+import 'package:shell/shared/icon/vector_icon.dart';
 
 /// Adwaita's symbolic style: a dark placeholder fill, `-symbolic` name.
 const _adwaita =
@@ -41,8 +41,8 @@ void main() {
     });
   });
 
-  group('GridFitSvgIcon', () {
-    Future<GridFittedVector> pumpIcon(
+  group('SvgIcon', () {
+    Future<VectorIcon> pumpIcon(
       WidgetTester tester,
       String name,
       String svg,
@@ -54,7 +54,7 @@ void main() {
         MaterialApp(
           home: IconTheme(
             data: const IconThemeData(color: Color(0xFFEEEEEE)),
-            child: GridFitSvgIcon(file: file, size: 16),
+            child: SvgIcon(file: file, size: 16),
           ),
         ),
       );
@@ -64,10 +64,10 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 10));
           tester.binding.scheduleFrame();
           await tester.pump();
-          if (find.byType(GridFittedVector).evaluate().isNotEmpty) break;
+          if (find.byType(VectorIcon).evaluate().isNotEmpty) break;
         }
       });
-      return tester.widget<GridFittedVector>(find.byType(GridFittedVector));
+      return tester.widget<VectorIcon>(find.byType(VectorIcon));
     }
 
     testWidgets('tints a symbolic icon with the icon theme colour', (

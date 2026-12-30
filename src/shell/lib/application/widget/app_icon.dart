@@ -11,7 +11,7 @@ import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/provider/png_pixel_size.dart';
 import 'package:shell/application/util/icon_size.dart';
-import 'package:shell/application/widget/grid_fit_svg_icon.dart';
+import 'package:shell/application/widget/svg_icon.dart';
 import 'package:shell/application/widget/letter_app_icon.dart';
 import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -103,15 +103,13 @@ class AppIconByPath extends StatelessWidget {
     // RawImage using a provider-owned ui.Image can lose its handle when the
     // provider is rebuilt during icon-theme initialization at session start.
     if (iconFile.path.endsWith('.svg')) {
-      // Grid-fitted, so the icon stays crisp at fractional scales; it falls
-      // back to flutter_svg (through the CSS-normalizing loader) for what the
-      // fitter cannot draw. A symbolic icon (an application that only ships
+      // Drawn at the exact size; it falls back to flutter_svg (through the
+      // CSS-normalizing loader) for what it cannot draw itself. A symbolic icon (an application that only ships
       // `-symbolic` ones) is tinted with the ambient `IconTheme` colour.
-      return GridFitSvgIcon(file: iconFile, size: logicalSize);
+      return SvgIcon(file: iconFile, size: logicalSize);
     }
-    // A PNG cannot be grid-fitted: it is scaled down when drawn, with mipmaps
-    // (`Image`'s default medium filter quality), the sharpest a fixed-size
-    // image gets at a fractional scale. So it is decoded at its own size, not
+    // A PNG is scaled down when drawn, with mipmaps (`Image`'s default medium
+    // filter quality), the sharpest a fixed-size image gets at a fractional scale. So it is decoded at its own size, not
     // at the bucket: the engine's decode-time resize (`cacheWidth`) is
     // bilinear without mipmaps, and from a picture several times the box (a
     // 194 px favicon in a 32 px tab) it keeps one pixel in a few and draws

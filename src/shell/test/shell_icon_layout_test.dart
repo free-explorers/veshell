@@ -19,7 +19,7 @@ Future<Rect?> _inkBox(GlobalKey key, double ratio) async {
   for (var y = 0; y < image.height; y++) {
     for (var x = 0; x < image.width; x++) {
       // Above half coverage: ignores the anti-aliased fringe that differs
-      // between a text glyph and a grid-fitted one.
+      // between a text glyph and a drawn one.
       if (bytes[(y * image.width + x) * 4 + 3] < 128) continue;
       left = left == null || x < left ? x : left;
       right = right == null || x > right ? x : right;

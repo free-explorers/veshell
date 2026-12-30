@@ -129,7 +129,7 @@ class RenderPhysicalPixelSnap extends RenderProxyBox {
 ///
 /// While something moves, a box re-offset without a repaint is a fraction of
 /// a physical pixel off the grid, which motion hides. Checking each box after
-/// every frame walked to the root for hundreds of boxes (every grid-fitted
+/// every frame walked to the root for hundreds of boxes (every drawn
 /// icon) and repainted them all on every frame of a slide. Instead, the boxes
 /// are checked together when no frame followed for [_settleDelay]: once per
 /// animation, repainting only the boxes whose shift changed. Frames that never
