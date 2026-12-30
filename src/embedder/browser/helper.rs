@@ -45,6 +45,8 @@ struct Page {
     /// is white where the page draws nothing, as the web expects.
     drawn: Rc<std::cell::Cell<bool>>,
     favicon: Rc<RefCell<String>>,
+    /// A private page's icon, which has no file ([`PageState::favicon_data`]).
+    favicon_data: Rc<RefCell<String>>,
     meta: Rc<RefCell<PageMeta>>,
     login: LoginState,
 }
@@ -385,13 +387,25 @@ fn session_in(data: &Path, cache: &Path) -> webkit6::NetworkSession {
         let _ = std::fs::create_dir_all(data);
         cookies.set_persistent_storage(path, webkit6::CookiePersistentStorage::Sqlite);
     }
-    // The pages' icons, which the shell draws as their tiles' logos.
-    if let Some(data) = session.website_data_manager() {
-        data.set_favicons_enabled(true);
-    }
+    read_favicons(&session);
     // The servers' passwords are kept for the session only: looking for one in
     // the keyring first would hold each question back, for long without one.
     session.set_persistent_credential_storage_enabled(false);
+    session
+}
+
+/// [session]'s pages give their icons, which the shell draws as their tiles'
+/// logos.
+fn read_favicons(session: &webkit6::NetworkSession) {
+    if let Some(data) = session.website_data_manager() {
+        data.set_favicons_enabled(true);
+    }
+}
+
+/// A session in memory, which goes with its last page.
+fn ephemeral_session() -> webkit6::NetworkSession {
+    let session = webkit6::NetworkSession::new_ephemeral();
+    read_favicons(&session);
     session
 }
 
@@ -628,7 +642,7 @@ impl Helper {
         self.private_session
             .borrow_mut()
             .get_or_insert_with(|| {
-                let session = webkit6::NetworkSession::new_ephemeral();
+                let session = ephemeral_session();
                 set_cookie_policy(&session, self.settings.borrow().cookies);
                 downloads::save(self, &session);
                 session
@@ -682,11 +696,7 @@ impl Helper {
                 }
                 (session_in(&data, &cache), self.session.clone(), Some(data))
             }
-            None => (
-                webkit6::NetworkSession::new_ephemeral(),
-                self.private_session(),
-                None,
-            ),
+            None => (ephemeral_session(), self.private_session(), None),
         };
         set_cookie_policy(&session, own_cookie_policy(self.settings.borrow().cookies));
         downloads::save(self, &session);
@@ -713,6 +723,7 @@ impl Helper {
             favicon: Some(page.favicon.borrow().clone())
                 .filter(|favicon| !favicon.is_empty())
                 .unwrap_or_else(|| meta.icon.clone()),
+            favicon_data: page.favicon_data.borrow().clone(),
             site_name: meta.site_name,
             description: meta.description,
             excerpt: meta.excerpt,
@@ -1001,6 +1012,7 @@ fn show_page(
     });
     let has_crashed = Rc::new(RefCell::new(false));
     let favicon = Rc::new(RefCell::new(String::new()));
+    let favicon_data = Rc::new(RefCell::new(String::new()));
     let meta = Rc::new(RefCell::new(PageMeta::default()));
     let login = LoginState::default();
 
@@ -1047,9 +1059,21 @@ fn show_page(
             }
         });
     }
-    // Nothing of a private page is written down: neither its icon nor what it
-    // says of itself.
-    if !private {
+    // Nothing of a private page is written down: what it says of itself is not
+    // read, and its icon is told without a file.
+    if private {
+        view.connect_favicon_notify({
+            let report = report.clone();
+            let favicon_data = favicon_data.clone();
+            move |view| {
+                *favicon_data.borrow_mut() = view
+                    .favicon()
+                    .map(|texture| glib::base64_encode(&texture.save_to_png_bytes()).into())
+                    .unwrap_or_default();
+                report();
+            }
+        });
+    } else {
         connect_page_meta(&view, &meta, &helper.icons, &report);
         view.connect_favicon_notify({
             let report = report.clone();
@@ -1186,6 +1210,7 @@ fn show_page(
             has_crashed,
             drawn,
             favicon,
+            favicon_data,
             meta,
             login,
         },

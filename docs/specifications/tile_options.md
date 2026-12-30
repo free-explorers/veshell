@@ -42,7 +42,7 @@ launch options: it is persistent, and maximized unless told otherwise.
 
 A tile that is not persistent leaves the layout when its application closes
 (its window and the window's dialogs, or the native application itself), and is
-not restored when the shell starts. Its tab's title is in italics. It leaves without going back to its
+not restored when the shell starts. It leaves without going back to its
 placeholder: nothing offers to start it again.
 
 - A window hand-off (an application closing one window to open the next, as a
@@ -97,6 +97,9 @@ it. A tile shown over another follows it, and has no option of its own.
 A notification is private when it names the tile, or comes from its process:
 an application with several windows does not say which one it is about, so any
 private one counts. It has its popup, but no place in the notification center.
+
+Its tab says that it is private: a badge with the private mark over the
+application's icon.
 
 ### Changing it on an open tile
 

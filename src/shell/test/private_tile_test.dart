@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,9 +9,12 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_launch.dart';
+import 'package:shell/application/widget/app_icon.dart';
 import 'package:shell/browser_app/browser_application.dart';
+import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
+import 'package:shell/browser_app/provider/browser_events.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/provider/browser_visited_pages.dart';
 import 'package:shell/capture/provider/private_windows.dart';
@@ -104,10 +108,13 @@ void main() {
   late Directory previews;
   late _FakePlatformManager platform;
   late List<MethodCall> calls;
+  late StreamController<BrowserEvent> events;
   late ProviderContainer container;
 
   Future<ProviderContainer> start() async {
     platform = _FakePlatformManager();
+    events = StreamController.broadcast(sync: true);
+    addTearDown(events.close);
     final container = ProviderContainer(
       overrides: [
         persistenceDirectoryProvider.overrideWithValue(directory),
@@ -116,6 +123,7 @@ void main() {
           (ref) => const Stream<bool>.empty(),
         ),
         appLaunchProvider.overrideWith(_FakeAppLaunch.new),
+        browserEventsProvider.overrideWithValue(events.stream),
         platformManagerProvider.overrideWith(() => platform),
         placementScreenProvider.overrideWithValue(null),
         windowWorkspaceMapProvider.overrideWith(_WorkspaceMap.new),
@@ -510,6 +518,82 @@ void main() {
       await tester.pumpAndSettle();
       expect(tileOf(_tile).private, isFalse);
     });
+  });
+
+  testWidgets('its tab has a badge', (tester) async {
+    notifierOf(_tile).initialize(
+      const ApplicationTile(
+        windowId: _tile,
+        properties: WindowProperties(appId: 'org.veshell.files'),
+        source: TileSource.native(state: FilesNativeState(path: '/')),
+      ),
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: shellLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ApplicationTileTab(windowId: _tile, isSelected: true),
+          ),
+        ),
+      ),
+    );
+    final badge = find.byWidgetPredicate(
+      (widget) =>
+          widget is ShellIcon && widget.icon == MdiIcons.incognitoCircle,
+    );
+    expect(badge, findsNothing);
+    notifierOf(_tile).setPrivate(private: true);
+    await tester.pump();
+    await tester.pump();
+    expect(badge, findsOneWidget);
+    // What it reads of its application's icon.
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets("a private page's tab has its icon, which is not saved", (
+    tester,
+  ) async {
+    // A PNG of one pixel.
+    const icon =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGA'
+        'WjR9awAAAABJRU5ErkJggg==';
+    notifierOf(_tile).initialize(
+      const ApplicationTile(
+        windowId: _tile,
+        properties: WindowProperties(appId: BrowserApplication.id),
+        private: true,
+        source: TileSource.native(
+          state: BrowserNativeState(url: 'https://a.org/', private: true),
+          isOpen: true,
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: shellLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ApplicationTileTab(windowId: _tile, isSelected: false),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(AppIconByData), findsNothing);
+    events.add(
+      BrowserPageChangedMessage(
+        tileId: _tile.uuid,
+        page: const BrowserPage(uri: 'https://a.org/', faviconData: icon),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(AppIconByData), findsOneWidget);
+    expect(jsonEncode(tileOf(_tile).toJson()), isNot(contains(icon)));
+    await tester.pump(const Duration(seconds: 1));
   });
 
   test('the launcher finds no visited page for a private tile', () {

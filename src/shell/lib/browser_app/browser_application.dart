@@ -37,7 +37,6 @@ import 'package:shell/settings/model/setting_property.dart';
 import 'package:shell/settings/widget/expandable_search_result.dart';
 import 'package:shell/settings/widget/primitive/setting_property_choice_editor.dart';
 import 'package:shell/shared/mpris/model/mpris_player.dart';
-import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 
@@ -223,32 +222,18 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
       );
 
   /// The page's icon while its file is there (the cache it lives in may
-  /// have been cleared); a private page shows that it is.
+  /// have been cleared).
   @override
-  Widget? icon(BrowserNativeState state, {String? title}) {
-    if (_hasFavicon(state)) {
-      return AppIconByPath(path: state.favicon, title: title);
-    }
-    if (state.private) {
-      return LayoutBuilder(
-        builder: (context, constraints) => ShellIcon(
-          MdiIcons.incognito,
-          size: constraints.biggest.shortestSide.isFinite
-              ? constraints.biggest.shortestSide
-              : null,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      );
-    }
-    return null;
-  }
+  Widget? icon(BrowserNativeState state, {String? title}) => _hasFavicon(state)
+      ? AppIconByPath(path: state.favicon, title: title)
+      : null;
 
   static bool _hasFavicon(BrowserNativeState state) =>
       state.favicon.isNotEmpty && File(state.favicon).existsSync();
 
   @override
   String? iconKey(BrowserNativeState state) =>
-      _hasFavicon(state) ? state.favicon : (state.private ? 'private' : null);
+      _hasFavicon(state) ? state.favicon : null;
 
   /// A page to resume: its icon, its title and its address; the private
   /// switch.
@@ -278,6 +263,16 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
       maxWidth: maxWidth,
     ),
   );
+
+  /// A private page's own icon: its tab is hidden from captures, unlike where
+  /// else its tile's icon shows.
+  @override
+  Widget? liveIcon(WidgetRef ref, ApplicationTileId windowId) {
+    final data = ref.watch(
+      browserPageStateProvider(windowId).select((page) => page?.faviconData),
+    );
+    return data == null || data.isEmpty ? null : AppIconByData(data: data);
+  }
 
   /// A page loading rings the icon with its progress.
   @override

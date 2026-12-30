@@ -20,13 +20,13 @@ class TileTab extends HookWidget {
     required this.title,
     required this.isSelected,
     required this.onClose,
+    this.badge,
     this.isRunning = true,
     this.progress,
     this.onIconTap,
     this.controls,
     this.controlsWidth,
     this.actions = const [],
-    this.isTitleItalic = false,
     super.key,
   });
 
@@ -34,6 +34,9 @@ class TileTab extends HookWidget {
   final String title;
   final bool isSelected;
   final VoidCallback onClose;
+
+  /// Over the icon's corner: one of the icons in a disc.
+  final IconData? badge;
 
   /// Dimmed otherwise.
   final bool isRunning;
@@ -52,9 +55,6 @@ class TileTab extends HookWidget {
   /// Before the button that closes it, right after the title.
   final List<Widget> actions;
 
-  /// For a tab that goes with what it shows.
-  final bool isTitleItalic;
-
   @override
   Widget build(BuildContext context) {
     final isHovered = useState(false);
@@ -66,9 +66,6 @@ class TileTab extends HookWidget {
         // The whole tab shows a cut title in full on hover.
         child: EllipsizedText(
           title,
-          style: isTitleItalic
-              ? const TextStyle(fontStyle: FontStyle.italic)
-              : null,
           builder: (context, label) => Padding(
             padding: const EdgeInsets.only(left: 16, right: 8),
             child: Opacity(
@@ -100,6 +97,12 @@ class TileTab extends HookWidget {
                                 strokeWidth: 2,
                               ),
                             ),
+                          if (badge case final badge?)
+                            Positioned(
+                              right: -6,
+                              bottom: -6,
+                              child: _TabBadge(icon: badge),
+                            ),
                         ],
                       ),
                     ),
@@ -128,6 +131,38 @@ class TileTab extends HookWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A mark over the corner of a [TileTab]'s icon: [icon] is a disc, its drawing
+/// cut out of it.
+class _TabBadge extends StatelessWidget {
+  const _TabBadge({required this.icon});
+
+  final IconData icon;
+
+  static const _size = 18.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        // Behind what is cut out, not the application's icon: short of the
+        // disc's edge, which is at a twelfth of the icon.
+        SizedBox.square(
+          dimension: _size * 3 / 4,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colorScheme.primaryContainer,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        ShellIcon(icon, size: _size, color: colorScheme.onPrimaryContainer),
+      ],
     );
   }
 }

@@ -170,29 +170,12 @@ void main() {
       WorkspaceDisplayMode.hybrid,
     );
 
-    // One application: its icons, not the category. The two private pages
-    // count as one, and come first.
+    // One application: its icon, not the category. Private or not, the pages
+    // without an icon of their own show Web's.
     expect(_shownCategory(tester), isNull);
     final icons = tester.widget<SplitIcon>(find.byType(SplitIcon)).children;
-    expect(icons, hasLength(2));
-    expect(icons.last, isA<AppIconById>());
-
-    // A page turned private joins them.
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(SplitIcon)),
-    );
-    (container.read(
-              applicationTileStateProvider(
-                const ApplicationTileId('page'),
-              ).notifier,
-            )
-            as _FixedWindowState)
-        .show(const BrowserNativeState(private: true));
-    await tester.pump();
-    expect(
-      tester.widget<SplitIcon>(find.byType(SplitIcon)).children,
-      hasLength(1),
-    );
+    expect(icons, hasLength(1));
+    expect(icons.single, isA<AppIconById>());
   });
 
   test('applications rank by presence, ties in order of appearance', () {

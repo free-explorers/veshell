@@ -19,6 +19,10 @@ abstract class BrowserPage with _$BrowserPage {
     /// empty while it has none.
     @Default('') String favicon,
 
+    /// A private page's icon, a PNG in base64, which has no file: only its open
+    /// tab shows it, and nothing saves it.
+    @Default('') String faviconData,
+
     /// What the page says of itself once loaded (empty while loading, and
     /// for a private page): see `PageState` in `src/embedder/browser/ipc.rs`.
     @Default('') String siteName,

@@ -74,10 +74,11 @@ class ApplicationTileTab extends ConsumerWidget {
       hasWindow: metaWindowId != null,
     );
     final isHosted = ref.watch(hostOfTileProvider(windowId)) != null;
-    // One shown over another tile goes with its closing whatever its options.
     final tab = TileTab(
-      isTitleItalic: !window.persistent && !isHosted,
-      icon: WindowIcon(window: window),
+      icon:
+          (window.isOpen ? app?.liveIcon(ref, windowId) : null) ??
+          WindowIcon(window: window),
+      badge: window.private ? MdiIcons.incognitoCircle : null,
       title: title ?? context.l10n.unknown,
       isSelected: isSelected,
       isRunning: window.isOpen,

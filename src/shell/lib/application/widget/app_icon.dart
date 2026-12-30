@@ -1,5 +1,7 @@
-import 'dart:io';
+import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -121,7 +123,7 @@ class AppIconByPath extends StatelessWidget {
         pixelSize.longestSide <
             logicalSize * devicePixelRatio * _plateThreshold) {
       return _PlatedRasterIcon(
-        file: iconFile,
+        image: FileImage(iconFile),
         size: pixelSize / devicePixelRatio,
         label: label,
       );
@@ -134,6 +136,42 @@ class AppIconByPath extends StatelessWidget {
       iconFile,
       cacheWidth: rasterIconCacheWidth(pixelSize, bucket),
       fit: BoxFit.contain,
+    );
+  }
+}
+
+/// An icon that has no file: [data] is a PNG in base64, drawn as
+/// [AppIconByPath] draws one.
+class AppIconByData extends HookWidget {
+  const AppIconByData({required this.data, super.key});
+
+  final String data;
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = useMemoized(() => base64Decode(data), [data]);
+    final image = useMemoized(() => MemoryImage(bytes), [bytes]);
+    // The image cache would hold it after its tile is gone.
+    useEffect(
+      () =>
+          () => unawaited(image.evict()),
+      [image],
+    );
+    final pixelSize = readPngPixelSize(bytes);
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          pixelSize != null &&
+              pixelSize.longestSide <
+                  constraints.biggest.shortestSide *
+                      devicePixelRatio *
+                      _plateThreshold
+          ? _PlatedRasterIcon(
+              image: image,
+              size: pixelSize / devicePixelRatio,
+              label: null,
+            )
+          : Image(image: image, fit: BoxFit.contain, gaplessPlayback: true),
     );
   }
 }
@@ -181,12 +219,12 @@ class AppIconById extends ConsumerWidget {
 /// small among full-size icons. The plate matches [LetterAppIcon]'s shape.
 class _PlatedRasterIcon extends StatelessWidget {
   const _PlatedRasterIcon({
-    required this.file,
+    required this.image,
     required this.size,
     required this.label,
   });
 
-  final File file;
+  final ImageProvider image;
 
   /// The icon's own size, in logical pixels.
   final Size size;
@@ -207,7 +245,11 @@ class _PlatedRasterIcon extends StatelessWidget {
               borderRadius: BorderRadius.circular(boxSize * 0.22),
             ),
             child: Center(
-              child: Image.file(file, width: size.width, height: size.height),
+              child: Image(
+                image: image,
+                width: size.width,
+                height: size.height,
+              ),
             ),
           ),
         );

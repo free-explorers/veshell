@@ -103,6 +103,37 @@ void main() {
     expect(converter.fromJson(converter.toJson(state)), state);
   });
 
+  group('browserFaviconDataFor', () {
+    const previous = BrowserPage(uri: 'https://a.org/one', faviconData: 'A');
+
+    test("keeps a private page's icon on the same host only", () {
+      expect(
+        browserFaviconDataFor(
+          page: const BrowserPage(uri: 'https://a.org/two'),
+          previous: previous,
+        ),
+        'A',
+      );
+      expect(
+        browserFaviconDataFor(
+          page: const BrowserPage(uri: 'https://b.org/'),
+          previous: previous,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('drops it once the page is private no more', () {
+      expect(
+        browserFaviconDataFor(
+          page: const BrowserPage(uri: 'https://a.org/one', favicon: '/a.png'),
+          previous: previous,
+        ),
+        isEmpty,
+      );
+    });
+  });
+
   group('browserFaviconFor', () {
     const previous = BrowserNativeState(
       url: 'https://a.org/one',

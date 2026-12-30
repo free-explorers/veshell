@@ -192,7 +192,9 @@ class BrowserPageState extends _$BrowserPageState {
   }
 
   void _apply(BrowserPage page) {
-    state = page;
+    state = page.copyWith(
+      faviconData: browserFaviconDataFor(page: page, previous: state),
+    );
     if (page.uri.isEmpty || page.uri == 'about:blank') {
       return;
     }
@@ -373,7 +375,7 @@ class BrowserPrivacyQuestion extends _$BrowserPrivacyQuestion {
 String browserIconFor({
   required BrowserPage page,
   BrowserNativeState? previous,
-}) => _keptOnSameHost(page, page.icon, previous, previous?.icon);
+}) => _keptOnSameHost(page, page.icon, previous?.url, previous?.icon);
 
 /// The favicon the tile of [page] shows, after [previous]: the page's own, or,
 /// while it has none yet (WebKit forgets it on each load until the new one
@@ -381,19 +383,34 @@ String browserIconFor({
 String browserFaviconFor({
   required BrowserPage page,
   BrowserNativeState? previous,
-}) => _keptOnSameHost(page, page.favicon, previous, previous?.favicon);
+}) => _keptOnSameHost(page, page.favicon, previous?.url, previous?.favicon);
+
+/// [browserFaviconFor], for a private page's: [previous] is what the page
+/// reported before, as its tile keeps nothing of it.
+String browserFaviconDataFor({
+  required BrowserPage page,
+  BrowserPage? previous,
+}) => page.favicon.isNotEmpty
+    // Private no more.
+    ? ''
+    : _keptOnSameHost(
+        page,
+        page.faviconData,
+        previous?.uri,
+        previous?.faviconData,
+      );
 
 String _keptOnSameHost(
   BrowserPage page,
   String current,
-  BrowserNativeState? previous,
+  String? previousUrl,
   String? previousValue,
 ) {
-  if (current.isNotEmpty || previous == null) {
+  if (current.isNotEmpty || previousUrl == null) {
     return current;
   }
   final host = Uri.tryParse(page.uri)?.host;
-  final previousHost = Uri.tryParse(previous.url)?.host;
+  final previousHost = Uri.tryParse(previousUrl)?.host;
   return host != null && host.isNotEmpty && host == previousHost
       ? previousValue!
       : '';
