@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "Se vuelve a cargar: lo escrito en ella se pierde y lo que guardó su mosaico se borra.",
   "browserLeavePrivate": "¿Salir de la navegación privada?",
   "browserLeavePrivateDescription": "La página se vuelve a cargar: lo escrito en ella se pierde.",
+  "browserPrivacyOtherPages": "Las demás páginas abiertas en este mosaico también se recargan.",
   "browserPrivateDescription": "No se guarda nada de una página privada al cerrarla",
   "browserNewAddress": "Nueva dirección o búsqueda",
   "browserOpenLinkInNewTab": "Abrir enlace en una pestaña nueva",

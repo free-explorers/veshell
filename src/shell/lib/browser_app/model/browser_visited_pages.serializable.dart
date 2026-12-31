@@ -28,7 +28,6 @@ abstract class BrowserVisitedPage with _$BrowserVisitedPage {
     /// total halves every [frecencyHalfLife].
     required double score,
     required DateTime lastVisit,
-    @Default(1) int visits,
     @Default('') String title,
 
     /// Its icon (a PNG in the user's cache), if it had one.
@@ -112,7 +111,6 @@ abstract class BrowserVisitedPages with _$BrowserVisitedPages {
       title: title.isNotEmpty ? title : before?.title ?? '',
       favicon: favicon.isNotEmpty ? favicon : before?.favicon ?? '',
       icon: icon.isNotEmpty ? icon : before?.icon ?? '',
-      visits: (before?.visits ?? 0) + 1,
       score: (before?.scoreAt(now) ?? 0) + 1,
       lastVisit: now,
     );

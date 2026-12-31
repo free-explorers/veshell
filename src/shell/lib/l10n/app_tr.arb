@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "Yeniden yüklenir: içine yazılanlar kaybolur, döşemesinin sakladıkları silinir.",
   "browserLeavePrivate": "Gizli gezintiden çıkılsın mı?",
   "browserLeavePrivateDescription": "Sayfa yeniden yüklenir: içine yazılanlar kaybolur.",
+  "browserPrivacyOtherPages": "Bu döşemede açık olan diğer sayfalar da yeniden yüklenir.",
   "browserPrivateDescription": "Gizli bir sayfa kapandığında ondan hiçbir şey saklanmaz",
   "browserNewAddress": "Yeni adres veya arama",
   "browserOpenLinkInNewTab": "Bağlantıyı yeni sekmede aç",

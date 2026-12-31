@@ -38,23 +38,26 @@ class LaunchMorphLayer extends ConsumerWidget {
               child: CompositedTransformFollower(
                 link: request.link,
                 showWhenUnlinked: false,
-                child: PrivateTileArea(
-                  windowId: windowId,
-                  child: SizedBox.fromSize(
-                    size: request.launcherRect.size,
-                    child: Consumer(
-                      builder: (context, ref, _) => LaunchMorph(
-                        key: ObjectKey(request),
-                        window: ref.watch(
-                          applicationTileStateProvider(windowId),
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final window = ref.watch(
+                      applicationTileStateProvider(windowId),
+                    );
+                    return HiddenFromCaptures(
+                      hidden: window.private,
+                      child: SizedBox.fromSize(
+                        size: request.launcherRect.size,
+                        child: LaunchMorph(
+                          key: ObjectKey(request),
+                          window: window,
+                          request: request,
+                          onDone: () => ref
+                              .read(launchMorphsProvider.notifier)
+                              .finish(windowId),
                         ),
-                        request: request,
-                        onDone: () => ref
-                            .read(launchMorphsProvider.notifier)
-                            .finish(windowId),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ),
             ),

@@ -43,7 +43,8 @@ Future<List<FilesPlace>> filesPlaces(Ref ref) async {
     FilesPlace(path: home, name: p.basename(home), kind: FilesPlaceKind.home),
     for (final place in userDirectories)
       if (await isFolder(place.path)) place,
-    ...bookmarks,
+    for (final place in bookmarks)
+      if (await isFolder(place.path)) place,
     for (final mount in mounts)
       if (isUserMount(mount.path))
         FilesPlace(

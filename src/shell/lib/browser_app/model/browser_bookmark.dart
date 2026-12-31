@@ -47,6 +47,10 @@ class BrowserBookmark {
   /// What names the bookmark: its title, else its address.
   String get label => title.isNotEmpty ? title : browserDisplayUrl(url);
 
+  /// Whether it is the page at [url], however either address is written.
+  bool isPageAt(String url) =>
+      (browserPageKey(this.url) ?? this.url) == (browserPageKey(url) ?? url);
+
   /// The same page, named [title]; by its address when empty.
   BrowserBookmark renamed(String title) =>
       BrowserBookmark(url: url, title: title, favicon: favicon, icon: icon);

@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "É recarregada: o que foi escrito nela perde-se e o que o seu mosaico guardou é apagado.",
   "browserLeavePrivate": "Sair da navegação privada?",
   "browserLeavePrivateDescription": "A página é recarregada: o que foi escrito nela perde-se.",
+  "browserPrivacyOtherPages": "As outras páginas abertas neste mosaico também são recarregadas.",
   "browserPrivateDescription": "Nada de uma página privada é guardado depois de fechada",
   "browserNewAddress": "Novo endereço ou pesquisa",
   "browserOpenLinkInNewTab": "Abrir ligação num novo separador",

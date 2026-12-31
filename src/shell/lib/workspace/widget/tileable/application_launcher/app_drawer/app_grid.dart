@@ -7,10 +7,13 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/launcher/model/launcher_item.dart';
+import 'package:shell/shared/util/focus_once_built.dart';
+import 'package:shell/shared/widget/icon_plate.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/launch_morph.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/launcher_bookmark_dialog.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/launcher_item_icon.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launcher_selectable.dart';
 
 /// A launcher item was launched; [origin] is where it sits on screen, when
 /// known, for the opening morph.
@@ -346,7 +349,7 @@ class AppEntry extends HookConsumerWidget {
 
     launchTarget?.value = origin;
 
-    _useScrollIntoView(context, isSelected: isSelected);
+    useScrollIntoView(context, isSelected: isSelected);
 
     final item = this.item;
     final cell = _Cell(
@@ -384,11 +387,7 @@ class AppEntry extends HookConsumerWidget {
           : MenuAnchor(
               controller: menu,
               consumeOutsideTap: true,
-              onOpen: () => WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (menuFocus.context != null) {
-                  menuFocus.requestFocus();
-                }
-              }),
+              onOpen: () => focusOnceBuilt(menuFocus),
               onClose: onMenuClosed,
               menuChildren: [
                 MenuItemButton(
@@ -423,7 +422,7 @@ class _AddCell extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    _useScrollIntoView(context, isSelected: isSelected);
+    useScrollIntoView(context, isSelected: isSelected);
     final colorScheme = Theme.of(context).colorScheme;
     return _Cell(
       isSelected: isSelected,
@@ -433,17 +432,12 @@ class _AddCell extends HookWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final size = constraints.biggest.shortestSide;
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(size * 0.22),
-              ),
-              child: Center(
-                child: ShellIcon(
-                  MdiIcons.bookmarkPlus,
-                  size: size * 0.45,
-                  color: colorScheme.onSurfaceVariant,
-                ),
+            return IconPlate(
+              size: size,
+              child: ShellIcon(
+                MdiIcons.bookmarkPlus,
+                size: size * 0.45,
+                color: colorScheme.onSurfaceVariant,
               ),
             );
           },
@@ -480,65 +474,33 @@ class _Cell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final borderRadius = BorderRadius.circular(24);
     final onMenu = this.onMenu;
-    return Material(
-      // A light tint and an outline: it marks the `Enter` target without
-      // outshouting the icons, and stays distinct from the hover fill.
-      color: isSelected
-          ? colorScheme.primary.withValues(alpha: 0.08)
-          : Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: borderRadius,
-        side: isSelected
-            ? BorderSide(color: colorScheme.primary, width: 2)
-            : BorderSide.none,
-      ),
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        borderRadius: borderRadius,
-        // The search field keeps the keyboard; the selection stands in for
-        // the focus.
-        canRequestFocus: false,
-        onTap: onTap,
-        onSecondaryTapUp: onMenu == null
-            ? null
-            : (details) => onMenu(details.localPosition),
-        onLongPress: onMenu == null
-            ? null
-            : () => onMenu(
-                (context.findRenderObject()! as RenderBox).size.center(
-                  Offset.zero,
-                ),
+    return LauncherSelectable(
+      isSelected: isSelected,
+      radius: 24,
+      onTap: onTap,
+      onSecondaryTapUp: onMenu == null
+          ? null
+          : (details) => onMenu(details.localPosition),
+      onLongPress: onMenu == null
+          ? null
+          : () => onMenu(
+              (context.findRenderObject()! as RenderBox).size.center(
+                Offset.zero,
               ),
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            children: [
-              // Gives way to the label in the narrowest cells.
-              Flexible(
-                child: Padding(padding: const EdgeInsets.all(10), child: icon),
-              ),
-              label,
-            ],
-          ),
+            ),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          children: [
+            // Gives way to the label in the narrowest cells.
+            Flexible(
+              child: Padding(padding: const EdgeInsets.all(10), child: icon),
+            ),
+            label,
+          ],
         ),
       ),
     );
   }
 }
-
-/// The keyboard selection scrolls into view, by the least scroll that reveals
-/// it, through every enclosing scrollable.
-void _useScrollIntoView(BuildContext context, {required bool isSelected}) =>
-    useEffect(() {
-      if (isSelected) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) {
-            context.findRenderObject()?.showOnScreen();
-          }
-        });
-      }
-      return null;
-    }, [isSelected]);

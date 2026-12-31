@@ -99,6 +99,10 @@ abstract class NativeApplication<S extends NativeState> {
   /// state through the tile (`ApplicationTileState.updateNativeState`).
   Widget buildContent(NativeTile tile, S state);
 
+  /// Whether a tile opened on [state] gets a window of the application's own
+  /// (see [waitsForWindow]): it shows the application starting until then.
+  bool opensWindow(S state) => false;
+
   /// Whether the open tile waits for a window of the application's own (a
   /// Web page's), which then shows in its place. Meanwhile the tile keeps
   /// what it showed: the application's content, or its placeholder (while
@@ -233,7 +237,8 @@ abstract class NativeApplication<S extends NativeState> {
   }) {}
 
   /// Whether the open tile asks the user before it becomes private, or no
-  /// longer is: it then sets it itself once answered.
+  /// longer is: it then sets it itself once answered, on the tile it is shown
+  /// over if there is one.
   bool asksPrivacy(
     ProviderContainer container,
     ApplicationTileId windowId,

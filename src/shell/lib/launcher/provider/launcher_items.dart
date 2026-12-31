@@ -2,8 +2,9 @@ import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
+import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:shell/application/provider/app_drawer.dart';
+import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/application/provider/app_launch_history.dart';
 import 'package:shell/browser_app/browser_application.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
@@ -27,10 +28,11 @@ part 'launcher_items.g.dart';
 IList<LauncherItem> launcherItems(Ref ref) {
   // What is not read yet joins the others as it comes.
   final applications =
-      ref.watch(appDrawerFilteredDesktopEntriesProvider('')).value ?? const [];
-  final folders = ref.watch(gtkBookmarksProvider).value ?? const [];
+      ref.watch(appDrawerDesktopEntriesProvider).value ??
+      const <LocalizedDesktopEntry>[];
+  final folders = ref.watch(gtkBookmarkedFoldersProvider).value ?? const [];
   final home = Platform.environment['HOME'];
-  return [
+  final items = [
     for (final entry in applications)
       if (entry.desktopEntry.id != BrowserApplication.id)
         LauncherApplication(entry),
@@ -40,7 +42,13 @@ IList<LauncherItem> launcherItems(Ref ref) {
         folder,
         address: homeRelativePath(folder.path, home: home),
       ),
-  ].sorted((a, b) => compareLauncherNames(a.name, b.name)).lock;
+  ];
+  // The same page or folder may be bookmarked twice: the first one counts.
+  final seen = <String>{};
+  return items
+      .where((item) => seen.add(item.id))
+      .sorted((a, b) => compareLauncherNames(a.name, b.name))
+      .lock;
 }
 
 /// The pages bookmarked, each with its icons, or its site's.
@@ -50,7 +58,9 @@ IList<LauncherSite> _launcherSites(Ref ref) {
   final visited = ref.watch(browserVisitedPagesStateProvider);
   return [
     for (final bookmark in bookmarks)
-      if (visited.iconsOf(bookmark.url) case (:final favicon, :final icon))
+      if (bookmark.favicon.isNotEmpty && bookmark.icon.isNotEmpty)
+        LauncherSite(bookmark, favicon: bookmark.favicon, icon: bookmark.icon)
+      else if (visited.iconsOf(bookmark.url) case (:final favicon, :final icon))
         LauncherSite(
           bookmark,
           favicon: bookmark.favicon.isNotEmpty ? bookmark.favicon : favicon,
@@ -63,7 +73,7 @@ IList<LauncherSite> _launcherSites(Ref ref) {
 @riverpod
 IList<LauncherItem> launcherGridItems(Ref ref, LauncherFilter filter) => ref
     .watch(launcherItemsProvider)
-    .where((item) => item.isListedBy(filter))
+    .where((item) => filter.lists(item))
     .toIList();
 
 /// How much each of the launcher's items is used, as of when it last changed:
@@ -98,6 +108,31 @@ IList<LauncherItem> launcherFrequentItems(Ref ref) {
       .lock;
 }
 
+/// What the search looks into: the launcher's items, and, [withVisitedPages],
+/// the pages visited that are not bookmarked. Kept from one key typed to the
+/// next: there may be thousands.
+@riverpod
+List<SearchedLauncherItem> _searchedLauncherItems(
+  Ref ref, {
+  required bool withVisitedPages,
+}) {
+  final items = ref.watch(launcherItemsProvider);
+  final searched = [for (final item in items) SearchedLauncherItem(item)];
+  if (withVisitedPages) {
+    final bookmarked = {
+      for (final item in items)
+        if (item is LauncherSite) browserPageKey(item.bookmark.url),
+    };
+    final visited = ref.watch(browserVisitedPagesStateProvider).pages;
+    for (final page in visited.values) {
+      if (!bookmarked.contains(page.url)) {
+        searched.add(SearchedLauncherItem(LauncherPage(page)));
+      }
+    }
+  }
+  return searched;
+}
+
 /// What the search [query] offers, in order: the address it is, what matches
 /// it (see [searchLauncherItems]), and searching it in Web, always last.
 /// Nothing for an empty search.
@@ -114,22 +149,13 @@ List<LauncherItem> launcherResults(
   if (text.isEmpty) {
     return const [];
   }
-  final items = ref.watch(launcherItemsProvider);
-  final bookmarked = {
-    for (final item in items)
-      if (item is LauncherSite) browserPageKey(item.bookmark.url),
-  };
-  final visited = ref.watch(browserVisitedPagesStateProvider).pages;
   final address = browserAddressFor(text);
   return [
     if (address != null) LauncherAddress(address),
     ...searchLauncherItems(
-      [
-        ...items,
-        if (withVisitedPages)
-          for (final page in visited.values)
-            if (!bookmarked.contains(page.url)) LauncherPage(page),
-      ],
+      ref.watch(
+        _searchedLauncherItemsProvider(withVisitedPages: withVisitedPages),
+      ),
       text,
       scoreOf: ref.watch(launcherScoresProvider),
     ),

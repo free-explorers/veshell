@@ -11,6 +11,7 @@ import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
 import 'package:shell/browser_app/provider/browser_visited_pages.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/hosted_tiles.dart';
@@ -361,11 +362,40 @@ class BrowserPrivacyQuestion extends _$BrowserPrivacyQuestion {
 
   void accept() {
     state = false;
-    final tile = ref.read(applicationTileStateProvider(windowId));
+    // Shown over another tile, it is private as that one is.
+    final tile =
+        ref.read(hostedTilesProvider.notifier).hostOf(windowId) ?? windowId;
+    final private = ref.read(applicationTileStateProvider(tile)).private;
     ref
-        .read(applicationTileStateProvider(windowId).notifier)
-        .setPrivate(private: !tile.private);
+        .read(applicationTileStateProvider(tile).notifier)
+        .setPrivate(private: !private);
   }
+}
+
+/// How many pages are open in the tile Browser tile [windowId] is shown in,
+/// over it or not: they change session together.
+@riverpod
+int browserPagesTogether(Ref ref, ApplicationTileId windowId) {
+  final host =
+      ref
+          .watch(hostedTilesProvider)
+          .where((hosted) => hosted.tile == windowId)
+          .firstOrNull
+          ?.host ??
+      windowId;
+  return [host, ...ref.watch(hostedTilesOfProvider(host))]
+      .map((tile) => ref.watch(applicationTileStateProvider(tile)).native)
+      .where(
+        (native) => switch (native) {
+          NativeSource(
+            isOpen: true,
+            state: BrowserNativeState(url: final url),
+          ) =>
+            url.isNotEmpty,
+          _ => false,
+        },
+      )
+      .length;
 }
 
 /// The large icon the tile of [page] shows, after [previous]: the page's own

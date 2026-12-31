@@ -46,14 +46,12 @@ class ScreenState extends _$ScreenState {
     // one. A restore can violate that (the previous session ended with
     // windows in its last workspace), and so does a fresh screen's empty
     // list: normalize before the UI builds.
-    final lastRestored = state.workspaceList.lastOrNull;
-    _ensureNewWorkspaceSlot();
-    final last = state.workspaceList.last;
-    if (lastRestored != null && lastRestored != last) {
+    if (_ensureNewWorkspaceSlot() case final before?) {
+      final last = state.workspaceList.last;
       // No provider may change another while it builds.
       unawaited(
         Future.microtask(() {
-          if (ref.mounted) _copyLaunchOptions(from: lastRestored, to: last);
+          if (ref.mounted) _copyLaunchOptions(from: before, to: last);
         }),
       );
     }
@@ -81,20 +79,20 @@ class ScreenState extends _$ScreenState {
 
   /// Appends a blank workspace when the last one holds windows: the screen's
   /// "+", the only way to create a workspace on it, must always be there.
-  void _ensureNewWorkspaceSlot() {
+  ///
+  /// Returns the workspace the one added follows, whose launch options it
+  /// starts with; null when none was added, or when it is the first.
+  WorkspaceId? _ensureNewWorkspaceSlot() {
     final last = state.workspaceList.lastOrNull;
-    if (last != null && _isEmpty(last)) return;
+    if (last != null && _isEmpty(last)) return null;
     createNewWorkspace();
+    return last;
   }
 
-  /// [_ensureNewWorkspaceSlot], once built: the launcher of a blank workspace
-  /// added starts with the options of the one before.
+  /// [_ensureNewWorkspaceSlot], once built.
   void _addNewWorkspaceSlot() {
-    final before = state.workspaceList.lastOrNull;
-    _ensureNewWorkspaceSlot();
-    final last = state.workspaceList.last;
-    if (before != null && before != last) {
-      _copyLaunchOptions(from: before, to: last);
+    if (_ensureNewWorkspaceSlot() case final before?) {
+      _copyLaunchOptions(from: before, to: state.workspaceList.last);
     }
   }
 

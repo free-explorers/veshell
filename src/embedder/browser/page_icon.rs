@@ -1,4 +1,4 @@
-//! A page's large icon, for its tile's placeholder and the top sites: the
+//! A page's large icon, for its tile's placeholder and the launcher: the
 //! favicon WebKit gives is made for a tab (16 or 32 pixels), while most sites
 //! also name a scalable or a large one. An SVG icon comes first, then the
 //! largest picture of at least [`MIN_SIZE`] pixels: `apple-touch-icon`, an

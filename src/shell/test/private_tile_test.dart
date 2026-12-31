@@ -15,6 +15,7 @@ import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
+import 'package:shell/browser_app/provider/browser_page.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/provider/browser_visited_pages.dart';
 import 'package:shell/capture/provider/private_windows.dart';
@@ -26,9 +27,15 @@ import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/native_app/model/native_state.dart';
+import 'package:shell/notification/model/dbus_notification.serializable.dart';
 import 'package:shell/notification/model/notification_close_reason.dart';
+import 'package:shell/notification/model/notification_hints.serializable.dart';
+import 'package:shell/notification/model/notification_received/notification_received.serializable.dart';
+import 'package:shell/notification/provider/notification_channel.dart';
 import 'package:shell/notification/provider/notification_list.dart';
 import 'package:shell/notification/provider/notification_manager.dart';
+import 'package:shell/notification/provider/notification_read_tracker.dart';
+import 'package:shell/notification/provider/notification_routing.dart';
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
 import 'package:shell/platform/model/event/process_info/process_info.serializable.dart';
 import 'package:shell/platform/model/request/platform_request.dart';
@@ -47,7 +54,9 @@ import 'package:shell/window/model/window_preview_path.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
+import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
+import 'package:shell/window/provider/window_navigator.dart';
 import 'package:shell/window/provider/window_preview_image.dart';
 import 'package:shell/window/util/private_process.dart';
 import 'package:shell/window/widget/application_tile_tab.dart';
@@ -76,9 +85,10 @@ class _FakeAppLaunch extends AppLaunch {
 
 class _FakePlatformManager extends PlatformManager {
   final requests = <PlatformRequest>[];
+  final events = StreamController<PlatformEvent>.broadcast(sync: true);
 
   @override
-  Stream<PlatformEvent> build() => const Stream.empty();
+  Stream<PlatformEvent> build() => events.stream;
 
   @override
   Future<void> request(PlatformRequest request) async => requests.add(request);
@@ -112,6 +122,8 @@ void main() {
   late List<MethodCall> calls;
   late StreamController<BrowserEvent> events;
   late ProviderContainer container;
+  var displayed = const <ApplicationTileId>{};
+  final shownInView = <WindowId>[];
 
   Future<ProviderContainer> start() async {
     platform = _FakePlatformManager();
@@ -128,6 +140,9 @@ void main() {
         browserEventsProvider.overrideWithValue(events.stream),
         platformManagerProvider.overrideWith(() => platform),
         placementScreenProvider.overrideWithValue(null),
+        windowNavigatorProvider.overrideWithValue(shownInView.add),
+        focusedWorkspaceIdProvider.overrideWithValue('ws'),
+        displayedWindowIdsProvider.overrideWith((ref) => displayed.lock),
         windowWorkspaceMapProvider.overrideWith(_WorkspaceMap.new),
         launcherItemsProvider.overrideWithValue(const IListConst([])),
         browserSearchEngineProvider.overrideWithValue(
@@ -154,6 +169,8 @@ void main() {
     previews = Directory('${directory.path}/previews')..createSync();
     addTearDown(() => directory.deleteSync(recursive: true));
     calls = [];
+    displayed = const {};
+    shownInView.clear();
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('platform', JSONMethodCodec()),
       (call) async {
@@ -444,6 +461,71 @@ void main() {
       expect(known(), isEmpty);
       expect(await disk(), isNot(contains(_secret)));
     });
+
+    test("those of its process do too, another's stay", () async {
+      notifierOf(_tile).initialize(
+        const ApplicationTile(
+          windowId: _tile,
+          properties: WindowProperties(appId: 'app', pid: 1),
+          metaWindowId: _window,
+          source: TileSource.client(),
+        ),
+      );
+      for (final pid in [1, 2]) {
+        platform.events.add(
+          NotificationReceivedEvent(
+            method: 'notification_received',
+            message: NotificationReceivedMessage(
+              callToken: pid,
+              notification: DbusNotification(
+                pid: pid,
+                appName: 'app',
+                replacesId: 0,
+                appIcon: '',
+                summary: 'From $pid',
+                body: '',
+                actions: const [],
+                hints: const NotificationHints(),
+                expireTimeout: -1,
+              ),
+            ),
+          ),
+        );
+      }
+      await pumpEventQueue();
+      expect(known(), hasLength(2));
+      notifierOf(_tile).setPrivate(private: true);
+      expect(
+        container
+            .read(notificationManagerProvider)
+            .notificationMap
+            .values
+            .map((notification) => notification.dbusNotification.pid),
+        [2],
+      );
+    });
+
+    test("a displayed private tile's has a popup, until it is read", () async {
+      displayed = {_tile};
+      container.listen(notificationReadTrackerProvider, (_, _) {});
+      final channel = notificationChannelProvider(
+        windowNotificationChannel(_tile),
+      );
+      container.listen(channel, (_, _) {});
+      native(const BrowserNativeState());
+      final id = notify();
+      await pumpEventQueue();
+      expect(container.read(channel), hasLength(1));
+      // Another one comes: the first is not taken as read.
+      notify();
+      await pumpEventQueue();
+      expect(container.read(channel), hasLength(2));
+
+      manager().dismissNotification(id);
+      await pumpEventQueue();
+      expect(container.read(channel), hasLength(1));
+      expect(known(), isNot(contains(id)));
+    });
   });
 
   group('Captures', () {
@@ -520,6 +602,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(tileOf(_tile).private, isFalse);
     });
+  });
+
+  testWidgets('a page open over it asks first, for both', (tester) async {
+    notifierOf(_tile).initialize(
+      const ApplicationTile(
+        windowId: _tile,
+        properties: WindowProperties(appId: 'app'),
+        source: TileSource.client(),
+      ),
+    );
+    final page = container
+        .read(hostedTilesProvider.notifier)
+        .open(const BrowserNativeState(url: 'https://a.org'), host: _tile);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          localizationsDelegates: shellLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: PrivateMenuItem(windowId: _tile)),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Private'));
+    await tester.pumpAndSettle();
+    expect(shownInView, [page]);
+    expect(container.read(browserPrivacyQuestionProvider(page)), isTrue);
+    expect(tileOf(_tile).private, isFalse);
+    expect(tileOf(page).private, isFalse);
+
+    container.read(browserPrivacyQuestionProvider(page).notifier).accept();
+    await tester.pumpAndSettle();
+    expect(tileOf(_tile).private, isTrue);
+    expect(tileOf(page).private, isTrue);
   });
 
   testWidgets('its tab has a badge', (tester) async {

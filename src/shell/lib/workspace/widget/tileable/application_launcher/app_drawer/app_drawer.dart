@@ -9,6 +9,7 @@ import 'package:shell/application/provider/app_launch_history.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/launcher/model/launcher_item.dart';
 import 'package:shell/launcher/provider/launcher_items.dart';
+import 'package:shell/shared/util/selection.dart';
 import 'package:shell/shared/widget/form/search_field.dart';
 import 'package:shell/shortcut_manager/model/super_key.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
@@ -295,9 +296,10 @@ class AppDrawer extends HookConsumerWidget {
 
         bool moveInResults(int by) {
           if (showsResults) {
-            resultSelection.value = (resultIndex + by).clamp(
-              0,
-              results.length - 1,
+            resultSelection.value = nextSelectionIndex(
+              currentIndex: resultIndex,
+              delta: by,
+              length: results.length,
             );
           } else {
             openResults();

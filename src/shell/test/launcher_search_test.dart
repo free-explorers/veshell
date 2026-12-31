@@ -1,8 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/browser_app/model/browser_bookmark.dart';
+import 'package:shell/browser_app/model/browser_visited_pages.serializable.dart';
+import 'package:shell/browser_app/provider/browser_settings.dart';
+import 'package:shell/browser_app/provider/browser_visited_pages.dart';
+import 'package:shell/file_explorer/model/files_places.dart';
+import 'package:shell/file_explorer/provider/gtk_bookmarks.dart';
 import 'package:shell/launcher/model/launcher_item.dart';
 import 'package:shell/launcher/model/launcher_search.dart';
+import 'package:shell/launcher/provider/launcher_items.dart';
 
 LauncherItem _app(String name, {String keywords = ''}) => LauncherApplication(
   LocalizedDesktopEntry(
@@ -32,7 +40,7 @@ void main() {
     int limit = 7,
   }) => [
     for (final item in searchLauncherItems(
-      items,
+      items.map(SearchedLauncherItem.new),
       query,
       scoreOf: (item) => scores[item.name] ?? 0,
       limit: limit,
@@ -93,5 +101,41 @@ void main() {
       expect(bold('Firefox', ''), isEmpty);
       expect(bold('Firefox', 'browser'), isEmpty);
     });
+  });
+
+  test('a bookmark is one page, however its address is written', () {
+    const bookmark = BrowserBookmark(url: 'https://a.org');
+    expect(bookmark.isPageAt('https://a.org/'), isTrue);
+    expect(bookmark.isPageAt('https://a.org/b'), isFalse);
+    expect(
+      const BrowserBookmark(url: 'file:///a').isPageAt('file:///a'),
+      isTrue,
+    );
+  });
+
+  test('what is bookmarked twice is listed once', () {
+    final container = ProviderContainer(
+      overrides: [
+        appDrawerDesktopEntriesProvider.overrideWithValue(const AsyncData([])),
+        gtkBookmarkedFoldersProvider.overrideWithValue(
+          const AsyncData([
+            FilesPlace(path: '/srv', name: 'A', kind: FilesPlaceKind.bookmark),
+            FilesPlace(path: '/srv', name: 'B', kind: FilesPlaceKind.bookmark),
+          ]),
+        ),
+        browserBookmarksProvider.overrideWithValue(const [
+          BrowserBookmark(url: 'https://a.org'),
+          BrowserBookmark(url: 'https://a.org/'),
+        ]),
+        browserVisitedPagesStateProvider.overrideWithBuild(
+          (_, _) => const BrowserVisitedPages(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(launcherItemsProvider).map((item) => item.name), [
+      'A',
+      'a.org',
+    ]);
   });
 }

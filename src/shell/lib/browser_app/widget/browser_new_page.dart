@@ -13,8 +13,9 @@ import 'package:shell/window/provider/application_tile_state.dart';
 /// application's own screen while the tile has no address. The private switch
 /// at the top right, the search box in the middle, with the search engine's
 /// menu; the search box has the keyboard while the tile does. The bookmarks
-/// and the pages visited are the launcher's. A page to resume is on the placeholder's card instead
-/// ([BrowserPageIcon], [BrowserAddressInput], [BrowserPrivateToggle]).
+/// and the pages visited are the launcher's. A page to resume is on the
+/// placeholder's card instead ([BrowserPageIcon], [BrowserAddressInput],
+/// [BrowserPrivateToggle]).
 class BrowserNewPage extends HookConsumerWidget {
   const BrowserNewPage({
     required this.windowId,
@@ -43,26 +44,6 @@ class BrowserNewPage extends HookConsumerWidget {
       }
       return null;
     }, [isFocused]);
-
-    return _NewPage(windowId: windowId, state: state, searchFocus: searchFocus);
-  }
-}
-
-/// A new page: where to go.
-class _NewPage extends ConsumerWidget {
-  const _NewPage({
-    required this.windowId,
-    required this.state,
-    required this.searchFocus,
-  });
-
-  final ApplicationTileId windowId;
-  final BrowserNativeState state;
-  final FocusNode searchFocus;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    void go(String text) => browserGo(ref, windowId, text);
 
     return Column(
       children: [
@@ -110,7 +91,7 @@ class _NewPage extends ConsumerWidget {
                 focusNode: searchFocus,
                 flat: true,
                 leading: SearchEngineMenu(onClosed: searchFocus.requestFocus),
-                onSubmitted: go,
+                onSubmitted: (text) => browserGo(ref, windowId, text),
               ),
             ],
           ),

@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "Trang sẽ tải lại: nội dung đã nhập sẽ mất và những gì ô của nó đã lưu sẽ bị xóa.",
   "browserLeavePrivate": "Thoát duyệt web riêng tư?",
   "browserLeavePrivateDescription": "Trang sẽ tải lại: nội dung đã nhập sẽ mất.",
+  "browserPrivacyOtherPages": "Các trang khác đang mở trong ô này cũng được tải lại.",
   "browserPrivateDescription": "Không gì của trang riêng tư được giữ lại sau khi đóng",
   "browserNewAddress": "Địa chỉ hoặc tìm kiếm mới",
   "browserOpenLinkInNewTab": "Mở liên kết trong thẻ mới",

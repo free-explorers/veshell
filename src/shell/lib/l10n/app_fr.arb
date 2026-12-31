@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "Elle se recharge : ce qui y a été saisi est perdu, et ce que sa tuile a gardé est effacé.",
   "browserLeavePrivate": "Quitter la navigation privée ?",
   "browserLeavePrivateDescription": "La page se recharge : ce qui y a été saisi est perdu.",
+  "browserPrivacyOtherPages": "Les autres pages ouvertes dans cette tuile se rechargent aussi.",
   "browserPrivateDescription": "Rien d’une page privée n’est conservé une fois fermée",
   "browserNewAddress": "Nouvelle adresse ou recherche",
   "browserOpenLinkInNewTab": "Ouvrir le lien dans un nouvel onglet",

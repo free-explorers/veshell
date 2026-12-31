@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "Viene ricaricata: ciò che vi è stato scritto va perso e ciò che il suo riquadro ha conservato viene cancellato.",
   "browserLeavePrivate": "Uscire dalla navigazione privata?",
   "browserLeavePrivateDescription": "La pagina viene ricaricata: ciò che vi è stato scritto va perso.",
+  "browserPrivacyOtherPages": "Anche le altre pagine aperte in questo riquadro vengono ricaricate.",
   "browserPrivateDescription": "Nulla di una pagina privata viene conservato dopo la chiusura",
   "browserNewAddress": "Nuovo indirizzo o ricerca",
   "browserOpenLinkInNewTab": "Apri link in una nuova scheda",

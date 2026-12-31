@@ -20,6 +20,7 @@ import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/hosted_tiles.dart';
+import 'package:shell/window/provider/window_navigator.dart';
 import 'package:shell/window/widget/display_mode_menu.dart';
 import 'package:shell/window/widget/tile_tab.dart';
 import 'package:shell/window/widget/window_icon.dart';
@@ -142,32 +143,39 @@ class PrivateMenuItem extends ConsumerWidget {
     );
     // The menu closes, and this entry goes, before its action runs.
     final container = ProviderScope.containerOf(context, listen: false);
-    return MenuItemButton(
-      leadingIcon: const ShellIcon(MdiIcons.incognito),
-      trailingIcon: private
-          ? ShellIcon(
-              MdiIcons.check,
-              size: 18,
-              color: Theme.of(context).colorScheme.primary,
-            )
-          : null,
+    return CheckedMenuItem(
+      icon: const ShellIcon(MdiIcons.incognito),
+      label: context.l10n.privateTile,
+      isChecked: private,
       onPressed: () {
-        final native = container
-            .read(applicationTileStateProvider(windowId))
-            .native;
-        if (native == null ||
-            !native.isOpen ||
-            !nativeApplicationOf(
-              native.state,
-            ).asksPrivacy(container, windowId, native.state)) {
-          container
-              .read(applicationTileStateProvider(windowId).notifier)
-              .setPrivate(private: !private);
+        // What is open over the tile changes with it, and may lose something
+        // too: the newest, which lies over the rest, asks for all.
+        final hosted = container.read(hostedTilesOfProvider(windowId));
+        for (final tile in [...hosted.reversed, windowId]) {
+          if (_asksPrivacy(container, tile)) {
+            if (tile != windowId) {
+              container.read(windowNavigatorProvider)(tile);
+            }
+            return;
+          }
         }
+        container
+            .read(applicationTileStateProvider(windowId).notifier)
+            .setPrivate(private: !private);
       },
-      child: Text(context.l10n.privateTile),
     );
   }
+}
+
+/// Whether the application open in [tile] asks before it becomes private, or no
+/// longer is (see `NativeApplication.asksPrivacy`).
+bool _asksPrivacy(ProviderContainer container, ApplicationTileId tile) {
+  final native = container.read(applicationTileStateProvider(tile)).native;
+  return native != null &&
+      native.isOpen &&
+      nativeApplicationOf(
+        native.state,
+      ).asksPrivacy(container, tile, native.state);
 }
 
 /// Stops what records [window]; nothing while nothing does.

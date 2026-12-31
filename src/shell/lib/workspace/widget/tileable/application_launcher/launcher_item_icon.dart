@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:collection/collection.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -14,6 +12,7 @@ import 'package:shell/file_explorer/provider/files_places.dart';
 import 'package:shell/file_explorer/widget/file_entry_icon.dart';
 import 'package:shell/files_app/widget/files_entry_icon.dart';
 import 'package:shell/launcher/model/launcher_item.dart';
+import 'package:shell/shared/widget/icon_plate.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// The icon of [item], filling its square box: an application's own, a
@@ -68,29 +67,20 @@ class _SiteIcon extends StatelessWidget {
   final String favicon;
   final double size;
 
-  static bool _exists(String path) =>
-      path.isNotEmpty && File(path).existsSync();
-
   @override
-  Widget build(BuildContext context) {
-    if (_exists(icon) || _exists(favicon)) {
-      return BrowserSiteIcon(icon: icon, favicon: favicon, size: size);
-    }
-    final colorScheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(size * 0.22),
+  Widget build(BuildContext context) => BrowserSiteIcon(
+    icon: icon,
+    favicon: favicon,
+    size: size,
+    fallback: IconPlate(
+      size: size,
+      child: ShellIcon(
+        MdiIcons.web,
+        size: size * 0.55,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
-      child: Center(
-        child: ShellIcon(
-          MdiIcons.web,
-          size: size * 0.55,
-          color: colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 /// A folder, of its own kind when it is one of the user's (Music,

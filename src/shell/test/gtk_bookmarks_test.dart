@@ -1,9 +1,19 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/file_explorer/model/files_places.dart';
 import 'package:shell/file_explorer/provider/gtk_bookmarks.dart';
+import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/udisks.dart';
+
+class _Disks extends Fake implements UdisksService {
+  final events = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => events.stream;
+}
 
 void main() {
   group('the file', () {
@@ -33,24 +43,32 @@ void main() {
   group('the provider', () {
     late Directory directory;
     late File file;
+    late _Disks disks;
 
     setUp(() {
       directory = Directory.systemTemp.createTempSync('gtk_bookmarks');
       addTearDown(() => directory.deleteSync(recursive: true));
+      disks = _Disks();
+      addTearDown(disks.events.close);
       file = File('${directory.path}/config/gtk-3.0/bookmarks');
     });
 
     ProviderContainer start() {
       final container = ProviderContainer(
-        overrides: [gtkBookmarksFileProvider.overrideWithValue(file)],
+        overrides: [
+          gtkBookmarksFileProvider.overrideWithValue(file),
+          udisksServiceProvider.overrideWithValue(disks),
+        ],
       );
       addTearDown(container.dispose);
-      container.listen(gtkBookmarksProvider, (_, _) {});
+      container.listen(gtkBookmarkedFoldersProvider, (_, _) {});
       return container;
     }
 
     Future<List<String>> names(ProviderContainer container) async => [
-      for (final place in await container.read(gtkBookmarksProvider.future))
+      for (final place in await container.read(
+        gtkBookmarkedFoldersProvider.future,
+      ))
         place.name,
     ];
 
@@ -91,6 +109,30 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
       expect(await names(container), ['Shared']);
+    });
+
+    test('a file that cannot be read is left alone', () async {
+      file.parent.createSync(recursive: true);
+      final content = latin1.encode('file:///srv \u00c9t\u00e9\n');
+      file.writeAsBytesSync(content);
+      await start()
+          .read(gtkBookmarksProvider.notifier)
+          .set(directory.path, label: 'Here');
+      expect(file.readAsBytesSync(), content);
+    });
+
+    test('a folder comes with its disk', () async {
+      file.parent.createSync(recursive: true);
+      final folder = Directory('${directory.path}/Photos');
+      file.writeAsStringSync('${Uri.file(folder.path)}\n');
+      final container = start();
+      expect(await names(container), isEmpty);
+      folder.createSync();
+      disks.events.add(null);
+      for (var i = 0; i < 50 && (await names(container)).isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(await names(container), ['Photos']);
     });
   });
 }

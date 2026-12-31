@@ -18,7 +18,6 @@ void main() {
         .withVisit('https://me:secret@example.org/', now: start);
     final page = visited.pages.values.single;
     expect(page.url, 'https://example.org/');
-    expect(page.visits, 2);
     expect(page.scoreAt(start), 2);
     // Known already, not said again.
     expect(page.title, 'Example');
@@ -59,7 +58,6 @@ void main() {
     final visited = none.withVisit('https://a.org/', now: start);
     final learnt = visited.withDetails('https://a.org/', title: 'A');
     expect(learnt.pages.values.single.title, 'A');
-    expect(learnt.pages.values.single.visits, 1);
     expect(learnt.withDetails('https://a.org/', title: 'A'), same(learnt));
     expect(learnt.without('https://a.org').pages, isEmpty);
   });

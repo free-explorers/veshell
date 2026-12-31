@@ -4,8 +4,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/capture/provider/private_windows.dart';
 import 'package:shell/capture/util/private_marks.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
-import 'package:shell/window/model/window_id.serializable.dart';
-import 'package:shell/window/provider/application_tile_state.dart';
 
 /// Shows [child] to the user only, while [hidden]: screenshots, recordings and
 /// screen sharing have a plain surface with the private mark in its place, and
@@ -85,31 +83,6 @@ class _RenderHiddenFromCaptures extends RenderProxyBox {
     layer = mark;
     context.pushLayer(mark, super.paint, offset);
   }
-}
-
-/// [HiddenFromCaptures] while tile [windowId] is private.
-class PrivateTileArea extends ConsumerWidget {
-  const PrivateTileArea({
-    required this.windowId,
-    required this.child,
-    this.isLine = false,
-    super.key,
-  });
-
-  final ApplicationTileId windowId;
-  final Widget child;
-
-  /// See [HiddenFromCaptures.isLine].
-  final bool isLine;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => HiddenFromCaptures(
-    hidden: ref.watch(
-      applicationTileStateProvider(windowId).select((tile) => tile.private),
-    ),
-    isLine: isLine,
-    child: child,
-  );
 }
 
 /// [HiddenFromCaptures] while [metaWindowId] is a window of a private tile.

@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "Она загрузится заново: введённое на ней пропадёт, а сохранённое её плиткой будет стёрто.",
   "browserLeavePrivate": "Выйти из приватного режима?",
   "browserLeavePrivateDescription": "Страница загрузится заново: введённое на ней пропадёт.",
+  "browserPrivacyOtherPages": "Другие страницы, открытые в этой плитке, тоже загрузятся заново.",
   "browserPrivateDescription": "После закрытия приватной страницы ничего не сохраняется",
   "browserNewAddress": "Новый адрес или поиск",
   "browserOpenLinkInNewTab": "Открыть ссылку в новой вкладке",

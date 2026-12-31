@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 import 'package:shell/browser_app/model/browser_bookmark.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
@@ -11,6 +10,7 @@ import 'package:shell/browser_app/provider/browser_visited_pages.dart';
 import 'package:shell/file_explorer/provider/gtk_bookmarks.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/launcher/model/launcher_item.dart';
+import 'package:shell/native_app/widget/directory_input.dart';
 import 'package:shell/shared/widget/form/form_actions.dart';
 
 /// Removes [bookmark] from where it is kept.
@@ -22,7 +22,7 @@ Future<void> removeLauncherBookmark(
     case LauncherSite(:final bookmark):
       setBrowserBookmarks(ref, [
         for (final other in ref.read(browserBookmarksProvider))
-          if (other.url != bookmark.url) other,
+          if (!other.isPageAt(bookmark.url)) other,
       ]);
     case LauncherFolder(:final place):
       await ref.read(gtkBookmarksProvider.notifier).remove(place.path);
@@ -60,7 +60,7 @@ class LauncherBookmarkDialog extends HookConsumerWidget {
         case LauncherSite(:final bookmark):
           setBrowserBookmarks(ref, [
             for (final other in ref.read(browserBookmarksProvider))
-              other.url == bookmark.url ? other.renamed(name) : other,
+              other.isPageAt(bookmark.url) ? other.renamed(name) : other,
           ]);
         case LauncherFolder(:final place):
           ref.read(gtkBookmarksProvider.notifier).set(place.path, label: name);
@@ -74,8 +74,11 @@ class LauncherBookmarkDialog extends HookConsumerWidget {
         return;
       }
       if (text.startsWith('/') || text.startsWith('~')) {
-        final path = _folderPath(text);
-        if (!FileSystemEntity.isDirectorySync(path)) {
+        final path = placeholderDirectory(
+          text,
+          homeDirectory: Platform.environment['HOME'],
+        );
+        if (path == null) {
           error.value = l10n.launcherNoSuchFolder;
           return;
         }
@@ -89,10 +92,9 @@ class LauncherBookmarkDialog extends HookConsumerWidget {
         return;
       }
       final icons = ref.read(browserVisitedPagesStateProvider).iconsOf(url);
-      final key = browserPageKey(url) ?? url;
       setBrowserBookmarks(ref, [
         for (final other in ref.read(browserBookmarksProvider))
-          if ((browserPageKey(other.url) ?? other.url) != key) other,
+          if (!other.isPageAt(url)) other,
         BrowserBookmark(
           url: url,
           title: title.text.trim(),
@@ -157,12 +159,4 @@ class LauncherBookmarkDialog extends HookConsumerWidget {
       ),
     );
   }
-}
-
-/// The folder typed as [text]: `~` is the home directory.
-String _folderPath(String text) {
-  final home = Platform.environment['HOME'] ?? '/';
-  return p.normalize(
-    text == '~' || text.startsWith('~/') ? '$home${text.substring(1)}' : text,
-  );
 }

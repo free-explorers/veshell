@@ -74,7 +74,7 @@ bold.
 
 Web keeps the pages visited, as a browser's history
 (`BrowserVisitedPagesState`, persisted as `browser_visited_pages`): address,
-title, icons, number of visits and last one.
+title, icons, weight of its visits and last one.
 
 - A visit counts once a page has loaded, once per address, wherever it was
   opened from. Only `http` and `https` pages are kept, without the user name

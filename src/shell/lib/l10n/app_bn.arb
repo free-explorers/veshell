@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "এটি আবার লোড হবে: এতে লেখা তথ্য হারিয়ে যাবে এবং এর টাইলে রাখা তথ্য মুছে যাবে।",
   "browserLeavePrivate": "ব্যক্তিগত ব্রাউজিং ছাড়বেন?",
   "browserLeavePrivateDescription": "পৃষ্ঠাটি আবার লোড হবে: এতে লেখা তথ্য হারিয়ে যাবে।",
+  "browserPrivacyOtherPages": "এই টাইলে খোলা অন্য পৃষ্ঠাগুলিও আবার লোড হয়।",
   "browserPrivateDescription": "ব্যক্তিগত পাতা বন্ধ হলে তার কিছুই রাখা হয় না",
   "browserNewAddress": "নতুন ঠিকানা বা অনুসন্ধান",
   "browserOpenLinkInNewTab": "নতুন ট্যাবে লিঙ্ক খুলুন",

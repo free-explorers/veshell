@@ -63,6 +63,10 @@ class NotificationManager extends _$NotificationManager {
   /// opening notice covers an attention request made meanwhile.
   final _openingWindows = <MetaWindowId>{};
 
+  /// The last id of the history restored: only what came after it knows a
+  /// process of this session.
+  int _restoredIndex = 0;
+
   /// What to tell the tile that sent each live notification of a tile
   /// ([addFromTile]) once it is opened or dismissed.
   ///
@@ -120,6 +124,7 @@ class NotificationManager extends _$NotificationManager {
         lastIndex: 0,
       );
     }
+    _restoredIndex = restored.lastIndex;
     final history = <int, Notification>{};
     restored.notificationMap.forEach((id, notification) {
       if (notification.isSynthetic) {
@@ -221,12 +226,20 @@ class NotificationManager extends _$NotificationManager {
         ref.runsPrivateTile(windows, pid);
   }
 
-  /// Tile [windowId] became private: its notifications leave the history, and
-  /// those still shown leave with their popup.
+  /// Tile [windowId] became private: its notifications leave the history, those
+  /// of its process too (see [_isPrivate]), and those still shown leave with
+  /// their popup.
   void makePrivate(ApplicationTileId windowId) {
+    final tile = ref.readApplicationTile(windowId);
+    final pid = tile.metaWindowId == null ? null : tile.properties.pid;
+    bool isOfTile(int id, Notification notification) =>
+        notification.targetWindowId == windowId ||
+        pid != null &&
+            id > _restoredIndex &&
+            notification.dbusNotification.pid == pid;
     final kept = <int, Notification>{};
     state.notificationMap.forEach((id, notification) {
-      if (notification.targetWindowId != windowId) {
+      if (!isOfTile(id, notification)) {
         kept[id] = notification;
       } else if (_popupChannels.containsKey(id)) {
         kept[id] = notification.copyWith(isPrivate: true);
@@ -624,7 +637,8 @@ class NotificationManager extends _$NotificationManager {
   }
 
   /// Pushes the transient popup to the channel matching the notification's
-  /// target. Displayed notifications only live in the persisted list.
+  /// target. Displayed notifications only live in the persisted list, unless
+  /// they are private: the list has none of those.
   void _showPopup(Notification notification) {
     final target = routeForWindow(
       notification.targetWindowId,
@@ -636,7 +650,7 @@ class NotificationManager extends _$NotificationManager {
       ),
       hostedTiles: ref.read(hostedTilesProvider),
     );
-    final channel = _popupChannelFor(target);
+    final channel = _popupChannelFor(target, isPrivate: notification.isPrivate);
     if (channel == null) {
       return;
     }
@@ -657,8 +671,16 @@ class NotificationManager extends _$NotificationManager {
         );
   }
 
-  String? _popupChannelFor(NotificationTarget target) {
+  String? _popupChannelFor(
+    NotificationTarget target, {
+    required bool isPrivate,
+  }) {
     return switch (target) {
+      DisplayedNotificationTarget(:final windowId) when isPrivate =>
+        windowNotificationChannel(windowId),
+      EphemeralDisplayedNotificationTarget() when isPrivate => ref.read(
+        placementScreenProvider,
+      ),
       DisplayedNotificationTarget() ||
       EphemeralDisplayedNotificationTarget() => null,
       WorkspaceNotificationTarget(:final workspaceId) =>

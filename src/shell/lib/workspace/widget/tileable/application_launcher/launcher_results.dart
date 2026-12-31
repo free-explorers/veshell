@@ -11,6 +11,7 @@ import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_grid.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/launch_morph.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/launcher_item_icon.dart';
+import 'package:shell/workspace/widget/tileable/application_launcher/launcher_selectable.dart';
 
 /// What the launcher's search offers, below its field: one list, the entry
 /// searching in Web last (see
@@ -94,7 +95,6 @@ class LauncherResult extends HookConsumerWidget {
   final VoidCallback onEngineMenuClosed;
 
   static const _iconSize = 36.0;
-  static final BorderRadius _radius = BorderRadius.circular(16);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -107,16 +107,7 @@ class LauncherResult extends HookConsumerWidget {
     );
     onOrigin(origin);
 
-    useEffect(() {
-      if (isSelected) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) {
-            context.findRenderObject()?.showOnScreen();
-          }
-        });
-      }
-      return null;
-    }, [isSelected]);
+    useScrollIntoView(context, isSelected: isSelected);
 
     final l10n = context.l10n;
     final theme = Theme.of(context);
@@ -144,81 +135,67 @@ class LauncherResult extends HookConsumerWidget {
       ),
     };
 
-    return Material(
-      // As the grid marks its own selection.
-      color: isSelected
-          ? colorScheme.primary.withValues(alpha: 0.08)
-          : Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: _radius,
-        side: isSelected
-            ? BorderSide(color: colorScheme.primary, width: 2)
-            : BorderSide.none,
-      ),
-      child: InkWell(
-        mouseCursor: WidgetStateMouseCursor.clickable,
-        borderRadius: _radius,
-        // The search field keeps the keyboard.
-        canRequestFocus: false,
-        onTap: () => onLaunch(origin()),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(
-              children: [
-                SizedBox.square(
-                  key: iconKey,
-                  dimension: _iconSize,
-                  child: LauncherItemIcon(item: item),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text.rich(
-                        key: labelKey,
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      Text.rich(
-                        detail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: secondary,
-                      ),
-                    ],
-                  ),
-                ),
-                if (item is LauncherWebSearch)
-                  SearchEngineMenu(
-                    showsEngine: false,
-                    onClosed: onEngineMenuClosed,
-                  ),
-                if (item is LauncherWebSearch && !isSelected)
-                  Text('Ctrl ', style: secondary),
-                if (isSelected || item is LauncherWebSearch)
-                  ShellIcon(
-                    MdiIcons.keyboardReturn,
-                    size: 18,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                if (item is LauncherPage)
-                  ExcludeFocus(
-                    child: IconButton(
-                      tooltip: l10n.browserForgetPage,
-                      onPressed: () => ref
-                          .read(browserVisitedPagesStateProvider.notifier)
-                          .forget(item.page.url),
-                      icon: const ShellIcon(MdiIcons.close, size: 18),
+    return LauncherSelectable(
+      isSelected: isSelected,
+      radius: 16,
+      onTap: () => onLaunch(origin()),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            children: [
+              SizedBox.square(
+                key: iconKey,
+                dimension: _iconSize,
+                child: LauncherItemIcon(item: item),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text.rich(
+                      key: labelKey,
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge,
                     ),
+                    Text.rich(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: secondary,
+                    ),
+                  ],
+                ),
+              ),
+              if (item is LauncherWebSearch)
+                SearchEngineMenu(
+                  showsEngine: false,
+                  onClosed: onEngineMenuClosed,
+                ),
+              if (item is LauncherWebSearch && !isSelected)
+                Text('Ctrl ', style: secondary),
+              if (isSelected || item is LauncherWebSearch)
+                ShellIcon(
+                  MdiIcons.keyboardReturn,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              if (item is LauncherPage)
+                ExcludeFocus(
+                  child: IconButton(
+                    tooltip: l10n.browserForgetPage,
+                    onPressed: () => ref
+                        .read(browserVisitedPagesStateProvider.notifier)
+                        .forget(item.page.url),
+                    icon: const ShellIcon(MdiIcons.close, size: 18),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),

@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "Zostanie wczytana ponownie: wpisane dane przepadną, a to, co zachował jej kafelek, zostanie usunięte.",
   "browserLeavePrivate": "Zakończyć przeglądanie prywatne?",
   "browserLeavePrivateDescription": "Strona zostanie wczytana ponownie: wpisane dane przepadną.",
+  "browserPrivacyOtherPages": "Pozostałe strony otwarte w tym kafelku również zostaną wczytane ponownie.",
   "browserPrivateDescription": "Po zamknięciu prywatnej strony nic z niej nie zostaje",
   "browserNewAddress": "Nowy adres lub wyszukiwanie",
   "browserOpenLinkInNewTab": "Otwórz link w nowej karcie",

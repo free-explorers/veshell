@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/application/provider/app_drawer.dart';
+import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/launcher/model/launcher_item.dart';
@@ -46,9 +46,9 @@ void main() {
       overrides: [
         browserBookmarksProvider.overrideWithValue(const []),
         workspaceStateProvider('ws').overrideWith(_Workspace.new),
-        appDrawerFilteredDesktopEntriesProvider(
-          '',
-        ).overrideWith((ref) => AsyncData(appEntries())),
+        appDrawerDesktopEntriesProvider.overrideWithValue(
+          AsyncData(appEntries()),
+        ),
       ],
     );
     addTearDown(container.dispose);

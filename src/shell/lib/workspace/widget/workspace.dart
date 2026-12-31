@@ -2,7 +2,6 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/launcher/model/launcher_item.dart';
 import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/overview/provider/overview_state.dart';
@@ -150,7 +149,9 @@ class WorkspaceWidget extends HookConsumerWidget {
         final startsWindow = switch (item) {
           LauncherApplication(:final id) =>
             nativeApplicationForAppId(id) == null,
-          LauncherItem(:final nativeState) => nativeState is BrowserNativeState,
+          LauncherItem(:final nativeState) => nativeApplicationOf(
+            nativeState!,
+          ).opensWindow(nativeState),
         };
         if (startsWindow) {
           ref.read(startingTilesProvider.notifier).request(newWindowId);

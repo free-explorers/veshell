@@ -849,6 +849,8 @@
   "@browserLeavePrivate": {"description": "Title of the question before an open page is no longer private"},
   "browserLeavePrivateDescription": "The page loads again: what was typed in it is lost.",
   "@browserLeavePrivateDescription": {"description": "Under it"},
+  "browserPrivacyOtherPages": "The other pages open in this tile load again too.",
+  "@browserPrivacyOtherPages": {"description": "Under either, when several pages are open in the tile"},
   "browserPrivateDescription": "Nothing of a private page is kept once it closes",
   "@browserPrivateDescription": {"description": "Tooltip of the private browsing toggle"},
   "browserNewAddress": "New address or search",

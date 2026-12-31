@@ -196,6 +196,9 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     isMirror: tile.isMirror,
   );
 
+  @override
+  bool opensWindow(BrowserNativeState state) => state.url.isNotEmpty;
+
   /// A page with an address, until its window comes; one whose helper went
   /// away shows its crash screen at once.
   @override
@@ -204,7 +207,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     ApplicationTileId windowId,
     BrowserNativeState state,
   ) =>
-      state.url.isNotEmpty &&
+      opensWindow(state) &&
       !(ref.watch(
             browserPageStateProvider(
               windowId,

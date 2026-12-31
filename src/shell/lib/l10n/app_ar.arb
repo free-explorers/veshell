@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "سيُعاد تحميلها: يُفقد ما كُتب فيها ويُمحى ما احتفظ به مربعها.",
   "browserLeavePrivate": "هل تريد مغادرة التصفح الخاص؟",
   "browserLeavePrivateDescription": "سيُعاد تحميل الصفحة: يُفقد ما كُتب فيها.",
+  "browserPrivacyOtherPages": "يُعاد أيضًا تحميل الصفحات الأخرى المفتوحة في هذه اللوحة.",
   "browserPrivateDescription": "لا يُحتفظ بأي شيء من الصفحة الخاصة بعد إغلاقها",
   "browserNewAddress": "عنوان أو بحث جديد",
   "browserOpenLinkInNewTab": "افتح الرابط في علامة تبويب جديدة",

@@ -92,12 +92,18 @@ what it shows. What is written goes through one place, `encode` in
 of what it showed: a native application goes back to the bookmark it was
 launched on (`NativeSource.launchedOn`), else to its first screen.
 
+A native tile made private while it is closed still shows what it would resume
+on, so that it can be resumed in private: a page keeps its address on the
+placeholder. It is not written, and is gone once the tile was opened and closed,
+or in the next session. Private no more before that, it is saved again.
+
 What a private tile opens is private: a page in a new tab, a tile shown over
 it. A tile shown over another follows it, and has no option of its own.
 
 A notification is private when it names the tile, or comes from its process:
 an application with several windows does not say which one it is about, so any
-private one counts. It has its popup, but no place in the notification center.
+private one counts. It has its popup, even while the tile is displayed, but no
+place in the notification center.
 
 Its tab says that it is private: a badge with the private mark over the
 application's icon.
@@ -110,7 +116,8 @@ application's icon.
 - Off: saving starts from there; nothing from before is recovered. A running
   shell of a Terminal keeps nothing until it is opened again.
 - A Web page cannot change session: it is loaded again in the other one, so
-  what was typed in it is lost. A `TileQuestion` asks first.
+  what was typed in it is lost. A `TileQuestion` asks first; one asks for all
+  the pages open in the tile, those shown over it included.
 
 ### Captures
 

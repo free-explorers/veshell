@@ -6,6 +6,7 @@ import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/browser_app/widget/search_engine_icon.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/shared/util/focus_once_built.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// The search engine in use; picks another (`browser.searchEngine`).
@@ -31,11 +32,7 @@ class SearchEngineMenu extends HookConsumerWidget {
     final currentFocus = useFocusNode(debugLabel: 'search engine');
     return MenuAnchor(
       consumeOutsideTap: true,
-      onOpen: () => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (currentFocus.context != null) {
-          currentFocus.requestFocus();
-        }
-      }),
+      onOpen: () => focusOnceBuilt(currentFocus),
       onClose: onClosed,
       menuChildren: [
         for (final engine in BrowserSearchEngine.values)

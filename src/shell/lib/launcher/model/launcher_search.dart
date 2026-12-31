@@ -7,6 +7,25 @@ final _word = RegExp(r'[\p{L}\p{N}]+', unicode: true);
 
 final _spaces = RegExp(r'\s+');
 
+/// An item as the search reads it, case aside: once, for every search typed.
+class SearchedLauncherItem {
+  SearchedLauncherItem(this.item);
+
+  final LauncherItem item;
+
+  late final String _name = item.name.toLowerCase();
+  late final String _address = item.address.toLowerCase();
+  late final String _bareAddress = _bare(_address);
+
+  /// What only an application is also found by.
+  late final List<String> _keywords = switch (item) {
+    LauncherApplication(:final keywords) => [
+      for (final keyword in keywords) keyword.toLowerCase(),
+    ],
+    _ => const [],
+  };
+}
+
 /// The [items] matching [query], best first, [limit] at most.
 ///
 /// Case is ignored. Those whose name or address starts with the search come
@@ -14,7 +33,7 @@ final _spaces = RegExp(r'\s+');
 /// applications found by their keywords too; within each, by [scoreOf], the
 /// highest first, then by name.
 List<LauncherItem> searchLauncherItems(
-  Iterable<LauncherItem> items,
+  Iterable<SearchedLauncherItem> items,
   String query, {
   required double Function(LauncherItem item) scoreOf,
   int limit = 7,
@@ -23,12 +42,14 @@ List<LauncherItem> searchLauncherItems(
   if (words.isEmpty) {
     return const [];
   }
+  // An address is as well typed with its scheme and `www.` as without.
   final whole = words.join(' ');
+  final bareWhole = _bare(whole);
   final matches =
       [
-        for (final item in items)
-          if (_tierOf(item, whole, words) case final tier?)
-            (item: item, tier: tier, score: scoreOf(item)),
+        for (final searched in items)
+          if (_tierOf(searched, whole, bareWhole, words) case final tier?)
+            (item: searched.item, tier: tier, score: scoreOf(searched.item)),
       ]..sort((a, b) {
         final byTier = a.tier.compareTo(b.tier);
         if (byTier != 0) {
@@ -84,14 +105,21 @@ List<String> _queryWords(String query) => query
     .where((word) => word.isNotEmpty)
     .toList();
 
-/// How well [item] matches the search, [whole] and by its [words]: 0 is best;
-/// null when it does not.
-int? _tierOf(LauncherItem item, String whole, List<String> words) {
-  final name = item.name.toLowerCase();
-  final address = item.address.toLowerCase();
-  // An address is as well typed with its scheme and `www.` as without.
+/// How well [searched] matches the search, [whole] ([bareWhole] for an address)
+/// and by its [words]: 0 is best; null when it does not.
+int? _tierOf(
+  SearchedLauncherItem searched,
+  String whole,
+  String bareWhole,
+  List<String> words,
+) {
+  final SearchedLauncherItem(
+    _name: name,
+    _address: address,
+    _keywords: keywords,
+  ) = searched;
   if (name.startsWith(whole) ||
-      address.isNotEmpty && _bare(address).startsWith(_bare(whole))) {
+      address.isNotEmpty && searched._bareAddress.startsWith(bareWhole)) {
     return 0;
   }
   bool isIn(String word) =>
@@ -99,14 +127,12 @@ int? _tierOf(LauncherItem item, String whole, List<String> words) {
   if (words.every(isIn)) {
     return 1;
   }
-  if (item is! LauncherApplication) {
-    return null;
-  }
-  final keywords = [for (final keyword in item.keywords) keyword.toLowerCase()];
-  return words.every(
-        (word) =>
-            isIn(word) || keywords.any((keyword) => _startsWord(keyword, word)),
-      )
+  return keywords.isNotEmpty &&
+          words.every(
+            (word) =>
+                isIn(word) ||
+                keywords.any((keyword) => _startsWord(keyword, word)),
+          )
       ? 2
       : null;
 }

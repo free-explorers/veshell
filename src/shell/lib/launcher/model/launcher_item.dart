@@ -6,7 +6,6 @@ import 'package:shell/browser_app/model/browser_url.dart';
 import 'package:shell/browser_app/model/browser_visited_pages.serializable.dart';
 import 'package:shell/file_explorer/model/files_places.dart';
 import 'package:shell/files_app/model/files_state.serializable.dart';
-import 'package:shell/launcher/model/launcher_filter.dart';
 import 'package:shell/native_app/model/native_state.dart';
 
 /// What the tiled launcher opens in a new tile (see
@@ -28,9 +27,6 @@ sealed class LauncherItem {
   /// What the tile opens on; none for an installed application, launched by
   /// its desktop entry.
   NativeState? get nativeState;
-
-  /// Whether the grid lists it through [filter].
-  bool isListedBy(LauncherFilter filter) => false;
 
   @override
   bool operator ==(Object other) =>
@@ -62,12 +58,6 @@ final class LauncherApplication extends LauncherItem {
 
   @override
   NativeState? get nativeState => null;
-
-  @override
-  bool isListedBy(LauncherFilter filter) => switch (filter) {
-    LauncherFilter.all || LauncherFilter.applications => true,
-    LauncherFilter.sites || LauncherFilter.folders => false,
-  };
 
   @override
   bool operator ==(Object other) =>
@@ -112,12 +102,6 @@ final class LauncherSite extends LauncherBookmark {
   );
 
   @override
-  bool isListedBy(LauncherFilter filter) => switch (filter) {
-    LauncherFilter.all || LauncherFilter.sites => true,
-    LauncherFilter.applications || LauncherFilter.folders => false,
-  };
-
-  @override
   bool operator ==(Object other) =>
       other is LauncherSite &&
       other.bookmark == bookmark &&
@@ -146,12 +130,6 @@ final class LauncherFolder extends LauncherBookmark {
 
   @override
   NativeState get nativeState => FilesNativeState(path: place.path);
-
-  @override
-  bool isListedBy(LauncherFilter filter) => switch (filter) {
-    LauncherFilter.all || LauncherFilter.folders => true,
-    LauncherFilter.applications || LauncherFilter.sites => false,
-  };
 }
 
 /// A page visited in Web, which only the search offers.

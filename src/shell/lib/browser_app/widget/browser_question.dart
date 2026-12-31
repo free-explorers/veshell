@@ -68,9 +68,14 @@ class BrowserPrivacyDialog extends HookConsumerWidget {
       focusScopeNode: scope,
       title: private ? l10n.browserLeavePrivate : l10n.browserMakePrivate,
       content: Text(
-        private
-            ? l10n.browserLeavePrivateDescription
-            : l10n.browserMakePrivateDescription,
+        [
+          if (private)
+            l10n.browserLeavePrivateDescription
+          else
+            l10n.browserMakePrivateDescription,
+          if (ref.watch(browserPagesTogetherProvider(windowId)) > 1)
+            l10n.browserPrivacyOtherPages,
+        ].join('\n\n'),
       ),
       onCancel: question.cancel,
       actions: [

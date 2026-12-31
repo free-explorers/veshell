@@ -34,6 +34,13 @@ bool notificationReadTracker(Ref ref) {
       final previousRoute = previous?[entry.key];
 
       final seen = switch (route) {
+        // A private one that came while its window was displayed has its popup
+        // to be read in: the list has it not.
+        DisplayedNotificationTarget() || EphemeralDisplayedNotificationTarget()
+            when notification.isPrivate =>
+          previousRoute != null &&
+              previousRoute is! DisplayedNotificationTarget &&
+              previousRoute is! EphemeralDisplayedNotificationTarget,
         DisplayedNotificationTarget() => true,
         EphemeralDisplayedNotificationTarget() => true,
         TileNotificationTarget(:final workspaceId) =>

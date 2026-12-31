@@ -113,6 +113,9 @@ void main() {
             BrowserBookmark(url: 'https://bookmark.org/', title: 'Bookmark'),
           ]),
           gtkBookmarksProvider.overrideWith(_Folders.new),
+          gtkBookmarkedFoldersProvider.overrideWith(
+            (ref) => ref.watch(gtkBookmarksProvider.future),
+          ),
           browserVisitedPagesStateProvider.overrideWith(_Visited.new),
         ] else ...[
           browserBookmarksProvider.overrideWithValue(const []),

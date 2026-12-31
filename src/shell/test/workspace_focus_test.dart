@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/application/provider/app_drawer.dart';
+import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/browser_app/model/browser_url.dart';
@@ -160,9 +160,9 @@ void main() {
         workspaceStateProvider(
           _workspace,
         ).overrideWith(_FakeWorkspaceState.new),
-        appDrawerFilteredDesktopEntriesProvider(
-          '',
-        ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+        appDrawerDesktopEntriesProvider.overrideWithValue(
+          const AsyncData(<LocalizedDesktopEntry>[]),
+        ),
         browserBookmarksProvider.overrideWithValue(const []),
         browserSearchEngineProvider.overrideWithValue(
           BrowserSearchEngine.duckduckgo,
@@ -249,9 +249,9 @@ void main() {
         workspaceStateProvider(
           _workspace,
         ).overrideWith(_FakeWorkspaceState.new),
-        appDrawerFilteredDesktopEntriesProvider(
-          '',
-        ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+        appDrawerDesktopEntriesProvider.overrideWithValue(
+          const AsyncData(<LocalizedDesktopEntry>[]),
+        ),
         browserBookmarksProvider.overrideWithValue(const []),
         browserSearchEngineProvider.overrideWithValue(
           BrowserSearchEngine.duckduckgo,
@@ -335,9 +335,9 @@ void main() {
         workspaceStateProvider(
           workspaceB,
         ).overrideWith(_FakeWorkspaceState.new),
-        appDrawerFilteredDesktopEntriesProvider(
-          '',
-        ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+        appDrawerDesktopEntriesProvider.overrideWithValue(
+          const AsyncData(<LocalizedDesktopEntry>[]),
+        ),
         browserBookmarksProvider.overrideWithValue(const []),
         browserSearchEngineProvider.overrideWithValue(
           BrowserSearchEngine.duckduckgo,
@@ -426,9 +426,9 @@ void main() {
         workspaceStateProvider(
           workspaceB,
         ).overrideWith(_FakeWorkspaceState.new),
-        appDrawerFilteredDesktopEntriesProvider(
-          '',
-        ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+        appDrawerDesktopEntriesProvider.overrideWithValue(
+          const AsyncData(<LocalizedDesktopEntry>[]),
+        ),
         browserBookmarksProvider.overrideWithValue(const []),
         browserSearchEngineProvider.overrideWithValue(
           BrowserSearchEngine.duckduckgo,
@@ -602,9 +602,9 @@ void main() {
             (_) => _NoLocalizedEntry(),
           ),
           iconFileFromQueryProvider.overrideWith((ref, query) async => null),
-          appDrawerFilteredDesktopEntriesProvider(
-            '',
-          ).overrideWith((ref) => const AsyncData(<LocalizedDesktopEntry>[])),
+          appDrawerDesktopEntriesProvider.overrideWithValue(
+            const AsyncData(<LocalizedDesktopEntry>[]),
+          ),
           browserBookmarksProvider.overrideWithValue(const []),
           browserSearchEngineProvider.overrideWithValue(
             BrowserSearchEngine.duckduckgo,

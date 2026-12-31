@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "یہ دوبارہ لوڈ ہوگا: اس میں لکھا ہوا ضائع ہو جائے گا اور اس کی ٹائل کا محفوظ کردہ مٹا دیا جائے گا۔",
   "browserLeavePrivate": "نجی براؤزنگ چھوڑیں؟",
   "browserLeavePrivateDescription": "صفحہ دوبارہ لوڈ ہوگا: اس میں لکھا ہوا ضائع ہو جائے گا۔",
+  "browserPrivacyOtherPages": "اس ٹائل میں کھلے دوسرے صفحات بھی دوبارہ لوڈ ہوتے ہیں۔",
   "browserPrivateDescription": "نجی صفحہ بند ہونے کے بعد اس کا کچھ بھی محفوظ نہیں رہتا",
   "browserNewAddress": "نیا پتہ یا تلاش",
   "browserOpenLinkInNewTab": "لنک نئے ٹیب میں کھولیں",

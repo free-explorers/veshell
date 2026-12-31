@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "페이지를 다시 불러옵니다. 입력한 내용은 사라지고 타일이 저장한 내용은 지워집니다.",
   "browserLeavePrivate": "비공개 탐색을 종료할까요?",
   "browserLeavePrivateDescription": "페이지를 다시 불러오며 입력한 내용은 사라집니다.",
+  "browserPrivacyOtherPages": "이 타일에 열린 다른 페이지도 다시 로드됩니다.",
   "browserPrivateDescription": "비공개 페이지는 닫으면 아무것도 남지 않습니다",
   "browserNewAddress": "새 주소 또는 검색",
   "browserOpenLinkInNewTab": "새 탭에서 링크 열기",

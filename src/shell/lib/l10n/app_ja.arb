@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "ページが再読み込みされます。入力した内容は失われ、タイルに保存された情報は消去されます。",
   "browserLeavePrivate": "プライベートブラウジングを終了しますか？",
   "browserLeavePrivateDescription": "ページが再読み込みされ、入力した内容は失われます。",
+  "browserPrivacyOtherPages": "このタイルで開いているほかのページも再読み込みされます。",
   "browserPrivateDescription": "プライベートページは閉じると何も残りません",
   "browserNewAddress": "新しいアドレスまたは検索",
   "browserOpenLinkInNewTab": "リンクを新しいタブで開く",

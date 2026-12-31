@@ -14,6 +14,7 @@ import 'package:shell/application/util/icon_size.dart';
 import 'package:shell/application/widget/svg_icon.dart';
 import 'package:shell/application/widget/letter_app_icon.dart';
 import 'package:shell/native_app/native_applications.dart';
+import 'package:shell/shared/widget/icon_plate.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// Below this fraction of the icon box, a raster icon is not stretched to the
@@ -237,18 +238,9 @@ class _PlatedRasterIcon extends StatelessWidget {
         return Semantics(
           label: label,
           image: true,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(boxSize * 0.22),
-            ),
-            child: Center(
-              child: Image(
-                image: image,
-                width: size.width,
-                height: size.height,
-              ),
-            ),
+          child: IconPlate(
+            size: boxSize,
+            child: Image(image: image, width: size.width, height: size.height),
           ),
         );
       },

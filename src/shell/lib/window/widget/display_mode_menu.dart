@@ -38,19 +38,43 @@ List<Widget> displayModeMenuItems(
   required ValueChanged<DisplayMode> onSelected,
 }) => [
   for (final mode in DisplayMode.values)
-    MenuItemButton(
-      leadingIcon: displayModeIcon(mode, size: 20),
-      trailingIcon: mode == selectedMode
-          ? ShellIcon(
-              MdiIcons.check,
-              size: 18,
-              color: Theme.of(context).colorScheme.primary,
-            )
-          : null,
+    CheckedMenuItem(
+      icon: displayModeIcon(mode, size: 20),
+      label: displayModeLabel(context, mode),
+      isChecked: mode == selectedMode,
       onPressed: mode == selectedMode ? null : () => onSelected(mode),
-      child: Text(displayModeLabel(context, mode)),
     ),
 ];
+
+/// An entry of the tab's menu that is on or off.
+class CheckedMenuItem extends StatelessWidget {
+  const CheckedMenuItem({
+    required this.icon,
+    required this.label,
+    required this.isChecked,
+    required this.onPressed,
+    super.key,
+  });
+
+  final Widget icon;
+  final String label;
+  final bool isChecked;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => MenuItemButton(
+    leadingIcon: icon,
+    trailingIcon: isChecked
+        ? ShellIcon(
+            MdiIcons.check,
+            size: 18,
+            color: Theme.of(context).colorScheme.primary,
+          )
+        : null,
+    onPressed: onPressed,
+    child: Text(label),
+  );
+}
 
 /// Whether a tile stays once its application is closed, as a menu entry.
 class PersistentMenuItem extends StatelessWidget {
@@ -64,16 +88,10 @@ class PersistentMenuItem extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => MenuItemButton(
-    leadingIcon: ShellIcon(persistent ? MdiIcons.pin : MdiIcons.pinOff),
-    trailingIcon: persistent
-        ? ShellIcon(
-            MdiIcons.check,
-            size: 18,
-            color: Theme.of(context).colorScheme.primary,
-          )
-        : null,
+  Widget build(BuildContext context) => CheckedMenuItem(
+    icon: ShellIcon(persistent ? MdiIcons.pin : MdiIcons.pinOff),
+    label: context.l10n.persistentTile,
+    isChecked: persistent,
     onPressed: () => onChanged(!persistent),
-    child: Text(context.l10n.persistentTile),
   );
 }

@@ -675,6 +675,7 @@
   "browserMakePrivateDescription": "यह फिर से लोड होगा: इसमें लिखा हुआ खो जाएगा और इसकी टाइल में सहेजा हुआ मिटा दिया जाएगा।",
   "browserLeavePrivate": "निजी ब्राउज़िंग छोड़ें?",
   "browserLeavePrivateDescription": "पेज फिर से लोड होगा: इसमें लिखा हुआ खो जाएगा।",
+  "browserPrivacyOtherPages": "इस टाइल में खुले अन्य पेज भी फिर से लोड होते हैं।",
   "browserPrivateDescription": "निजी पेज बंद होने के बाद उसका कुछ भी नहीं रखा जाता",
   "browserNewAddress": "नया पता या खोज",
   "browserOpenLinkInNewTab": "लिंक नए टैब में खोलें",

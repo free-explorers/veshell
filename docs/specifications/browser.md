@@ -140,7 +140,7 @@ saved next to the favicons, named after its content: an SVG as it is, a
 picture as a PNG. Each address is fetched once while the helper runs. The
 tile keeps it with its state (`BrowserNativeState.icon`), and keeps the
 previous page's while the next one on the same host has not given its own;
-a top site keeps its own. An SVG is drawn as it is, a picture with rounded
+a visited page keeps its own. An SVG is drawn as it is, a picture with rounded
 corners (an `apple-touch-icon` is a full square, which iOS rounds). Without
 one, the favicon shows, as before. A private page fetches none.
 

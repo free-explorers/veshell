@@ -674,6 +674,7 @@
   "browserMakePrivateDescription": "网页将重新加载：其中输入的内容会丢失，其磁贴保存的内容会被清除。",
   "browserLeavePrivate": "退出隐私浏览？",
   "browserLeavePrivateDescription": "网页将重新加载：其中输入的内容会丢失。",
+  "browserPrivacyOtherPages": "此磁贴中打开的其他页面也会重新加载。",
   "browserPrivateDescription": "隐私页面关闭后不会保留任何内容",
   "browserNewAddress": "新地址或搜索",
   "browserOpenLinkInNewTab": "在新标签页中打开链接",
