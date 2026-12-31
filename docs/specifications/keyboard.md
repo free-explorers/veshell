@@ -75,6 +75,10 @@ Typing at human speed never queues (a key is held for tens of milliseconds).
 Automated input (auto-type, remote desktop) and keys piled up behind a stalled
 frame drain one answer at a time, and arrive correct.
 
+One limit is the framework's: it finds the end of a line (`End`, and its
+selecting variants) in the text as last laid out. Pressed before a typed
+character had its frame, `End` stops before that character.
+
 ## Key repetition
 
 Wayland leaves key repetition to the **client**. The compositor advertises the

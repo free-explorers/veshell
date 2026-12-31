@@ -22,6 +22,9 @@ steps:
   # Select all, copy, then paste after the text: "abab".
   - key: Control+A
   - key: Control+C
+  # Flutter finds the end of a line in the text as last laid out: once the
+  # typed characters had their frame.
+  - settle: true
   - key: End
   - key: Control+V
   # A paste is answered asynchronously: wait for it before selecting.
