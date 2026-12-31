@@ -2,6 +2,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/launcher/model/launcher_item.dart';
 import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
@@ -121,16 +122,38 @@ class WorkspaceWidget extends HookConsumerWidget {
     }, [isSelected, selectedTile]);
 
     final appLauncher = ApplicationLauncherTileable(
+      workspaceId: workspaceId,
       isSelected:
           workspaceState.selectedIndex ==
           workspaceState.applicationTiles.length,
-      onSelect: (entry) {
-        final newWindowId = windowManager.createApplicationTileForDesktopEntry(
-          entry,
-        );
+      onSelect: (item) {
+        final options = ref
+            .read(workspaceStateProvider(workspaceId))
+            .launchOptions;
+        final newWindowId = switch (item) {
+          LauncherApplication(:final entry) =>
+            windowManager.createApplicationTileForDesktopEntry(
+              entry,
+              options: options,
+            ),
+          LauncherItem(:final nativeState) => windowManager.createNativeWindow(
+            nativeState!,
+            launchedOn: item is LauncherBookmark ? item.nativeState : null,
+            persistent: options.persistent,
+            private: options.private,
+          ),
+        };
         // An installed application starts at once, as a native one opens:
-        // the tile shows it starting, then its window.
-        if (nativeApplicationForAppId(entry.desktopEntry.id) == null) {
+        // the tile shows it starting, then its window. So does a page, which
+        // has a window of its own.
+        final startsWindow = switch (item) {
+          LauncherApplication(:final id) =>
+            nativeApplicationForAppId(id) == null,
+          LauncherItem(:final nativeState) => nativeApplicationOf(
+            nativeState!,
+          ).opensWindow(nativeState),
+        };
+        if (startsWindow) {
           ref.read(startingTilesProvider.notifier).request(newWindowId);
         }
 

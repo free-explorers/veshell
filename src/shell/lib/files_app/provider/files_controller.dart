@@ -560,7 +560,12 @@ class FilesController extends ChangeNotifier {
     }
     final tile = container
         .read(windowManagerProvider.notifier)
-        .createNativeWindow(state);
+        .createNativeWindow(
+          state,
+          private: container
+              .read(applicationTileStateProvider(windowId))
+              .private,
+        );
     unawaited(
       container
           .read(workspaceStateProvider(workspaceId).notifier)

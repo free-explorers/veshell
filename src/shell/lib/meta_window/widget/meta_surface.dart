@@ -2,6 +2,7 @@ import 'package:defer_pointer/defer_pointer.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
@@ -156,21 +157,25 @@ class MetaSurfaceWidget extends HookConsumerWidget {
                   Positioned(
                     left: offset.dx,
                     top: offset.dy,
-                    child: MetaSurfaceDecoration(
+                    child: PrivateWindowArea(
                       metaWindowId: metaWindowId,
-                      enabled: decorated,
-                      onTitleBarMoveStart: onTitleBarMoveStart,
-                      child: SurfaceWidget(
-                        surfaceId: surfaceId,
-                        scaleRatio: metaWindow.scaleRatio,
-                        // A floating window's surface origin is the
-                        // authoritative pointer basis. X11 clients can move
-                        // themselves (Zoom's panels) and the compositor can move
-                        // them; deriving the basis from the lagging render box
-                        // feeds that lag back into the client's drag. Wayland
-                        // clients subtract their CSD geometry margin so the
-                        // basis is the surface buffer, not the window box.
-                        globalOffsetOverride: metaWindow.floatingSurfaceOrigin,
+                      child: MetaSurfaceDecoration(
+                        metaWindowId: metaWindowId,
+                        enabled: decorated,
+                        onTitleBarMoveStart: onTitleBarMoveStart,
+                        child: SurfaceWidget(
+                          surfaceId: surfaceId,
+                          scaleRatio: metaWindow.scaleRatio,
+                          // A floating window's surface origin is the
+                          // authoritative pointer basis. X11 clients can move
+                          // themselves (Zoom's panels) and the compositor can move
+                          // them; deriving the basis from the lagging render box
+                          // feeds that lag back into the client's drag. Wayland
+                          // clients subtract their CSD geometry margin so the
+                          // basis is the surface buffer, not the window box.
+                          globalOffsetOverride:
+                              metaWindow.floatingSurfaceOrigin,
+                        ),
                       ),
                     ),
                   ),

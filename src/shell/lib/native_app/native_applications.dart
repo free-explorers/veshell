@@ -52,6 +52,13 @@ String nativeTitle(NativeState state, AppLocalizations l10n, {String? home}) =>
       state,
     ).title(state, l10n, home: home ?? Platform.environment['HOME']);
 
+/// [state] in a tile that is [private] or not (see
+/// [NativeApplication.withPrivacy]).
+NativeState nativeStateWithPrivacy(
+  NativeState state, {
+  required bool private,
+}) => nativeApplicationOf(state).withPrivacy(state, private: private);
+
 /// The tile of a native application the media [player] plays in; null for
 /// another client's player.
 ApplicationTileId? nativeTileOfPlayer(WidgetRef ref, MprisPlayer player) {

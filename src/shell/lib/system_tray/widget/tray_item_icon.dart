@@ -7,7 +7,7 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/png_pixel_size.dart';
 import 'package:shell/application/util/icon_size.dart';
-import 'package:shell/application/widget/grid_fit_svg_icon.dart';
+import 'package:shell/application/widget/svg_icon.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/system_tray/model/tray_item.dart';
 import 'package:shell/system_tray/model/tray_properties.dart';
@@ -72,7 +72,7 @@ class TrayNamedIcon extends ConsumerWidget {
     final file = ref.watch(trayIconFileProvider(name, themePath, bucket)).value;
     if (file == null) return fallback;
     if (file.path.endsWith('.svg')) {
-      return GridFitSvgIcon(file: file, size: size);
+      return SvgIcon(file: file, size: size);
     }
     final pixelSize = ref.watch(pngPixelSizeProvider(file.path));
     final pixels = pixelSize?.longestSide;

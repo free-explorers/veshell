@@ -99,6 +99,10 @@ abstract class NativeApplication<S extends NativeState> {
   /// state through the tile (`ApplicationTileState.updateNativeState`).
   Widget buildContent(NativeTile tile, S state);
 
+  /// Whether a tile opened on [state] gets a window of the application's own
+  /// (see [waitsForWindow]): it shows the application starting until then.
+  bool opensWindow(S state) => false;
+
   /// Whether the open tile waits for a window of the application's own (a
   /// Web page's), which then shows in its place. Meanwhile the tile keeps
   /// what it showed: the application's content, or its placeholder (while
@@ -158,6 +162,11 @@ abstract class NativeApplication<S extends NativeState> {
   /// [title].
   String? liveTitle(WidgetRef ref, ApplicationTileId windowId) => null;
 
+  /// The icon of the open private tile [windowId], which nothing saves: a PNG in
+  /// base64 (see `AppIconByData`); null for its [icon]. Only what is hidden from
+  /// captures may show it.
+  String? privateIcon(WidgetRef ref, ApplicationTileId windowId) => null;
+
   /// The long work the tab's icon is ringed with (a copy, a page loading);
   /// null while there is none.
   TabProgress? progress(WidgetRef ref, ApplicationTileId windowId) => null;
@@ -214,13 +223,27 @@ abstract class NativeApplication<S extends NativeState> {
   /// application runs for it ends.
   void onClose(Ref ref, ApplicationTileId windowId, S state) {}
 
-  /// What the tile keeps of [state] once closed.
-  S stateAfterClose(S state) => state;
+  /// [state] in a tile that is [private] or not, for an application that
+  /// shows it, or runs differently: the tile keeps its state up to date.
+  S withPrivacy(S state, {required bool private}) => state;
 
-  /// Whether the tile's last frame is stored as its preview while it shows
-  /// [state], by the shell or, for a window of the application's own, by the
-  /// compositor. A private Web page leaves nothing on disk.
-  bool keepsPreview(S state) => true;
+  /// The tile, showing [state], became [private], or no longer is: what the
+  /// application kept for it goes, and what it runs follows.
+  void onPrivacyChanged(
+    Ref ref,
+    ApplicationTileId windowId,
+    S state, {
+    required bool private,
+  }) {}
+
+  /// Whether the open tile asks the user before it becomes private, or no
+  /// longer is: it then sets it itself once answered, on the tile it is shown
+  /// over if there is one.
+  bool asksPrivacy(
+    ProviderContainer container,
+    ApplicationTileId windowId,
+    S state,
+  ) => false;
 
   /// The tile is removed: what the application kept for it goes too.
   void onRemove(Ref ref, ApplicationTileId windowId) {}

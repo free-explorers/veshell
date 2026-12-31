@@ -45,6 +45,8 @@ struct Page {
     /// is white where the page draws nothing, as the web expects.
     drawn: Rc<std::cell::Cell<bool>>,
     favicon: Rc<RefCell<String>>,
+    /// A private page's icon, which has no file ([`PageState::favicon_data`]).
+    favicon_data: Rc<RefCell<String>>,
     meta: Rc<RefCell<PageMeta>>,
     login: LoginState,
 }
@@ -275,6 +277,7 @@ fn handle(helper: &Rc<Helper>, request: Request) {
         Request::ThirdPartyCookies { tile, allowed } => {
             allow_third_party_cookies(helper, &tile, allowed)
         }
+        Request::Private { tile, private } => set_private(helper, &tile, private),
         Request::Answer { id, answer } => helper.asks.answer(helper, id, &answer),
         Request::Notification { id, opened } => {
             let notification = helper
@@ -384,13 +387,25 @@ fn session_in(data: &Path, cache: &Path) -> webkit6::NetworkSession {
         let _ = std::fs::create_dir_all(data);
         cookies.set_persistent_storage(path, webkit6::CookiePersistentStorage::Sqlite);
     }
-    // The pages' icons, which the shell draws as their tiles' logos.
-    if let Some(data) = session.website_data_manager() {
-        data.set_favicons_enabled(true);
-    }
+    read_favicons(&session);
     // The servers' passwords are kept for the session only: looking for one in
     // the keyring first would hold each question back, for long without one.
     session.set_persistent_credential_storage_enabled(false);
+    session
+}
+
+/// [session]'s pages give their icons, which the shell draws as their tiles'
+/// logos.
+fn read_favicons(session: &webkit6::NetworkSession) {
+    if let Some(data) = session.website_data_manager() {
+        data.set_favicons_enabled(true);
+    }
+}
+
+/// A session in memory, which goes with its last page.
+fn ephemeral_session() -> webkit6::NetworkSession {
+    let session = webkit6::NetworkSession::new_ephemeral();
+    read_favicons(&session);
     session
 }
 
@@ -569,7 +584,7 @@ impl Helper {
             .forgotten
             .borrow()
             .iter()
-            .filter(|tile| self.own_session(tile).is_none())
+            .filter(|tile| self.own_session(tile, false).is_none())
             .cloned()
             .collect();
         for tile in tiles {
@@ -581,7 +596,7 @@ impl Helper {
             glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
                 if weak
                     .upgrade()
-                    .is_some_and(|helper| helper.own_session(&tile).is_none())
+                    .is_some_and(|helper| helper.own_session(&tile, false).is_none())
                 {
                     tile_session::forget(&tile);
                 }
@@ -627,7 +642,7 @@ impl Helper {
         self.private_session
             .borrow_mut()
             .get_or_insert_with(|| {
-                let session = webkit6::NetworkSession::new_ephemeral();
+                let session = ephemeral_session();
                 set_cookie_policy(&session, self.settings.borrow().cookies);
                 downloads::save(self, &session);
                 session
@@ -655,20 +670,20 @@ impl Helper {
         }
     }
 
-    /// The session kept for [tile], while a page is in it: its own, or one it
-    /// opened.
-    fn own_session(&self, tile: &str) -> Option<Rc<TileSession>> {
+    /// The session kept for [tile], [private] or not, while a page is in it:
+    /// its own, or one it opened.
+    fn own_session(&self, tile: &str, private: bool) -> Option<Rc<TileSession>> {
         self.pages
             .borrow()
             .values()
             .filter_map(|page| page.own_session.clone())
-            .find(|own| own.owner() == tile)
+            .find(|own| own.owner() == tile && own.session().is_ephemeral() == private)
     }
 
     /// The session of [tile]'s page alone, which takes third-party cookies: a
     /// private one leaves nothing on disk, as the others.
     fn tile_session(self: &Rc<Self>, tile: &str, private: bool) -> Option<Rc<TileSession>> {
-        if let Some(own) = self.own_session(tile) {
+        if let Some(own) = self.own_session(tile, private) {
             return Some(own);
         }
         let directories = (!private).then(|| tile_session::directories(tile));
@@ -681,11 +696,7 @@ impl Helper {
                 }
                 (session_in(&data, &cache), self.session.clone(), Some(data))
             }
-            None => (
-                webkit6::NetworkSession::new_ephemeral(),
-                self.private_session(),
-                None,
-            ),
+            None => (ephemeral_session(), self.private_session(), None),
         };
         set_cookie_policy(&session, own_cookie_policy(self.settings.borrow().cookies));
         downloads::save(self, &session);
@@ -712,6 +723,7 @@ impl Helper {
             favicon: Some(page.favicon.borrow().clone())
                 .filter(|favicon| !favicon.is_empty())
                 .unwrap_or_else(|| meta.icon.clone()),
+            favicon_data: page.favicon_data.borrow().clone(),
             site_name: meta.site_name,
             description: meta.description,
             excerpt: meta.excerpt,
@@ -834,9 +846,24 @@ fn allow_third_party_cookies(helper: &Rc<Helper>, tile: &str, allowed: bool) {
         Some(page) if page.own_session.is_some() != allowed => page.blocker.blocks(),
         _ => return,
     };
-    replace_page(helper, tile, block_ads, |helper, page| {
+    replace_page(helper, tile, block_ads, None, |helper, page| {
         allowed
             .then(|| helper.tile_session(tile, page.private))
+            .flatten()
+    });
+}
+
+/// Whether [tile]'s page is private: it loads again in the other session, and
+/// a page that is private no more takes nothing of what it was.
+fn set_private(helper: &Rc<Helper>, tile: &str, private: bool) {
+    let block_ads = match helper.pages.borrow().get(tile) {
+        Some(page) if page.private != private => page.blocker.blocks(),
+        _ => return,
+    };
+    replace_page(helper, tile, block_ads, Some(private), |helper, page| {
+        page.own_session
+            .is_some()
+            .then(|| helper.tile_session(tile, private))
             .flatten()
     });
 }
@@ -858,17 +885,20 @@ fn block_ads(helper: &Rc<Helper>, tile: &str, blocks: bool) {
         }
     }
     // The others keep theirs.
-    replace_page(helper, tile, blocks, |_, page| page.own_session.clone());
+    replace_page(helper, tile, blocks, None, |_, page| {
+        page.own_session.clone()
+    });
 }
 
 /// Puts another web view in place of [tile]'s, in its window, on the same page,
 /// with the same history: one that blocks ads or not ([block_ads]), in the
-/// session [own_session] gives for the page that goes. The pages it opened, or
-/// that opened it, answer to it no more.
+/// session [own_session] gives for the page that goes, [private] or not when it
+/// changes. The pages it opened, or that opened it, answer to it no more.
 fn replace_page(
     helper: &Rc<Helper>,
     tile: &str,
     block_ads: bool,
+    private: Option<bool>,
     own_session: impl FnOnce(&Rc<Helper>, &Page) -> Option<Rc<TileSession>>,
 ) {
     helper.leave(tile);
@@ -889,9 +919,11 @@ fn replace_page(
         .map(String::from)
         .filter(|url| !url.is_empty())
         .unwrap_or_else(|| page.url.clone());
-    let history = page
-        .view
-        .session_state()
+    // A history made in private would be saved with the page it goes on with.
+    let private = private.unwrap_or(page.private);
+    let history = (private || !page.private)
+        .then(|| page.view.session_state())
+        .flatten()
         .and_then(|state| state.serialize())
         .map(|state| state.to_vec());
     let own_session = own_session(helper, &page);
@@ -900,7 +932,7 @@ fn replace_page(
         tile.to_owned(),
         &page.window,
         &url,
-        page.private,
+        private,
         Start::Address {
             block_ads,
             own_session,
@@ -908,6 +940,7 @@ fn replace_page(
         },
     );
     drop(page);
+    helper.forget_private_session();
     helper.clear_forgotten();
 }
 
@@ -979,6 +1012,7 @@ fn show_page(
     });
     let has_crashed = Rc::new(RefCell::new(false));
     let favicon = Rc::new(RefCell::new(String::new()));
+    let favicon_data = Rc::new(RefCell::new(String::new()));
     let meta = Rc::new(RefCell::new(PageMeta::default()));
     let login = LoginState::default();
 
@@ -1025,9 +1059,21 @@ fn show_page(
             }
         });
     }
-    // Nothing of a private page is written down: neither its icon nor what it
-    // says of itself.
-    if !private {
+    // Nothing of a private page is written down: what it says of itself is not
+    // read, and its icon is told without a file.
+    if private {
+        view.connect_favicon_notify({
+            let report = report.clone();
+            let favicon_data = favicon_data.clone();
+            move |view| {
+                *favicon_data.borrow_mut() = view
+                    .favicon()
+                    .map(|texture| glib::base64_encode(&texture.save_to_png_bytes()).into())
+                    .unwrap_or_default();
+                report();
+            }
+        });
+    } else {
         connect_page_meta(&view, &meta, &helper.icons, &report);
         view.connect_favicon_notify({
             let report = report.clone();
@@ -1164,6 +1210,7 @@ fn show_page(
             has_crashed,
             drawn,
             favicon,
+            favicon_data,
             meta,
             login,
         },

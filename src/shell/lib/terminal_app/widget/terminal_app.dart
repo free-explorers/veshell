@@ -133,6 +133,7 @@ class _TerminalView extends HookConsumerWidget {
           cellWidth: metrics.cellWidth,
           cellHeight: metrics.cellHeight,
           cwd: cwd,
+          private: ref.read(applicationTileStateProvider(windowId)).private,
           restoredLabel: (savedAt) => l10n.terminalSessionRestored(
             DateFormat.yMMMd(locale).add_Hm().format(savedAt),
           ),

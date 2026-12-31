@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/launcher/model/launcher_item.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
@@ -32,9 +33,11 @@ Future<(LaunchMorphRequest, bool Function())> _pump(
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final request = LaunchMorphRequest(
-    entry: LocalizedDesktopEntry(
-      desktopEntry: const DesktopEntry(entries: {}, id: 'alpha'),
-      entries: {DesktopEntryKey.name.string: 'Alpha'},
+    item: LauncherApplication(
+      LocalizedDesktopEntry(
+        desktopEntry: const DesktopEntry(entries: {}, id: 'alpha'),
+        entries: {DesktopEntryKey.name.string: 'Alpha'},
+      ),
     ),
     origin: (
       item: const Rect.fromLTWH(100, 100, 80, 80),

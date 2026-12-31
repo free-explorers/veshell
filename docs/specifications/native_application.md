@@ -58,9 +58,10 @@ what a tile does without it.
   `overlay` over the selected tile; entries in the tile's menu; and
   `onDeselected`.
 - **Lifecycle**: `start` (once, with the shell), `confirmClose` (a Terminal
-  running a program asks first), `onClose`, `stateAfterClose` (a private
-  page leaves nothing behind), `onRemove`, and `closeOrphanWindow` (a window
-  of its own whose tile is gone).
+  running a program asks first), `onClose`, `withPrivacy` and
+  `onPrivacyChanged` (what a [private tile](tile_options.md#private) changes in
+  its state and in what it runs), `onRemove`, and `closeOrphanWindow` (a
+  window of its own whose tile is gone).
 
 ## Model
 
@@ -97,8 +98,8 @@ what a tile does without it.
   initial state, already open and named by it: there is no process to wait
   for. The launcher item's card grows into the whole tile, showing the
   application open in it, as for any application the launcher starts (see
-  [the launcher](application_launcher.md)): Web's new page
-  included (see [Web](browser.md)).
+  [the launcher](application_launcher.md)). The launcher does not list Web: it
+  creates its tiles already on a page, as Files' on a bookmarked folder.
 - Picking it in the overview, which opens other applications as ephemeral
   windows, opens a tile in the screen's selected workspace instead and hides
   the overview.
@@ -188,12 +189,12 @@ one pixel per frost sigma, blurred by one more pixel, un-premultiplied), on a
 background isolate, readable by the user only, with a layout that fills the
 tile. A blank frame keeps the previous preview.
 
-A state whose application keeps no preview of it
-(`NativeApplication.keepsPreview`: a private Web page) has none: the shell
-stores no capture, and does not bind the application's own window to the
-tile's preview. The compositor refuses on its own too: such a window is
-created marked (`NativeWindow::no_preview`, set by Web for a private page),
-and its last frame is never written, whatever the shell asks.
+A tile that is private or not persistent has none
+(`ApplicationTileState.keepsPreview`): the shell stores no capture, and does
+not bind the application's own window to the tile's preview. The compositor
+refuses on its own too: the window of a private page is marked
+(`NativeWindow::no_preview`), and its last frame is never written, whatever
+the shell asks.
 
 ## Background
 

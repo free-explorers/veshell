@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
@@ -29,7 +30,7 @@ class DialogWindowTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dialog = ref.watch(dialogWindowStateProvider(windowId));
     final window = ref.watchMetaWindowOrNull(dialog.metaWindowId);
-    return TileTab(
+    final tab = TileTab(
       icon: AppIconById(id: dialog.properties.appId),
       title: dialog.properties.title ?? context.l10n.unknown,
       isSelected: isSelected,
@@ -40,6 +41,11 @@ class DialogWindowTab extends ConsumerWidget {
         if (isSelected && window != null && isExtractableDialog(window))
           ExtractTabAction(onPressed: () => _extract(ref, windowId)),
       ],
+    );
+    return PrivateWindowArea(
+      metaWindowId: dialog.metaWindowId,
+      isLine: true,
+      child: tab,
     );
   }
 }

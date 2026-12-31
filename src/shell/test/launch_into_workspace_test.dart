@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/app_drawer_desktop_entries.dart';
 import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
+import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/monitor/provider/platform_focused_view.dart';
@@ -26,6 +27,7 @@ import 'package:shell/window/model/window_manager_state.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
+import 'package:shell/workspace/model/launch_options.serializable.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/application_launcher.dart';
@@ -46,8 +48,9 @@ class _FakeWindowManager extends WindowManager {
 
   @override
   ApplicationTileId createApplicationTileForDesktopEntry(
-    LocalizedDesktopEntry entry,
-  ) => const ApplicationTileId('new');
+    LocalizedDesktopEntry entry, {
+    LaunchOptions options = const LaunchOptions(),
+  }) => const ApplicationTileId('new');
 }
 
 class _FakeWindowState extends ApplicationTileState {
@@ -116,6 +119,7 @@ void main() {
         ),
         monitorByViewIdProvider(1).overrideWithValue('M'),
         screenForViewProvider(1).overrideWithValue(_screen),
+        browserBookmarksProvider.overrideWithValue(const []),
         windowManagerProvider.overrideWith(_FakeWindowManager.new),
         focusIndicatorSettingProvider.overrideWithValue(FocusIndicator.none),
         statusBarSettingsProvider.overrideWithValue(statusBarSettingsFallback),

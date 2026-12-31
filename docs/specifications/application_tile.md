@@ -4,7 +4,9 @@
 
 An ApplicationTile is a [Tileable](tileable.md) that holds an application and
 stays in the layout even when the application is closed: a Wayland client,
-resumed from its resume context, or an application the shell draws itself.
+resumed from its resume context, or an application the shell draws itself. A
+tile whose *Persistent* option is off leaves with its application instead (see
+[Tile options](tile_options.md)).
 
 ## Source
 
@@ -112,11 +114,10 @@ Every closed tile's card holds the same parts, whatever the application
 The actions row keeps its height without actions, so the middle sits at the
 same place for every application.
 
-The selected tile's tab offers its display mode too, beside its close button
-(`DisplayModeMenuButton`): the mode's icon, and a click opens the menu of the
-modes (the current one checked) to pick another. A tile the tiled launcher
-opened starts at once, without showing its card, so the tab is where the mode
-is changed. A native tile, always maximized, has none.
+The menu of the tile's tab (right click or long press) offers its display mode
+too, *Persistent* and *Private*. A tile the tiled launcher opened starts at once, without
+showing its card, on the options chosen there. A native tile, always maximized,
+has no mode to choose.
 
 ## Resume context
 

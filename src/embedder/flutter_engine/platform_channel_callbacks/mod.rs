@@ -54,6 +54,7 @@ mod on_shell_ready;
 mod opening_token;
 mod pointer_exit;
 mod pointer_focus;
+mod private_tiles;
 mod release_texture;
 mod screen_cast_consent_decision;
 mod screen_cast_stop;
@@ -119,6 +120,9 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             }
             method if method.starts_with("browser_") => {
                 self::browser::browser(method_call, result, data)
+            }
+            method if method.starts_with("private_tiles_") => {
+                self::private_tiles::private_tiles(method_call, result, data)
             }
             method if method.starts_with("vault_") => self::vault::vault(method_call, result, data),
             "surface_visibility" => {

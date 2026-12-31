@@ -20,6 +20,7 @@ class TileTab extends HookWidget {
     required this.title,
     required this.isSelected,
     required this.onClose,
+    this.badge,
     this.isRunning = true,
     this.progress,
     this.onIconTap,
@@ -33,6 +34,9 @@ class TileTab extends HookWidget {
   final String title;
   final bool isSelected;
   final VoidCallback onClose;
+
+  /// Over the icon's corner, in a disc.
+  final IconData? badge;
 
   /// Dimmed otherwise.
   final bool isRunning;
@@ -93,6 +97,12 @@ class TileTab extends HookWidget {
                                 strokeWidth: 2,
                               ),
                             ),
+                          if (badge case final badge?)
+                            Positioned(
+                              right: -6,
+                              bottom: -6,
+                              child: _TabBadge(icon: badge),
+                            ),
                         ],
                       ),
                     ),
@@ -120,6 +130,28 @@ class TileTab extends HookWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A mark over the corner of a [TileTab]'s icon: [icon] in a disc.
+class _TabBadge extends StatelessWidget {
+  const _TabBadge({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.onPrimaryContainer,
+        shape: BoxShape.circle,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: ShellIcon(icon, size: 14, color: colorScheme.primaryContainer),
       ),
     );
   }

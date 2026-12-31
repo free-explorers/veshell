@@ -74,8 +74,8 @@ final key = (rect.left, rect.top, rect.right, rect.bottom);
 ## Icons
 
 - Use `ShellIcon` (`lib/shared/widget/shell_icon.dart`) instead of `Icon`. It
-  takes the same `IconData` and follows `IconTheme`, but draws the glyph
-  grid-fitted, so symbols stay crisp at fractional scales. Use Material Design
+  takes the same `IconData` and follows `IconTheme`, but starts the glyph on a
+  whole physical pixel, so symbols keep their sharp edges. Use Material Design
   Icons (`MdiIcons`): Flutter's `Icons` font has CFF outlines, which
   `ShellIcon` cannot read, so it would fall back to a soft `Icon`.
 - Reference icons as constants (`MdiIcons.plus`). A lookup by name, or a

@@ -21,15 +21,14 @@ void main() {
       expect(web.title(state, l10n), l10n.browser);
     });
 
-    test('a private page closes to a new private page', () {
-      const page = BrowserNativeState(url: 'https://a.org', private: true);
+    test('a private page is named by nothing it shows', () {
+      const page = BrowserNativeState(url: 'https://a.org', title: 'A');
 
+      expect(web.title(page, l10n), 'A');
       expect(
-        web.stateAfterClose(page),
-        const BrowserNativeState(private: true),
+        web.title(web.withPrivacy(page, private: true), l10n),
+        l10n.browser,
       );
-      // Named by nothing it shows.
-      expect(web.title(page, l10n), l10n.browser);
     });
 
     test('a tile saved before the exception blocks ads', () {
@@ -42,18 +41,6 @@ void main() {
 
       final allowed = saved.copyWith(thirdPartyCookies: true);
       expect(web.stateFromJson(allowed.toJson()), allowed);
-      expect(web.stateAfterClose(allowed), allowed);
-      expect(
-        web.stateAfterClose(allowed.copyWith(private: true)),
-        const BrowserNativeState(private: true),
-      );
-    });
-
-    test('a page keeps its address when it closes', () {
-      const page = BrowserNativeState(url: 'https://a.org', title: 'A');
-
-      expect(web.stateAfterClose(page), page);
-      expect(web.title(page, l10n), 'A');
     });
   });
 

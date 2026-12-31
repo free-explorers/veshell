@@ -991,6 +991,13 @@ pub fn window_source_entries<BackendData: crate::backend::Backend + 'static>(
         .meta_windows
         .values()
         .filter(|meta_window| meta_window.mapped)
+        // Those of private tiles are not shared.
+        .filter(|meta_window| {
+            !state
+                .capture_state
+                .private_windows
+                .contains(&meta_window.id)
+        })
         .map(|meta_window| CaptureSource {
             id: meta_window.id.clone(),
             label: meta_window
@@ -1940,7 +1947,7 @@ fn resolve_window_target<BackendData: crate::backend::Backend + 'static>(
         .meta_windows
         .get(meta_window_id)?
         .clone();
-    if !meta_window.mapped {
+    if !meta_window.mapped || state.capture_state.private_windows.contains(meta_window_id) {
         return None;
     }
     let surface = state.surfaces.get(&meta_window.surface_id)?.clone();

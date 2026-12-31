@@ -22,10 +22,8 @@ enum BrowserSearchEngine {
       values.asNameMap()[name] ?? duckduckgo;
 }
 
-/// What the address entry loads for [text]: [text] itself when it has a
-/// scheme, `https://` before what looks like a host (a dot or a port, no
-/// space), `http://` before `localhost`, and a search with [engine] for
-/// anything else.
+/// What the address entry loads for [text]: the address it is
+/// ([browserAddressFor]), or a search with [engine] for anything else.
 String browserUrlFor(
   String text, {
   BrowserSearchEngine engine = BrowserSearchEngine.duckduckgo,
@@ -34,6 +32,18 @@ String browserUrlFor(
   if (trimmed.isEmpty) {
     return '';
   }
+  return browserAddressFor(trimmed) ?? browserSearchUrl(trimmed, engine);
+}
+
+/// The results of [engine] for [query].
+String browserSearchUrl(String query, BrowserSearchEngine engine) =>
+    '${engine.searchUrl}${Uri.encodeQueryComponent(query.trim())}';
+
+/// The address [text] is: [text] itself when it has a scheme, `https://`
+/// before what looks like a host (a dot or a port, no space), `http://`
+/// before `localhost`; null when it is not one.
+String? browserAddressFor(String text) {
+  final trimmed = text.trim();
   if (_scheme.hasMatch(trimmed)) {
     return trimmed;
   }
@@ -46,7 +56,22 @@ String browserUrlFor(
       return 'https://$trimmed';
     }
   }
-  return '${engine.searchUrl}${Uri.encodeQueryComponent(trimmed)}';
+  return null;
+}
+
+/// The web page [url] is, written one way (`https://example.org` is
+/// `https://example.org/`), without the user name and password an address may
+/// carry; null when it is not a page of the web (`http`, `https`).
+String? browserPageKey(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null ||
+      !(uri.isScheme('http') || uri.isScheme('https')) ||
+      uri.host.isEmpty) {
+    return null;
+  }
+  return uri
+      .replace(userInfo: '', path: uri.path.isEmpty ? '/' : uri.path)
+      .toString();
 }
 
 /// [url] as a tab shows it while its page has no title: without the

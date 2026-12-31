@@ -9,7 +9,7 @@ import 'package:vector_graphics_compiler/vector_graphics_compiler.dart' as vg;
 
 /// Outlines of icon-font glyphs, read from the fonts bundled with the app.
 ///
-/// `ShellIcon` grid-fits symbol icons, which needs their geometry: Flutter
+/// `ShellIcon` draws symbol icons as shapes, which needs their geometry: Flutter
 /// draws an `Icon` as text and gives no access to the glyph's shape. The
 /// outline is read from the same font asset the `Icon` would use, so release
 /// builds keep tree-shaking icon fonts down to the glyphs the code references.

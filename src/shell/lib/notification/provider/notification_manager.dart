@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
@@ -32,9 +33,12 @@ import 'package:shell/screen/provider/pointer_screen.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
+import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/hosted_tiles.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
+import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/window/provider/window_navigation.dart';
+import 'package:shell/window/util/private_process.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 
 part 'notification_manager.g.dart';
@@ -59,6 +63,10 @@ class NotificationManager extends _$NotificationManager {
   /// opening notice covers an attention request made meanwhile.
   final _openingWindows = <MetaWindowId>{};
 
+  /// The last id of the history restored: only what came after it knows a
+  /// process of this session.
+  int _restoredIndex = 0;
+
   /// What to tell the tile that sent each live notification of a tile
   /// ([addFromTile]) once it is opened or dismissed.
   ///
@@ -69,6 +77,13 @@ class NotificationManager extends _$NotificationManager {
   NotificationManagerState build() {
     persist(
       ref.watch(persistentStorageStateProvider).requireValue,
+      encode: (state) => jsonEncode(
+        state.copyWith(
+          notificationMap: state.notificationMap.removeWhere(
+            (_, notification) => notification.isPrivate,
+          ),
+        ),
+      ),
       options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),
     );
     // The compositor owns the D-Bus surface and forwards accepted calls here;
@@ -109,6 +124,7 @@ class NotificationManager extends _$NotificationManager {
         lastIndex: 0,
       );
     }
+    _restoredIndex = restored.lastIndex;
     final history = <int, Notification>{};
     restored.notificationMap.forEach((id, notification) {
       if (notification.isSynthetic) {
@@ -199,14 +215,55 @@ class NotificationManager extends _$NotificationManager {
     return id;
   }
 
+  /// Whether a notification about [target], sent by process [pid] if known,
+  /// comes from a private tile. An application with several windows does not say
+  /// which one it is about: any private one counts.
+  bool _isPrivate(WindowId? target, {int? pid}) {
+    final windows = ref.read(windowManagerProvider).windows;
+    return (target is ApplicationTileId &&
+            windows.contains(target) &&
+            ref.readApplicationTile(target).private) ||
+        ref.runsPrivateTile(windows, pid);
+  }
+
+  /// Tile [windowId] became private: its notifications leave the history, those
+  /// of its process too (see [_isPrivate]), and those still shown leave with
+  /// their popup.
+  void makePrivate(ApplicationTileId windowId) {
+    final tile = ref.readApplicationTile(windowId);
+    final pid = tile.metaWindowId == null ? null : tile.properties.pid;
+    bool isOfTile(int id, Notification notification) =>
+        notification.targetWindowId == windowId ||
+        pid != null &&
+            id > _restoredIndex &&
+            notification.dbusNotification.pid == pid;
+    final kept = <int, Notification>{};
+    state.notificationMap.forEach((id, notification) {
+      if (!isOfTile(id, notification)) {
+        kept[id] = notification;
+      } else if (_popupChannels.containsKey(id)) {
+        kept[id] = notification.copyWith(isPrivate: true);
+      } else {
+        _fromTiles.remove(id)?.call(opened: false);
+        _attentionNotificationByWindow.removeWhere((_, value) => value == id);
+      }
+    });
+    if (kept.length != state.notificationMap.length ||
+        kept.values.any((notification) => notification.isPrivate)) {
+      state = state.copyWith(notificationMap: kept.lock);
+    }
+  }
+
   Notification _buildNotification(int id, DbusNotification dbusNotification) {
+    final target = resolveNotificationTargetWindow(ref, dbusNotification);
     return Notification(
       id: id,
       appId: _resolveAppId(dbusNotification),
       dbusNotification: dbusNotification,
       createdAt: DateTime.now(),
-      targetWindowId: resolveNotificationTargetWindow(ref, dbusNotification),
+      targetWindowId: target,
       targetMetaWindowId: _resolveTargetMetaWindowId(dbusNotification),
+      isPrivate: _isPrivate(target, pid: dbusNotification.pid),
     );
   }
 
@@ -375,6 +432,7 @@ class NotificationManager extends _$NotificationManager {
       targetWindowId: targetWindowId,
       targetMetaWindowId: metaWindowId,
       isSynthetic: true,
+      isPrivate: _isPrivate(targetWindowId, pid: metaWindow.pid),
     );
     _attentionNotificationByWindow[metaWindowId] = id;
     state = state.copyWith(
@@ -436,6 +494,7 @@ class NotificationManager extends _$NotificationManager {
       createdAt: DateTime.now(),
       targetWindowId: windowId,
       isSynthetic: true,
+      isPrivate: _isPrivate(windowId),
     );
     state = state.copyWith(
       notificationMap: state.notificationMap.add(id, notification),
@@ -448,7 +507,7 @@ class NotificationManager extends _$NotificationManager {
 
   /// Adds a notification of what the tile [windowId] shows (a Web page), as
   /// if it were a client's: it goes where a client's would, opening it brings
-  /// the tile back, and it stays in the history, unless it is [transient].
+  /// the tile back, and it stays in the history, unless the tile is private.
   ///
   /// [onClosed] is told once that the user opened it, or dismissed it; not
   /// when it is closed by [closeNotification] as `closedByCall`.
@@ -460,7 +519,6 @@ class NotificationManager extends _$NotificationManager {
     String? appId,
     String appIcon = '',
     String body = '',
-    bool transient = false,
   }) {
     final id = state.lastIndex + 1;
     final notification = Notification(
@@ -479,7 +537,7 @@ class NotificationManager extends _$NotificationManager {
       ),
       createdAt: DateTime.now(),
       targetWindowId: windowId,
-      isSynthetic: transient,
+      isPrivate: _isPrivate(windowId),
     );
     _fromTiles[id] = onClosed;
     state = state.copyWith(
@@ -579,7 +637,8 @@ class NotificationManager extends _$NotificationManager {
   }
 
   /// Pushes the transient popup to the channel matching the notification's
-  /// target. Displayed notifications only live in the persisted list.
+  /// target. Displayed notifications only live in the persisted list, unless
+  /// they are private: the list has none of those.
   void _showPopup(Notification notification) {
     final target = routeForWindow(
       notification.targetWindowId,
@@ -591,7 +650,7 @@ class NotificationManager extends _$NotificationManager {
       ),
       hostedTiles: ref.read(hostedTilesProvider),
     );
-    final channel = _popupChannelFor(target);
+    final channel = _popupChannelFor(target, isPrivate: notification.isPrivate);
     if (channel == null) {
       return;
     }
@@ -612,8 +671,16 @@ class NotificationManager extends _$NotificationManager {
         );
   }
 
-  String? _popupChannelFor(NotificationTarget target) {
+  String? _popupChannelFor(
+    NotificationTarget target, {
+    required bool isPrivate,
+  }) {
     return switch (target) {
+      DisplayedNotificationTarget(:final windowId) when isPrivate =>
+        windowNotificationChannel(windowId),
+      EphemeralDisplayedNotificationTarget() when isPrivate => ref.read(
+        placementScreenProvider,
+      ),
       DisplayedNotificationTarget() ||
       EphemeralDisplayedNotificationTarget() => null,
       WorkspaceNotificationTarget(:final workspaceId) =>
@@ -777,9 +844,11 @@ class NotificationManager extends _$NotificationManager {
     if (notification == null) {
       return;
     }
-    // An expired popup leaves the notification to open.
+    // An expired popup leaves the notification to open, unless it is private.
     final isFromTile = _fromTiles.containsKey(id);
-    if (isFromTile && reason != NotificationCloseReason.expired) {
+    final leaves =
+        notification.isPrivate || reason != NotificationCloseReason.expired;
+    if (isFromTile && leaves) {
       final onClosed = _fromTiles.remove(id);
       if (reason != NotificationCloseReason.closedByCall) {
         onClosed?.call(opened: false);
@@ -818,7 +887,7 @@ class NotificationManager extends _$NotificationManager {
         isRead: notification.isRead || markRead,
       ),
     );
-    if (removeFromHistory) {
+    if (removeFromHistory || notification.isPrivate) {
       notificationMap = notificationMap.remove(id);
     }
     state = state.copyWith(notificationMap: notificationMap);

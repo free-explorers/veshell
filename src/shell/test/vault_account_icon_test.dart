@@ -5,19 +5,19 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
-import 'package:shell/browser_app/model/browser_top_sites.serializable.dart';
-import 'package:shell/browser_app/provider/browser_top_sites.dart';
+import 'package:shell/browser_app/model/browser_visited_pages.serializable.dart';
+import 'package:shell/browser_app/provider/browser_visited_pages.dart';
 import 'package:shell/default_applications/provider/default_applications.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/vault/model/vault.serializable.dart';
 import 'package:shell/vault/widget/vault_account_icon.dart';
 
 /// The sites visited: example.org, with its icon at [_Sites.favicon].
-class _Sites extends BrowserTopSitesState {
+class _Sites extends BrowserVisitedPagesState {
   static String favicon = '';
 
   @override
-  BrowserTopSites build() => const BrowserTopSites().withVisit(
+  BrowserVisitedPages build() => const BrowserVisitedPages().withVisit(
     'https://example.org/',
     now: DateTime(2026),
     favicon: favicon,
@@ -39,7 +39,7 @@ void main() {
   Future<void> show(WidgetTester tester, String url) => tester.pumpWidget(
     ProviderScope(
       overrides: [
-        browserTopSitesStateProvider.overrideWith(_Sites.new),
+        browserVisitedPagesStateProvider.overrideWith(_Sites.new),
         // As the settings say without a choice of the user's.
         defaultApplicationIdProvider.overrideWith((ref, role) => role.nativeId),
       ],

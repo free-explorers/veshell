@@ -1,17 +1,16 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/shared/icon/glyph_outlines.dart';
-import 'package:shell/shared/icon/grid_fit.dart';
-import 'package:shell/shared/icon/grid_fitted_vector.dart';
+import 'package:shell/shared/icon/icon_drawing.dart';
+import 'package:shell/shared/icon/vector_icon.dart';
 import 'package:vector_graphics_compiler/vector_graphics_compiler.dart' as vg;
 
-/// A drop-in replacement for [Icon] that stays crisp at fractional scales.
+/// A drop-in replacement for [Icon] that starts on a whole physical pixel.
 ///
-/// [Icon] draws its glyph as text, so at a scale such as 1.2 the glyph's
-/// straight edges fall between pixels and every symbol looks soft. This
-/// widget reads the same glyph's outline from the same (tree-shaken) icon font
-/// and draws it grid-fitted: at the exact size, with its straight edges on
-/// whole pixels (see `grid_fit.dart`).
+/// [Icon] draws its glyph as text, wherever the layout put it: between pixels,
+/// even the edges designed to be sharp look soft. This widget reads the same
+/// glyph's outline from the same (tree-shaken) icon font and draws it as a
+/// [VectorIcon], its shape unchanged.
 ///
 /// Sizing, colour, opacity, text scaling, right-to-left mirroring and
 /// semantics follow [Icon] and the ambient [IconTheme]. While the outline is
@@ -60,7 +59,7 @@ class ShellIcon extends HookWidget {
     Widget child;
     if (icon == null) {
       child = SizedBox.square(dimension: iconSize);
-    } else if (instructions == null || !isGridFittable(instructions)) {
+    } else if (instructions == null || !isDrawableIcon(instructions)) {
       child = Icon(
         icon,
         size: iconSize,
@@ -77,7 +76,7 @@ class ShellIcon extends HookWidget {
           maxWidth: iconSize,
           minHeight: iconSize,
           maxHeight: iconSize,
-          child: GridFittedVector(
+          child: VectorIcon(
             instructions: instructions,
             size: iconSize,
             color: iconColor,

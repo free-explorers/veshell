@@ -1,0 +1,33 @@
+# The user sees a private tile as any other; a capture has a plain surface with
+# the private mark in its place, in its tab's and in its workspace's button's.
+# `compositor: true` takes the way of the user's own screenshots.
+name: Captures hide a private tile
+fixture: window-apps
+size: 1280x800
+steps:
+  - wait_for: {find: text=Gamma, visible: true}
+  - client: zenity --info --text=Secret --title=Hidden
+  - wait_for: {find: type=ApplicationTileTab, count: 1, timeout: 15000}
+  - wait: 1000
+  - touch: {x: 120, y: 24, holdMs: 1000}
+  - wait_for: {find: text=Private, visible: true}
+  - settle: true
+  - tap: text=Private
+  - wait: 1000
+  - screenshot: {name: captured, compositor: true}
+  # Game mode, entered: the window is drawn over the shell's frame.
+  - touch: {x: 120, y: 24, holdMs: 1000}
+  - wait_for: {find: text=Display mode, visible: true}
+  - settle: true
+  - tap: text=Display mode
+  - wait_for: {find: text=Game, visible: true}
+  - settle: true
+  - tap: text=Game
+  - wait_for: {find: text=Click to enter, visible: true}
+  - settle: true
+  - tap: {x: 660, y: 600}
+  - wait: 2000
+  - screenshot: {name: game, compositor: true}
+expect:
+  - golden: captured
+  - golden: game

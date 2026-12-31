@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/native_app/native_application.dart';
@@ -11,6 +12,7 @@ import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/screen/provider/workspace_display_mode.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
+import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
@@ -30,15 +32,31 @@ class WorkspaceIcon extends ConsumerWidget {
 
     // Each tile by what its icon shows: a native application's may be its own
     // (a page's icon).
-    final icons = [
+    var icons = <_TileIcon>[
       for (final windowId in workspaceState.applicationTiles)
-        ref.watch(applicationTileStateProvider(windowId).select(_tileIcon)),
+        _privateIcon(ref, windowId) ??
+            ref.watch(applicationTileStateProvider(windowId).select(_tileIcon)),
     ];
+    // Several sites are Web.
+    if (displayMode == WorkspaceDisplayMode.hybrid &&
+        icons.toSet().length > 1) {
+      icons = [for (final icon in icons) _TileIcon(icon.appId, null)];
+    }
 
     // An empty workspace is a screen's "+", whatever it was before.
     if (icons.isEmpty) return const ShellIcon(MdiIcons.plus);
     final forcedCategory = workspaceState.forcedCategory;
     if (forcedCategory != null) return CategoryIcon(category: forcedCategory);
+
+    // It would name the application of a private tile, or its category.
+    final hasPrivate = workspaceState.applicationTiles
+        .map(
+          (windowId) => ref.watch(
+            applicationTileStateProvider(windowId).select((w) => w.private),
+          ),
+        )
+        .toList()
+        .contains(true);
 
     final rankedIcons = rankApplications(icons);
     final hasOneApplication =
@@ -49,7 +67,7 @@ class WorkspaceIcon extends ConsumerWidget {
       ],
     );
 
-    return switch (displayMode) {
+    final icon = switch (displayMode) {
       WorkspaceDisplayMode.hybrid =>
         hasOneApplication || workspaceState.category == null
             ? applicationIcon()
@@ -59,6 +77,7 @@ class WorkspaceIcon extends ConsumerWidget {
       ),
       WorkspaceDisplayMode.application => applicationIcon(),
     };
+    return HiddenFromCaptures(hidden: hasPrivate, child: icon);
   }
 }
 
@@ -67,20 +86,48 @@ class WorkspaceIcon extends ConsumerWidget {
 _TileIcon _tileIcon(ApplicationTile tile) =>
     _TileIcon(tile.properties.appId, tile.native?.state);
 
+/// What stands for tile [windowId] if it is private and shows an icon that
+/// nothing saves. The workspace's icon is hidden from captures then.
+_TileIcon? _privateIcon(WidgetRef ref, ApplicationTileId windowId) {
+  final (appId, state) = ref.watch(
+    applicationTileStateProvider(windowId).select(
+      (tile) => (
+        tile.properties.appId,
+        tile.private && tile.isOpen ? tile.native?.state : null,
+      ),
+    ),
+  );
+  final data = state == null
+      ? null
+      : nativeApplicationOf(state).privateIcon(ref, windowId);
+  return data == null ? null : _TileIcon.private(appId, data);
+}
+
 /// Two tiles whose icons show the same are equal.
 @immutable
 class _TileIcon {
   _TileIcon(this.appId, NativeState? state)
     : key = state == null ? null : nativeApplicationOf(state).iconKey(state),
-      _state = state;
+      _state = state,
+      _isPrivate = false;
+
+  /// An icon given as [data], which has no file.
+  const _TileIcon.private(this.appId, String data)
+    : key = data,
+      _state = null,
+      _isPrivate = true;
 
   final String appId;
 
-  /// See [NativeApplication.iconKey].
+  /// See [NativeApplication.iconKey]; the icon itself for a private tile's.
   final String? key;
   final NativeState? _state;
+  final bool _isPrivate;
 
   Widget build() {
+    if (key case final data? when _isPrivate) {
+      return AppIconByData(data: data);
+    }
     final state = _state;
     return (state == null || key == null
             ? null

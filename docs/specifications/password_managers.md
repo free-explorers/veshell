@@ -492,8 +492,8 @@ the window's page is on, and types them only while it still is
   alone.
 - An account's icon says what it is for, by its first address
   (`VaultAccountIcon`): an application's icon, a generic one while it is not
-  installed; a site's once visited in Web (the icon Web keeps with the sites
-  it offers on a new page, on this machine: nothing is fetched for the list),
+  installed; a site's once visited in Web (the icon Web keeps with the
+  pages visited, on this machine: nothing is fetched for the list),
   else the default browser's; an account's for any other entry. The Helm's
   entries show it too.
 - Each account has a *Copy* button opening a menu (`VaultCopyMenu`, as in

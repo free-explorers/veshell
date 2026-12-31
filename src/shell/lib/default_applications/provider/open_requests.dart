@@ -95,7 +95,10 @@ class OpenRequests extends _$OpenRequests {
       }
       final tile = ref
           .read(windowManagerProvider.notifier)
-          .createNativeWindow(state);
+          .createNativeWindow(
+            state,
+            private: origin != null && ref.readApplicationTile(origin).private,
+          );
       await ref.workspaceNotifier(workspaceId).insertWindowAfterSelected(tile);
       bringWindowIntoView(ref, tile);
     }

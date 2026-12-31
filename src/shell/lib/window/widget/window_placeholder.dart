@@ -291,9 +291,15 @@ class WindowPlaceholder extends HookConsumerWidget {
         Widget resumeActions() => _ResumeActions(
           message: context.l10n.resumeFailed,
           retryLabel: context.l10n.retry,
-          forgetLabel: context.l10n.forgetSavedContext,
+          forgetLabel: window.persistent
+              ? context.l10n.forgetSavedContext
+              : context.l10n.close,
+          forgetIcon: window.persistent ? MdiIcons.eraser : MdiIcons.close,
           onRetry: retry,
-          onForget: forgetResumeContext,
+          // A tile that is not persistent has nothing to go back to.
+          onForget: window.persistent
+              ? forgetResumeContext
+              : notifier.dismissFailedLaunch,
         );
 
         // Every placeholder's card holds the same: the tile's actions, its
@@ -341,7 +347,7 @@ class WindowPlaceholder extends HookConsumerWidget {
                   tooltip: context.l10n.closeLogs,
                   onPressed: () {
                     launchFailed.value = false;
-                    startingTiles.done(window.windowId);
+                    notifier.dismissFailedLaunch();
                   },
                   icon: const ShellIcon(MdiIcons.close),
                 ),
@@ -552,6 +558,7 @@ class _ResumeActions extends StatelessWidget {
     required this.message,
     required this.retryLabel,
     required this.forgetLabel,
+    required this.forgetIcon,
     required this.onRetry,
     required this.onForget,
   });
@@ -559,6 +566,7 @@ class _ResumeActions extends StatelessWidget {
   final String message;
   final String retryLabel;
   final String forgetLabel;
+  final IconData forgetIcon;
   final Future<void> Function() onRetry;
   final void Function() onForget;
 
@@ -586,7 +594,7 @@ class _ResumeActions extends StatelessWidget {
               ),
               TextButton.icon(
                 onPressed: onForget,
-                icon: const ShellIcon(MdiIcons.eraser),
+                icon: ShellIcon(forgetIcon),
                 label: Text(forgetLabel),
               ),
             ],

@@ -10,12 +10,10 @@ settings: {passwordManagers: {profiles: [{id: fake, kind: fake}]}}
 steps:
   # Not a client of the instance: what the page says is in its log.
   - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
-  - type: Web
-  - wait_for: {find: text=Web, visible: true}
-  - key: Enter
-  - wait_for: {find: text=Search or enter an address, visible: true}
+  - wait_for: {find: text=Beta, visible: true}
   - type: 'http://localhost:18732/login_field.html'
     via: flutter
+  - wait_for: {find: type=LauncherResult, visible: true}
   - key: Enter
   - wait_for: {find: type=BrowserLoginButton, visible: true, timeout: 20000}
   - wait: 1000

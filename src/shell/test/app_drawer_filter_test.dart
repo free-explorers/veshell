@@ -83,25 +83,4 @@ void main() {
       'Files',
     );
   });
-
-  group('matchedNameRanges', () {
-    List<String> bold(String name, String query) => [
-      for (final range in matchedNameRanges(name, query))
-        range.textInside(name),
-    ];
-
-    test('marks each name word a query word starts', () {
-      expect(bold('LibreOffice Writer', 'writ libre'), ['Libre', 'Writ']);
-      expect(bold('Firefox', 'FIRE'), ['Fire']);
-    });
-
-    test('keeps the longest query word per name word', () {
-      expect(bold('Firefox', 'f fire'), ['Fire']);
-    });
-
-    test('marks nothing for an empty or keyword-only match', () {
-      expect(bold('Firefox', ''), isEmpty);
-      expect(bold('Firefox', 'browser'), isEmpty);
-    });
-  });
 }

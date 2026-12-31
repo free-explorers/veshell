@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_dragging_state.dart';
 import 'package:shell/meta_window/provider/meta_window_resizing_state.dart';
@@ -802,7 +803,7 @@ class FloatableWindow extends HookConsumerWidget {
       // The listener lives inside the `Positioned` (which must stay a direct
       // child of the stack) and before the window, so a press raises the
       // window before any drag or resize handle acts on it.
-      child: content,
+      child: PrivateWindowArea(metaWindowId: metaWindowId, child: content),
     );
   }
 }

@@ -6,6 +6,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/capture/util/private_marks.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/settings/provider/state/optimized_overview_setting.dart';
@@ -56,6 +58,8 @@ class OverviewBlurTarget extends HookConsumerWidget {
     final boundaryKey = useMemoized(GlobalKey.new);
     final frozen = useState<ui.Image?>(null);
     final frozenSize = useRef<Size?>(null);
+    // Where the frozen image shows private tiles, whose own marks go with it.
+    final frozenMarks = useRef<List<Rect>>(const []);
 
     // An unmount while frozen (a screen subtree rebuilt with the overview
     // open) would otherwise leak the full-screen capture.
@@ -92,6 +96,7 @@ class OverviewBlurTarget extends HookConsumerWidget {
         if (cancelled) return;
         final boundary = boundaryKey.currentContext?.findRenderObject();
         if (boundary is! RenderRepaintBoundary || boundary.size.isEmpty) return;
+        final marks = PrivateMarks.instance.within(boundary);
         final ui.Image image;
         try {
           image = await boundary.toImage(pixelRatio: pixelRatio);
@@ -104,6 +109,7 @@ class OverviewBlurTarget extends HookConsumerWidget {
           image.dispose();
           return;
         }
+        frozenMarks.value = marks;
         _swap(frozen, frozenSize, boundary.size, image);
       }
 
@@ -190,12 +196,21 @@ class OverviewBlurTarget extends HookConsumerWidget {
                   child: child,
                 ),
               ),
-              if (frozenImage != null)
+              if (frozenImage != null) ...[
                 RawImage(
                   image: frozenImage,
                   scale: View.of(context).devicePixelRatio,
                   fit: BoxFit.fill,
                 ),
+                for (final mark in frozenMarks.value)
+                  Positioned.fromRect(
+                    rect: mark,
+                    child: const HiddenFromCaptures(
+                      hidden: true,
+                      child: SizedBox.expand(),
+                    ),
+                  ),
+              ],
             ],
           ),
         );

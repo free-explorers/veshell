@@ -5,6 +5,9 @@
 # the tile's commands first while Ctrl+R still finds every command. Each
 # command is appended to both files at the next prompt. The working directory
 # is reported at each prompt (OSC 7).
+#
+# Without the tile's file (the tile is private, or became so), no command is
+# kept, in either history.
 
 if [ -r "$HOME/.bashrc" ]; then
     . "$HOME/.bashrc"
@@ -29,8 +32,10 @@ if [ -n "$VESHELL_TERMINAL_HISTORY" ]; then
                 builtin history -r "$__veshell_history"
             fi
         fi
-        builtin history -a "$__veshell_pending"
-        if [ -s "$__veshell_pending" ]; then
+        if [ ! -e "$__veshell_history" ]; then
+            unset HISTFILE
+        elif builtin history -a "$__veshell_pending" &&
+            [ -s "$__veshell_pending" ]; then
             while IFS= read -r line || [ -n "$line" ]; do
                 printf '%s\n' "$line" >>"$__veshell_history"
                 if [ -n "$HISTFILE" ]; then

@@ -7,12 +7,10 @@ size: 1280x800
 via: compositor
 steps:
   - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
-  - type: Web
-  - wait_for: {find: text=Web, visible: true}
-  - key: Enter
-  - wait_for: {find: text=Search or enter an address, visible: true}
+  - wait_for: {find: text=Beta, visible: true}
   - type: 'http://127.0.0.1:18732/opens.html'
     via: flutter
+  - wait_for: {find: type=LauncherResult, visible: true}
   - key: Enter
   - wait_for: {find: type=BrowserTabNavigation, count: 1, timeout: 20000}
   - wait: 4000

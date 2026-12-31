@@ -39,8 +39,8 @@ dependencies:
 
   jovial_svg: ^1.1.15
   flutter_svg: ^2.0.9
-  # Parses SVG icons into flat drawing commands for grid fitting
-  # (lib/shared/icon/grid_fit.dart). Already used by flutter_svg.
+  # Parses SVG icons into flat drawing commands
+  # (lib/shared/icon/icon_drawing.dart). Already used by flutter_svg.
   vector_graphics_compiler: ^1.2.3
   # RenderingStrategy.raster for SVGs drawn through flutter_svg, which does
   # not re-export it. Already used by flutter_svg.

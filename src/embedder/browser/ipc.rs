@@ -105,6 +105,12 @@ pub enum Request {
         tile: String,
         allowed: bool,
     },
+    /// Whether the page is private: it is made again, in the private session
+    /// or out of it. What was kept of the tile goes as it becomes private.
+    Private {
+        tile: String,
+        private: bool,
+    },
     /// The user's answer to what a page asked ([`Event::Asked`]).
     Answer {
         id: u64,
@@ -478,6 +484,9 @@ pub struct PageState {
     /// The page's icon: a PNG file in the user's cache, named after its
     /// content (so a changed icon is a new path); empty while it has none.
     pub favicon: String,
+    /// A private page's icon, a PNG in base64: it is written nowhere. Empty
+    /// for another page, and while it has none.
+    pub favicon_data: String,
     /// What the page says of itself once loaded (its Open Graph and meta
     /// tags), for its tile's placeholder: the site's name, a description
     /// and the first paragraph of its content. Empty for a private page, and while loading.

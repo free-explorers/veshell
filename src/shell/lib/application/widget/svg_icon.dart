@@ -8,27 +8,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/util/normalizing_svg_file_loader.dart';
 import 'package:shell/application/util/svg_css_inliner.dart';
 import 'package:shell/application/util/symbolic_svg.dart';
-import 'package:shell/shared/icon/grid_fit.dart';
-import 'package:shell/shared/icon/grid_fitted_vector.dart';
+import 'package:shell/shared/icon/icon_drawing.dart';
+import 'package:shell/shared/icon/vector_icon.dart';
 import 'package:shell/shared/util/background_batcher.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:vector_graphics/vector_graphics_compat.dart'
     show RenderingStrategy;
 import 'package:vector_graphics_compiler/vector_graphics_compiler.dart' as vg;
 
-/// An SVG icon file drawn grid-fitted (see `grid_fit.dart`): crisp at the
-/// exact size, whatever the icon theme and the display scale.
+/// An SVG icon file, drawn at the exact size (see [VectorIcon]).
 ///
 /// The file is parsed once, off the UI isolate, with the same CSS inlining and
-/// normalization as [NormalizingSvgFileLoader]. An icon that uses what the
-/// fitter cannot draw (masks, text, embedded images, patterns), or that fails
-/// to parse, is drawn by flutter_svg as before.
+/// normalization as [NormalizingSvgFileLoader]. An icon that uses what
+/// [VectorIcon] cannot draw (masks, text, embedded images, patterns), or that
+/// fails to parse, is drawn by flutter_svg as before.
 ///
 /// A symbolic icon (see [isSymbolicSvg]) is tinted with the ambient
 /// [IconTheme] colour, as GTK and Plasma draw them in their surface's
 /// foreground colour: its own colour is a dark placeholder.
-class GridFitSvgIcon extends HookWidget {
-  const GridFitSvgIcon({required this.file, required this.size, super.key});
+class SvgIcon extends HookWidget {
+  const SvgIcon({required this.file, required this.size, super.key});
 
   final File file;
   final double size;
@@ -46,11 +45,11 @@ class GridFitSvgIcon extends HookWidget {
         ? IconTheme.of(context).color
         : null;
     final instructions = icon?.instructions;
-    if (instructions == null || !isGridFittable(instructions)) {
+    if (instructions == null || !isDrawableIcon(instructions)) {
       return SvgPicture(
         NormalizingSvgFileLoader(file),
         // Rasterized (multisampled, once) rather than drawn as aliased
-        // paths: see GridFittedVector.
+        // paths: see VectorIcon.
         renderingStrategy: RenderingStrategy.raster,
         colorFilter: tint == null
             ? null
@@ -58,11 +57,7 @@ class GridFitSvgIcon extends HookWidget {
       );
     }
     return Center(
-      child: GridFittedVector(
-        instructions: instructions,
-        size: size,
-        color: tint,
-      ),
+      child: VectorIcon(instructions: instructions, size: size, color: tint),
     );
   }
 }
@@ -100,7 +95,7 @@ _ParsedSvgIcon _parseSvgIcon(String path) {
 }
 
 /// Parsed icon files, by path. Icon files are few and their parse is the
-/// expensive part; the fitted pictures are cached by `GridFittedVector`.
+/// expensive part; the drawn images are cached by `VectorIcon`.
 abstract final class _SvgIconCache {
   static final _parsed = <String, _ParsedSvgIcon>{};
   static final _pending = <String, Future<_ParsedSvgIcon>>{};
@@ -125,7 +120,7 @@ abstract final class _SvgIconCache {
         );
       }
       if (result.error case final error?) {
-        iconLog.fine('Grid fitting skipped for $path: $error');
+        iconLog.fine('Left to flutter_svg: $path: $error');
       }
       _parsed[path] = result;
       unawaited(_pending.remove(path));

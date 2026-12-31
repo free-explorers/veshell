@@ -10,7 +10,7 @@ steps:
   - tap: {x: 24, y: 775}
   - wait_for: {find: text=Create new screen, visible: true}
   - tap: {x: 467, y: 451}
-  - wait_for: {find: text=Search apps, count: 2}
+  - wait_for: {find: text=Search or enter an address, count: 2}
   # A press on the first screen closes the menu.
   - tap: {x: 620, y: 300}
   - wait_for: {find: text=Create new screen, count: 0}

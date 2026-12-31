@@ -31,8 +31,11 @@ import 'package:shell/window/provider/dialog_set_for_window.dart';
 import 'package:shell/window/provider/dialog_window_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
 import 'package:shell/window/provider/hosted_tiles.dart';
+import 'package:shell/window/provider/restored_tiles.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/title_reassociation.dart';
+import 'package:shell/window/util/private_process.dart';
+import 'package:shell/workspace/model/launch_options.serializable.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:uuid/uuid.dart';
 
@@ -54,26 +57,25 @@ class WindowManager extends _$WindowManager {
       options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),
     );
 
-    // What the last session had open over another tile went with it.
+    // What the last session had open over another tile went with it, and so
+    // did the tiles that are not persistent. One whose state file is missing
+    // cannot be restored: reading its provider would throw forever.
     final hosted = stateOrNull?.hosted ?? const ISetConst<String>({});
-    for (final uuid in hosted) {
-      unawaited(
-        Future.value(
-          storage.delete(applicationTileStorageKey(ApplicationTileId(uuid))),
-        ),
-      );
+    final gone = {
+      for (final uuid in hosted) ApplicationTileId(uuid),
+      ...?stateOrNull?.windows.whereType<ApplicationTileId>().where(
+        (id) => !isTileRestored(storage, id),
+      ),
+    };
+    for (final id in gone) {
+      unawaited(Future.value(storage.delete(applicationTileStorageKey(id))));
     }
 
     return stateOrNull?.copyWith(
           hosted: const ISetConst({}),
           windows: state.windows
               .whereType<ApplicationTileId>()
-              .where((id) => !hosted.contains(id.uuid))
-              // Drop ids whose state file is missing: such a tile cannot be
-              // restored and reading its provider would throw forever.
-              .where(
-                (id) => storage.read(applicationTileStorageKey(id)) != null,
-              )
+              .where((id) => !gone.contains(id))
               // Widen back to `WindowId`: `whereType` would otherwise leave an
               // `ISet<ApplicationTileId>` behind and adding a dialog/ephemeral
               // id to it throws at runtime.
@@ -83,10 +85,11 @@ class WindowManager extends _$WindowManager {
         WindowManagerState(windows: <WindowId>{}.lock);
   }
 
-  /// Create application tile for desktop entry
+  /// Create application tile for desktop entry, with a copy of [options].
   ApplicationTileId createApplicationTileForDesktopEntry(
-    LocalizedDesktopEntry entry,
-  ) {
+    LocalizedDesktopEntry entry, {
+    LaunchOptions options = const LaunchOptions(),
+  }) {
     final windowId = ApplicationTileId(_uuidGenerator.v4());
     _log.info('Creating new ApplicationTile $windowId');
     final appId = entry.desktopEntry.id ?? '';
@@ -105,8 +108,16 @@ class WindowManager extends _$WindowManager {
             : nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
       ),
       source: nativeState == null
-          ? const TileSource.client()
-          : TileSource.native(state: nativeState, isOpen: true),
+          ? TileSource.client(displayMode: options.displayMode)
+          : TileSource.native(
+              state: nativeStateWithPrivacy(
+                nativeState,
+                private: options.private,
+              ),
+              isOpen: true,
+            ),
+      persistent: options.persistent,
+      private: options.private,
     );
 
     ref.applicationTileNotifier(windowId).initialize(applicationTile);
@@ -118,19 +129,32 @@ class WindowManager extends _$WindowManager {
   /// Creates the tile of a native application, open on [nativeState]: a
   /// Terminal opened from Files in a folder, a page a page opened. It is [id]
   /// when the application named it already.
+  ///
+  /// [launchedOn] is [nativeState] when it is a bookmark of the user's, which
+  /// a [private] tile may keep.
   ApplicationTileId createNativeWindow(
     NativeState nativeState, {
     ApplicationTileId? id,
+    NativeState? launchedOn,
+    bool persistent = true,
+    bool private = false,
   }) {
     final windowId = id ?? ApplicationTileId(_uuidGenerator.v4());
     _log.info('Creating new native ApplicationTile $windowId');
+    final shown = nativeStateWithPrivacy(nativeState, private: private);
     final applicationTile = ApplicationTile(
       windowId: windowId,
       properties: WindowProperties(
         appId: nativeApplicationOf(nativeState).appId,
-        title: nativeTitle(nativeState, ref.read(shellLocalizationsProvider)),
+        title: nativeTitle(shown, ref.read(shellLocalizationsProvider)),
       ),
-      source: TileSource.native(state: nativeState, isOpen: true),
+      source: TileSource.native(
+        state: shown,
+        launchedOn: launchedOn,
+        isOpen: true,
+      ),
+      persistent: persistent,
+      private: private,
     );
     ref.applicationTileNotifier(windowId).initialize(applicationTile);
     state = state.copyWith(windows: state.windows.add(windowId));
@@ -219,6 +243,8 @@ class WindowManager extends _$WindowManager {
       source: TileSource.client(
         displayMode: displayMode ?? DisplayMode.maximized,
       ),
+      // A further window of a private tile's application.
+      private: ref.runsPrivateTile(state.windows, metaWindow.pid),
     );
 
     // The matcher chose this tile for the native window; if a late relation

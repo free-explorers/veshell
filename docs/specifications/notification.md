@@ -94,6 +94,11 @@ A new session keeps only the history: every restored notification is loaded as
 read and closed (its window belonged to a previous session anyway) and
 synthesized entries are dropped.
 
+One of a [private tile](tile_options.md#private) (`isPrivate`) is never
+written, is not listed, and leaves with its popup, which it has even when its
+tile is displayed. Those of a tile that becomes private, and of its process,
+leave the history.
+
 ## Routing
 
 A notification is routed to the workspace/window of the application that sent
@@ -144,7 +149,8 @@ received, in the channel matching its route:
 - `workspace:<workspaceId>` for workspace targets,
 - `window:<uuid>` for tile targets,
 - the screen id for default/unresolved targets,
-- displayed targets (tile or ephemeral-in-overview) get no popup.
+- displayed targets (tile or ephemeral-in-overview) get no popup, unless the
+  notification is private: it then has the tile's, or the screen's.
 
 A dismissed or expired popup is never shown again; only the overview list and
 the workspace dot keep track of it. Their duration follows the D-Bus

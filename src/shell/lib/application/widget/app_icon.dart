@@ -1,5 +1,7 @@
-import 'dart:io';
+import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -9,9 +11,10 @@ import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/application/provider/png_pixel_size.dart';
 import 'package:shell/application/util/icon_size.dart';
-import 'package:shell/application/widget/grid_fit_svg_icon.dart';
+import 'package:shell/application/widget/svg_icon.dart';
 import 'package:shell/application/widget/letter_app_icon.dart';
 import 'package:shell/native_app/native_applications.dart';
+import 'package:shell/shared/widget/icon_plate.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 
 /// Below this fraction of the icon box, a raster icon is not stretched to the
@@ -101,15 +104,13 @@ class AppIconByPath extends StatelessWidget {
     // RawImage using a provider-owned ui.Image can lose its handle when the
     // provider is rebuilt during icon-theme initialization at session start.
     if (iconFile.path.endsWith('.svg')) {
-      // Grid-fitted, so the icon stays crisp at fractional scales; it falls
-      // back to flutter_svg (through the CSS-normalizing loader) for what the
-      // fitter cannot draw. A symbolic icon (an application that only ships
+      // Drawn at the exact size; it falls back to flutter_svg (through the
+      // CSS-normalizing loader) for what it cannot draw itself. A symbolic icon (an application that only ships
       // `-symbolic` ones) is tinted with the ambient `IconTheme` colour.
-      return GridFitSvgIcon(file: iconFile, size: logicalSize);
+      return SvgIcon(file: iconFile, size: logicalSize);
     }
-    // A PNG cannot be grid-fitted: it is scaled down when drawn, with mipmaps
-    // (`Image`'s default medium filter quality), the sharpest a fixed-size
-    // image gets at a fractional scale. So it is decoded at its own size, not
+    // A PNG is scaled down when drawn, with mipmaps (`Image`'s default medium
+    // filter quality), the sharpest a fixed-size image gets at a fractional scale. So it is decoded at its own size, not
     // at the bucket: the engine's decode-time resize (`cacheWidth`) is
     // bilinear without mipmaps, and from a picture several times the box (a
     // 194 px favicon in a 32 px tab) it keeps one pixel in a few and draws
@@ -121,7 +122,7 @@ class AppIconByPath extends StatelessWidget {
         pixelSize.longestSide <
             logicalSize * devicePixelRatio * _plateThreshold) {
       return _PlatedRasterIcon(
-        file: iconFile,
+        image: FileImage(iconFile),
         size: pixelSize / devicePixelRatio,
         label: label,
       );
@@ -134,6 +135,42 @@ class AppIconByPath extends StatelessWidget {
       iconFile,
       cacheWidth: rasterIconCacheWidth(pixelSize, bucket),
       fit: BoxFit.contain,
+    );
+  }
+}
+
+/// An icon that has no file: [data] is a PNG in base64, drawn as
+/// [AppIconByPath] draws one.
+class AppIconByData extends HookWidget {
+  const AppIconByData({required this.data, super.key});
+
+  final String data;
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = useMemoized(() => base64Decode(data), [data]);
+    final image = useMemoized(() => MemoryImage(bytes), [bytes]);
+    // The image cache would hold it after its tile is gone.
+    useEffect(
+      () =>
+          () => unawaited(image.evict()),
+      [image],
+    );
+    final pixelSize = readPngPixelSize(bytes);
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          pixelSize != null &&
+              pixelSize.longestSide <
+                  constraints.biggest.shortestSide *
+                      devicePixelRatio *
+                      _plateThreshold
+          ? _PlatedRasterIcon(
+              image: image,
+              size: pixelSize / devicePixelRatio,
+              label: null,
+            )
+          : Image(image: image, fit: BoxFit.contain, gaplessPlayback: true),
     );
   }
 }
@@ -181,12 +218,12 @@ class AppIconById extends ConsumerWidget {
 /// small among full-size icons. The plate matches [LetterAppIcon]'s shape.
 class _PlatedRasterIcon extends StatelessWidget {
   const _PlatedRasterIcon({
-    required this.file,
+    required this.image,
     required this.size,
     required this.label,
   });
 
-  final File file;
+  final ImageProvider image;
 
   /// The icon's own size, in logical pixels.
   final Size size;
@@ -201,14 +238,9 @@ class _PlatedRasterIcon extends StatelessWidget {
         return Semantics(
           label: label,
           image: true,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(boxSize * 0.22),
-            ),
-            child: Center(
-              child: Image.file(file, width: size.width, height: size.height),
-            ),
+          child: IconPlate(
+            size: boxSize,
+            child: Image(image: image, width: size.width, height: size.height),
           ),
         );
       },

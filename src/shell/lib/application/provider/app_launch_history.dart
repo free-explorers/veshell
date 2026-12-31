@@ -35,11 +35,15 @@ class AppLaunchHistoryState extends _$AppLaunchHistoryState {
   /// Records that [entry] was launched now.
   void recordLaunch(LocalizedDesktopEntry entry) {
     final id = entry.desktopEntry.id;
-    if (id == null) {
-      return;
+    if (id != null) {
+      recordLaunchOf(id);
     }
-    state = state.withLaunch(id, DateTime.now());
   }
+
+  /// Records that [id], an application or a bookmark of the launcher, was
+  /// opened now.
+  void recordLaunchOf(String id) =>
+      state = state.withLaunch(id, DateTime.now());
 }
 
 /// The desktop file IDs of the launched applications, most used first.

@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
-import 'package:shell/browser_app/provider/browser_top_sites.dart';
+import 'package:shell/browser_app/provider/browser_visited_pages.dart';
 import 'package:shell/default_applications/model/default_application.dart';
 import 'package:shell/default_applications/provider/default_applications.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -40,8 +40,8 @@ class VaultAccountIcon extends ConsumerWidget {
       return ShellIcon(MdiIcons.accountKey, size: size);
     }
     final favicon = ref.watch(
-      browserTopSitesStateProvider.select(
-        (sites) => sites.siteOf(account.url)?.favicon ?? '',
+      browserVisitedPagesStateProvider.select(
+        (pages) => pages.iconsOf(account.url).favicon,
       ),
     );
     if (favicon.isEmpty || !File(favicon).existsSync()) {

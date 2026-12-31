@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -5,6 +6,7 @@ use std::sync::Arc;
 use std::thread;
 
 pub mod pipewire;
+pub mod private_mask;
 pub mod recording;
 pub mod shm;
 pub mod state;
@@ -524,6 +526,33 @@ fn render_surface_layer_pixels(
     Ok(((canvas_physical.w, canvas_physical.h).into(), pixels))
 }
 
+/// Whether one of the [surfaces] drawn over the shell's frame (a game's) is a
+/// private tile's window.
+fn shows_private_window<BackendData: Backend + 'static>(
+    state: &State<BackendData>,
+    surfaces: &[WlSurface],
+) -> bool {
+    state.capture_state.private_windows.iter().any(|id| {
+        state
+            .meta_window_state
+            .meta_windows
+            .get(id)
+            .and_then(|window| state.surfaces.get(&window.surface_id))
+            .is_some_and(|surface| surfaces.contains(surface))
+    })
+}
+
+/// The windows of private tiles are now [windows]: those shared are no longer.
+pub fn set_private_windows<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    windows: HashSet<String>,
+) {
+    for window in &windows {
+        crate::portal::service::close_source_share_sessions(state, window);
+    }
+    state.capture_state.private_windows = windows;
+}
+
 /// Renders the live client pixels of one MetaWindow viewport into
 /// capture-owned CPU storage.
 ///
@@ -545,6 +574,9 @@ pub fn capture_window_pixels<BackendData: Backend + 'static>(
             .ok_or_else(|| format!("Shared window {meta_window_id} no longer exists"))?;
         if !meta_window.mapped {
             return Err(format!("Shared window {meta_window_id} is unmapped"));
+        }
+        if state.capture_state.private_windows.contains(meta_window_id) {
+            return Err(format!("Shared window {meta_window_id} is private"));
         }
         let surface = state
             .surfaces
@@ -746,6 +778,7 @@ fn take_output_snapshot<BackendData: Backend + 'static>(
         .ok_or_else(|| format!("Output {} has no geometry", output.name()))?;
     let output_name = output.name();
     let game_surface_list = state.game_mode_surfaces_for_output(&output_name);
+    let covers_output = shows_private_window(state, &game_surface_list);
     let cursor = include_cursor.then(|| CaptureCursor {
         cursor_image_status: &state.cursor_image_status,
         cursor_state: &state.cursor_state,
@@ -766,6 +799,8 @@ fn take_output_snapshot<BackendData: Backend + 'static>(
                 BackendData::FLIP_FLUTTER_TEXTURE,
                 game_surface_list.iter().collect(),
                 cursor,
+                &state.capture_state.mask_style,
+                covers_output,
             )?;
             orient_readback(output, bytes)
         })
@@ -806,6 +841,7 @@ pub fn render_output_into_dmabuf<BackendData: Backend + 'static>(
         .ok_or_else(|| format!("Output {} has no geometry", output.name()))?;
     let output_name = output.name();
     let game_surface_list = state.game_mode_surfaces_for_output(&output_name);
+    let covers_output = shows_private_window(state, &game_surface_list);
     let cursor = include_cursor.then(|| CaptureCursor {
         cursor_image_status: &state.cursor_image_status,
         cursor_state: &state.cursor_state,
@@ -827,6 +863,8 @@ pub fn render_output_into_dmabuf<BackendData: Backend + 'static>(
                 game_surface_list.iter().collect(),
                 dmabuf,
                 cursor,
+                &state.capture_state.mask_style,
+                covers_output,
             )
         })
         .ok_or_else(|| "No renderer is available to render the output".to_string())?
@@ -834,7 +872,9 @@ pub fn render_output_into_dmabuf<BackendData: Backend + 'static>(
 
 /// The element stack for one capture render: the pointer when the caller
 /// asked for it, then the desktop frame (Flutter texture plus game-mode
-/// surfaces) beneath it. Shell overlays are never included.
+/// surfaces) beneath it, its private tiles covered. Shell overlays are never
+/// included.
+#[allow(clippy::too_many_arguments)]
 fn capture_frame_elements(
     renderer: &mut GlesRenderer,
     output: &Output,
@@ -843,6 +883,8 @@ fn capture_frame_elements(
     flip_flutter_texture: bool,
     game_surface_list: Vec<&WlSurface>,
     cursor: Option<CaptureCursor<'_>>,
+    mask_style: &private_mask::MaskStyle,
+    covers_output: bool,
 ) -> Vec<VeshellRenderElements<GlesRenderer>> {
     let mut elements: Vec<VeshellRenderElements<GlesRenderer>> = Vec::new();
     if let Some(cursor) = cursor {
@@ -858,6 +900,14 @@ fn capture_frame_elements(
             cursor.gaming_mode,
         ));
     }
+    elements.extend(private_mask::elements(
+        renderer,
+        output,
+        &flutter_frame.mask,
+        flutter_frame.frame.size(),
+        mask_style,
+        covers_output,
+    ));
     elements.extend(get_frame_elements(
         renderer,
         output,
@@ -879,6 +929,8 @@ fn render_output_into_target(
     game_surface_list: Vec<&WlSurface>,
     target_dmabuf: &mut Dmabuf,
     cursor: Option<CaptureCursor<'_>>,
+    mask_style: &private_mask::MaskStyle,
+    covers_output: bool,
 ) -> Result<SyncPoint, String> {
     let mode = output
         .current_mode()
@@ -898,6 +950,8 @@ fn render_output_into_target(
         flip_flutter_texture,
         game_surface_list,
         cursor,
+        mask_style,
+        covers_output,
     );
     let mut target = renderer
         .bind(target_dmabuf)
@@ -1219,6 +1273,8 @@ fn render_output_to_memory(
     flip_flutter_texture: bool,
     game_surface_list: Vec<&smithay::reexports::wayland_server::protocol::wl_surface::WlSurface>,
     cursor: Option<CaptureCursor<'_>>,
+    mask_style: &private_mask::MaskStyle,
+    covers_output: bool,
 ) -> Result<Vec<u8>, String> {
     let mode = output
         .current_mode()
@@ -1242,6 +1298,8 @@ fn render_output_to_memory(
         flip_flutter_texture,
         game_surface_list,
         cursor,
+        mask_style,
+        covers_output,
     );
     let mut damage_tracker = OutputDamageTracker::from_output(output);
     damage_tracker

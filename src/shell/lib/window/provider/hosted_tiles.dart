@@ -51,14 +51,19 @@ class HostedTiles extends _$HostedTiles {
 
   /// Opens a native application on [nativeState] over [host]. Its area shows
   /// the newest unless another one was chosen: see `bringWindowIntoView`, and
-  /// `keepDialogAreaSelection` for one opened in the background.
+  /// `keepDialogAreaSelection` for one opened in the background. It is private
+  /// when [host] is.
   ApplicationTileId open(
     NativeState nativeState, {
     required ApplicationTileId host,
     ApplicationTileId? id,
   }) {
     final manager = ref.read(windowManagerProvider.notifier);
-    final tile = manager.createNativeWindow(nativeState, id: id);
+    final tile = manager.createNativeWindow(
+      nativeState,
+      id: id,
+      private: ref.readApplicationTile(host).private,
+    );
     manager.markHosted(tile, hosted: true);
     state = state.add(HostedTile(tile: tile, host: host));
     return tile;
@@ -84,6 +89,13 @@ class HostedTiles extends _$HostedTiles {
   void closeAll(ApplicationTileId host) {
     for (final tile in _tilesOf(host)) {
       ref.applicationTileNotifier(tile).closeWindow(forceRemove: true);
+    }
+  }
+
+  /// What [host] shows is [private] as it is.
+  void setPrivate(ApplicationTileId host, {required bool private}) {
+    for (final tile in _tilesOf(host)) {
+      ref.applicationTileNotifier(tile).setPrivate(private: private);
     }
   }
 

@@ -3,33 +3,93 @@
 ## Description
 
 The ApplicationLauncherTileable is the [Tileable](tileable.md) that ends every
-workspace's tile row. It holds no application: it starts new ones, each in an
-[ApplicationTile](application_tile.md) that stays in the layout even when the
-application is closed.
+workspace's tile row. It holds nothing itself: it opens an application, a page
+or a folder, each in an [ApplicationTile](application_tile.md) that stays in
+the layout even when the application is closed, unless launched otherwise.
 
 ## Layout
 
-- The search field sits above the application grid and grows to at most
-  720 px. While it holds text, a clear button empties it.
-- With an empty search, the most used applications sit in a card of their own:
-  one row, as many as fit, above the card of the alphabetical list. It is
-  hidden while searching.
+- The search field sits above the grid and grows to at most 720 px. While it
+  holds text, a clear button empties it. Its [results](#search) open below it.
+- Beside it, at the right edge of the grid (below it when the launcher is
+  narrower than 800 px), the launch options: the display mode, the one in use
+  showing its name (which opens as the previous one's folds), and *Persistent* and *Private*, two switches
+  with their icon, which their tooltip names and explains (`LabeledSwitch`). They
+  are the workspace's, remembered from one launch to the next, and copied to each
+  tile launched (see [Tile options](tile_options.md)). A click on one leaves the
+  keyboard in the search field, and the results open.
+- The most used items sit in a card of their own: one row, as many as fit,
+  above the card of the grid.
+- **The grid** lists the applications, the pages bookmarked in Web
+  (`browser.bookmarks`) and the folders bookmarked in Files
+  (`gtk-3.0/bookmarks`), all the same size, in one alphabetical order
+  (`launcherItemsProvider`). The bookmark of a folder that does not exist is
+  left out. **Web** is not listed: the search and the bookmarks open its pages.
+  It stays a native application, named *Web* in the settings, the overview and
+  by its tiles.
+- **The filter**, at the head of the grid: *All*, *Applications*, *Sites*,
+  *Folders*. It applies to the grid alone, not to the most used nor to the
+  search, and is remembered with the workspace (`Workspace.launcherFilter`).
+- **Bookmarks**: the grid ends with *Add* (absent when only applications
+  show), which takes an address (the [address
+  entry](browser.md#address-entry)'s rules) or an existing folder (a path
+  starting with `/` or `~`), and an optional title. A bookmark's menu (right
+  click or long press) renames and removes it; it has the keyboard while open.
+  Its tooltip is its address.
 - The whole launcher tile scrolls, not the list card: browsing scrolls the
   search field and the most used away and gives the list the tile's height.
-  The list card always reaches the bottom of the tile, so it keeps its height
-  while a search narrows it. The search field keeps the keyboard while out of
+  The list card always reaches the bottom of the tile, however little it
+  lists. The search field keeps the keyboard while out of
   view; typing, clearing or launching scrolls back to the top, and the
   keyboard selection is scrolled into view as it moves.
 - "Most used" is a frecency: launches from this launcher or the overview
-  search each add one to an application's weight, which halves every week, so
+  search each add one to an item's weight, which halves every week, so
   a habit that stops fades out within weeks. The weights are remembered across
-  sessions.
-- While searching, the part of each name the search matched is shown in bold.
-  A search that matches nothing says so instead of leaving the grid empty.
+  sessions. A bookmarked page weighs its launches or its
+  [visits](#visited-pages), whichever weigh more: a launch is a visit too.
+
+## Search
+
+The results open below the field, over the grid, which does not change. They
+are one list, without categories: an icon, a name and a second line (*Application*,
+an address, a folder) that says what each is, with what the search matched in
+bold.
+
+- Applications, bookmarks, folders and [visited pages](#visited-pages)
+  together (`searchLauncherItems`): those whose name or address starts with the
+  search first, then those with words that start with every word of the search,
+  then the applications whose `Keywords` do. The most used come first within
+  each. Seven at most.
+- Then, always last, *Search in Web*, with the search engine to choose
+  (`browser.searchEngine`).
+- An address (the [address entry](browser.md#address-entry)'s rules) comes
+  first, as *Open*.
+- `Escape` or a click outside closes the results and keeps the text; typing,
+  an arrow, `Enter` or a click in the field opens them again.
+- An empty field shows nothing below it, focused or clicked.
+- Nothing typed leaves the shell before it is opened: no suggestion is asked
+  from the search engine.
+
+### Visited pages
+
+Web keeps the pages visited, as a browser's history
+(`BrowserVisitedPagesState`, persisted as `browser_visited_pages`): address,
+title, icons, weight of its visits and last one.
+
+- A visit counts once a page has loaded, once per address, wherever it was
+  opened from. Only `http` and `https` pages are kept, without the user name
+  and password an address may carry, and none of more than 2048 characters.
+  Private pages are never kept. With *Private* on, the search shows none.
+- The search matches their titles and addresses (without the scheme and
+  `www.`), and ranks them by frecency, as the rest. A page that is also
+  bookmarked shows once, as the bookmark.
+- × on a visited page's result forgets it. Settings › Browser clears them all.
+- Pages not visited for 90 days are forgotten, and at most 2000 are kept, the
+  least used leaving first.
 
 ## Opening
 
-Launching an application creates its tile at once, in the launcher's place,
+Launching an item creates its tile at once, in the launcher's place,
 and selects it. The launcher moves aside to the next slot, under the new tile
 (even when a single tile is shown, where it slides out of view), and is never
 shown twice: it holds still while the launched item lifts out of it as a card,
@@ -80,20 +140,17 @@ starts what it opens, in an ephemeral window.
 The launcher's search box autofocuses while the launcher is shown, and keeps the
 keyboard while the launcher is used:
 
-- Typing filters the applications, case-insensitively: names starting with the
-  search come first, then names whose words start with every word of the
-  search, then matches through the entries' `Keywords`. Within each of these,
-  the most used applications come first.
-- One application is selected: the first one, until the selection is moved.
-  `Up`/`Down` move it by a row, crossing between the most-used card and the
-  grid; `Left`/`Right` move it by one
-  application once the caret is at that end of the search text (so the text
-  stays editable). The selection is outlined only once the keyboard is in use
-  (a search typed or an arrow pressed).
-- `Enter` launches the selected application, so a search can be accepted
-  without reaching for the mouse (an empty result list does nothing).
+- With an empty search, one item of the grid is selected: the first one, until
+  the selection is moved. `Up`/`Down` move it by a row, crossing between the
+  most-used card and the grid, and `Left`/`Right` by one item, up to *Add*. It
+  is outlined only once an arrow was pressed. `Enter` opens it.
+- With a search typed, the keyboard is the results': `Up`/`Down` move the
+  selection, the first result at first, and `Enter` opens it. `Left`/`Right`
+  stay the text's.
+- `Ctrl+Enter` always searches in Web. With no other result, that entry is the
+  first one, so `Enter` does too.
 
-Launching an application, by keyboard or click, clears the search.
+Launching, by keyboard or click, clears the search.
 
 ## Properties
 

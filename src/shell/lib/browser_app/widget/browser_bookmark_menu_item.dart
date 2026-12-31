@@ -39,8 +39,9 @@ class BrowserBookmarkMenuItem extends ConsumerWidget {
     final favicon = open && page.favicon.isNotEmpty
         ? page.favicon
         : state.favicon;
+    final icon = url == state.url ? state.icon : '';
     final bookmarks = ref.watch(browserBookmarksProvider);
-    final isBookmarked = bookmarks.any((bookmark) => bookmark.url == url);
+    final isBookmarked = bookmarks.any((bookmark) => bookmark.isPageAt(url));
     // The menu closes, and this entry goes, before its action runs.
     final settings = ref.read(settingsPropertiesProvider.notifier);
     return MenuItemButton(
@@ -49,9 +50,9 @@ class BrowserBookmarkMenuItem extends ConsumerWidget {
       ),
       onPressed: () => saveBrowserBookmarks(settings, [
         for (final bookmark in bookmarks)
-          if (bookmark.url != url) bookmark,
+          if (!bookmark.isPageAt(url)) bookmark,
         if (!isBookmarked)
-          BrowserBookmark(url: url, title: title, favicon: favicon),
+          BrowserBookmark(url: url, title: title, favicon: favicon, icon: icon),
       ]),
       child: Text(
         isBookmarked

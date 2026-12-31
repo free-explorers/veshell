@@ -1,0 +1,61 @@
+# The launcher lists the sites and the folders bookmarked beside the
+# applications, and its search opens a page, which it then remembers.
+name: The launcher opens pages and folders
+fixture: two-apps
+size: 1280x800
+via: compositor
+settings:
+  browser:
+    bookmarks:
+      - {url: 'http://127.0.0.1:18732/opened.html', title: Bookmarked}
+steps:
+  - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - wait_for: {find: text=Bookmarked, visible: true}
+  - wait_for: {find: text=Beta, visible: true}
+  - settle: true
+  # A folder is bookmarked from the grid.
+  - tap: text=Add
+  - wait_for: {find: type=LauncherBookmarkDialog, visible: true}
+  - settle: true
+  - type: /usr
+    via: flutter
+  - key: Enter
+  - wait_for: {find: type=LauncherBookmarkDialog, count: 0}
+  - wait_for: {find: text=usr, visible: true}
+  - settle: true
+  - screenshot: grid
+  # Its menu takes the keyboard, and gives it back.
+  - touch: {text: usr, holdMs: 1000}
+  - wait_for: {find: text=Remove bookmark, visible: true}
+  - key: Escape
+  - wait_for: {find: text=Remove bookmark, count: 0}
+  # An address opens as it is.
+  - type: 'http://127.0.0.1:18732/plain.html'
+    via: flutter
+  - wait_for: {find: type=LauncherResult, count: 2, visible: true}
+  - key: Enter
+  - wait_for: {find: type=ApplicationTileable, count: 1}
+  - wait_for: {find: type=BrowserTabNavigation, count: 1, timeout: 20000}
+  - wait: 3000
+  - screenshot: {name: page, compositor: true}
+  # Visited, it is found by its title.
+  - tap: {x: 296, y: 24}
+  - wait_for: {find: text=usr, visible: true}
+  - settle: true
+  - type: plain
+    via: flutter
+  - wait_for: {find: type=LauncherResult, count: 2, visible: true}
+  - settle: true
+  - screenshot: visited
+  # A folder opens in Files.
+  - type: usr
+    clear: true
+    via: flutter
+  - wait: 500
+  - key: Enter
+  - wait_for: {find: type=FilesApp, visible: true}
+expect:
+  - find: type=ApplicationTileable
+    count: 2
+  - golden: grid
+  - golden: visited

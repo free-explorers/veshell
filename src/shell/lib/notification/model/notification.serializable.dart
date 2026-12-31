@@ -39,6 +39,10 @@ abstract class Notification with _$Notification {
     /// notifications have no external sender, so no `NotificationClosed` /
     /// `ActionInvoked` signal is ever emitted for them.
     @Default(false) bool isSynthetic,
+
+    /// Whether it comes from a private tile: it is never written, and leaves
+    /// with its popup.
+    @Default(false) bool isPrivate,
   }) = _Notification;
 
   factory Notification.fromJson(Map<String, dynamic> json) =>

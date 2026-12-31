@@ -1,6 +1,7 @@
 // Enum values spell freedesktop menu categories exactly (Game, AudioVideo...).
 // ignore_for_file: constant_identifier_names
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
@@ -13,9 +14,12 @@ import 'package:riverpod_annotation/experimental/json_persist.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/launcher/model/launcher_filter.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
+import 'package:shell/window/provider/restored_tiles.dart';
+import 'package:shell/workspace/model/launch_options.serializable.dart';
 import 'package:shell/workspace/model/workspace.serializable.dart';
 import 'package:shell/workspace/provider/window_workspace_map.dart';
 
@@ -84,31 +88,79 @@ class WorkspaceState extends _$WorkspaceState {
   @override
   Workspace build(WorkspaceId workspaceId) {
     _keepAliveLink = ref.keepAlive();
+    final storage = ref.watch(persistentStorageStateProvider).requireValue;
     persist(
       key: persistKey,
-      ref.watch(persistentStorageStateProvider).requireValue,
+      storage,
       options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),
     );
 
-    return stateOrNull?.copyWith(
-          applicationTiles: stateOrNull!.applicationTiles.where((tileableId) {
-            try {
-              ref.read(applicationTileStateProvider(tileableId));
-              return true;
-            } catch (e) {
-              print(
-                'Failed to load applicationTilesState while restoring workspace state',
-              );
-              return false;
-            }
-          }).toIList(),
-        ) ??
-        Workspace(
-          workspaceId: workspaceId,
-          applicationTiles: <ApplicationTileId>[].lock,
-          selectedIndex: 0,
-          visibleLength: 1,
+    final saved = stateOrNull;
+    if (saved == null) {
+      return Workspace(
+        workspaceId: workspaceId,
+        applicationTiles: <ApplicationTileId>[].lock,
+        selectedIndex: 0,
+        visibleLength: 1,
+      );
+    }
+    final restored = _withoutTiles(saved, (windowId) {
+      if (!isTileRestored(storage, windowId)) return true;
+      try {
+        ref.read(applicationTileStateProvider(windowId));
+        return false;
+      } catch (e) {
+        print(
+          'Failed to load applicationTilesState while restoring workspace state',
         );
+        return true;
+      }
+    });
+    if (restored.applicationTiles.length != saved.applicationTiles.length) {
+      // Its category was detected with the tiles that did not come back.
+      unawaited(
+        Future.microtask(() async {
+          if (ref.mounted) await _updateCategory();
+        }),
+      );
+    }
+    return restored;
+  }
+
+  /// [workspace] without the tiles [isGone] says are, showing and selecting
+  /// what it did: the launcher when it was selected, else the selected tile,
+  /// or the one that takes its place.
+  static Workspace _withoutTiles(
+    Workspace workspace,
+    bool Function(ApplicationTileId windowId) isGone,
+  ) {
+    final kept = <ApplicationTileId>[];
+    var selectedIndex = workspace.selectedIndex;
+    var firstVisibleIndex = workspace.firstVisibleIndex;
+    for (final (index, windowId) in workspace.applicationTiles.indexed) {
+      if (!isGone(windowId)) {
+        kept.add(windowId);
+        continue;
+      }
+      if (index < workspace.selectedIndex) selectedIndex--;
+      if (index < workspace.firstVisibleIndex) firstVisibleIndex--;
+    }
+    return workspace.copyWith(
+      applicationTiles: kept.lock,
+      selectedIndex: selectedIndex,
+      firstVisibleIndex: firstVisibleIndex,
+      // A fixed icon belongs to the windows it was chosen for.
+      forcedCategory: kept.isEmpty ? null : workspace.forcedCategory,
+    );
+  }
+
+  /// Sets what the launcher gives the next tiles; those there keep theirs.
+  void setLaunchOptions(LaunchOptions options) {
+    state = state.copyWith(launchOptions: options);
+  }
+
+  void setLauncherFilter(LauncherFilter filter) {
+    state = state.copyWith(launcherFilter: filter);
   }
 
   Future<void> delete() async {

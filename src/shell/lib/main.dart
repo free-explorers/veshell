@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ViewFocusEvent, ViewFocusState;
 
 import 'package:flutter/rendering.dart';
@@ -5,9 +6,11 @@ import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/capture/provider/private_tiles_reporter.dart';
 import 'package:shell/capture/provider/screen_cast_consent.dart';
 import 'package:shell/capture/provider/screen_cast_indicator.dart';
 import 'package:shell/capture/provider/screenshot_prompt.dart';
+import 'package:shell/capture/util/veshell_binding.dart';
 import 'package:shell/default_applications/provider/default_applications.dart';
 import 'package:shell/default_applications/provider/open_requests.dart';
 import 'package:shell/dev_tools/probe/probe_service.dart';
@@ -70,7 +73,9 @@ void main() async {
   };
   // debugRepaintRainbowEnabled = true;
   // debugPrintGestureArenaDiagnostics = true;
-  WidgetsFlutterBinding.ensureInitialized();
+  VeshellBinding();
+  // Before the first private tile is shown.
+  unawaited(PrivateTiles.connect());
 
   // App-icon availability is bounded by these two caches, and both outlive any
   // widget or provider, so an icon that scrolled out of view is re-shown from
@@ -235,7 +240,9 @@ class _EagerInitialization extends ConsumerWidget {
       ..listen(networkStatsStateProvider, (_, _) {})
       ..listen(diskActivityProvider, (_, _) {})
       // Tell the compositor which windows are on screen from the first frame.
-      ..listen(surfaceVisibilityReporterProvider, (_, _) {});
+      ..listen(surfaceVisibilityReporterProvider, (_, _) {})
+      // And what captures hide.
+      ..listen(privateTilesReporterProvider, (_, _) {});
 
     // Handle error states and loading states
     if (results.any((element) => element.isLoading)) {

@@ -1,0 +1,43 @@
+# With Persistent off in the launcher, a tile leaves with its application: a
+# launch that failed once its logs are dismissed, a native application once
+# closed. The option stays off from one launch to the next.
+name: A tile that is not persistent leaves once closed
+fixture: window-apps
+size: 1280x800
+steps:
+  - wait_for: {find: text=Gamma, visible: true}
+  - tap: key=launchPersistent
+  # Its tooltip stays, saying what the option does now.
+  - wait_for: {find: "text=Persistent – The tile goes when it is closed", visible: true}
+  - wait: 500
+  - screenshot: launcher
+  # A launch that fails keeps its tile, to read why.
+  - type: fail
+  - wait_for: {find: type=LauncherResult, visible: true}
+  - key: Enter
+  - wait_for: {find: text=The application did not open a window, visible: true, timeout: 10000}
+  - tap: text=Close
+  - wait_for: {find: type=ApplicationTileable, count: 0}
+  - settle: true
+  # Files opens and closes; the launcher takes the keyboard back.
+  - type: files
+  - wait_for: {find: type=LauncherResult, visible: true}
+  - key: Enter
+  - wait_for: {find: type=ApplicationTileable, count: 1}
+  - settle: true
+  - screenshot: files
+  - animate:
+      for: 320
+      frames: 9
+      key: Meta+Q
+      track: [text=Click to start]
+expect:
+  - find: type=ApplicationTileable
+    count: 0
+  # No card offers to start it again, on any frame.
+  - animation: 0
+    frames: all
+    find: text=Click to start
+    visible: false
+  - golden: launcher
+  - golden: files

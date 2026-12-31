@@ -11,11 +11,15 @@ class NotificationList extends _$NotificationList {
   IList<Notification> build() {
     // Synthesized attention notifications are transient popups: they must not
     // appear in the notification center (nor in the Helm badge count), which
-    // is the persisted history of real D-Bus notifications.
+    // is the persisted history of real D-Bus notifications. Those of a private
+    // tile leave with their popup.
     return ref
         .watch(notificationManagerProvider)
         .notificationMap
-        .where((_, notification) => !notification.isSynthetic)
+        .where(
+          (_, notification) =>
+              !notification.isSynthetic && !notification.isPrivate,
+        )
         .toValueIList(sort: true, compare: (a, b) => b.id.compareTo(a.id));
   }
 }

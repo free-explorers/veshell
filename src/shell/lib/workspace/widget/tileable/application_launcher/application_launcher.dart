@@ -1,8 +1,8 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/launcher/model/launcher_item.dart';
 import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -10,23 +10,28 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/starting_tiles.dart';
 import 'package:shell/workspace/model/launch_morph_request.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
+import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/tileable/application_launcher/app_drawer/app_drawer.dart';
 import 'package:shell/workspace/widget/tileable/tileable.dart';
 import 'package:shell/workspace/widget/workspace_focusable.dart';
 
-/// The [Tileable] that launches applications as application tile tiles (see
+/// The [Tileable] that opens applications, sites and folders in new tiles (see
 /// `docs/specifications/application_launcher.md`).
 class ApplicationLauncherTileable extends Tileable {
   /// Const constructor
   const ApplicationLauncherTileable({
+    required this.workspaceId,
     required this.onSelect,
     required super.isSelected,
     super.key,
   });
 
-  /// Creates the tile for the given entry, in the launcher's place; returns
+  /// The workspace it launches into, whose launch options it shows.
+  final WorkspaceId workspaceId;
+
+  /// Creates the tile for the given item, in the launcher's place; returns
   /// its window.
-  final ApplicationTileId Function(LocalizedDesktopEntry entry) onSelect;
+  final ApplicationTileId Function(LauncherItem item) onSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,7 +47,7 @@ class ApplicationLauncherTileable extends Tileable {
 
     // The tile is created at once, in the launcher's place, and opens with
     // the launched item morphing into its placeholder (`LaunchMorph`).
-    Future<void> launch(LocalizedDesktopEntry entry, LaunchOrigin? origin) {
+    Future<void> launch(LauncherItem item, LaunchOrigin? origin) {
       final box = tileKey.currentContext?.findRenderObject();
       final launcherRect =
           origin != null &&
@@ -52,21 +57,23 @@ class ApplicationLauncherTileable extends Tileable {
           ? box.localToGlobal(Offset.zero) & box.size
           : null;
 
-      final windowId = onSelect(entry);
-      final nativeApp = nativeApplicationForAppId(entry.desktopEntry.id);
+      final windowId = onSelect(item);
+      final isNative =
+          item is! LauncherApplication ||
+          nativeApplicationForAppId(item.id) != null;
       if (launcherRect != null && origin != null) {
         ref
             .read(launchMorphsProvider.notifier)
             .start(
               windowId,
               LaunchMorphRequest(
-                entry: entry,
+                item: item,
                 origin: origin,
                 launcherRect: launcherRect,
                 // A tile that starts its application at once shows it
                 // starting, whole; a native application's shows it open.
                 fillsTile:
-                    nativeApp != null ||
+                    isNative ||
                     ref.read(startingTilesProvider).containsKey(windowId),
               ),
             );
@@ -82,10 +89,11 @@ class ApplicationLauncherTileable extends Tileable {
     final latestLaunch = useRef(launch)..value = launch;
     final drawer = useMemoized(
       () => AppDrawer(
-        onSelect: (entry, origin) => latestLaunch.value(entry, origin),
+        workspaceId: workspaceId,
+        onSelect: (item, origin) => latestLaunch.value(item, origin),
         searchFocusNode: searchFocusNode,
       ),
-      [searchFocusNode],
+      [searchFocusNode, workspaceId],
     );
 
     // The focus gates live on the scope widget below, not on the node: a

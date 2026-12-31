@@ -59,7 +59,6 @@ class BrowserNotifications extends _$BrowserNotifications {
           appIcon: favicon.isEmpty ? '' : Uri.file(favicon).toString(),
           summary: message.title,
           body: message.body,
-          transient: page.private,
           onClosed: ({required opened}) {
             _shown.remove(message.id);
             unawaited(BrowserPages.notification(message.id, opened: opened));

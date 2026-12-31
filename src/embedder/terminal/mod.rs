@@ -155,6 +155,8 @@ struct Session {
     /// The main screen changed since it was saved.
     unsaved: bool,
     exited: bool,
+    /// Its tile is private: nothing of it is written, now or as it closes.
+    private: bool,
     search: Option<(String, RegexSearch)>,
 }
 
@@ -169,6 +171,9 @@ impl Session {
     /// Saves the main screen, unless an application holds the alternate one:
     /// what was saved before it stays.
     fn save(&mut self) {
+        if self.private {
+            return;
+        }
         let content = {
             let term = self.term.lock();
             if term.mode().contains(TermMode::ALT_SCREEN) {
@@ -269,6 +274,16 @@ pub fn forget(uuid: &str) {
     }
 }
 
+/// Tile [uuid] became private: what its terminal saved goes, and a running one
+/// saves nothing more until it closes. Its shell keeps no command either, as
+/// the tile's history file is gone (see the integration scripts).
+pub fn make_private<BackendData: Backend + 'static>(state: &mut State<BackendData>, uuid: &str) {
+    if let Some(session) = state.terminals.sessions.get_mut(uuid) {
+        session.private = true;
+    }
+    forget(uuid);
+}
+
 /// Removes the saved terminals of tiles that no longer exist (see
 /// [private_files::tile_exists]). A crash between the tile's removal and its terminal's would leave
 /// them otherwise.
@@ -306,6 +321,10 @@ pub struct OpenRequest {
     pub cell_height: f64,
     /// The line shown under the restored content, if any.
     pub restored_label: Option<String>,
+    /// Whether its tile is private: nothing of the terminal is saved, nor its
+    /// commands, in the tile's history or the user's.
+    #[serde(default)]
+    pub private: bool,
 }
 
 fn window_size(columns: usize, rows: usize, cell_width: f64, cell_height: f64) -> WindowSize {
@@ -331,17 +350,22 @@ pub fn open<BackendData: Backend + 'static>(
         cell_width,
         cell_height,
         restored_label,
+        private,
     } = request;
     if state.terminals.sessions.contains_key(&id) {
         resize(state, &id, columns, rows, cell_width, cell_height);
         return Ok(());
     }
     let directory = session_directory(&id).ok_or("not a tile id")?;
-    create_private_directory(&directory).map_err(|error| error.to_string())?;
-    let scripts = directory
-        .parent()
-        .map(|parent| parent.join(SCRIPTS_DIRECTORY))
-        .ok_or("no data directory")?;
+    let terminals = directory.parent().ok_or("no data directory")?;
+    if private {
+        forget(&id);
+        create_private_directory(terminals)
+    } else {
+        create_private_directory(&directory)
+    }
+    .map_err(|error| error.to_string())?;
+    let scripts = terminals.join(SCRIPTS_DIRECTORY);
     if let Err(error) = integration::install_scripts(&scripts) {
         warn!("Unable to install the terminal's shell integration: {error}");
     }
@@ -387,14 +411,17 @@ pub fn open<BackendData: Backend + 'static>(
     let shell = integration::user_shell();
     let history = directory.join(HISTORY_FILE);
     // The shell appends to it: created first, readable by the user only, as
-    // scrollback and commands may hold secrets.
-    if let Err(error) = fs::OpenOptions::new()
-        .append(true)
-        .create(true)
-        .mode(0o600)
-        .open(&history)
-    {
-        warn!("Unable to create the terminal's history: {error}");
+    // scrollback and commands may hold secrets. A private one has none, which
+    // tells the shell to keep no command.
+    if !private {
+        if let Err(error) = fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .mode(0o600)
+            .open(&history)
+        {
+            warn!("Unable to create the terminal's history: {error}");
+        }
     }
     let (shell_arguments, shell_variables) = integration::shell_invocation(
         &shell,
@@ -465,6 +492,7 @@ pub fn open<BackendData: Backend + 'static>(
             full: true,
             unsaved: false,
             exited: false,
+            private,
             search: None,
         },
     );
@@ -485,8 +513,17 @@ pub fn close<BackendData: Backend + 'static>(state: &mut State<BackendData>, uui
     // What the shell left running (a background job, `nohup`) goes with the
     // scope, once the shell had time to save its history.
     let scope = session.scope;
+    let fish_history = session
+        .private
+        .then(|| integration::fish_history_file(&integration::fish_history_name(uuid)))
+        .flatten();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(3));
+        // fish writes its history again as it ends, if the tile became private
+        // while it ran.
+        if let Some(file) = fish_history {
+            let _ = fs::remove_file(file);
+        }
         let _ = std::process::Command::new("systemctl")
             .args(["--user", "stop", "--no-block", scope.unit()])
             .stdout(std::process::Stdio::null())

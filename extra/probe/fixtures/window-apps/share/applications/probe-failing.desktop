@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Failing
+Comment=A veshell-probe fixture application that fails to start
+Exec=sh -c "echo cannot-start; exit 3"
+Categories=Utility;

@@ -192,6 +192,14 @@ With fish, the up arrow and `Ctrl+R` search the tile's session only; each
 command still reaches the global history. Another shell runs as is: no tile
 history, and its directory is only known if it reports OSC 7 itself.
 
+In a [private tile](tile_options.md#private), nothing of the terminal is saved
+and no command is kept, in the tile's history or the global one: `<tile>/`
+does not exist, and the scripts keep commands only while its `history` file
+does. A tile that becomes private while its shell runs loses the file, which
+stops it at the next prompt. bash has then written the earlier commands to the
+global history; zsh, which writes it as it ends, writes none. Another shell
+gets `HISTFILE=/dev/null` when it starts private.
+
 ## Limits
 
 - Processes do not survive a compositor crash or restart. Ptys owned by a

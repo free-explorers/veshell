@@ -27,6 +27,7 @@ import 'package:shell/browser_app/widget/browser_save_page_menu_item.dart';
 import 'package:shell/browser_app/widget/browser_tab_address_entry.dart';
 import 'package:shell/browser_app/widget/browser_tab_logins.dart';
 import 'package:shell/browser_app/widget/browser_tab_navigation.dart';
+import 'package:shell/browser_app/widget/browser_visited_pages_setting.dart';
 import 'package:shell/browser_app/widget/search_engine_icon.dart';
 import 'package:shell/default_applications/model/default_application.dart';
 import 'package:shell/l10n/l10n.dart';
@@ -36,7 +37,6 @@ import 'package:shell/settings/model/setting_property.dart';
 import 'package:shell/settings/widget/expandable_search_result.dart';
 import 'package:shell/settings/widget/primitive/setting_property_choice_editor.dart';
 import 'package:shell/shared/mpris/model/mpris_player.dart';
-import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 
@@ -130,6 +130,15 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
                   ),
             ),
       ),
+      'visitedPages': SettingProperty<bool>(
+        name: l10n.browserVisitedPages,
+        description: l10n.browserVisitedPagesDescription,
+        buildSearchResult: (context, path, property) =>
+            BrowserVisitedPagesSetting(
+              title: property.name,
+              description: property.description,
+            ),
+      ),
     },
   );
 
@@ -187,6 +196,9 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     isMirror: tile.isMirror,
   );
 
+  @override
+  bool opensWindow(BrowserNativeState state) => state.url.isNotEmpty;
+
   /// A page with an address, until its window comes; one whose helper went
   /// away shows its crash screen at once.
   @override
@@ -195,7 +207,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     ApplicationTileId windowId,
     BrowserNativeState state,
   ) =>
-      state.url.isNotEmpty &&
+      opensWindow(state) &&
       !(ref.watch(
             browserPageStateProvider(
               windowId,
@@ -213,32 +225,18 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
       );
 
   /// The page's icon while its file is there (the cache it lives in may
-  /// have been cleared); a private page shows that it is.
+  /// have been cleared).
   @override
-  Widget? icon(BrowserNativeState state, {String? title}) {
-    if (_hasFavicon(state)) {
-      return AppIconByPath(path: state.favicon, title: title);
-    }
-    if (state.private) {
-      return LayoutBuilder(
-        builder: (context, constraints) => ShellIcon(
-          MdiIcons.incognito,
-          size: constraints.biggest.shortestSide.isFinite
-              ? constraints.biggest.shortestSide
-              : null,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-      );
-    }
-    return null;
-  }
+  Widget? icon(BrowserNativeState state, {String? title}) => _hasFavicon(state)
+      ? AppIconByPath(path: state.favicon, title: title)
+      : null;
 
   static bool _hasFavicon(BrowserNativeState state) =>
       state.favicon.isNotEmpty && File(state.favicon).existsSync();
 
   @override
   String? iconKey(BrowserNativeState state) =>
-      _hasFavicon(state) ? state.favicon : (state.private ? 'private' : null);
+      _hasFavicon(state) ? state.favicon : null;
 
   /// A page to resume: its icon, its title and its address; the private
   /// switch.
@@ -259,7 +257,7 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
         private: state.private,
         onChanged: (private) => ref
             .read(applicationTileStateProvider(windowId).notifier)
-            .updateNativeState(state.copyWith(private: private)),
+            .setPrivate(private: private),
       ),
     ],
     input: (maxWidth) => BrowserAddressInput(
@@ -268,6 +266,15 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
       maxWidth: maxWidth,
     ),
   );
+
+  /// The page's own icon, as it reports it.
+  @override
+  String? privateIcon(WidgetRef ref, ApplicationTileId windowId) {
+    final data = ref.watch(
+      browserPageStateProvider(windowId).select((page) => page?.faviconData),
+    );
+    return data == null || data.isEmpty ? null : data;
+  }
 
   /// A page loading rings the icon with its progress.
   @override
@@ -416,14 +423,35 @@ class BrowserApplication extends NativeApplication<BrowserNativeState> {
     }
   }
 
-  /// A private page leaves nothing behind: its tile is a new private page.
   @override
-  BrowserNativeState stateAfterClose(BrowserNativeState state) =>
-      state.private ? const BrowserNativeState(private: true) : state;
+  BrowserNativeState withPrivacy(
+    BrowserNativeState state, {
+    required bool private,
+  }) => state.copyWith(private: private);
 
-  /// Not even its last frame.
+  /// A page loads again: the user is asked first.
   @override
-  bool keepsPreview(BrowserNativeState state) => !state.private;
+  bool asksPrivacy(
+    ProviderContainer container,
+    ApplicationTileId windowId,
+    BrowserNativeState state,
+  ) {
+    if (state.url.isEmpty) {
+      return false;
+    }
+    container.read(browserPrivacyQuestionProvider(windowId).notifier).ask();
+    return true;
+  }
+
+  /// The page loads again in the other session; the pages it went back and
+  /// forward to, and the tile's own session, go as it becomes private.
+  @override
+  void onPrivacyChanged(
+    Ref ref,
+    ApplicationTileId windowId,
+    BrowserNativeState state, {
+    required bool private,
+  }) => unawaited(BrowserPages.setPrivate(windowId, private: private));
 
   /// The pages it went back and forward to, and the list of what they
   /// downloaded.

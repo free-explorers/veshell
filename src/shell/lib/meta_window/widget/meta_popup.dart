@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/meta_window/model/meta_popup.serializable.dart';
 import 'package:shell/meta_window/provider/meta_popup_state.dart';
 import 'package:shell/shared/util/snapping.dart';
@@ -30,9 +31,12 @@ class MetaPopupWidget extends HookConsumerWidget {
     return Positioned(
       left: position.dx,
       top: position.dy,
-      child: SurfaceWidget(
-        surfaceId: metaPopup.surfaceId,
-        scaleRatio: metaPopup.scaleRatio,
+      child: PrivateWindowArea(
+        metaWindowId: metaPopup.parent,
+        child: SurfaceWidget(
+          surfaceId: metaPopup.surfaceId,
+          scaleRatio: metaPopup.scaleRatio,
+        ),
       ),
     );
   }

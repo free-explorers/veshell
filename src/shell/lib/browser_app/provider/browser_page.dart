@@ -9,8 +9,9 @@ import 'package:shell/browser_app/model/browser_ask.serializable.dart';
 import 'package:shell/browser_app/model/browser_page.serializable.dart';
 import 'package:shell/browser_app/model/browser_state.serializable.dart';
 import 'package:shell/browser_app/provider/browser_events.dart';
-import 'package:shell/browser_app/provider/browser_top_sites.dart';
+import 'package:shell/browser_app/provider/browser_visited_pages.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/hosted_tiles.dart';
@@ -100,6 +101,16 @@ abstract final class BrowserPages {
     'thirdPartyCookies': allowed,
   });
 
+  /// Whether [tile] is private: an open page is made again in the session it
+  /// goes with; what was kept of a tile that becomes private is removed.
+  static Future<void> setPrivate(
+    ApplicationTileId tile, {
+    required bool private,
+  }) => _channel.invokeMethod<void>('browser_private', {
+    'tileId': tile.uuid,
+    'private': private,
+  });
+
   /// Closes [tile]'s page: its window, web view and web process go.
   static Future<void> close(ApplicationTileId tile) =>
       _channel.invokeMethod<void>('browser_close', {'tileId': tile.uuid});
@@ -138,7 +149,7 @@ abstract final class BrowserPages {
 /// tile reopens on them.
 @riverpod
 class BrowserPageState extends _$BrowserPageState {
-  /// The address last counted as a visit of its site.
+  /// The address last counted as a visit.
   String? _visited;
 
   /// Held while a page opened unseen, or over another tile, is open: nothing
@@ -182,7 +193,9 @@ class BrowserPageState extends _$BrowserPageState {
   }
 
   void _apply(BrowserPage page) {
-    state = page;
+    state = page.copyWith(
+      faviconData: browserFaviconDataFor(page: page, previous: state),
+    );
     if (page.uri.isEmpty || page.uri == 'about:blank') {
       return;
     }
@@ -218,21 +231,25 @@ class BrowserPageState extends _$BrowserPageState {
     );
   }
 
-  /// Counts a loaded page as a visit of its site (once per address in a
-  /// row), and learns its name and icon as they come.
+  /// Counts a loaded page as visited (once per address in a row), and learns
+  /// its title and icons as they come.
   void _recordVisit(BrowserPage page) {
-    final uri = Uri.tryParse(page.uri);
-    final isHome = uri != null && (uri.path.isEmpty || uri.path == '/');
-    // A site's name: what it says it is, else its home page's title.
-    final name = page.siteName.isNotEmpty
-        ? page.siteName
-        : (isHome ? page.title : '');
-    final sites = ref.read(browserTopSitesStateProvider.notifier);
+    final pages = ref.read(browserVisitedPagesStateProvider.notifier);
     if (page.uri != _visited) {
       _visited = page.uri;
-      sites.visit(page.uri, name: name, favicon: page.favicon, icon: page.icon);
+      pages.visit(
+        page.uri,
+        title: page.title,
+        favicon: page.favicon,
+        icon: page.icon,
+      );
     } else {
-      sites.learn(page.uri, name: name, favicon: page.favicon, icon: page.icon);
+      pages.learn(
+        page.uri,
+        title: page.title,
+        favicon: page.favicon,
+        icon: page.icon,
+      );
     }
   }
 
@@ -259,16 +276,10 @@ class BrowserPageState extends _$BrowserPageState {
     if (workspaceId == null && host == null) {
       return;
     }
-    final private = switch (ref
-        .read(applicationTileStateProvider(windowId))
-        .native
-        ?.state) {
-      BrowserNativeState(:final private) => private,
-      _ => false,
-    };
+    final private = ref.read(applicationTileStateProvider(windowId)).private;
     // Read now: the page may be gone once its tile is made.
     final size = ref.read(browserWindowSizeProvider(windowId));
-    final nativeState = BrowserNativeState(url: url, private: private);
+    final nativeState = BrowserNativeState(url: url);
     final ApplicationTileId tile;
     if (workspaceId == null) {
       keepDialogAreaSelection(ref, host!);
@@ -276,7 +287,7 @@ class BrowserPageState extends _$BrowserPageState {
     } else {
       tile = ref
           .read(windowManagerProvider.notifier)
-          .createNativeWindow(nativeState);
+          .createNativeWindow(nativeState, private: private);
       final workspace = ref.read(workspaceStateProvider(workspaceId).notifier);
       final before = ref.read(workspaceStateProvider(workspaceId));
       final index = before.applicationTiles.indexOf(windowId) + 1;
@@ -327,6 +338,66 @@ class BrowserAddressEntry extends _$BrowserAddressEntry {
   void toggle() => state = !state;
 }
 
+/// Whether the open page of Browser tile [windowId] waits for the user's word
+/// before it changes session: private, or no longer.
+@Riverpod(keepAlive: true)
+class BrowserPrivacyQuestion extends _$BrowserPrivacyQuestion {
+  @override
+  bool build(ApplicationTileId windowId) {
+    // The page went: there is nothing to ask any more.
+    ref.listen(
+      applicationTileStateProvider(windowId).select((window) => window.isOpen),
+      (_, isOpen) {
+        if (!isOpen) {
+          ref.invalidateSelf();
+        }
+      },
+    );
+    return false;
+  }
+
+  void ask() => state = true;
+
+  void cancel() => state = false;
+
+  void accept() {
+    state = false;
+    // Shown over another tile, it is private as that one is.
+    final tile =
+        ref.read(hostedTilesProvider.notifier).hostOf(windowId) ?? windowId;
+    final private = ref.read(applicationTileStateProvider(tile)).private;
+    ref
+        .read(applicationTileStateProvider(tile).notifier)
+        .setPrivate(private: !private);
+  }
+}
+
+/// How many pages are open in the tile Browser tile [windowId] is shown in,
+/// over it or not: they change session together.
+@riverpod
+int browserPagesTogether(Ref ref, ApplicationTileId windowId) {
+  final host =
+      ref
+          .watch(hostedTilesProvider)
+          .where((hosted) => hosted.tile == windowId)
+          .firstOrNull
+          ?.host ??
+      windowId;
+  return [host, ...ref.watch(hostedTilesOfProvider(host))]
+      .map((tile) => ref.watch(applicationTileStateProvider(tile)).native)
+      .where(
+        (native) => switch (native) {
+          NativeSource(
+            isOpen: true,
+            state: BrowserNativeState(url: final url),
+          ) =>
+            url.isNotEmpty,
+          _ => false,
+        },
+      )
+      .length;
+}
+
 /// The large icon the tile of [page] shows, after [previous]: the page's own
 /// once it came; until then (it comes after the load), the previous page's
 /// while it stays on the same host, so the logo does not flicker on every
@@ -334,7 +405,7 @@ class BrowserAddressEntry extends _$BrowserAddressEntry {
 String browserIconFor({
   required BrowserPage page,
   BrowserNativeState? previous,
-}) => _keptOnSameHost(page, page.icon, previous, previous?.icon);
+}) => _keptOnSameHost(page, page.icon, previous?.url, previous?.icon);
 
 /// The favicon the tile of [page] shows, after [previous]: the page's own, or,
 /// while it has none yet (WebKit forgets it on each load until the new one
@@ -342,19 +413,34 @@ String browserIconFor({
 String browserFaviconFor({
   required BrowserPage page,
   BrowserNativeState? previous,
-}) => _keptOnSameHost(page, page.favicon, previous, previous?.favicon);
+}) => _keptOnSameHost(page, page.favicon, previous?.url, previous?.favicon);
+
+/// [browserFaviconFor], for a private page's: [previous] is what the page
+/// reported before, as its tile keeps nothing of it.
+String browserFaviconDataFor({
+  required BrowserPage page,
+  BrowserPage? previous,
+}) => page.favicon.isNotEmpty
+    // Private no more.
+    ? ''
+    : _keptOnSameHost(
+        page,
+        page.faviconData,
+        previous?.uri,
+        previous?.faviconData,
+      );
 
 String _keptOnSameHost(
   BrowserPage page,
   String current,
-  BrowserNativeState? previous,
+  String? previousUrl,
   String? previousValue,
 ) {
-  if (current.isNotEmpty || previous == null) {
+  if (current.isNotEmpty || previousUrl == null) {
     return current;
   }
   final host = Uri.tryParse(page.uri)?.host;
-  final previousHost = Uri.tryParse(previous.url)?.host;
+  final previousHost = Uri.tryParse(previousUrl)?.host;
   return host != null && host.isNotEmpty && host == previousHost
       ? previousValue!
       : '';

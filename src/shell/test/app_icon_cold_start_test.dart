@@ -7,7 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/widget/app_icon.dart';
-import 'package:shell/application/widget/grid_fit_svg_icon.dart';
+import 'package:shell/application/widget/svg_icon.dart';
 
 /// A [size] x [size] opaque PNG, encoded by the engine.
 Future<List<int>> _pngBytes(WidgetTester tester, int size) async {
@@ -91,12 +91,12 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(GridFitSvgIcon), findsNothing);
+    expect(find.byType(SvgIcon), findsNothing);
 
     lookup.complete(svg);
     await tester.pumpAndSettle();
-    // SVG icons are drawn grid-fitted (flutter_svg is their fallback).
-    expect(find.byType(GridFitSvgIcon), findsOneWidget);
+    // SVG icons are drawn by the shell (flutter_svg is their fallback).
+    expect(find.byType(SvgIcon), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

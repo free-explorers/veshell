@@ -29,6 +29,7 @@ class TileRemovalGhost extends StatelessWidget {
           layoutSize: constraints.biggest,
           windowSize: constraints.biggest,
           focused: focused,
+          showsCard: window.persistent,
         ),
       ),
     ),

@@ -2,6 +2,7 @@ import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/capture/provider/private_windows.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/overview/helm/control_panel/media_player/widget/media_player_control.dart';
 import 'package:shell/overview/helm/control_panel/media_player/widget/mpris_seek_bar.dart';
@@ -55,6 +56,7 @@ Future<void> pumpMediaCard(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        privateApplicationsProvider.overrideWithValue(const ISetConst({})),
         mprisManagerProvider.overrideWith(
           () => _FakeMprisManager(
             MprisManagerState(players: {player.busName: player}.lock),

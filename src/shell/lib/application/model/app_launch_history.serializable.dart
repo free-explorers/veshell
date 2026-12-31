@@ -1,14 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:collection/collection.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:shell/shared/util/frecency.dart';
 
 part 'app_launch_history.serializable.freezed.dart';
 part 'app_launch_history.serializable.g.dart';
-
-/// How long a launch takes to weigh half as much ("frecency" half-life).
-const appLaunchHalfLife = Duration(days: 7);
 
 /// Below this weight an application is forgotten: a single launch fades out
 /// after about a month without another.
@@ -22,7 +18,7 @@ const _maxRemembered = 64;
 abstract class AppLaunchScore with _$AppLaunchScore {
   const factory AppLaunchScore({
     /// The launches' weight as of [lastLaunch]: each launch adds one, and the
-    /// total halves every [appLaunchHalfLife].
+    /// total halves every [frecencyHalfLife].
     required double score,
     required DateTime lastLaunch,
   }) = _AppLaunchScore;
@@ -32,21 +28,12 @@ abstract class AppLaunchScore with _$AppLaunchScore {
       _$AppLaunchScoreFromJson(json);
 
   /// The weight as of [now].
-  double scoreAt(DateTime now) {
-    final elapsed = now.difference(lastLaunch);
-    if (elapsed <= Duration.zero) {
-      return score;
-    }
-    return score *
-        math.pow(
-          0.5,
-          elapsed.inMilliseconds / appLaunchHalfLife.inMilliseconds,
-        );
-  }
+  double scoreAt(DateTime now) =>
+      frecencyAt(score, since: lastLaunch, now: now);
 }
 
-/// The applications launched from the launchers, by desktop file ID, with
-/// their frecency.
+/// What was launched from the launchers, with its frecency: applications by
+/// desktop file ID, bookmarks by the id of their launcher item.
 @freezed
 abstract class AppLaunchHistory with _$AppLaunchHistory {
   const factory AppLaunchHistory({
@@ -82,6 +69,9 @@ abstract class AppLaunchHistory with _$AppLaunchHistory {
       }.lock,
     );
   }
+
+  /// The weight of [id] as of [now], none if it is not remembered.
+  double scoreOf(String id, DateTime now) => scores[id]?.scoreAt(now) ?? 0;
 
   /// The remembered applications, most used first as of [now].
   List<String> rankedIds(DateTime now) =>

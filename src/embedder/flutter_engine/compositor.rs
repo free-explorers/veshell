@@ -1,5 +1,6 @@
 use std::ffi::c_void;
 
+use crate::capture::private_mask::{self, FrameMask};
 use crate::{
     backend::Backend,
     flutter_engine::{
@@ -30,8 +31,14 @@ struct BackingStoreRequest {
 
 enum BackingStoreEvent {
     /// A frame Flutter submitted, the point its rendering completes, and
-    /// what differs from the view's previous frame (`None`: all of it).
-    Presented(BackingStoreId, SyncPoint, Option<Rectangle<i32, Buffer>>),
+    /// what differs from the view's previous frame (`None`: all of it), and
+    /// where it shows private tiles.
+    Presented(
+        BackingStoreId,
+        SyncPoint,
+        Option<Rectangle<i32, Buffer>>,
+        FrameMask,
+    ),
     Collected(BackingStoreId),
 }
 
@@ -107,7 +114,7 @@ impl FlutterCompositor {
                     let freeze = data.capture_state.session.is_some();
                     let flutter_engine = data.flutter_engine_mut();
                     match event {
-                        BackingStoreEvent::Presented(id, sync, damage) => {
+                        BackingStoreEvent::Presented(id, sync, damage, mask) => {
                             // While a screenshot session freezes the
                             // desktop, late Flutter frames must not
                             // replace the frame captured at hotkey time.
@@ -120,7 +127,7 @@ impl FlutterCompositor {
                             } else if let Some(view) =
                                 flutter_engine.views_management.views.get_mut(&id.view_id)
                             {
-                                view.present_backing_store(id, sync, damage);
+                                view.present_backing_store(id, sync, damage, mask);
                             }
                             // The presented frame is fresh output damage:
                             // every screen-cast session on this output
@@ -346,12 +353,13 @@ where
             .present(present, painted_region(&*info))
     });
     let sync = frame_sync_point(&flutter_engine.renderer_data);
+    let mask = private_mask::of_presented_frame((*info).view_id);
 
     backing_store_id
         .and_then(|id| {
             compositor_data
                 .tx_backing_store_event
-                .send(BackingStoreEvent::Presented(id, sync, damage))
+                .send(BackingStoreEvent::Presented(id, sync, damage, mask))
                 .ok()
         })
         .is_some()

@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show LayerLink;
-import 'package:freedesktop_desktop_entry/freedesktop_desktop_entry.dart';
+import 'package:shell/launcher/model/launcher_item.dart';
 
 /// Where a launch starts: the launcher item, its icon and its label, in
 /// global coordinates, and the `section` of the launcher it was in (as the
@@ -17,13 +17,13 @@ typedef LaunchOrigin = ({
 /// morphs into the tile's placeholder (see `LaunchMorph`).
 class LaunchMorphRequest {
   LaunchMorphRequest({
-    required this.entry,
+    required this.item,
     required this.origin,
     required this.launcherRect,
     this.fillsTile = false,
   });
 
-  final LocalizedDesktopEntry entry;
+  final LauncherItem item;
 
   final LaunchOrigin origin;
 

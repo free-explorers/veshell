@@ -1,6 +1,7 @@
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/workspace/provider/launch_morphs.dart';
@@ -37,18 +38,26 @@ class LaunchMorphLayer extends ConsumerWidget {
               child: CompositedTransformFollower(
                 link: request.link,
                 showWhenUnlinked: false,
-                child: SizedBox.fromSize(
-                  size: request.launcherRect.size,
-                  child: Consumer(
-                    builder: (context, ref, _) => LaunchMorph(
-                      key: ObjectKey(request),
-                      window: ref.watch(applicationTileStateProvider(windowId)),
-                      request: request,
-                      onDone: () => ref
-                          .read(launchMorphsProvider.notifier)
-                          .finish(windowId),
-                    ),
-                  ),
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final window = ref.watch(
+                      applicationTileStateProvider(windowId),
+                    );
+                    return HiddenFromCaptures(
+                      hidden: window.private,
+                      child: SizedBox.fromSize(
+                        size: request.launcherRect.size,
+                        child: LaunchMorph(
+                          key: ObjectKey(request),
+                          window: window,
+                          request: request,
+                          onDone: () => ref
+                              .read(launchMorphsProvider.notifier)
+                              .finish(windowId),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),

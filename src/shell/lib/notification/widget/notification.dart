@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/notification/model/notification.serializable.dart' as Me;
 import 'package:shell/notification/model/notification_action.dart';
 import 'package:shell/notification/model/system_notification_category.dart';
@@ -56,8 +57,13 @@ class _NotificationWidgetState extends State<NotificationWidget> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => _build(context, constraints.maxWidth),
+    return HiddenFromCaptures(
+      hidden: widget.notification.isPrivate,
+      isLine: true,
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            _build(context, constraints.maxWidth),
+      ),
     );
   }
 

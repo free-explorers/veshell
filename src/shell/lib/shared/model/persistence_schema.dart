@@ -107,30 +107,18 @@ class PersistenceQuarantineException implements Exception {
   String toString() => 'PersistenceQuarantineException: $reason';
 }
 
-/// Wraps a model's JSON in the current envelope for [key].
+/// Wraps a model's JSON, an object, in the current envelope for [key].
+///
+/// It is written on every change, whatever its size: [modelJson] goes in as it
+/// is, its encoder's word taken for its validity.
 String encodePersistedJson(String key, String modelJson) {
-  final Object? decoded;
-  try {
-    decoded = jsonDecode(modelJson);
-  } on FormatException catch (error) {
-    throw PersistenceQuarantineException(
-      'cannot encode invalid JSON for $key: ${error.message}',
-    );
-  }
-  if (decoded is! Map) {
-    throw PersistenceQuarantineException(
-      'cannot encode non-object JSON for $key (${decoded.runtimeType})',
-    );
-  }
-
+  assert(jsonDecode(modelJson) is Map, 'cannot encode non-object JSON');
   final store = persistenceStoreForKey(key);
-  return jsonEncode({
-    persistenceEnvelopeKey: {
-      'store': store.name,
-      'version': store.currentVersion,
-    },
-    'data': decoded,
+  final envelope = jsonEncode({
+    'store': store.name,
+    'version': store.currentVersion,
   });
+  return '{"$persistenceEnvelopeKey":$envelope,"data":$modelJson}';
 }
 
 /// Decodes and migrates the raw contents of a persisted file.

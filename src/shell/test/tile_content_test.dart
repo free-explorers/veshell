@@ -85,6 +85,40 @@ void main() {
     expect(shown.last.crossFades, isTrue);
   });
 
+  testWidgets('a page the launcher opens shows itself loading, not a card to '
+      'resume', (tester) async {
+    final shown = await _play(tester, [
+      (
+        hasWindow: false,
+        nativeOpen: true,
+        waitsForWindow: true,
+        starting: true,
+      ),
+      (
+        hasWindow: true,
+        nativeOpen: true,
+        waitsForWindow: true,
+        starting: false,
+      ),
+      _closed,
+      // Resumed: its card stays until the window comes.
+      (
+        hasWindow: false,
+        nativeOpen: true,
+        waitsForWindow: true,
+        starting: false,
+      ),
+    ]);
+
+    expect(shown.map((content) => content.shows), [
+      TileShows.application,
+      TileShows.window,
+      TileShows.placeholder,
+      TileShows.placeholder,
+    ]);
+    expect(shown[1].crossFades, isTrue);
+  });
+
   testWidgets('a native application opens on its content', (tester) async {
     final shown = await _play(tester, [
       _closed,

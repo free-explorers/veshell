@@ -96,6 +96,21 @@ class TerminalApplication extends NativeApplication<TerminalNativeState> {
   void onClose(Ref ref, ApplicationTileId windowId, TerminalNativeState _) =>
       ref.read(terminalControllerProvider(windowId)).close();
 
+  /// Its content and history go, and a running shell keeps none. One that
+  /// ran in private keeps none either until it is opened again: what it did
+  /// there is not recovered.
+  @override
+  void onPrivacyChanged(
+    Ref ref,
+    ApplicationTileId windowId,
+    TerminalNativeState _, {
+    required bool private,
+  }) {
+    if (private) {
+      ref.read(terminalControllerProvider(windowId)).makePrivate();
+    }
+  }
+
   /// Its content and history go with the tile.
   @override
   void onRemove(Ref ref, ApplicationTileId windowId) {

@@ -13,6 +13,7 @@ import 'package:shell/browser_app/provider/browser_opened_pages.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/native_app/model/native_state.dart';
+import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/model/window_manager_state.serializable.dart';
@@ -38,8 +39,11 @@ class _Manager extends WindowManager {
   ApplicationTileId createNativeWindow(
     NativeState nativeState, {
     ApplicationTileId? id,
+    NativeState? launchedOn,
+    bool persistent = true,
+    bool private = false,
   }) {
-    states[id!] = nativeState;
+    states[id!] = nativeStateWithPrivacy(nativeState, private: private);
     state = state.copyWith(windows: state.windows.add(id));
     return id;
   }
@@ -57,6 +61,7 @@ class _Tile extends ApplicationTileState {
     properties: const WindowProperties(appId: BrowserApplication.id),
     source: TileSource.native(state: states[windowId]!, isOpen: true),
     metaWindowId: windowId == _opener ? _window : null,
+    private: true,
   );
 
   @override

@@ -7,12 +7,10 @@ size: 1280x800
 via: compositor
 steps:
   - client: python3 extra/probe/scenarios/clients/order_form.py
-  - type: Web
-  - wait_for: {find: text=Web, visible: true}
-  - key: Enter
-  - wait_for: {find: text=Search or enter an address, visible: true}
+  - wait_for: {find: text=Beta, visible: true}
   - type: 'http://127.0.0.1:18733/form'
     via: flutter
+  - wait_for: {find: type=LauncherResult, visible: true}
   - key: Enter
   - wait_for: {find: type=BrowserTabNavigation, count: 1, timeout: 20000}
   - wait: 4000

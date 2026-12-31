@@ -6,6 +6,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/widget/app_icon.dart';
+import 'package:shell/capture/provider/private_windows.dart';
+import 'package:shell/capture/widget/hidden_from_captures.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/overview/helm/control_panel/media_player/widget/mpris_artwork.dart';
@@ -37,7 +39,11 @@ Widget? mediaPlayerSection(WidgetRef ref) {
   // Its own layer: the playing track animates (the seek bar's wave, its
   // progress) without repainting the cards around it.
   return RepaintBoundary(
-    child: _MediaCard(player: player, players: state.playerList),
+    child: HiddenFromCaptures(
+      hidden: isPrivatePlayer(ref, player),
+      isLine: true,
+      child: _MediaCard(player: player, players: state.playerList),
+    ),
   );
 }
 
@@ -204,6 +210,10 @@ class _MediaHeader extends ConsumerWidget {
             ).select((tile) => tile.properties.title),
           ),
     };
+    final private = {
+      for (final candidate in players)
+        if (isPrivatePlayer(ref, candidate)) candidate.busName,
+    };
     return Row(
       children: [
         SizedBox.square(
@@ -247,25 +257,29 @@ class _MediaHeader extends ConsumerWidget {
               for (final candidate in players)
                 PopupMenuItem(
                   value: candidate.busName,
-                  child: Row(
-                    children: [
-                      ShellIcon(
-                        candidate.busName == player.busName
-                            ? MdiIcons.check
-                            : MdiIcons.musicNote,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          titles[candidate.busName] ??
-                              (candidate.identity.isEmpty
-                                  ? candidate.busName
-                                  : candidate.identity),
-                          overflow: TextOverflow.ellipsis,
+                  child: HiddenFromCaptures(
+                    hidden: private.contains(candidate.busName),
+                    isLine: true,
+                    child: Row(
+                      children: [
+                        ShellIcon(
+                          candidate.busName == player.busName
+                              ? MdiIcons.check
+                              : MdiIcons.musicNote,
+                          size: 18,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            titles[candidate.busName] ??
+                                (candidate.identity.isEmpty
+                                    ? candidate.busName
+                                    : candidate.identity),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],
