@@ -19,12 +19,22 @@ void main() {
     }
   });
 
+  /// Waits for the debounced writes to end with [content] in place.
+  Future<void> written(String content) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    final file = File(path);
+    while (!file.existsSync() || file.readAsStringSync() != content) {
+      if (DateTime.now().isAfter(deadline)) fail('$content never written');
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+  }
+
   test('coalesces rapid writes and keeps the last content', () async {
     for (var i = 0; i < 25; i++) {
       await writeFileAtomically(path, 'value-$i');
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await written('value-24');
 
     expect(File(path).readAsStringSync(), 'value-24');
     // The temp file is renamed away, never left next to the real one.
@@ -40,7 +50,7 @@ void main() {
         unawaited(writeFileAtomically(path, 'burst-$i'));
         await Future<void>.delayed(const Duration(milliseconds: 15));
       }
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await written('burst-39');
     }, (error, stackTrace) => errors.add(error));
 
     expect(errors, isEmpty);
