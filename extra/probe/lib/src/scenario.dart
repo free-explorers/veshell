@@ -182,16 +182,13 @@ Future<Map<String, Object?>> runScenario(
   }
   // Always a fresh instance: one left running carries the state of whatever
   // was done in it (a panel open, a field typed into), which a scenario
-  // must not depend on. Only one isolated instance runs at a time.
-  if (runningIsolatedInstance(root) case final running?) {
-    throw ProbeError(
-      'A scenario starts an isolated instance of its own, and one already '
-      'runs (pid ${running.pid}, ${running.url}): stop it first',
-    );
-  }
+  // must not depend on. Under the scenario's name, beside that one and the
+  // other scenarios'.
   await session.close();
+  final name = 'scenario-${p.basenameWithoutExtension(scenario.file)}';
   final instance = await startIsolatedInstance(
     repositoryRoot: root,
+    name: name,
     options: LaunchOptions(
       fixture: scenario.fixture,
       size: scenario.size,
@@ -200,9 +197,7 @@ Future<Map<String, Object?>> runScenario(
   );
   try {
     final probe = await session.probe(url: instance.url);
-    final directory = session.output.newDirectory(
-      'scenario-${p.basenameWithoutExtension(scenario.file)}',
-    );
+    final directory = session.output.newDirectory(name);
     final run = _ScenarioRun(
       probe,
       directory,
@@ -250,8 +245,67 @@ Future<Map<String, Object?>> runScenario(
     return report;
   } finally {
     await session.close();
-    await stopIsolatedInstance(root);
+    await stopIsolatedInstance(root, name: name);
   }
+}
+
+/// How many scenarios run at once by default: each has a shell, a display and
+/// often a browser to itself, and must not be slowed into its timeouts.
+final int defaultScenarioJobs = (Platform.numberOfProcessors ~/ 2).clamp(1, 6);
+
+/// Runs the scenarios in [files], [jobs] at a time, each on an instance and
+/// through a session of its own; returns their reports, in order. One that
+/// cannot finish fails alone.
+Future<Map<String, Object?>> runScenarios(
+  ProbeSession session,
+  List<String> files, {
+  int? jobs,
+  bool updateGoldens = false,
+  bool skipGoldens = false,
+}) async {
+  final reports = List<Map<String, Object?>?>.filled(files.length, null);
+  final queue = files.indexed.iterator;
+  Future<void> work() async {
+    while (queue.moveNext()) {
+      final (index, file) = queue.current;
+      final clock = Stopwatch()..start();
+      final own = ProbeSession(
+        url: session.url,
+        repositoryRoot: session.repositoryRoot,
+      );
+      Map<String, Object?> report;
+      try {
+        report = await runScenario(
+          own,
+          Scenario.load(file),
+          updateGoldens: updateGoldens,
+          skipGoldens: skipGoldens,
+        );
+      } on Object catch (error) {
+        report = {'file': file, 'ok': false, 'error': '$error'};
+      }
+      reports[index] = {
+        for (final key in const [
+          'scenario',
+          'file',
+          'ok',
+          'error',
+          'directory',
+          'failures',
+        ])
+          if (report.containsKey(key)) key: report[key],
+        'seconds': clock.elapsed.inSeconds,
+      };
+    }
+  }
+
+  await Future.wait([
+    for (var job = 0; job < (jobs ?? defaultScenarioJobs); job++) work(),
+  ]);
+  return {
+    'ok': reports.every((report) => report!['ok'] == true),
+    'scenarios': reports,
+  };
 }
 
 /// The first of [patterns] that no line of [log] matches, after the lines

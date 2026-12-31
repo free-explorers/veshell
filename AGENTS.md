@@ -25,9 +25,13 @@ version-free; every versionable fact is anchored in a project file.
 
 1. `cargo check` — covers Rust compilation and the whole Dart side (see
    above).
-2. `cargo test` — the test suites include the portal session-bus harness.
-3. `cargo fmt` — format Rust before committing.
-4. `dart format` — from `src/shell/`, format Dart before committing:
+2. `veshell-probe verify --changed` — while developing: the tests of what
+   differs from `main` only. The whole suites (`veshell-probe verify`, then the
+   scenarios the change concerns) are for preparing a pull request; CI runs
+   the Rust and Flutter ones on it (`.github/workflows/tests.yml`).
+3. `cargo test` — the test suites include the portal session-bus harness.
+4. `cargo fmt` — format Rust before committing.
+5. `dart format` — from `src/shell/`, format Dart before committing:
    `../../.flutter_sdk/bin/dart format lib test`. The **pinned** SDK's
    formatter defines the style, and CI enforces it
    (`--set-exit-if-changed`); a `dart` from the generic `PATH` may format
@@ -78,6 +82,7 @@ VM service (ports 12345+). See `docs/specifications/veshell_probe.md`.
   wait, find, screenshot) in one call.
 - `scenario FILE` replays a check from `extra/probe/scenarios/` and compares
   its screenshots with references; turn a reproduced bug into a scenario.
+  Several files (`extra/probe/scenarios/*.yaml`) run side by side.
 - `animate` freezes the clock, plays an action and steps through exact,
   evenly spaced instants: a contact sheet, and the tracked widgets' geometry
   on each frame. `find` says whether a widget is `painted`, not only where
@@ -88,7 +93,7 @@ VM service (ports 12345+). See `docs/specifications/veshell_probe.md`.
 
 For a visual bug: reproduce it with `find`/`animate` first, and check that the
 probe shows the fault before fixing it; after the fix, run the same probe
-again, then `verify`. The instance picks up Dart changes with `reload`, Rust
+again, then `verify --changed`. The instance picks up Dart changes with `reload`, Rust
 ones with `cargo build` and a restart.
 
 ## Where things live

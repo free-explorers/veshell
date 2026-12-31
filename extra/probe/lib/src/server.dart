@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:veshell_probe/src/changed.dart';
 import 'package:veshell_probe/src/connection.dart';
 import 'package:veshell_probe/src/context.dart';
 import 'package:veshell_probe/src/isolated.dart';
@@ -163,10 +164,21 @@ final List<Map<String, Object?>> probeTools = [
   _tool(
     'scenario',
     'Run a scenario file (extra/probe/scenarios/*.yaml): its steps on a fresh isolated '
-        'headless instance of its own (stop a running one first), then its expectations (find, frames, golden). Returns the '
-        'report, with the difference images of failed reference comparisons.',
+        'headless instance of its own, then its expectations (find, frames, golden). Returns the '
+        'report, with the difference images of failed reference comparisons. Several files run '
+        'side by side; their reports are shorter, without images.',
     {
       'file': {'type': 'string', 'description': 'The scenario file.'},
+      'files': {
+        'type': 'array',
+        'items': {'type': 'string'},
+        'description': 'Several scenario files, instead of one.',
+      },
+      'jobs': {
+        'type': 'integer',
+        'minimum': 1,
+        'description': 'How many of the files run at once.',
+      },
       'updateGoldens': {
         'type': 'boolean',
         'description': 'Record the screenshots as the new references.',
@@ -177,7 +189,6 @@ final List<Map<String, Object?>> probeTools = [
             'Skip the reference comparisons (another environment than the one that recorded them).',
       },
     },
-    required: ['file'],
   ),
   _tool(
     'clock',
@@ -312,8 +323,14 @@ final List<Map<String, Object?>> probeTools = [
   _tool(
     'verify',
     'Run the verification gate: cargo check, fmt, test, dart format, flutter test compared '
-        'with extra/probe/known_failures.txt. Takes a few minutes.',
+        'with extra/probe/known_failures.txt. Takes a minute or two; with changed, less.',
     {
+      'changed': {
+        'type': 'boolean',
+        'description':
+            'Only the tests of what differs from main (the Flutter tests importing a changed '
+            'file directly; Rust and the probe when changed): for the loop before the whole gate.',
+      },
       'rust': {
         'type': 'boolean',
         'description': 'Run the cargo steps (default true).',
@@ -478,9 +495,23 @@ Future<ToolResult> callTool(
           isError: report['ok'] != true,
         );
       case 'scenario':
+        if (arguments['files'] case final List<Object?> files) {
+          final report = await runScenarios(
+            session,
+            files.cast<String>(),
+            jobs: (arguments['jobs'] as num?)?.toInt(),
+            updateGoldens: arguments['updateGoldens'] == true,
+            skipGoldens: arguments['skipGoldens'] == true,
+          );
+          return ToolResult(report, isError: report['ok'] != true);
+        }
+        final file = arguments['file'];
+        if (file is! String) {
+          throw ProbeError('Give a scenario file, or files');
+        }
         final report = await runScenario(
           session,
-          Scenario.load(arguments['file']! as String),
+          Scenario.load(file),
           updateGoldens: arguments['updateGoldens'] == true,
           skipGoldens: arguments['skipGoldens'] == true,
         );
@@ -597,16 +628,22 @@ Future<ToolResult> callTool(
         );
       case 'verify':
         final root = session.requiredRepositoryRoot;
+        final changed = arguments['changed'] == true
+            ? await changedFiles(root)
+            : null;
         final report = await verify(
           root,
-          steps: verifySteps(
+          wholeSuite: changed == null,
+          plan: verifyPlan(
             root,
             rust: arguments['rust'] as bool? ?? true,
             dart: arguments['dart'] as bool? ?? true,
+            changed: changed,
           ),
           knownFailures: readKnownFailures(
             File(p.join(root, 'extra', 'probe', 'known_failures.txt')),
           ),
+          logs: () => session.output.newDirectory('verify'),
         );
         return ToolResult(report, isError: report['ok'] != true);
       default:

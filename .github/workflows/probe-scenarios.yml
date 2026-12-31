@@ -53,13 +53,7 @@ jobs:
           dbus-run-session -- bash -euo pipefail -c '
             pipewire & pipewire-pulse & wireplumber &
             sleep 2
-            status=0
-            for scenario in extra/probe/scenarios/*.yaml; do
-              echo "::group::$scenario"
-              ./extra/probe/veshell-probe scenario "$scenario" --no-goldens || status=1
-              echo "::endgroup::"
-            done
-            exit "$status"
+            ./extra/probe/veshell-probe scenario extra/probe/scenarios/*.yaml --no-goldens --jobs 1
           '
 
       - name: Upload the reports and screenshots

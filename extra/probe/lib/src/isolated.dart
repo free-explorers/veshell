@@ -126,22 +126,35 @@ class IsolatedInstance {
   };
 }
 
-/// Where the running isolated instance is recorded.
-File instanceFile(String repositoryRoot) =>
-    File(p.join(repositoryRoot, 'build', 'probe', 'instance.json'));
+/// Where the running isolated instance is recorded: the one of `start`, or
+/// the one started as [name], beside it (a scenario's own).
+File instanceFile(String repositoryRoot, {String? name}) => File(
+  p.join(
+    repositoryRoot,
+    'build',
+    'probe',
+    name == null ? 'instance.json' : 'instance-$name.json',
+  ),
+);
 
 /// The recorded isolated instance, when it still runs.
-IsolatedInstance? runningIsolatedInstance(String? repositoryRoot) {
+IsolatedInstance? runningIsolatedInstance(
+  String? repositoryRoot, {
+  String? name,
+}) {
   if (repositoryRoot == null) {
     return null;
   }
-  final instance = recordedIsolatedInstance(repositoryRoot);
+  final instance = recordedIsolatedInstance(repositoryRoot, name: name);
   return instance != null && instance.isRunning ? instance : null;
 }
 
 /// The recorded isolated instance, running or not (it may have crashed).
-IsolatedInstance? recordedIsolatedInstance(String repositoryRoot) {
-  final file = instanceFile(repositoryRoot);
+IsolatedInstance? recordedIsolatedInstance(
+  String repositoryRoot, {
+  String? name,
+}) {
+  final file = instanceFile(repositoryRoot, name: name);
   if (!file.existsSync()) {
     return null;
   }
@@ -261,13 +274,14 @@ void prepareIsolatedRoot(String root, {String systemShare = '/usr/share'}) {
 }
 
 /// Starts an isolated nested instance as [options] say; waits until it
-/// serves the probe.
+/// serves the probe. One runs under each [name], and one without.
 Future<IsolatedInstance> startIsolatedInstance({
   required String repositoryRoot,
   LaunchOptions options = const LaunchOptions(),
+  String? name,
 }) => _withInstanceLock(
   repositoryRoot,
-  () => _startIsolatedInstance(repositoryRoot, options),
+  () => _startIsolatedInstance(repositoryRoot, options, name: name),
 );
 
 /// Stops [previous] (the instance recorded when the caller looked, if any)
@@ -329,7 +343,21 @@ void forgetFailedRestart(String repositoryRoot) {
 /// Runs [body] holding `build/probe/instance.lock`: separate probe processes
 /// (two `start`s, a `scenario` and a `start`) take turns on the instance
 /// record instead of each starting an instance and overwriting the other's.
+/// So do the calls of this process, which that lock does not tell apart
+/// (POSIX locks are a process's).
 Future<T> _withInstanceLock<T>(
+  String repositoryRoot,
+  Future<T> Function() body,
+) {
+  final result = _lockQueue.then((_) => _withFileLock(repositoryRoot, body));
+  _lockQueue = result.then((_) {}, onError: (_) {});
+  return result;
+}
+
+/// Ends with the last call to [_withInstanceLock] of this process.
+Future<void> _lockQueue = Future.value();
+
+Future<T> _withFileLock<T>(
   String repositoryRoot,
   Future<T> Function() body,
 ) async {
@@ -348,11 +376,12 @@ Future<T> _withInstanceLock<T>(
 
 Future<IsolatedInstance> _startIsolatedInstance(
   String repositoryRoot,
-  LaunchOptions options,
-) async {
+  LaunchOptions options, {
+  String? name,
+}) async {
   const timeout = Duration(seconds: 90);
   final LaunchOptions(:fixture, :size, :profile, :settings) = options;
-  if (runningIsolatedInstance(repositoryRoot) case final running?) {
+  if (runningIsolatedInstance(repositoryRoot, name: name) case final running?) {
     throw ProbeError(
       'An isolated instance already runs (pid ${running.pid}, ${running.url}); '
       'stop it first.',
@@ -360,8 +389,8 @@ Future<IsolatedInstance> _startIsolatedInstance(
   }
   // A record left by an instance that died: what it left (its display, its
   // bus, its directory) goes first.
-  if (instanceFile(repositoryRoot).existsSync()) {
-    await _stopIsolatedInstance(repositoryRoot);
+  if (instanceFile(repositoryRoot, name: name).existsSync()) {
+    await _stopIsolatedInstance(repositoryRoot, name: name);
   }
   final binary = findVeshellBinary(repositoryRoot, profile: profile);
   if (binary == null) {
@@ -455,7 +484,7 @@ Future<IsolatedInstance> _startIsolatedInstance(
           busPid: owned.bus,
           probeSocket: probeSocket,
         );
-        instanceFile(repositoryRoot)
+        instanceFile(repositoryRoot, name: name)
           ..parent.createSync(recursive: true)
           ..writeAsStringSync(
             const JsonEncoder.withIndent('  ').convert(instance.toJson()),
@@ -475,20 +504,23 @@ Future<IsolatedInstance> _startIsolatedInstance(
 /// Stops the isolated instance (and its display and bus) and deletes its
 /// directory and control socket. Only processes still running what the
 /// probe started are signalled: a recorded PID may have been reused.
-Future<Map<String, Object?>> stopIsolatedInstance(String repositoryRoot) =>
-    _withInstanceLock(
-      repositoryRoot,
-      () => _stopIsolatedInstance(repositoryRoot),
-    );
+Future<Map<String, Object?>> stopIsolatedInstance(
+  String repositoryRoot, {
+  String? name,
+}) => _withInstanceLock(
+  repositoryRoot,
+  () => _stopIsolatedInstance(repositoryRoot, name: name),
+);
 
 Future<Map<String, Object?>> _stopIsolatedInstance(
-  String repositoryRoot,
-) async {
-  final file = instanceFile(repositoryRoot);
+  String repositoryRoot, {
+  String? name,
+}) async {
+  final file = instanceFile(repositoryRoot, name: name);
   if (!file.existsSync()) {
     return {'stopped': false, 'reason': 'No isolated instance recorded'};
   }
-  final instance = recordedIsolatedInstance(repositoryRoot);
+  final instance = recordedIsolatedInstance(repositoryRoot, name: name);
   if (instance == null) {
     file.deleteSync();
     return {'stopped': false, 'reason': 'An unreadable record, removed'};

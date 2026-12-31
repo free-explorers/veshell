@@ -138,7 +138,16 @@ void _enqueueFlush(String path, String pending) {
 /// Errors are swallowed so one failed flush cannot break later writes, which
 /// also means the returned future completes after the operation has run but
 /// does not report I/O failure.
-Future<void> _enqueueOperation(String path, Future<void> Function() operation) {
+///
+/// The chain runs in the root zone, not its first caller's: later writes and
+/// [flushPendingWrites] wait on it from elsewhere, and a caller's zone may stop
+/// running (a widget test's, whose clock is faked, does when the test ends).
+Future<void> _enqueueOperation(
+  String path,
+  Future<void> Function() operation,
+) => Zone.root.run(() => _chainOperation(path, operation));
+
+Future<void> _chainOperation(String path, Future<void> Function() operation) {
   final previous = _writeChains[path] ?? Future<void>.value();
   final next = previous
       .then((_) => operation())

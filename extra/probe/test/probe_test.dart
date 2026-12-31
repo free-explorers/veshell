@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:veshell_probe/src/cli.dart';
 import 'package:veshell_probe/src/compositor.dart';
+import 'package:veshell_probe/src/changed.dart';
 import 'package:veshell_probe/src/connection.dart';
 import 'package:veshell_probe/src/contact_sheet.dart';
 import 'package:veshell_probe/src/context.dart';
@@ -129,22 +130,84 @@ void main() {
     });
 
     test('the gate covers Rust and Dart, or either', () {
-      expect(verifySteps('/repo').map((step) => step.name), [
-        'cargo check',
-        'cargo fmt',
-        'cargo test',
-        'dart format',
-        'flutter test',
-        'probe pub get',
-        'probe format',
-        'probe analyze',
-        'probe test',
+      List<String> names(List<ToolStep> steps) => [
+        for (final step in steps) step.name,
+      ];
+      const rust = ['cargo fmt', 'cargo test'];
+      const dart = [
+        ['dart format', 'flutter test'],
+        ['probe pub get', 'probe format', 'probe analyze', 'probe test'],
+      ];
+      final all = verifyPlan('/repo');
+      expect(names(all.first), ['cargo check']);
+      expect(all.lanes.map(names), [rust, ...dart]);
+      final rustOnly = verifyPlan('/repo', dart: false);
+      expect(names(rustOnly.first), ['cargo check']);
+      expect(rustOnly.lanes.map(names), [rust]);
+      final dartOnly = verifyPlan('/repo', rust: false);
+      expect(dartOnly.first, isEmpty);
+      expect(dartOnly.lanes.map(names), dart);
+    });
+
+    test('narrowed to a change, runs its tests alone', () {
+      final root = Directory.systemTemp.createTempSync('changed');
+      addTearDown(() => root.deleteSync(recursive: true));
+      void write(String path, String content) =>
+          File(p.join(root.path, 'src/shell/test', path))
+            ..parent.createSync(recursive: true)
+            ..writeAsStringSync(content);
+      write('a_test.dart', "import 'package:shell/a.dart';");
+      write('nested/b_test.dart', "import '../support/fakes.dart';");
+      write('c_test.dart', "import 'package:shell/c.dart';");
+      write('support/fakes.dart', "import 'package:shell/a.dart';");
+
+      List<String> testsOf(Set<String> changed) =>
+          changedShellTests(root.path, changed);
+      expect(testsOf({'src/shell/lib/a.dart'}), ['test/a_test.dart']);
+      expect(testsOf({'src/shell/test/support/fakes.dart'}), [
+        'test/nested/b_test.dart',
       ]);
-      expect(verifySteps('/repo', dart: false).map((step) => step.name), [
-        'cargo check',
-        'cargo fmt',
-        'cargo test',
-      ]);
+      expect(testsOf({'src/shell/test/c_test.dart'}), ['test/c_test.dart']);
+
+      Map<String, List<String>> steps(Set<String> changed) => {
+        for (final lane in verifyPlan(root.path, changed: changed).lanes)
+          for (final step in lane) step.name: step.arguments,
+      };
+      final dart = steps({'src/shell/lib/a.dart'});
+      expect(dart.keys, ['cargo fmt', 'dart format', 'flutter test']);
+      expect(dart['flutter test']!.last, 'test/a_test.dart');
+      // Without a test of its own, never the whole suite.
+      final rust = steps({'src/embedder/main.rs'});
+      expect(rust.keys, ['cargo fmt', 'cargo test', 'dart format']);
+      expect(steps({'extra/probe/lib/a.dart'}).keys, contains('probe test'));
+    });
+
+    test('a failing step fails the gate, and the others still run', () async {
+      ToolStep shell(String name, String command) =>
+          ToolStep(name, '/bin/sh', ['-c', command], '.');
+      final logs = Directory.systemTemp.createTempSync('verify');
+      addTearDown(() => logs.deleteSync(recursive: true));
+      final report = await verify(
+        '/',
+        plan: (
+          first: [shell('first', 'exit 0')],
+          lanes: [
+            [shell('fails', 'echo why; exit 3'), shell('after', 'exit 0')],
+            [shell('beside', 'exit 0')],
+          ],
+        ),
+        knownFailures: const {},
+        logs: () => logs,
+      );
+      final steps = (report['steps']! as List).cast<Map<String, Object?>>();
+      expect(report['ok'], isFalse);
+      expect(
+        [for (final step in steps) (step['step'], step['ok'])],
+        [('first', true), ('fails', false), ('after', true), ('beside', true)],
+      );
+      expect(steps[1]['outputTail'], 'why');
+      expect(logs.listSync().map((file) => file.path), [steps[1]['log']]);
+      expect(File('${steps[1]['log']}').readAsStringSync(), contains('why'));
     });
 
     test('the repository known failures parse', () {
@@ -496,6 +559,8 @@ void main() {
       );
       write('build/probe/instance.json', jsonEncode(instance.toJson()));
       expect(runningIsolatedInstance(root), isNull);
+      // A scenario's is another one.
+      expect(recordedIsolatedInstance(root, name: 'scenario-a'), isNull);
       final options = recordedIsolatedInstance(root)!.options;
       expect(options.fixture, defaultFixture);
       expect(options.size, isNull);
@@ -674,6 +739,36 @@ expect:
           ),
         ),
       );
+    });
+
+    test('run together, one that cannot start fails alone', () async {
+      final session = ProbeSession(repositoryRoot: findRepositoryRoot());
+      final missing = ['/nonexistent/a.yaml', '/nonexistent/b.yaml'];
+      final report = await runScenarios(session, missing, jobs: 3);
+      final reports = (report['scenarios']! as List)
+          .cast<Map<String, Object?>>();
+      expect(report['ok'], isFalse);
+      expect(reports.map((report) => report['file']), missing);
+      expect(
+        reports.map((report) => report['error']),
+        everyElement(contains('Cannot read the scenario')),
+      );
+    });
+
+    test('that serve pages do so on ports of their own', () {
+      // They run side by side: a shared port would be another one's server.
+      final directory = p.join(findRepositoryRoot()!, 'extra/probe/scenarios');
+      final owners = <String, String>{};
+      for (final file in Directory(directory).listSync().whereType<File>()) {
+        final ports = RegExp(
+          r'\b187\d\d\b',
+        ).allMatches(file.readAsStringSync()).map((match) => match[0]!).toSet();
+        for (final port in ports) {
+          expect(owners[port], isNull, reason: '$port in ${file.path}');
+          owners[port] = file.path;
+        }
+      }
+      expect(owners, isNotEmpty);
     });
 
     test('a failed report returns each difference once, then its sheets', () {

@@ -27,8 +27,9 @@ Commands:
                                   cargo, start the isolated instance again as it was.
   run FILE|-                      Play the steps of a YAML file (or standard input), as a
                                   scenario's, on the running instance, in one call.
-  scenario FILE [--update-goldens | --no-goldens]
+  scenario FILE… [--jobs N] [--update-goldens | --no-goldens]
                                   Run a scenario on a fresh headless instance; check it.
+                                  Several files run N at a time.
   instances                       List running instances.
   views                           The views (monitors) and their sizes.
   find TARGET                     Widgets matching TARGET, with their geometry.
@@ -57,7 +58,9 @@ Commands:
                                   metaWindows.
   slowdown FACTOR                 Play animations FACTOR times slower (1 restores).
   logs [--seconds S]              What the instance prints over the next S seconds.
-  verify [--no-rust] [--no-dart]  The verification gate, with the known failures.
+  verify [--changed] [--no-rust] [--no-dart]
+                                  The verification gate, with the known failures.
+                                  --changed: only the tests of what differs from main.
   serve                           Serve the commands as JSON-RPC tools on stdio
                                   (for editor integrations).
 
@@ -174,15 +177,27 @@ Map<String, Object?> _target(String? spec) {
       final results =
           (ArgParser()
                 ..addFlag('update-goldens')
-                ..addFlag('no-goldens', negatable: false))
+                ..addFlag('no-goldens', negatable: false)
+                ..addOption('jobs'))
               .parse(arguments);
       if (results.rest.isEmpty) {
         throw const FormatException('Give a scenario file');
       }
+      final jobs = switch (results['jobs'] as String?) {
+        null => null,
+        final value => switch (int.tryParse(value)) {
+          final count? when count > 0 => count,
+          _ => throw FormatException('--jobs takes a count, not $value'),
+        },
+      };
       return (
         'scenario',
         {
-          'file': results.rest.first,
+          if (results.rest.length == 1)
+            'file': results.rest.single
+          else
+            'files': results.rest,
+          'jobs': jobs,
           'updateGoldens': results['update-goldens'] == true,
           'skipGoldens': results['no-goldens'] == true,
         },
@@ -413,10 +428,18 @@ Map<String, Object?> _target(String? spec) {
     case 'verify':
       final results =
           (ArgParser()
+                ..addFlag('changed', negatable: false)
                 ..addFlag('rust', defaultsTo: true)
                 ..addFlag('dart', defaultsTo: true))
               .parse(arguments);
-      return ('verify', {'rust': results['rust'], 'dart': results['dart']});
+      return (
+        'verify',
+        {
+          'changed': results['changed'],
+          'rust': results['rust'],
+          'dart': results['dart'],
+        },
+      );
     default:
       throw FormatException('Unknown command "$command"');
   }
