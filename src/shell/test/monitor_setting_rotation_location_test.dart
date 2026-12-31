@@ -10,6 +10,8 @@ import 'package:shell/settings/model/types/monitor_setting.serializable.dart';
 import 'package:shell/settings/provider/state/monitor_setting_change_confirmation.dart';
 import 'package:shell/settings/provider/state/monitor_setting_state.dart';
 import 'package:shell/settings/provider/util/config_directory.dart';
+import 'package:shell/settings/provider/util/monitor_setting_json.dart';
+import 'package:shell/shared/util/file.dart';
 
 const _mode = Mode(size: Size(1920, 1080), refreshRate: 60000);
 
@@ -41,7 +43,7 @@ Map<String, dynamic> _read(String dir) =>
         as Map<String, dynamic>;
 
 /// Builds a container whose setting writes land in a fresh temp config dir,
-/// with a very short confirmation timeout so rollback is observable.
+/// with a short confirmation timeout so rollback is observable.
 (ProviderContainer, Directory) _container() {
   final temp = Directory.systemTemp.createTempSync('veshell_monitor_');
   Directory('${temp.path}/monitor').createSync();
@@ -56,13 +58,31 @@ Map<String, dynamic> _read(String dir) =>
       configDirectoryProvider.overrideWithValue(temp),
       connectedMonitorListProvider.overrideWithValue([_monitor()]),
       monitorSettingConfirmationTimeoutProvider.overrideWithValue(
-        const Duration(milliseconds: 300),
+        const Duration(seconds: 1),
       ),
     ],
   );
   // Keep the auto-dispose setting state alive, as the monitor views do.
   container.listen(monitorSettingStateProvider('DP-1'), (_, _) {});
   return (container, temp);
+}
+
+/// Waits for the setting to be written, and for the shell to have read it back.
+Future<void> _saved(ProviderContainer container, Directory temp) async {
+  await flushPendingWrites();
+  await _until(
+    () =>
+        jsonEncode(container.read(monitorSettingJsonProvider('DP-1'))) ==
+        jsonEncode(_read(temp.path)),
+  );
+}
+
+Future<void> _until(bool Function() condition) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 10));
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) fail('condition never held');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
 }
 
 void main() {
@@ -76,13 +96,21 @@ void main() {
     );
 
     notifier.setTransform(MonitorTransform.rotate90);
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await _saved(container, temp);
 
     notifier.setLocation(const Offset(1000, 0));
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await _saved(container, temp);
 
     // Let the (unconfirmed) rotation time out and roll back.
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(
+      container.read(monitorSettingChangeConfirmationProvider),
+      isNotNull,
+      reason: 'the move must happen while the rotation is pending',
+    );
+    await _until(
+      () => container.read(monitorSettingChangeConfirmationProvider) == null,
+    );
+    await _saved(container, temp);
 
     final json = _read(temp.path);
     expect(json['transform'], 'normal');
@@ -100,12 +128,12 @@ void main() {
     );
 
     notifier.setLocation(const Offset(1000, 0));
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await _saved(container, temp);
 
     notifier.setTransform(MonitorTransform.rotate90);
     // Accept the rotation so only the "rotate" write is under test.
     container.read(monitorSettingChangeConfirmationProvider.notifier).confirm();
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await _saved(container, temp);
 
     final json = _read(temp.path);
     expect(json['transform'], 'rotate90');
@@ -124,7 +152,7 @@ void main() {
     notifier.setLocation(const Offset(1000, 0));
     notifier.setTransform(MonitorTransform.rotate90);
     container.read(monitorSettingChangeConfirmationProvider.notifier).confirm();
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await _saved(container, temp);
 
     final json = _read(temp.path);
     expect(json['transform'], 'rotate90');

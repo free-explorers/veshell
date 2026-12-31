@@ -8,9 +8,9 @@ size: 1280x800
 via: compositor
 settings: {passwordManagers: {profiles: [{id: fake, kind: fake}]}}
 steps:
-  - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - client: python3 -m http.server 18741 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
   - wait_for: {find: text=Beta, visible: true}
-  - type: 'http://localhost:18732/plain.html'
+  - type: 'http://localhost:18741/plain.html'
     via: flutter
   - wait_for: {find: type=LauncherResult, visible: true}
   - key: Enter

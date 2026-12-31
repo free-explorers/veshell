@@ -61,6 +61,12 @@ the prepared shell and engine instead; see [building and packaging](building.md)
       <td>libinput-dev</td>
     </tr>
     <tr>
+      <td>libdisplay-info</td>
+      <td>libdisplay-info</td>
+      <td>libdisplay-info-devel</td>
+      <td>libdisplay-info-dev</td>
+    </tr>
+    <tr>
       <td>libxkbregistry (part of libxkbcommon; backs the keyboard-layout picker)</td>
       <td>libxkbcommon</td>
       <td>libxkbcommon-devel</td>
@@ -95,7 +101,7 @@ the prepared shell and engine instead; see [building and packaging](building.md)
       <td colspan=3></td>
     </tr>
     <tr>
-      <td>libpipewire-0.3 >= 1.0 (used from M2.3 / producer; pipewire 0.10 cargo bindings)</td>
+      <td>libpipewire-0.3 >= 1.4 (used from M2.3 / producer; pipewire 0.10 cargo bindings)</td>
       <td>pipewire</td>
       <td>pipewire-devel</td>
       <td>libpipewire-0.3-dev</td>

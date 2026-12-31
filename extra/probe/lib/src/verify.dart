@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:path/path.dart' as p;
+import 'package:veshell_probe/src/changed.dart';
 
 /// A program to run, as a step of `verify` or `reload`.
 class ToolStep {
@@ -43,53 +44,82 @@ String outputTail(String output) {
   return lines.skip(math.max(0, lines.length - 40)).join('\n');
 }
 
-/// The checks a change must pass (see `AGENTS.md`), in order.
-List<ToolStep> verifySteps(
+/// The checks a change must pass (see `AGENTS.md`): [first] alone, as it
+/// generates code the others read, then the [lanes] side by side, each in
+/// order.
+///
+/// With [changed] (see `changedFiles`), only what tests those files: the
+/// check for the loop before the whole gate.
+typedef VerifyPlan = ({List<ToolStep> first, List<List<ToolStep>> lanes});
+
+VerifyPlan verifyPlan(
   String repositoryRoot, {
   bool rust = true,
   bool dart = true,
+  Set<String>? changed,
 }) {
   final sdk = p.join(repositoryRoot, '.flutter_sdk', 'bin');
-  return [
-    if (rust) ...[
+  final shellTests = changed == null
+      ? const <String>[]
+      : changedShellTests(repositoryRoot, changed);
+  return (
+    first: [
       // Builds the Dart side as well (see AGENTS.md: a single gate).
-      const ToolStep('cargo check', 'cargo', ['check'], '.'),
-      const ToolStep('cargo fmt', 'cargo', ['fmt', '--check'], '.'),
-      const ToolStep('cargo test', 'cargo', ['test'], '.'),
+      if (rust) const ToolStep('cargo check', 'cargo', ['check'], '.'),
     ],
-    if (dart) ...[
-      ToolStep('dart format', p.join(sdk, 'dart'), [
-        'format',
-        '--output=none',
-        '--set-exit-if-changed',
-        'lib',
-        'test',
-      ], 'src/shell'),
-      ToolStep('flutter test', p.join(sdk, 'flutter'), [
-        'test',
-        '--reporter',
-        'expanded',
-      ], 'src/shell'),
-      // The probe itself: its own package, outside the shell's gate, and
-      // resolved here so the steps below never depend on an earlier run.
-      ToolStep('probe pub get', p.join(sdk, 'dart'), [
-        'pub',
-        'get',
-      ], 'extra/probe'),
-      ToolStep('probe format', p.join(sdk, 'dart'), [
-        'format',
-        '--output=none',
-        '--set-exit-if-changed',
-        'bin',
-        'lib',
-        'test',
-      ], 'extra/probe'),
-      ToolStep('probe analyze', p.join(sdk, 'dart'), [
-        'analyze',
-      ], 'extra/probe'),
-      ToolStep('probe test', p.join(sdk, 'dart'), ['test'], 'extra/probe'),
+    lanes: [
+      if (rust)
+        [
+          const ToolStep('cargo fmt', 'cargo', ['fmt', '--check'], '.'),
+          if (changed == null || affectsRust(changed))
+            const ToolStep('cargo test', 'cargo', ['test'], '.'),
+        ],
+      if (dart) ...[
+        [
+          ToolStep('dart format', p.join(sdk, 'dart'), const [
+            'format',
+            '--output=none',
+            '--set-exit-if-changed',
+            'lib',
+            'test',
+          ], 'src/shell'),
+          if (changed == null || shellTests.isNotEmpty)
+            ToolStep('flutter test', p.join(sdk, 'flutter'), [
+              'test',
+              '--reporter',
+              'expanded',
+              // Flutter's default is half the processors.
+              '--concurrency',
+              '${math.max(1, Platform.numberOfProcessors - 2)}',
+              ...shellTests,
+            ], 'src/shell'),
+        ],
+        // The probe itself: its own package, outside the shell's gate, and
+        // resolved here so the steps below never depend on an earlier run.
+        if (changed == null || affectsProbe(changed))
+          [
+            ToolStep('probe pub get', p.join(sdk, 'dart'), const [
+              'pub',
+              'get',
+            ], 'extra/probe'),
+            ToolStep('probe format', p.join(sdk, 'dart'), const [
+              'format',
+              '--output=none',
+              '--set-exit-if-changed',
+              'bin',
+              'lib',
+              'test',
+            ], 'extra/probe'),
+            ToolStep('probe analyze', p.join(sdk, 'dart'), const [
+              'analyze',
+            ], 'extra/probe'),
+            ToolStep('probe test', p.join(sdk, 'dart'), const [
+              'test',
+            ], 'extra/probe'),
+          ],
+      ],
     ],
-  ];
+  );
 }
 
 /// The failing tests in an expanded `flutter test` report, as
@@ -129,47 +159,72 @@ Set<String> readKnownFailures(File file) {
   };
 }
 
-/// Runs [steps] from [repositoryRoot]; the Flutter tests are compared with
-/// [knownFailures].
+/// Runs [plan] from [repositoryRoot]; the Flutter tests are compared with
+/// [knownFailures]. Reports the steps in the plan's order; what a failed one
+/// printed is kept whole in [logs]. Unless [wholeSuite], only some of the
+/// Flutter tests are in the plan.
 Future<Map<String, Object?>> verify(
   String repositoryRoot, {
-  required List<ToolStep> steps,
+  required VerifyPlan plan,
   required Set<String> knownFailures,
-  void Function(String message)? progress,
+  required Directory Function() logs,
+  bool wholeSuite = true,
 }) async {
-  final results = <Map<String, Object?>>[];
-  var ok = true;
+  late final directory = logs();
+  Future<List<Map<String, Object?>>> runLane(List<ToolStep> steps) async => [
+    for (final step in steps)
+      _stepReport(
+        step,
+        await step.run(repositoryRoot),
+        knownFailures,
+        wholeSuite: wholeSuite,
+        log: () => File(
+          p.join(directory.path, '${step.name.replaceAll(' ', '-')}.log'),
+        ),
+      ),
+  ];
+
+  final results = [
+    ...await runLane(plan.first),
+    for (final lane in await Future.wait(plan.lanes.map(runLane))) ...lane,
+  ];
+  return {
+    'ok': results.every((result) => result['ok'] == true),
+    'steps': results,
+  };
+}
+
+Map<String, Object?> _stepReport(
+  ToolStep step,
+  ({int exitCode, String output, Duration elapsed}) result,
+  Set<String> knownFailures, {
+  required bool wholeSuite,
+  required File Function() log,
+}) {
+  var ok = result.exitCode == 0;
   Map<String, Object?>? flutter;
-  for (final step in steps) {
-    progress?.call('${step.name}…');
-    final result = await step.run(repositoryRoot);
-    final output = result.output;
-    var stepOk = result.exitCode == 0;
-    final entry = <String, Object?>{
-      'step': step.name,
-      'exitCode': result.exitCode,
-      'seconds': result.elapsed.inSeconds,
+  if (step.name == 'flutter test') {
+    final failing = failingTests(result.output);
+    final introduced = failing.difference(knownFailures).toList()..sort();
+    final fixed = knownFailures.difference(failing).toList()..sort();
+    // The suite exits non-zero on the known failures: only new ones count.
+    ok = introduced.isEmpty && (result.exitCode == 0 || failing.isNotEmpty);
+    flutter = {
+      'failing': failing.length,
+      'newFailures': introduced,
+      // Those that did not run have not passed.
+      if (wholeSuite) 'knownFailuresNowPassing': fixed,
     };
-    if (step.name == 'flutter test') {
-      final failing = failingTests(output);
-      final introduced = failing.difference(knownFailures).toList()..sort();
-      final fixed = knownFailures.difference(failing).toList()..sort();
-      // The suite exits non-zero on the known failures: only new ones count.
-      stepOk =
-          introduced.isEmpty && (result.exitCode == 0 || failing.isNotEmpty);
-      flutter = {
-        'failing': failing.length,
-        'newFailures': introduced,
-        'knownFailuresNowPassing': fixed,
-      };
-      entry.addAll(flutter);
-    }
-    entry['ok'] = stepOk;
-    if (!stepOk) {
-      entry['outputTail'] = outputTail(output);
-    }
-    ok &= stepOk;
-    results.add(entry);
   }
-  return {'ok': ok, 'steps': results};
+  return {
+    'step': step.name,
+    'exitCode': result.exitCode,
+    'seconds': result.elapsed.inSeconds,
+    ...?flutter,
+    'ok': ok,
+    if (!ok) ...{
+      'outputTail': outputTail(result.output),
+      'log': (log()..writeAsStringSync(result.output)).path,
+    },
+  };
 }

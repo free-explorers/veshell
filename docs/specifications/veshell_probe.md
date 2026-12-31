@@ -187,14 +187,14 @@ tool of the same name returns the same, with images inline.
 | `state [STORE]` | A state snapshot. |
 | `slowdown FACTOR` | Animations FACTOR times slower (1 restores). |
 | `logs [--seconds S]` | What the instance prints and logs over the next S seconds. |
-| `verify [--no-rust] [--no-dart]` | `cargo check`, `cargo fmt --check`, `cargo test`, `dart format --set-exit-if-changed`, `flutter test` (compared with the known failures), then the probe package's own format, analyze and tests. |
+| `verify [--changed] [--no-rust] [--no-dart]` | `cargo check`, `cargo fmt --check`, `cargo test`, `dart format --set-exit-if-changed`, `flutter test` (compared with the known failures), and the probe package's own format, analyze and tests. `cargo check` goes first, as it generates code; the Rust, Flutter and probe steps then run side by side. `--changed` keeps, of the tests, those of what differs from `main`: the Flutter tests that import a changed file directly, and the Rust or probe ones when their code changed. |
 | `serve` | Serve the commands as JSON-RPC tools on stdio. |
 | `start [--fixture NAME] [--size WxH] [--windowed] [--profile]` / `stop` | An isolated instance (headless by default), used by the following commands; stopped and deleted with its display. |
 | `reload [--codegen] [--stale-binary]` | After a Dart-only change: rebuild the shell without Cargo and start the isolated instance again as it was (see [Reloading](#reloading)). |
 | `run FILE\|-` | Play a list of steps, written as a scenario's, on the running instance in one call (see [Scenarios](#scenarios)); prints what each step gave. |
 | `clock freeze\|step MS\|resume\|status` | The animation clock. |
 | `frames start\|stop` | Record the frame timings, then report them (`ext.veshell.frames`): on a profile instance (`start --profile`), a measure of what a load costs the shell's threads. |
-| `scenario FILE [--update-goldens \| --no-goldens]` | Run a scenario (below) on a fresh headless instance of its own, stopped after; refused while another isolated instance runs, and never on a `--url` instance. |
+| `scenario FILE… [--jobs N] [--update-goldens \| --no-goldens]` | Run a scenario (below) on a fresh headless instance of its own, stopped after; never on a `--url` instance. Several files run N at a time (half the processors by default, 6 at most) and give one report. |
 
 `animate` is the centrepiece. With the clock frozen and stepped (the default
 when the instance has `ext.veshell.clock`), frame `k` shows exactly time
@@ -311,9 +311,10 @@ same probe, then `verify`. `AGENTS.md` keeps the short version.
   (`VESHELL_PROBE_ISOLATED`) only applies under `kDebugMode`, and the control
   socket only exists in debug builds of the embedder (a profile instance
   takes input through Flutter).
-- One isolated instance at a time: `start` and `stop` hold
-  `build/probe/instance.lock`, so separate probe processes take turns on the
-  instance record.
+- One isolated instance from `start` at a time, and one per scenario beside it,
+  each with its own record: starting and stopping hold
+  `build/probe/instance.lock`, so probes take turns on the records and on the
+  VM service ports. A scenario that serves pages uses a port no other one does.
 - Neither the probe nor any test writes to the user's directories. Isolated
   instances get temporary XDG directories, and tests get directories of their
   own. (The recording tests used to publish into `~/Videos`; they now record

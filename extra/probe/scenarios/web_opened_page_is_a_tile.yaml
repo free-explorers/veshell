@@ -6,9 +6,9 @@ fixture: two-apps
 size: 1280x800
 via: compositor
 steps:
-  - client: python3 -m http.server 18732 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - client: python3 -m http.server 18739 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
   - wait_for: {find: text=Beta, visible: true}
-  - type: 'http://127.0.0.1:18732/opens.html'
+  - type: 'http://127.0.0.1:18739/opens.html'
     via: flutter
   - wait_for: {find: type=LauncherResult, visible: true}
   - key: Enter

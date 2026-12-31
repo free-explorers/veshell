@@ -13,6 +13,7 @@ import 'package:shell/settings/provider/util/config_directory.dart';
 import 'package:shell/settings/provider/util/configured_settings_json.dart';
 import 'package:shell/settings/provider/util/default_settings_json.dart';
 import 'package:shell/settings/widget/locale/veshell_language_editor.dart';
+import 'package:shell/shared/util/file.dart';
 import 'package:shell/shared/widget/expandable_container.dart';
 
 void main() {
@@ -200,7 +201,7 @@ void main() {
       // Publication must not wait for the debounced writer.
       expect(container.read(veshellLanguagePreferenceProvider), 'en');
       expect(container.read(shellLocaleProvider), const Locale('en'));
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await flushPendingWrites();
     });
     await tester.pumpAndSettle();
     expect(jsonDecode(file.readAsStringSync()), {
@@ -233,7 +234,7 @@ void main() {
       tester.widget<IconButton>(find.byType(IconButton)).onPressed!();
       expect(container.read(veshellLanguagePreferenceProvider), isNull);
       expect(container.read(veshellFollowsSystemProvider), isTrue);
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await flushPendingWrites();
     });
     await tester.pumpAndSettle();
     expect(find.text('Same as system'), findsOneWidget);

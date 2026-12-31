@@ -1,0 +1,84 @@
+name: Tests
+
+# The whole Rust and Flutter suites, on pull requests ready for review: during
+# development, `veshell-probe verify --changed` runs the tests of a change only
+# (see AGENTS.md).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push makes the previous run of the pull request pointless.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    name: Flutter tests
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Read pinned Flutter version
+        id: pin
+        run: |
+          version="$(sed -n 's/^flutter_version *= *"\([^"]*\)"/\1/p' Cargo.toml)"
+          [[ -n "$version" ]] || { echo "::error::No flutter_version in Cargo.toml"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.pin.outputs.version }}
+          channel: stable
+
+      # The generated files are not committed.
+      - name: Generate code
+        run: |
+          flutter pub get
+          dart run build_runner build
+        working-directory: src/shell
+
+      - name: Test
+        run: flutter test --concurrency "$(nproc)"
+        working-directory: src/shell
+
+  rust:
+    name: Rust tests
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # 24.04 has too old a PipeWire (no pw_stream_return_buffer).
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install build and test dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          # As the Probe Scenarios workflow (docs/dependencies.md); the tests
+          # start session buses and record with GStreamer.
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev libudev-dev \
+            libseat-dev libinput-dev libxkbregistry-dev libgbm-dev libssl-dev \
+            libpam0g-dev libstdc++-12-dev libpipewire-0.3-dev \
+            libdisplay-info-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libgtk-4-dev libwebkitgtk-6.0-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            dbus dbus-user-session libegl-mesa0 libgl1-mesa-dri xkb-data
+
+      # Builds the shell as well (extra/build/mod.rs).
+      - name: Test
+        run: dbus-run-session -- cargo test
