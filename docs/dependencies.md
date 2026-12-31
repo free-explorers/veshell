@@ -61,6 +61,12 @@ the prepared shell and engine instead; see [building and packaging](building.md)
       <td>libinput-dev</td>
     </tr>
     <tr>
+      <td>libdisplay-info</td>
+      <td>libdisplay-info</td>
+      <td>libdisplay-info-devel</td>
+      <td>libdisplay-info-dev</td>
+    </tr>
+    <tr>
       <td>libxkbregistry (part of libxkbcommon; backs the keyboard-layout picker)</td>
       <td>libxkbcommon</td>
       <td>libxkbcommon-devel</td>

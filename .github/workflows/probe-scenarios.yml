@@ -34,6 +34,7 @@ jobs:
             clang cmake ninja-build pkg-config libgtk-3-dev libudev-dev \
             libseat-dev libinput-dev libxkbregistry-dev libgbm-dev libssl-dev \
             libpam0g-dev libstdc++-12-dev libpipewire-0.3-dev \
+            libdisplay-info-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             libgtk-4-dev libwebkitgtk-6.0-dev \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
