@@ -14,7 +14,7 @@ answer. Each service specification records its exact split.
 
 ## Components
 
-- [Display](/specifications/display.md)
+- Display
   - [Renderer](/specifications/renderer.md)
   - [Multi-GPU](/specifications/multi_gpu.md)
   - [Night Light](/specifications/night_light.md)

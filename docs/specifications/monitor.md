@@ -2,7 +2,7 @@
 
 ## Description
 
-a Monitor represent a physical display device used to render Veshell
+a Monitor represent a physical display device used to render Veshell. Veshell spans all the connected monitors.
 
 ## Properties
 
