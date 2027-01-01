@@ -773,7 +773,7 @@ mod tests {
         )
         .unwrap();
         let frame = rgba_frame(size, 60);
-        for frame_index in 0..12 {
+        for _ in 0..12 {
             // On a busy machine, the queue can fill before the encoder starts.
             let deadline = Instant::now() + Duration::from_secs(10);
             while !recorder.push_frame(frame.clone()) {
