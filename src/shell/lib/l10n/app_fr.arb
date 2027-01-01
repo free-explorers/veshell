@@ -611,7 +611,6 @@
   "audioStereo": "Stéréo",
   "audioChannels": "{count} canaux",
   "filesAppKeywords": "gestionnaire de fichiers;dossier;explorateur;parcourir;documents;",
-  "moreItemsCount": "+{count}",
   "newFolder": "Nouveau dossier",
   "untitledFolder": "Dossier sans titre",
   "moveToTrash": "Mettre à la corbeille",

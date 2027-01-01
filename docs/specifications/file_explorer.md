@@ -95,14 +95,19 @@ overview, a `Home` crumb for paths under `$HOME`) and the
     restore, copy and delete for good; in a trashed folder copy alone; none
     at the Places level, nor for the folder shown itself. Those the header
     has no room for are in a *More* menu;
-  - a folder is shown as a **grid** of its first 60 entries, each a picture
-    above its name, then *+N*, so it does not read as a third list. The
-    picture is a thumbnail: an image itself, an SVG, a video's frame, a PDF's
-    first page, a song's cover, a converted TIFF (`veshell preview
-    thumbnail-<kind>`, 256 px, cached, two made at once); any other entry
-    shows its large type icon. A tile of the grid enters the folder: a
-    sub-folder directly, a file with that file selected; *+N* enters the
-    folder.
+  - a folder is shown as a **slideshow** of its files: one file's content
+    preview, as if it were selected, its name and place (*3 / 12*) under it
+    between *Previous* and *Next*, and a strip of thumbnails along the
+    bottom. It starts from the first file, in the list's order, and only
+    moves when asked. A thumbnail clicked shows its file; a wheel scrolls
+    the strip. A thumbnail is an image itself, an SVG, a video's frame, a
+    PDF's first page, a song's cover, a converted TIFF (`veshell preview
+    thumbnail-<kind>`, 256 px, cached, two made at once, only those in
+    view); any other file shows its type icon. A single file has no strip;
+  - the slideshow is for looking, not for managing files: sub-folders are
+    left out of it, it changes neither the selection nor the folder, and
+    nothing is dragged from it or dropped on it. A folder holding only
+    folders shows its icon and how many items it has.
 - **Density** follows the last pointer: 56 px rows under touch (Material's 48
   dp minimum target and room), 40 px under a mouse or a touchpad; the
   toolbar buttons follow too.
@@ -127,7 +132,7 @@ The keyboard always acts on the current column, whatever the layout:
 | `Ctrl+Shift+N` | New folder, named in place |
 | `Ctrl+Z` | Undo the last operation |
 | `Esc` | Drop the extra picks, else close the narrow layout's preview |
-| `Space` | Play or pause the video or song previewed |
+| `Space` | Play or pause the video or song previewed, a folder's slide included |
 
 An operation runs once per press, never on a key repeat. `Shift+Delete` is
 not mapped: file managers use it to delete for good, which Files never does.
@@ -155,8 +160,7 @@ a stylus (a short drag scrolls the list). A drag carries the picks the entry
 belongs to, else the entry alone, shown under the pointer as a chip (a name,
 or a count).
 
-- **Targets**: a folder row of the current or parent column, a folder's
-  mosaic in the preview, or a column beside its rows (the folder it lists),
+- **Targets**: a folder row of the current or parent column, or a column beside its rows (the folder it lists),
   in this tile or any other Files tile. A target is outlined while a drop
   would land there; a folder never takes itself or its insides, and entries
   are never dropped back where they all are.

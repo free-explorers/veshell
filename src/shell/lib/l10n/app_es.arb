@@ -611,7 +611,6 @@
   "audioStereo": "Estéreo",
   "audioChannels": "{count} canales",
   "filesAppKeywords": "gestor de archivos;carpeta;explorador;navegar;documentos;",
-  "moreItemsCount": "+{count}",
   "newFolder": "Nueva carpeta",
   "untitledFolder": "Carpeta sin título",
   "moveToTrash": "Mover a la papelera",

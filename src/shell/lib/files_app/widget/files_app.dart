@@ -291,10 +291,6 @@ class FilesApp extends HookConsumerWidget {
                               }
                             },
                             onOpen: files.openEntry,
-                            onDrop: files.dropInto,
-                            onNavigate: (path, {select}) => files.update(
-                              (s) => s.goTo(path, select: select),
-                            ),
                             onClose: layout == FilesLayout.narrow
                                 ? () => files.previewOpen = false
                                 : null,

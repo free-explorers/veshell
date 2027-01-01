@@ -611,7 +611,6 @@
   "audioStereo": "Stereo",
   "audioChannels": "{count} kênh",
   "filesAppKeywords": "trình quản lý tệp;thư mục;trình duyệt tệp;duyệt;tài liệu;",
-  "moreItemsCount": "+{count}",
   "newFolder": "Thư mục mới",
   "untitledFolder": "Thư mục chưa đặt tên",
   "moveToTrash": "Chuyển vào thùng rác",

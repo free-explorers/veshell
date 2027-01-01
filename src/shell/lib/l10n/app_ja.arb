@@ -611,7 +611,6 @@
   "audioStereo": "ステレオ",
   "audioChannels": "{count} チャンネル",
   "filesAppKeywords": "ファイルマネージャー;フォルダー;エクスプローラー;参照;ドキュメント;",
-  "moreItemsCount": "+{count}",
   "newFolder": "新しいフォルダー",
   "untitledFolder": "名称未設定フォルダー",
   "moveToTrash": "ゴミ箱に移動",

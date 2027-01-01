@@ -611,7 +611,6 @@
   "audioStereo": "Stereo",
   "audioChannels": "{count} canali",
   "filesAppKeywords": "gestore file;cartella;esplora;sfoglia;documenti;",
-  "moreItemsCount": "+{count}",
   "newFolder": "Nuova cartella",
   "untitledFolder": "Cartella senza nome",
   "moveToTrash": "Sposta nel cestino",

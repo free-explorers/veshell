@@ -612,7 +612,6 @@
   "audioStereo": "स्टीरियो",
   "audioChannels": "{count} चैनल",
   "filesAppKeywords": "फ़ाइल प्रबंधक;फ़ोल्डर;एक्सप्लोरर;ब्राउज़;दस्तावेज़;",
-  "moreItemsCount": "+{count}",
   "newFolder": "नया फ़ोल्डर",
   "untitledFolder": "बिना नाम का फ़ोल्डर",
   "moveToTrash": "कचरा पेटी में ले जाएँ",

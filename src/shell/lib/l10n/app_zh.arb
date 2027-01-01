@@ -611,7 +611,6 @@
   "audioStereo": "立体声",
   "audioChannels": "{count} 声道",
   "filesAppKeywords": "文件管理器;文件夹;资源管理器;浏览;文档;",
-  "moreItemsCount": "+{count}",
   "newFolder": "新建文件夹",
   "untitledFolder": "未命名文件夹",
   "moveToTrash": "移到回收站",

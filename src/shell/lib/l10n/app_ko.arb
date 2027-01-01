@@ -611,7 +611,6 @@
   "audioStereo": "스테레오",
   "audioChannels": "{count}채널",
   "filesAppKeywords": "파일 관리자;폴더;탐색기;찾아보기;문서;",
-  "moreItemsCount": "+{count}",
   "newFolder": "새 폴더",
   "untitledFolder": "제목 없는 폴더",
   "moveToTrash": "휴지통으로 이동",

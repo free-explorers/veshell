@@ -612,7 +612,6 @@
   "audioStereo": "Stereo",
   "audioChannels": "{count} Kanäle",
   "filesAppKeywords": "Dateimanager;Ordner;Explorer;durchsuchen;Dokumente;",
-  "moreItemsCount": "+{count}",
   "newFolder": "Neuer Ordner",
   "untitledFolder": "Unbenannter Ordner",
   "moveToTrash": "In den Papierkorb verschieben",
