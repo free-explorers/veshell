@@ -28,6 +28,7 @@ mod brightness;
 mod browser;
 mod build_info;
 mod capture;
+mod child_process;
 mod cli;
 mod clipboard;
 mod cursor;

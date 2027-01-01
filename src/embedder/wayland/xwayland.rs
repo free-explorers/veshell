@@ -145,8 +145,8 @@ pub mod xwayland {
                     warn!(?err, "failed to write X cursor resources to xrdb");
                 }
             }
-            match child.wait() {
-                Ok(status) if !status.success() => warn!(%status, "xrdb -merge failed"),
+            match crate::child_process::wait(&mut child) {
+                Ok(Some(status)) if !status.success() => warn!(%status, "xrdb -merge failed"),
                 Err(err) => warn!(?err, "failed to wait for xrdb"),
                 _ => {}
             }

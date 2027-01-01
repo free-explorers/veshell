@@ -3565,7 +3565,7 @@ fn spawn_environment_unset(names: &[String]) {
     match result {
         Ok(mut child) => {
             std::thread::spawn(move || {
-                if let Err(err) = child.wait() {
+                if let Err(err) = crate::child_process::wait(&mut child) {
                     warn!("error waiting for unset environment: {err:?}");
                 }
             });
@@ -3601,8 +3601,10 @@ fn spawn_environment_import(names: &[String], completed: Option<channel::Sender<
     match result {
         Ok(mut child) => {
             std::thread::spawn(move || {
-                match child.wait() {
-                    Ok(status) => {
+                match crate::child_process::wait(&mut child) {
+                    // Without a status, what failed still logged its own error.
+                    Ok(None) => {}
+                    Ok(Some(status)) => {
                         if !status.success() {
                             warn!("import environment shell exited with {status}");
                         }
