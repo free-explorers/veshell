@@ -3,6 +3,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/application/provider/app_launch.dart';
 import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
+import 'package:shell/platform/model/event/platform_event.serializable.dart';
+import 'package:shell/platform/model/request/platform_request.dart';
+import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/systemd/provider/session_guard.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
@@ -20,6 +23,16 @@ const _otherTile = ApplicationTileId('tile-other');
 class _FakeAppLaunch extends AppLaunch {
   @override
   void build() {}
+}
+
+/// Accepts the shell's requests (a tile binds the preview of its window):
+/// without a compositor, one would fail after the test has ended.
+class _FakePlatformManager extends PlatformManager {
+  @override
+  Stream<PlatformEvent> build() => const Stream.empty();
+
+  @override
+  Future<void> request(PlatformRequest request) async {}
 }
 
 /// A meta window whose title the test can change, as the compositor's
@@ -84,6 +97,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         appLaunchProvider.overrideWith(_FakeAppLaunch.new),
+        platformManagerProvider.overrideWith(_FakePlatformManager.new),
         prepareForShutdownSignalsProvider.overrideWith(
           (ref) => const Stream<bool>.empty(),
         ),
