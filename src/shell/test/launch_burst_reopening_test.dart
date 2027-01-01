@@ -15,7 +15,9 @@ import 'package:shell/window/model/window_manager_state.serializable.dart';
 import 'package:shell/window/model/window_properties.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/window_manager/launch_burst_timing_state.dart';
+import 'package:shell/window/provider/window_manager/launch_events.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
+import 'package:shell/window/provider/window_manager/title_reassociation.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/window/provider/window_manager/windows_available_for_matching.dart';
 
@@ -328,6 +330,82 @@ void main() {
     });
   });
 
+  test('a window closed while the burst gathers is not opened again', () async {
+    setUpTiles([_window('one', _pageOne)]);
+    final clicked = tile(_tileOne) as _TestTileState
+      ..waitForSurface(null)
+      ..addMetaWindow('one')
+      ..onMetaWindowRemoved('one');
+    // Past the wait for the window after a splash, and the one for a late one.
+    await Future<void>.delayed(const Duration(milliseconds: 4000));
+    expect(clicked.isGatheringLaunch, isFalse);
+    expect(clicked.launches, 0);
+  });
+
+  test('a late window leaves the earlier ones free to find their tile once '
+      'titled', () async {
+    setUpTiles([
+      _window('a', 'Browser'),
+      _window('b', 'Browser'),
+      _window('c', 'Browser'),
+    ], tileCount: 3);
+    tile(_tileOne)
+      ..waitForSurface(null)
+      ..addMetaWindow('a')
+      ..addMetaWindow('b');
+    await settle();
+    reopenFor('c');
+    await settle();
+
+    final pending = container.read(titleReassociationProvider.notifier);
+    for (final id in ['a', 'b', 'c']) {
+      expect(pending.pendingTilesFor(id), {_tileOne, _tileTwo, _tileThree});
+    }
+  });
+
+  test('a tile whose window closed still stands for it after a late '
+      'window', () async {
+    setUpTiles([
+      _window('one', _pageOne),
+      _window('other', 'Qwk zjv 0123'),
+      _window('three', _pageThree),
+    ], tileCount: 3);
+    tile(_tileOne)
+      ..waitForSurface(null)
+      ..addMetaWindow('one')
+      ..addMetaWindow('other');
+    await settle();
+    expect(shownBy(_tileTwo), 'other');
+    tile(_tileTwo).onMetaWindowRemoved('other');
+
+    reopenFor('three');
+    await settle();
+
+    expect(shownBy(_tileThree), 'three');
+    expect(tile(_tileTwo).getMatchingInfo().title, 'Qwk zjv 0123');
+  });
+
+  test('a launch is measured until its reopened burst settles', () async {
+    setUpTiles(
+      [_window('one', _pageOne), _window('new', 'Browser')],
+      timing: const LaunchBurstTiming().withGap(
+        'browser',
+        const Duration(milliseconds: 1000),
+        alreadyRunning: false,
+      ),
+    );
+    final events = container.read(launchEventsProvider);
+    tile(_tileOne)
+      ..waitForSurface(null)
+      ..addMetaWindow('one');
+    // Settles after 1500 ms; the measure would end 3000 ms later.
+    await Future<void>.delayed(const Duration(milliseconds: 4200));
+    reopenFor('new');
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    expect(tile(_tileOne).isGatheringLaunch, isTrue);
+    expect(events.take(_tileOne), hasLength(2));
+  });
+
   test('a title that keeps changing does not keep the burst open', () async {
     setUpTiles([_window('one', _pageOne), _window('two', _pageTwo)]);
     final window =
@@ -346,6 +424,29 @@ void main() {
     }
     expect(tile(_tileOne).isGatheringLaunch, isFalse);
     expect(shownBy(_tileTwo), 'two');
+  });
+
+  test('a launch without a window does not decide the wait of the '
+      'next one', () async {
+    setUpTiles(
+      [_window('two', _pageTwo), _window('one', _pageOne)],
+      timing: const LaunchBurstTiming().withGap(
+        'browser',
+        const Duration(milliseconds: 400),
+        alreadyRunning: true,
+      ),
+    );
+    // Nothing came of it, and the application is opened from another tile.
+    tile(_tileOne).waitForSurface(null);
+    tile(_tileTwo).addMetaWindow('two');
+
+    tile(_tileOne)
+      ..waitForSurface(null)
+      ..addMetaWindow('one');
+    await settle();
+    expect(tile(_tileOne).isGatheringLaunch, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(tile(_tileOne).isGatheringLaunch, isFalse);
   });
 
   test('a launch waits as long as the previous ones taught', () async {

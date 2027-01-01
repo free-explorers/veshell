@@ -89,10 +89,8 @@ void main() {
     int? gapMs(
       List<LaunchEvent> events, {
       Set<String> onTiles = const {'a', 'b'},
-    }) => longestLaunchGap(events, [
-      pageOne,
-      pageTwo,
-    ], onTiles: onTiles)?.inMilliseconds;
+      List<String> stored = const [pageOne, pageTwo],
+    }) => longestLaunchGap(events, stored, onTiles: onTiles)?.inMilliseconds;
 
     test('a single window teaches nothing', () {
       expect(gapMs([event(0, 'a', pageOne, isArrival: true)]), isNull);
@@ -134,6 +132,23 @@ void main() {
           event(900, 'a', '$pageOne!', isLate: true),
         ]),
         100,
+      );
+    });
+
+    test('the application name does not recognize a window, even with a new '
+        'tile that stores it', () {
+      const name = 'Code - OSS';
+      const workspace = 'opencode - veshell - Code - OSS';
+      expect(
+        gapMs(
+          [
+            event(0, 'a', name, isArrival: true),
+            event(200, 'b', name, isArrival: true),
+            event(900, 'a', workspace),
+          ],
+          stored: [name, workspace],
+        ),
+        700,
       );
     });
 

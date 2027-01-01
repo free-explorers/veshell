@@ -251,8 +251,9 @@ All of these are observed on the live surfaces and, where meaningful, mirrored o
    - only windows whose title at the settle is empty or generic relative to
      another burst tile's stored title (so a fresh tile storing the
      application name still qualifies), only among the tiles the burst
-     settled across, and only while the window is still displayed directly by
-     one of them (never once it became a dialog or was moved elsewhere);
+     settled across (all of them again when it is [reopened](#late-windows)),
+     and only while the window is still displayed directly by one of them
+     (never once it became a dialog or was moved elsewhere);
    - only after the gather has finished, and for at most
      `MAX_TITLE_REASSOCIATION_TIME_MS` after the settle;
    - never once the user has clicked, tapped or typed into the window or a
@@ -288,7 +289,8 @@ All of these are observed on the live surfaces and, where meaningful, mirrored o
 5. **Dialog only when no sibling is free.** A leftover that finds no empty
    sibling becomes a dialog of its tile.
 6. **Reopen when emptied.** If the clicked tile had received a resizable window
-   and ended with none, it reopens one window, bounded to a single attempt. A
+   and its windows all went to other tiles, it reopens one window, bounded to a
+   single attempt; windows closed while the burst gathers do not count. A
    launch that never produced a window is never relaunched, and neither is one
    whose only window was fixed-size (a splash/updater or a genuinely fixed-size
    final surface): losing it to a close is not a mis-dispatch to recover from.
@@ -307,7 +309,8 @@ not the average: the slow launch is the one that goes wrong.
 - Windows and titles are on one timeline, as both start the wait again and both
   decide. Every gap counts up to the last window, or the last title that first
   matched a window with a tile: an application may go through several titles
-  before. The ones after (a page loading, an unread count) decide nothing.
+  before, and its own name matches none while a tile stores a title that
+  contains it. The ones after (a page loading, an unread count) decide nothing.
 - A gap over 1.5 s ends the measure: no wait covers it, and a longer one would
   only hide windows. Late windows and the provisional ownership above cover it
   (VS Code titles can take seconds).

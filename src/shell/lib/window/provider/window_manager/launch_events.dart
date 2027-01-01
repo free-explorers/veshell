@@ -27,7 +27,8 @@ typedef LaunchEvent = ({
 ///   counts if it ended on a tile ([onTiles]) rather than as a dialog. Its
 ///   title does not matter, as some applications never restore them;
 /// - the title that first matches a tile's ([storedTitles]), for each window.
-///   Its later ones (a page loading, an unread count) decide nothing.
+///   Its later ones (a page loading, an unread count) decide nothing, nor does
+///   the application's name while a tile stores a title that contains it.
 ///
 /// Any event starts the wait again, so all the gaps up to the last deciding
 /// one count, those between passing titles ("New Tab") included. A gap over
@@ -50,6 +51,7 @@ Duration? longestLaunchGap(
     }
     final isFirstMatch =
         !identified.contains(event.metaWindowId) &&
+        !storedTitles.any((stored) => isGenericTitle(event.title, stored)) &&
         storedTitles.any(
           (stored) => titleIdentifiesWindow(stored, event.title),
         );

@@ -68,6 +68,7 @@ class SettledLaunchBurst {
     required this.settledAt,
     required this.identities,
     required this.pids,
+    required this.windows,
   });
 
   final DateTime settledAt;
@@ -79,6 +80,9 @@ class SettledLaunchBurst {
 
   /// The processes of the burst's windows.
   final Set<int> pids;
+
+  /// Every window the burst gathered, on whichever tile it is now.
+  final Set<MetaWindowId> windows;
 }
 
 mixin WindowProviderMixin<T extends Window> {
@@ -182,6 +186,8 @@ mixin WindowProviderMixin<T extends Window> {
       _everOwnedWindow = true;
       _isAwaitingLateWindow = false;
       _lastLaunchWindowAt = DateTime.now();
+      // The measure goes on until the burst settles with this window.
+      _recordGapTimer?.cancel();
       if (!ref.read(metaWindowStateProvider(metaWindowId)).isFixedSized) {
         _everOwnedResizableWindow = true;
         // A splash is left out: the gather waits for the window after it.
@@ -500,6 +506,7 @@ mixin WindowProviderMixin<T extends Window> {
         for (final metaWindowId in burstWindows)
           ref.read(metaWindowStateProvider(metaWindowId)).pid,
       },
+      windows: {...?reopened?.windows, ...burstWindows},
     );
     _recordGapTimer?.cancel();
     _recordGapTimer = Timer(
@@ -511,10 +518,14 @@ mixin WindowProviderMixin<T extends Window> {
     } else {
       _redistributeReopenedBurst(identities);
     }
-    _registerBurstForTitleReassociation(burstWindows);
+    _registerBurstForTitleReassociation(_settledBurst!.windows);
     _recordBurstDecision('settled');
 
-    final lostEverything = _metaWindowSubscriptions.isEmpty;
+    // To other tiles, just now or before the wait for a late window: windows
+    // that closed while the burst was gathering are not to be opened again.
+    final lostEverything =
+        _metaWindowSubscriptions.isEmpty &&
+        (burstWindows.isNotEmpty || _isAwaitingLateWindow);
 
     if (lostEverything &&
         _everOwnedWindow &&
@@ -593,11 +604,20 @@ mixin WindowProviderMixin<T extends Window> {
       ];
     }
 
+    final current = <WindowId, MatchingInfo>{};
     for (final tile in openSiblings()) {
+      current[tile] = engine.matchingInfoFor(tile);
       engine.restoreMatchingIdentity(tile, identities[tile]!);
     }
     _redistributeOwnedMetaWindows();
-    openSiblings().forEach(engine.adoptDisplayedIdentity);
+    for (final tile in openSiblings()) {
+      if (engine.ownerTileOwnsNoWindow(tile)) {
+        // Its window closed meanwhile: it stands for that one.
+        engine.restoreMatchingIdentity(tile, current[tile]!);
+      } else {
+        engine.adoptDisplayedIdentity(tile);
+      }
+    }
   }
 
   /// Takes back [identity], except for the launch it may be waiting for.
@@ -662,7 +682,9 @@ mixin WindowProviderMixin<T extends Window> {
   /// is against the *other* tiles, so a window on a fresh tile that stores the
   /// same application name still qualifies. A window that already has a
   /// specific title, or that became a dialog, is left out.
-  void _registerBurstForTitleReassociation(List<MetaWindowId> burstWindows) {
+  void _registerBurstForTitleReassociation(
+    Iterable<MetaWindowId> burstWindows,
+  ) {
     final windowMap = ref.read(metaWindowWindowMapProvider);
     final engine = ref.read(matchingEngineProvider.notifier);
     final placed = <MetaWindowId, WindowId>{};
@@ -1022,8 +1044,10 @@ mixin WindowProviderMixin<T extends Window> {
       pid: pid,
     );
     // A fresh user launch resets the burst state; an internal reopen (see
-    // [_finalizeLaunchBurst]) keeps it so the reopen cannot loop.
-    if (!_launchOrigin) {
+    // [_finalizeLaunchBurst]) keeps it so the reopen cannot loop. A launch
+    // that never produced a window is still gathering, and starts over too.
+    final isReopening = _everOwnedWindow || _reopenAttempts > 0;
+    if (!_launchOrigin || !isReopening) {
       _everOwnedWindow = false;
       _everOwnedResizableWindow = false;
       _reopenAttempts = 0;
