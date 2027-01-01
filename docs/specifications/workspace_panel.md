@@ -50,6 +50,8 @@ Scrolling over the other items selects tiles, as over the rest of the bar.
 
 A tab is as wide as its title needs, up to a limit. When the tabs do not fit,
 the widest are squeezed first, their titles ellipsized, down to 180 px; past
-that the list overflows. A tab showing buttons in place of its title (Web's
+that the list overflows. While the pointer is over the tabs, they do not widen into
+the room of those closed, so closing several in a row does not move the next
+one away: they do once it leaves, or a tab is added. A tab showing buttons in place of its title (Web's
 selected page) is never squeezed below what they need. A new tab grows out of nothing while the others give it
 their room, so the list never overflows on the way to a row that fits.

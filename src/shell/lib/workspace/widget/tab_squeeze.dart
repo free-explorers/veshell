@@ -94,6 +94,11 @@ class TabRowLayout {
   Map<Object, double> _from = const {};
   Map<Object, double> _to = const {};
   double _maxWidth = double.infinity;
+
+  bool _hovered = false;
+
+  /// The limit the tabs keep since one was closed under the pointer.
+  double? _heldMaxWidth;
   double? _scrollFrom;
   double? _scrollTo;
 
@@ -122,6 +127,16 @@ class TabRowLayout {
     _keys = keys;
     _selectedIndex = selectedIndex;
     _width = width;
+    _scheduleUpdate();
+  }
+
+  /// Sets whether the pointer is over the row. The tabs do not take the room of
+  /// those closed meanwhile, so that the next one comes under the pointer.
+  void setHovered({required bool value}) {
+    if (value == _hovered) return;
+    _hovered = value;
+    if (value || _heldMaxWidth == null) return;
+    _heldMaxWidth = null;
     _scheduleUpdate();
   }
 
@@ -169,9 +184,15 @@ class TabRowLayout {
     if (!scrollController.hasClients || !keys.every(_tabWidths.containsKey)) {
       return;
     }
-    final maxWidth = squeezedTabWidth([
-      for (final key in keys) _tabWidths[key]!,
-    ], _width);
+    if (_laidOutWidth != _width || !keys.every(_to.containsKey)) {
+      _heldMaxWidth = null;
+    } else if (_hovered && _to.length > keys.length) {
+      _heldMaxWidth ??= _maxWidth;
+    }
+    final maxWidth = math.min(
+      _heldMaxWidth ?? double.infinity,
+      squeezedTabWidth([for (final key in keys) _tabWidths[key]!], _width),
+    );
     final from = {
       for (final key in keys) key: _widthsOf(key, _tabWidths[key]!).width,
     };

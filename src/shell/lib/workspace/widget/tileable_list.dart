@@ -116,111 +116,115 @@ class _TileableTabs extends HookConsumerWidget {
       );
     }
 
-    return CustomPaint(
-      painter: TileableIndicatorPainter(
-        controller: animationController,
-        scrollController: scrollController,
-        layoutAnimation: layout.animation,
-        index: workspaceState.selectedIndex,
-        tileableKeyList: tileableKeyList,
-        listKey: listKey,
-        length: tileableList.length,
-        offsetMap: offsetMap.value,
-        indicator: const TileableIndicator(
-          border: Border(bottom: BorderSide(width: 2, color: Colors.white)),
+    return MouseRegion(
+      onEnter: (_) => layout.setHovered(value: true),
+      onExit: (_) => layout.setHovered(value: false),
+      child: CustomPaint(
+        painter: TileableIndicatorPainter(
+          controller: animationController,
+          scrollController: scrollController,
+          layoutAnimation: layout.animation,
+          index: workspaceState.selectedIndex,
+          tileableKeyList: tileableKeyList,
+          listKey: listKey,
+          length: tileableList.length,
+          offsetMap: offsetMap.value,
+          indicator: const TileableIndicator(
+            border: Border(bottom: BorderSide(width: 2, color: Colors.white)),
+          ),
+          disabled: dropInProgressState.value,
         ),
-        disabled: dropInProgressState.value,
-      ),
-      child: CrossReorderableList<Tileable>(
-        key: listKey,
-        scrollDirection: Axis.horizontal,
-        controller: scrollController,
-        physics: const NeverScrollableScrollPhysics(),
-        // Every tab is built, so any of them can be revealed.
-        scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
-        itemKey: (tileable) => tileable is ApplicationTileable
-            ? ValueKey(tileable.windowId)
-            : const ValueKey('application-launcher'),
-        onDropInProgress: (dropInProgress) =>
-            dropInProgressState.value = dropInProgress,
-        itemBuilder: (context, tileable) {
-          // if dropInProgress the tileable could not be in the list
-          // so we don't try to record it offset and display a normal item
-          final index = tileableList.indexOf(tileable);
-          // Accepted transfers update the workspace asynchronously. Keep an
-          // incoming preview safe until the authoritative list contains it.
-          if (dropInProgressState.value || index < 0) {
-            return buildItem(context, tileable);
-          }
-          return LayoutBuilder(
-            key: tileableKeyList[index],
-            builder: (context, constraints) {
-              // call with delay to prevent FlutterError (setState() or markNeedsBuild() called during build.
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                final listBox = listKey.currentContext?.findRenderObject();
-                final renderBox = tileableKeyList[index].currentContext
-                    ?.findRenderObject();
-                if (listBox is! RenderBox || renderBox is! RenderBox) {
-                  return;
-                }
-                // Relative to the list, not the screen: the workspace slides
-                // the whole panel when it changes, and this is only measured
-                // when the tab is laid out, so a screen position taken during
-                // a slide would leave the indicator off the panel for good.
-                final offset = renderBox.localToGlobal(
-                  Offset.zero,
-                  ancestor: listBox,
-                );
-                if (offset != offsetMap.value[tileableKeyList[index]]) {
-                  offsetMap.value = offsetMap.value.add(
-                    tileableKeyList[index],
-                    offset,
-                  );
-                }
-              });
+        child: CrossReorderableList<Tileable>(
+          key: listKey,
+          scrollDirection: Axis.horizontal,
+          controller: scrollController,
+          physics: const NeverScrollableScrollPhysics(),
+          // Every tab is built, so any of them can be revealed.
+          scrollCacheExtent: const ScrollCacheExtent.pixels(10000),
+          itemKey: (tileable) => tileable is ApplicationTileable
+              ? ValueKey(tileable.windowId)
+              : const ValueKey('application-launcher'),
+          onDropInProgress: (dropInProgress) =>
+              dropInProgressState.value = dropInProgress,
+          itemBuilder: (context, tileable) {
+            // if dropInProgress the tileable could not be in the list
+            // so we don't try to record it offset and display a normal item
+            final index = tileableList.indexOf(tileable);
+            // Accepted transfers update the workspace asynchronously. Keep an
+            // incoming preview safe until the authoritative list contains it.
+            if (dropInProgressState.value || index < 0) {
               return buildItem(context, tileable);
-            },
-          );
-        },
-        feedbackBuilder: (context, tileable) => Material(
-          color: Colors.transparent,
-          child: buildItem(context, tileable),
-        ),
-        dataList: tileableList.toList(),
-        onListChanged: (updatedTileableList) {
-          if (updatedTileableList.length > tileableList.length) {
-            final addedTileableList = updatedTileableList
-                .whereType<ApplicationTileable>()
-                .where(
-                  (element) => !workspaceState.applicationTiles.contains(
-                    element.windowId,
-                  ),
-                )
-                .toList();
-            for (final tileable in addedTileableList) {
+            }
+            return LayoutBuilder(
+              key: tileableKeyList[index],
+              builder: (context, constraints) {
+                // call with delay to prevent FlutterError (setState() or markNeedsBuild() called during build.
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  final listBox = listKey.currentContext?.findRenderObject();
+                  final renderBox = tileableKeyList[index].currentContext
+                      ?.findRenderObject();
+                  if (listBox is! RenderBox || renderBox is! RenderBox) {
+                    return;
+                  }
+                  // Relative to the list, not the screen: the workspace slides
+                  // the whole panel when it changes, and this is only measured
+                  // when the tab is laid out, so a screen position taken during
+                  // a slide would leave the indicator off the panel for good.
+                  final offset = renderBox.localToGlobal(
+                    Offset.zero,
+                    ancestor: listBox,
+                  );
+                  if (offset != offsetMap.value[tileableKeyList[index]]) {
+                    offsetMap.value = offsetMap.value.add(
+                      tileableKeyList[index],
+                      offset,
+                    );
+                  }
+                });
+                return buildItem(context, tileable);
+              },
+            );
+          },
+          feedbackBuilder: (context, tileable) => Material(
+            color: Colors.transparent,
+            child: buildItem(context, tileable),
+          ),
+          dataList: tileableList.toList(),
+          onListChanged: (updatedTileableList) {
+            if (updatedTileableList.length > tileableList.length) {
+              final addedTileableList = updatedTileableList
+                  .whereType<ApplicationTileable>()
+                  .where(
+                    (element) => !workspaceState.applicationTiles.contains(
+                      element.windowId,
+                    ),
+                  )
+                  .toList();
+              for (final tileable in addedTileableList) {
+                ref
+                    .read(workspaceStateProvider(workspaceId).notifier)
+                    .insertWindow(
+                      tileable.windowId,
+                      updatedTileableList.indexOf(tileable),
+                    );
+              }
+            } else if (updatedTileableList.length < tileableList.length) {
+              // The destination's insertWindow/addWindow owns the transfer,
+              // including removal from this workspace. A second asynchronous
+              // removal here races that transfer and can erase its new owner.
+              return;
+            } else {
               ref
                   .read(workspaceStateProvider(workspaceId).notifier)
-                  .insertWindow(
-                    tileable.windowId,
-                    updatedTileableList.indexOf(tileable),
+                  .reorderWindowList(
+                    updatedTileableList
+                        .whereType<ApplicationTileable>()
+                        .map((e) => e.windowId)
+                        .toIList(),
                   );
             }
-          } else if (updatedTileableList.length < tileableList.length) {
-            // The destination's insertWindow/addWindow owns the transfer,
-            // including removal from this workspace. A second asynchronous
-            // removal here races that transfer and can erase its new owner.
-            return;
-          } else {
-            ref
-                .read(workspaceStateProvider(workspaceId).notifier)
-                .reorderWindowList(
-                  updatedTileableList
-                      .whereType<ApplicationTileable>()
-                      .map((e) => e.windowId)
-                      .toIList(),
-                );
-          }
-        },
+          },
+        ),
       ),
     );
   }

@@ -65,7 +65,8 @@ handlers run, because a resolved intent is dispatched from
 
 A tile sent to another workspace lands right after that workspace's selected
 tile, or at its end when its application launcher is selected, and is selected
-there. When the selected tile leaves a workspace (sent on, or closed), the tile
+there. Sent above the first workspace, it gets a new one, unless it is alone in
+its own. When the selected tile leaves a workspace (sent on, or closed), the tile
 selected before it is selected again, so carrying a tile over several
 workspaces leaves each one on the tile it had.
 

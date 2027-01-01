@@ -9,6 +9,11 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/native_app/model/native_state.dart';
 import 'package:shell/native_app/native_application.dart';
 import 'package:shell/native_app/native_applications.dart';
+import 'package:shell/screen/model/screen.serializable.dart';
+import 'package:shell/screen/provider/monitor_for_screen.dart';
+import 'package:shell/screen/provider/screen_label.dart';
+import 'package:shell/screen/provider/screen_manager.dart';
+import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/screen/provider/workspace_display_mode.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
@@ -267,11 +272,13 @@ class SplitIconShareClipper extends CustomClipper<Path> {
 }
 
 /// The menu items of a workspace button: fixing the workspace's icon to a
-/// category, or letting it follow the windows.
+/// category, or letting it follow the windows, and moving the workspace from
+/// [screenId] to another screen.
 List<Widget> workspaceButtonMenuChildren(
   BuildContext context,
   WidgetRef ref,
   WorkspaceId workspaceId,
+  ScreenId screenId,
 ) {
   final l10n = context.l10n;
   final forcedCategory = ref
@@ -309,7 +316,59 @@ List<Widget> workspaceButtonMenuChildren(
       ],
       child: Text(l10n.workspaceIcon),
     ),
+    _MoveToScreenMenu(workspaceId: workspaceId, screenId: screenId),
   ];
+}
+
+/// Moves [workspaceId] from [screenId] to another screen, whether a monitor
+/// shows it or not. Nothing when there is no other screen.
+class _MoveToScreenMenu extends ConsumerWidget {
+  const _MoveToScreenMenu({required this.workspaceId, required this.screenId});
+
+  final WorkspaceId workspaceId;
+  final ScreenId screenId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final others = ref
+        .watch(screenManagerProvider.select((manager) => manager.screenIds))
+        .where((id) => id != screenId);
+    if (others.isEmpty) return const SizedBox.shrink();
+    // Read now: an item acts once the menu has closed, and this widget gone.
+    final screen = ref.read(screenStateProvider(screenId).notifier);
+    return SubmenuButton(
+      leadingIcon: const ShellIcon(MdiIcons.monitorShare),
+      menuChildren: [
+        for (final target in others)
+          MenuItemButton(
+            onPressed: () => screen.moveWorkspaceToScreen(workspaceId, target),
+            child: _ScreenName(screenId: target),
+          ),
+      ],
+      child: Text(context.l10n.moveToScreen),
+    );
+  }
+}
+
+/// A screen's label, and the monitor that shows it.
+class _ScreenName extends ConsumerWidget {
+  const _ScreenName({required this.screenId});
+
+  final ScreenId screenId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final label = ref.watch(screenLabelProvider(screenId)).value ?? '';
+    final monitor = ref.watch(monitorForScreenProvider(screenId));
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 300),
+      child: Text(
+        monitor == null ? label : '$label · $monitor',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
 }
 
 class CategoryIcon extends StatelessWidget {

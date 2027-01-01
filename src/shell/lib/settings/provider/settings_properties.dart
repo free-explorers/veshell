@@ -451,6 +451,16 @@ class SettingsProperties extends _$SettingsProperties {
                 description: l10n.fillLoginDescription,
                 converter: const LogicalKeySetListConverter(),
               ),
+              'system.screenshot': SettingProperty<List<LogicalKeySet>>(
+                name: l10n.takeScreenshot,
+                description: l10n.takeScreenshotDescription,
+                converter: const LogicalKeySetListConverter(),
+              ),
+              'system.recordArea': SettingProperty<List<LogicalKeySet>>(
+                name: l10n.recordArea,
+                description: l10n.recordAreaDescription,
+                converter: const LogicalKeySetListConverter(),
+              ),
               'system.toggleOverview': SettingProperty<List<LogicalKeySet>>(
                 name: l10n.toggleOverview,
                 description: l10n.toggleOverviewDescription,

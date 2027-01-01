@@ -702,12 +702,14 @@ fn handle_embedder_hotkeys<BackendData: Backend + 'static>(
     }
 
     // While a recording runs, the desktop stays live and input flows
-    // normally; Print is the only finisher the user controls (Escape and
-    // clicks are never a stop action). The recording also finalizes on
-    // layout changes from its pump.
+    // normally; Print and the shell's capture hotkeys are the only
+    // finishers the user controls (Escape and clicks are never a stop
+    // action). The recording also finalizes on layout changes from its pump.
     if data.capture_state.recording_session.is_some() {
         if event.state == KeyState::Pressed && event.keysym == Keysym::Print {
-            crate::capture::stop_recording(data, "user stop");
+            crate::capture::on_capture_hotkey(data, event.mods.shift);
+            // Bound to a shell hotkey too, it would start another capture.
+            return true;
         }
         return false;
     }
@@ -742,8 +744,7 @@ fn handle_embedder_hotkeys<BackendData: Backend + 'static>(
     // Shift+Print records the dragged area live; plain Print takes a
     // screenshot.
     if event.keysym == Keysym::Print && event.state == KeyState::Pressed {
-        let pointer_location = data.pointer.current_location();
-        crate::capture::begin_capture_session(data, pointer_location, event.mods.shift);
+        crate::capture::on_capture_hotkey(data, event.mods.shift);
         return true;
     }
 

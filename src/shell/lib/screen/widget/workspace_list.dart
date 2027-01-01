@@ -317,6 +317,7 @@ class WorkspaceListButton extends HookConsumerWidget {
                         context,
                         ref,
                         workspaceId,
+                        screenId,
                       ),
                       child: GestureDetector(
                         onSecondaryTap: hasMenu ? menuController.open : null,

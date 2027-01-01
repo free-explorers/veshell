@@ -9,6 +9,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/lock_screen/provider/lock_screen.dart';
 import 'package:shell/notification/provider/system_notification_manager.dart';
 import 'package:shell/platform/model/request/adjust_brightness/adjust_brightness.serializable.dart';
+import 'package:shell/platform/model/request/start_capture/start_capture.serializable.dart';
 import 'package:shell/platform/model/request/switch_keyboard_layout/switch_keyboard_layout.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
@@ -200,6 +201,19 @@ class VeshellShortcutManager extends HookConsumerWidget {
               return null;
             },
           ),
+          // The compositor owns captures, as it does for the Print key.
+          CaptureIntent: CallbackAction<CaptureIntent>(
+            onInvoke: (intent) {
+              ref
+                  .read(platformManagerProvider.notifier)
+                  .request(
+                    StartCaptureRequest(
+                      message: StartCaptureMessage(record: intent.record),
+                    ),
+                  );
+              return null;
+            },
+          ),
           // Hardware media keys drive the active MPRIS player. The compositor
           // sends every key to Flutter first, so handling them here keeps them
           // global: a handled shortcut is never forwarded to the focused
@@ -268,6 +282,7 @@ class _ShortcutManager extends ShortcutManager {
     ToggleKeyboardLayout,
     LockSessionIntent,
     ToggleKeyPressesIntent,
+    CaptureIntent,
     MediaPlayPauseIntent,
     MediaNextIntent,
     MediaPreviousIntent,
@@ -402,6 +417,17 @@ class _ShortcutManager extends ShortcutManager {
       for (final MapEntry(key: activator, value: intent) in shortcuts.entries) {
         if (activator.accepts(event, HardwareKeyboard.instance) &&
             intercept(intent)) {
+          return KeyEventResult.handled;
+        }
+      }
+    }
+
+    // Once per press: the chord that stops a recording, held, would start
+    // another capture.
+    if (event is KeyRepeatEvent) {
+      for (final MapEntry(key: activator, value: intent) in shortcuts.entries) {
+        if (intent is CaptureIntent &&
+            activator.accepts(event, HardwareKeyboard.instance)) {
           return KeyEventResult.handled;
         }
       }

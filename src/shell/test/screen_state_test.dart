@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
+import 'package:shell/shared/util/file.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/workspace/model/launch_options.serializable.dart';
@@ -325,6 +326,103 @@ void main() {
       );
     });
   });
+
+  group('the selected tile sent above the first workspace', () {
+    Future<ProviderContainer> startWith(List<String> windows) async {
+      windows.forEach(writeWindow);
+      writeWorkspace(
+        populatedWorkspaceId,
+        windows,
+        launchOptions: const LaunchOptions(private: true),
+      );
+      writeScreen([populatedWorkspaceId]);
+      final container = await start();
+      for (final window in windows) {
+        container
+            .read(windowWorkspaceMapProvider.notifier)
+            .set(ApplicationTileId(window), populatedWorkspaceId);
+      }
+      container
+          .read(screenStateProvider(screenId).notifier)
+          .moveSelectedTileableToWorkspace(-1);
+      await pumpEventQueue();
+      return container;
+    }
+
+    test('gets a new workspace, which is selected', () async {
+      final container = await startWith(['window-1', 'window-2']);
+
+      final screen = container.read(screenStateProvider(screenId));
+      expect(screen.workspaceList, hasLength(3));
+      expect(screen.workspaceList[1], populatedWorkspaceId);
+      expect(screen.selectedIndex, 0);
+      final added = container.read(
+        workspaceStateProvider(screen.workspaceList.first),
+      );
+      expect(added.applicationTiles, [const ApplicationTileId('window-1')]);
+      expect(added.launchOptions.private, isTrue);
+      expect(
+        container
+            .read(workspaceStateProvider(populatedWorkspaceId))
+            .applicationTiles,
+        [const ApplicationTileId('window-2')],
+      );
+    });
+
+    test('stays when it is alone in its workspace', () async {
+      final container = await startWith(['window-1']);
+
+      final screen = container.read(screenStateProvider(screenId));
+      expect(screen.workspaceList, hasLength(2));
+      expect(screen.workspaceList.first, populatedWorkspaceId);
+      expect(screen.selectedIndex, 0);
+    });
+  });
+
+  test(
+    'a workspace moved to another screen goes before its blank one',
+    () async {
+      const target = 'screen-b';
+      writeWindow('window-1');
+      writeWindow('window-2');
+      writeWorkspace(populatedWorkspaceId, ['window-1']);
+      writeWorkspace('workspace-b', ['window-2']);
+      writeWorkspace('blank-b', const []);
+      writeScreen([populatedWorkspaceId]);
+      writeJson('screen_$target', {
+        'screenId': target,
+        'workspaceList': ['workspace-b', 'blank-b'],
+        'selectedIndex': 0,
+      });
+      final container = await start();
+
+      // Nothing shows the target: it is first read by the move.
+      container
+          .read(screenStateProvider(screenId).notifier)
+          .moveWorkspaceToScreen(populatedWorkspaceId, target);
+      await pumpEventQueue();
+
+      final source = container.read(screenStateProvider(screenId));
+      expect(source.workspaceList, hasLength(1));
+      expect(source.workspaceList, isNot(contains(populatedWorkspaceId)));
+      final moved = container.read(screenStateProvider(target));
+      expect(moved.workspaceList, [
+        'workspace-b',
+        populatedWorkspaceId,
+        'blank-b',
+      ]);
+      expect(moved.selectedIndex, 0);
+      await flushPendingWrites();
+      final saved =
+          jsonDecode(
+                File(
+                  '${directory.path}/screen_$target.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      expect(jsonEncode(saved), contains(populatedWorkspaceId));
+    },
+  );
 
   group("a new workspace's launch options", () {
     const chosen = LaunchOptions(
