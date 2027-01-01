@@ -5,79 +5,22 @@ protocol itself: toolkits send these requests only in a race.
 Each sequence has a connection of its own, and prints `<name>-survived` once
 the compositor answered after it."""
 
-import array
-import os
-import socket
 import struct
 import time
 
+from wayland_client import WaylandClient
 
-class Client:
+
+class Client(WaylandClient):
     def __init__(self):
-        path = os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ["WAYLAND_DISPLAY"])
-        self.socket = socket.socket(socket.AF_UNIX)
-        self.socket.settimeout(5)
-        self.socket.connect(path)
-        self.last_id = 1
-        self.globals = {}
         # The xdg_surfaces, with the serial of their last configure.
         self.serials = {}
-        self.pending = b""
-        self.registry = self.new_id()
-        self.request(1, 1, "I", self.registry)
-        self.sync()
-        self.compositor = self.bind("wl_compositor", 4)
-        self.wm_base = self.bind("xdg_wm_base", 3)
-        self.shm = self.bind("wl_shm", 1)
+        super().__init__()
 
-    def new_id(self):
-        self.last_id += 1
-        return self.last_id
-
-    def request(self, target, opcode, signature="", *values, fd=None):
-        body = b""
-        for kind, value in zip(signature, values):
-            if kind == "s":
-                text = value.encode() + b"\0"
-                body += struct.pack("I", len(text)) + text + b"\0" * (-len(text) % 4)
-            else:
-                body += struct.pack(kind, value)
-        message = struct.pack("II", target, ((8 + len(body)) << 16) | opcode) + body
-        ancillary = []
-        if fd is not None:
-            ancillary = [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fd]))]
-        self.socket.sendmsg([message], ancillary)
-
-    def sync(self):
-        callback = self.new_id()
-        self.request(1, 0, "I", callback)
-        while True:
-            while len(self.pending) >= 8:
-                sender, header = struct.unpack("II", self.pending[:8])
-                size, opcode = header >> 16, header & 0xFFFF
-                if len(self.pending) < size:
-                    break
-                body, self.pending = self.pending[8:size], self.pending[size:]
-                if sender == 1 and opcode == 0:
-                    raise RuntimeError(f"protocol error: {body[12:]!r}")
-                if sender == self.registry and opcode == 0:
-                    name, length = struct.unpack("II", body[:8])
-                    self.globals[body[8 : 7 + length].decode()] = name
-                if sender in self.serials and opcode == 0:
-                    self.serials[sender] = struct.unpack("I", body)[0]
-                if sender == callback:
-                    return
-            received = self.socket.recv(65536)
-            if not received:
-                raise RuntimeError("disconnected")
-            self.pending += received
-
-    def bind(self, interface, version):
-        bound = self.new_id()
-        self.request(
-            self.registry, 0, "IsII", self.globals[interface], interface, version, bound
-        )
-        return bound
+    def handle(self, sender, opcode, body):
+        super().handle(sender, opcode, body)
+        if sender in self.serials and opcode == 0:
+            self.serials[sender] = struct.unpack("I", body)[0]
 
     def surface(self):
         surface = self.new_id()
@@ -93,17 +36,6 @@ class Client:
         self.request(positioner, 1, "ii", 50, 50)
         self.request(positioner, 2, "iiii", 0, 0, 10, 10)
         return positioner
-
-    def buffer(self):
-        size = 200
-        fd = os.memfd_create("buffer")
-        os.ftruncate(fd, size * size * 4)
-        pool = self.new_id()
-        self.request(self.shm, 0, "Ii", pool, size * size * 4, fd=fd)
-        os.close(fd)
-        buffer = self.new_id()
-        self.request(pool, 0, "IiiiiI", buffer, 0, size, size, size * 4, 1)
-        return buffer
 
     def window(self):
         surface, xdg_surface = self.surface()

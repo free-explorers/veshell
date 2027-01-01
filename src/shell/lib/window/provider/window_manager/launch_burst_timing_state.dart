@@ -29,10 +29,6 @@ class LaunchBurstTimingState extends _$LaunchBurstTimingState {
     return stateOrNull ?? const LaunchBurstTiming();
   }
 
-  /// How long a launch of [appId] must stay quiet before its burst settles.
-  Duration settleWaitFor(String appId, {required bool alreadyRunning}) =>
-      state.settleWait(appId, alreadyRunning: alreadyRunning);
-
   /// Records [gap], the longest one of a launch of [appId].
   void recordGap(String appId, Duration gap, {required bool alreadyRunning}) =>
       state = state.withGap(appId, gap, alreadyRunning: alreadyRunning);

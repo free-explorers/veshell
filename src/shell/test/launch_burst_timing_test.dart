@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shell/window/model/launch_burst_timing.serializable.dart';
+import 'package:shell/window/provider/window_manager/launch_events.dart';
 import 'package:shell/window/provider/window_manager/matching_utils.dart';
 
 void main() {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/application/model/application_identity.dart';
@@ -29,6 +30,7 @@ import 'package:shell/window/provider/window_manager/matching_utils.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/window/provider/window_manager/windows_available_for_matching.dart';
 import 'package:shell/window/provider/window_navigation.dart';
+import 'package:shell/window/provider/window_provider.mixin.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 part 'matching_engine.g.dart';
@@ -332,17 +334,13 @@ class MatchingEngine extends _$MatchingEngine {
   }) {
     final metaWindow = ref.readMetaWindow(metaWindowId);
     final metaWindowMatchInfo = MatchingInfo.fromMetaWindow(metaWindow);
-    final candidates = ref.read(windowsAvailableForMatchingProvider).where((
-      windowId,
-    ) {
-      if (excludedWindowIds.contains(windowId)) return false;
-      if (onlyAmong != null && !onlyAmong.contains(windowId)) return false;
-      if (windowId is DialogWindowId) return false;
-      return _sameApplication(
-        _getWindowState(windowId).properties.appId,
-        metaWindowMatchInfo.appId,
-      );
-    }).toList();
+    final candidates = tilesOfApplication(metaWindowMatchInfo.appId)
+        .where(
+          (windowId) =>
+              !excludedWindowIds.contains(windowId) &&
+              (onlyAmong == null || onlyAmong.contains(windowId)),
+        )
+        .toList();
     if (candidates.isEmpty) {
       return (null, null);
     }
@@ -455,7 +453,7 @@ class MatchingEngine extends _$MatchingEngine {
     return true;
   }
 
-  /// Matching identity stored for [windowId], for telemetry only.
+  /// Matching identity stored for [windowId].
   MatchingInfo matchingInfoFor(WindowId windowId) =>
       _getWindowMatchingInfo(windowId);
 
@@ -469,16 +467,11 @@ class MatchingEngine extends _$MatchingEngine {
     if (appId.isEmpty) {
       return null;
     }
-    for (final windowId in ref.read(windowsAvailableForMatchingProvider)) {
-      if (excludedWindowIds.contains(windowId)) continue;
-      if (windowId is DialogWindowId) continue;
-      final state = _getWindowState(windowId);
-      if (!_sameApplication(state.properties.appId, appId)) continue;
-      if (state.metaWindowId == null) {
-        return windowId;
-      }
-    }
-    return null;
+    return tilesOfApplication(appId).firstWhereOrNull(
+      (windowId) =>
+          !excludedWindowIds.contains(windowId) &&
+          _getWindowState(windowId).metaWindowId == null,
+    );
   }
 
   /// Best **empty** persistent placeholder for [metaWindowId] by ordinary
@@ -826,61 +819,40 @@ class MatchingEngine extends _$MatchingEngine {
         isFullscreenLike(metaWindowId)) {
       return null;
     }
-    final appId = MatchingInfo.fromMetaWindow(metaWindow).appId;
-    final tiles = tilesOfApplication(appId);
+    final now = DateTime.now();
+    final recentBursts = {
+      for (final windowId in ref.read(windowsAvailableForMatchingProvider))
+        if (_tileNotifier(windowId)?.settledBurst case final burst?
+            when now.difference(burst.settledAt).inMilliseconds <=
+                MAX_LATE_WINDOW_TIME_MS)
+          windowId: burst,
+    };
+    if (recentBursts.isEmpty) {
+      return null;
+    }
+    final tiles = tilesOfApplication(
+      MatchingInfo.fromMetaWindow(metaWindow).appId,
+    );
     if (tiles.length < 2) {
       return null;
     }
     final launchingTile = ref
         .read(appLaunchProvider.notifier)
         .windowForPid(metaWindow.pid);
-    final now = DateTime.now();
-    WindowId? origin;
-    DateTime? latest;
-    for (final windowId in tiles) {
-      final burst = switch (windowId) {
-        ApplicationTileId() =>
-          ref.applicationTileNotifier(windowId).settledBurst,
-        EphemeralWindowId() =>
-          ref.ephemeralWindowNotifier(windowId).settledBurst,
-        DialogWindowId() => null,
-      };
-      if (burst == null ||
-          now.difference(burst.settledAt).inMilliseconds >
-              MAX_LATE_WINDOW_TIME_MS ||
-          !(launchingTile == windowId ||
-              (metaWindow.pid != 0 && burst.pids.contains(metaWindow.pid)))) {
-        continue;
-      }
-      if (latest == null || burst.settledAt.isAfter(latest)) {
-        origin = windowId;
-        latest = burst.settledAt;
-      }
+    final origin = tiles
+        .where((windowId) {
+          final burst = recentBursts[windowId];
+          return burst != null &&
+              (windowId == launchingTile ||
+                  (metaWindow.pid != 0 && burst.pids.contains(metaWindow.pid)));
+        })
+        .sortedBy((windowId) => recentBursts[windowId]!.settledAt)
+        .lastOrNull;
+    if (origin == null) {
+      return null;
     }
-    switch (origin) {
-      case ApplicationTileId():
-        ref.applicationTileNotifier(origin).gatherLateWindow(metaWindowId);
-      case EphemeralWindowId():
-        ref.ephemeralWindowNotifier(origin).gatherLateWindow(metaWindowId);
-      case DialogWindowId() || null:
-        return null;
-    }
+    _tileNotifier(origin)?.gatherLateWindow(metaWindowId);
     return origin;
-  }
-
-  /// Tells the tile whose launch [metaWindowId] came with, if it is a recent
-  /// one, that the window changed title.
-  void noteLaunchTitle(MetaWindowId metaWindowId, String appId) {
-    for (final windowId in tilesOfApplication(appId)) {
-      switch (windowId) {
-        case ApplicationTileId():
-          ref.applicationTileNotifier(windowId).noteLaunchTitle(metaWindowId);
-        case EphemeralWindowId():
-          ref.ephemeralWindowNotifier(windowId).noteLaunchTitle(metaWindowId);
-        case DialogWindowId():
-          break;
-      }
-    }
   }
 
   /// Gives [windowId] back the [identity] it had before a launch burst, for the
@@ -888,28 +860,13 @@ class MatchingEngine extends _$MatchingEngine {
   /// its own keeps what it has.
   void restoreMatchingIdentity(WindowId windowId, MatchingInfo identity) {
     if (_isGatheringLaunch(windowId)) return;
-    switch (windowId) {
-      case ApplicationTileId():
-        ref.applicationTileNotifier(windowId).restoreMatchingIdentity(identity);
-      case EphemeralWindowId():
-        ref.ephemeralWindowNotifier(windowId).restoreMatchingIdentity(identity);
-      case DialogWindowId():
-        break;
-    }
+    _tileNotifier(windowId)?.restoreMatchingIdentity(identity);
   }
 
   /// Makes [windowId] take the identity of the window it displays again, after
   /// [restoreMatchingIdentity].
-  void adoptDisplayedIdentity(WindowId windowId) {
-    switch (windowId) {
-      case ApplicationTileId():
-        ref.applicationTileNotifier(windowId).adoptDisplayedIdentity();
-      case EphemeralWindowId():
-        ref.ephemeralWindowNotifier(windowId).adoptDisplayedIdentity();
-      case DialogWindowId():
-        break;
-    }
-  }
+  void adoptDisplayedIdentity(WindowId windowId) =>
+      _tileNotifier(windowId)?.adoptDisplayedIdentity();
 
   /// The tile whose launch Steam is carrying out when [metaWindowId] is
   /// Steam's "Launching..." dialog, or null.
@@ -960,12 +917,14 @@ class MatchingEngine extends _$MatchingEngine {
   }
 
   /// Whether [windowId] is a tile currently gathering a launch burst.
-  bool _isGatheringLaunch(WindowId windowId) => switch (windowId) {
-    EphemeralWindowId() =>
-      ref.ephemeralWindowNotifier(windowId).isGatheringLaunch,
-    ApplicationTileId() =>
-      ref.applicationTileNotifier(windowId).isGatheringLaunch,
-    DialogWindowId() => false,
+  bool _isGatheringLaunch(WindowId windowId) =>
+      _tileNotifier(windowId)?.isGatheringLaunch ?? false;
+
+  /// The tile [windowId] as what owns native windows, or null for a dialog.
+  WindowProviderMixin? _tileNotifier(WindowId windowId) => switch (windowId) {
+    ApplicationTileId() => ref.applicationTileNotifier(windowId),
+    EphemeralWindowId() => ref.ephemeralWindowNotifier(windowId),
+    DialogWindowId() => null,
   };
 
   /// Returns the application tile owning the tracked launch of the given

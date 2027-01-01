@@ -178,6 +178,10 @@ const MAX_WINDOW_REASSOCIATION_TIME_MS = 3000;
 /// input to the window ends it (see `TitleReassociation`).
 const MAX_TITLE_REASSOCIATION_TIME_MS = 3000;
 
+/// How long the windows of a tile that is not launching stay quiet before the
+/// ones it does not show are redistributed.
+const OVERFLOW_SETTLE_TIME_MS = 200;
+
 /// How long after a launch burst settles a window of the same launch may still
 /// reopen it.
 ///
