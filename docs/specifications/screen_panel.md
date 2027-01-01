@@ -48,3 +48,10 @@ the windows it was chosen for: an empty workspace has no menu and takes no
 fixed category, a workspace loses its own when its last window leaves, and one
 saved on an empty workspace is dropped with its first window. An empty
 workspace shows `+` whatever it held before.
+
+## Moving a workspace to another screen
+
+The same menu lists the other screens under **Move to screen**, those no
+monitor shows included, each with its monitor if it has one. The workspace goes
+to the end of the chosen screen's list, before its `+`, and is not selected
+there. The entry is hidden when there is no other screen.

@@ -27,6 +27,8 @@
                 "lockSession": ["super+l"],
                 "toggleKeyPresses": ["super+k"],
                 "fillLogin": ["super+p"],
+                "screenshot": [],
+                "recordArea": [],
                 "toggleOverview": []
             },
             "media": {

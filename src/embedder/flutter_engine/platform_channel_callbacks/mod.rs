@@ -61,6 +61,7 @@ mod screen_cast_stop;
 mod screenshot_prompt_decision;
 mod set_brightness;
 mod set_night_light;
+mod start_capture;
 mod start_move_window;
 mod start_resize_window;
 mod surface_visibility;
@@ -91,6 +92,7 @@ use self::mouse_buttons_event::mouse_buttons_event;
 use self::on_shell_ready::on_shell_ready;
 use self::pointer_exit::pointer_exit;
 use self::pointer_focus::pointer_focus;
+use self::start_capture::start_capture;
 use self::start_move_window::start_move_window;
 use self::start_resize_window::start_resize_window;
 use self::switch_keyboard_layout::switch_keyboard_layout;
@@ -130,6 +132,7 @@ pub fn platform_channel_method_handler<BackendData: Backend + 'static>(
             }
             "window_preview" => self::window_preview::window_preview(method_call, result, data),
             "adjust_brightness" => adjust_brightness(method_call, result, data),
+            "start_capture" => start_capture(method_call, result, data),
             "set_brightness" => self::set_brightness::set_brightness(method_call, result, data),
             "set_night_light" => self::set_night_light::set_night_light(method_call, result, data),
             "switch_keyboard_layout" => switch_keyboard_layout(method_call, result, data),

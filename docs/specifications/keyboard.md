@@ -156,6 +156,12 @@ different contexts; that model, its contexts and its defaults are specified in
 default; a lone Super keeps doing so. Such a chord acts once per press, however
 long it is held, and, as Super does, on the screen under the pointer.
 
+`system.screenshot` and `system.recordArea`, unbound by default, do what
+`Print` and `Shift+Print` do, for keyboards without that key: selecting an area
+to take a screenshot of or to record. As `Print` does, either stops the
+recording that runs. They act once per press. `Print` itself is the
+compositor's and cannot be rebound.
+
 `system.fillLogin` (`Super+P`) lists the password managers' accounts for the
 window or the page that has the keyboard, handled by its tile (see
 [Password managers](password_managers.md)).

@@ -215,6 +215,20 @@ class ScreenState extends _$ScreenState {
     );
   }
 
+  /// Moves [workspaceId] to the end of [target]'s list, before the blank
+  /// workspace it ends with. Neither screen selects it.
+  void moveWorkspaceToScreen(WorkspaceId workspaceId, ScreenId target) {
+    if (target == screenId || !state.workspaceList.contains(workspaceId)) {
+      return;
+    }
+    final index =
+        ref.read(screenStateProvider(target)).workspaceList.length - 1;
+    removeWorkspace(workspaceId);
+    ref
+        .read(screenStateProvider(target).notifier)
+        .insertWorkspace(workspaceId, index);
+  }
+
   void updateWorkspaceList(IList<WorkspaceId> workspaceList) {
     final newSelectedIndex = workspaceList.indexOf(
       state.workspaceList[state.selectedIndex],
@@ -300,16 +314,16 @@ class ScreenState extends _$ScreenState {
   /// The tile lands right after the destination's selected tile and is
   /// selected there (see `WorkspaceState.insertWindowAfterSelected`), and the
   /// screen navigates to the destination so the tile is followed as it moves.
-  /// The application launcher slot is not a window and is left alone, and a
-  /// move at the edge of the workspace list is a no-op. The destination's
+  /// The application launcher slot is not a window and is left alone. Above
+  /// the first workspace, a new one is made for the tile, unless it is alone
+  /// in its own; past the last, the move is a no-op. The destination's
   /// `insertWindow` owns the transfer, including removal from the source.
   void moveSelectedTileableToWorkspace(int delta) {
-    final targetIndex = state.selectedIndex + delta;
-    if (targetIndex < 0 || targetIndex >= state.workspaceList.length) {
+    var targetIndex = state.selectedIndex + delta;
+    if (targetIndex >= state.workspaceList.length) {
       return;
     }
     final sourceWorkspaceId = state.workspaceList[state.selectedIndex];
-    final targetWorkspaceId = state.workspaceList[targetIndex];
     final source = ref.read(workspaceStateProvider(sourceWorkspaceId));
     final selectedIndex = source.selectedIndex;
     // The slot at `applicationTiles.length` is the application launcher, not
@@ -317,6 +331,14 @@ class ScreenState extends _$ScreenState {
     if (selectedIndex < 0 || selectedIndex >= source.applicationTiles.length) {
       return;
     }
+    if (targetIndex < 0) {
+      if (source.applicationTiles.length == 1) return;
+      targetIndex = 0;
+      final newWorkspaceId = const Uuid().v4();
+      insertWorkspace(newWorkspaceId, targetIndex);
+      _copyLaunchOptions(from: sourceWorkspaceId, to: newWorkspaceId);
+    }
+    final targetWorkspaceId = state.workspaceList[targetIndex];
     final windowId = source.applicationTiles[selectedIndex];
     unawaited(
       ref

@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shell/workspace/widget/tab_squeeze.dart';
 
@@ -52,4 +53,72 @@ void main() {
       expect(squeezedTabWidth([controls], 200), 200);
     },
   );
+
+  testWidgets('tabs closed under the pointer leave the others their width', (
+    tester,
+  ) async {
+    final scrollController = ScrollController();
+    final layout = TabRowLayout(
+      vsync: tester,
+      scrollController: scrollController,
+    );
+    addTearDown(layout.dispose);
+    addTearDown(scrollController.dispose);
+
+    Future<void> show(List<Object> keys) async {
+      layout.configure(keys: keys, selectedIndex: 0, width: 800);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            controller: scrollController,
+            child: Row(
+              children: [
+                for (final key in keys)
+                  SqueezableTab(
+                    key: ValueKey(key),
+                    layout: layout,
+                    tabKey: key,
+                    // 300 wide, squeezed down to 100.
+                    child: const Wrap(
+                      children: [
+                        SizedBox(width: 100, height: 10),
+                        SizedBox(width: 100, height: 10),
+                        SizedBox(width: 100, height: 10),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    double widthOf(Object key) =>
+        tester.getSize(find.byKey(ValueKey(key))).width;
+
+    await show(['a', 'b', 'c', 'd']);
+    expect(widthOf('a'), 200);
+
+    layout.setHovered(value: true);
+    await show(['a', 'b', 'c']);
+    expect(widthOf('a'), 200);
+    await show(['a', 'c']);
+    expect(widthOf('c'), 200);
+
+    layout.setHovered(value: false);
+    await tester.pumpAndSettle();
+    expect(widthOf('a'), 300);
+
+    // A tab added shares the room again, wherever the pointer is.
+    await show(['a', 'b', 'c', 'd']);
+    layout.setHovered(value: true);
+    await show(['a', 'b', 'c']);
+    expect(widthOf('a'), 200);
+    await show(['a', 'b', 'e']);
+    expect(widthOf('a'), 266);
+  });
 }

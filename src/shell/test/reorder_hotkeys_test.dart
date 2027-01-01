@@ -332,13 +332,13 @@ void main() {
       expect(selectedWorkspace(container), 0);
     });
 
-    test('does nothing at the edge of the workspace list', () {
-      final container = setUpScreen(selectedWorkspace: 0, selectedWindow: 0);
+    test('does nothing past the last workspace', () {
+      final container = setUpScreen(selectedWorkspace: 2, selectedWindow: 0);
 
-      notifier(container).moveSelectedTileableToWorkspace(-1);
+      notifier(container).moveSelectedTileableToWorkspace(1);
 
       expect(calls, isEmpty);
-      expect(selectedWorkspace(container), 0);
+      expect(selectedWorkspace(container), 2);
     });
 
     test('does nothing when the application launcher is selected', () {

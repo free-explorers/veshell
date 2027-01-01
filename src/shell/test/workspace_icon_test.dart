@@ -18,6 +18,10 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/notification/model/notification.serializable.dart';
 import 'package:shell/notification/provider/notification_routing.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
+import 'package:shell/screen/model/screen_manager_state.serializable.dart';
+import 'package:shell/screen/provider/monitor_for_screen.dart';
+import 'package:shell/screen/provider/screen_label.dart';
+import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/screen/provider/workspace_display_mode.dart';
 import 'package:shell/screen/widget/workspace_icon.dart';
@@ -32,6 +36,7 @@ import 'package:shell/workspace/provider/workspace_state.dart';
 import 'support/finders.dart';
 
 const _screen = 'screen-1';
+const _other = 'other-screen';
 const _workspace = 'ws-1';
 
 /// Windows `w0`, `w1`... of the applications named by this map.
@@ -53,6 +58,13 @@ final _pageOfWindow = {
 };
 
 class _FixedScreenState extends ScreenState {
+  /// The moves asked for, as (workspace, target).
+  static final moves = <(WorkspaceId, ScreenId)>[];
+
+  @override
+  void moveWorkspaceToScreen(WorkspaceId workspaceId, ScreenId target) =>
+      moves.add((workspaceId, target));
+
   @override
   Screen build(ScreenId screenId) => Screen(
     screenId: screenId,
@@ -133,6 +145,11 @@ Future<_FakeWorkspaceState> _pumpButton(
     ProviderScope(
       overrides: [
         screenStateProvider(_screen).overrideWith(_FixedScreenState.new),
+        screenManagerProvider.overrideWithValue(
+          ScreenManagerState(screenIds: const ISetConst({_screen, _other})),
+        ),
+        screenLabelProvider(_other).overrideWith((_) async => 'Office'),
+        monitorForScreenProvider(_other).overrideWithValue('DP-2'),
         workspaceStateProvider(_workspace).overrideWith(() => state),
         applicationTileStateProvider.overrideWith2((_) => _FixedWindowState()),
         browserPageStateProvider.overrideWith2((_) => _FakePageState()),
@@ -419,6 +436,27 @@ void main() {
       await pick('Automatic');
       expect(state.state.forcedCategory, isNull);
       expect(_appIcons, findsNWidgets(2));
+    });
+
+    testWidgets('the button menu moves the workspace to another screen', (
+      tester,
+    ) async {
+      await _pumpButton(
+        tester,
+        _workspaceOf(2),
+        WorkspaceDisplayMode.application,
+      );
+      await tester.tap(
+        find.byType(WorkspaceListButton),
+        buttons: kSecondaryButton,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move to screen'));
+      await tester.pumpAndSettle();
+      _FixedScreenState.moves.clear();
+      await tester.tap(find.text('Office · DP-2'));
+      await tester.pumpAndSettle();
+      expect(_FixedScreenState.moves, [(_workspace, _other)]);
     });
 
     testWidgets('an empty workspace is the "+", opening no menu', (

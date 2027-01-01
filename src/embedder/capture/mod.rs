@@ -107,6 +107,23 @@ impl CaptureSession {
     }
 }
 
+/// What the Print key and the shell's capture hotkeys do: stops the recording
+/// that runs, or starts selecting the area to capture.
+pub fn on_capture_hotkey<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    record: bool,
+) {
+    if state.capture_state.recording_session.is_some() {
+        stop_recording(state, "user stop");
+        return;
+    }
+    if state.is_locked() || state.capture_state.session.is_some() {
+        return;
+    }
+    let pointer_location = state.pointer.current_location();
+    begin_capture_session(state, pointer_location, record);
+}
+
 /// Starts a screenshot session, freezing the desktop at the current state.
 ///
 /// Returns true when a session started (the caller must swallow the event).

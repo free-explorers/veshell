@@ -54,3 +54,12 @@ class ToggleKeyPressesIntent extends Intent {
   ///
   const ToggleKeyPressesIntent();
 }
+
+/// An intent to take a screenshot of an area, or to record one
+class CaptureIntent extends Intent {
+  ///
+  const CaptureIntent({required this.record});
+
+  /// Whether the area is recorded.
+  final bool record;
+}
