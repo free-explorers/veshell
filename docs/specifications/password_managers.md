@@ -1,9 +1,9 @@
 # Password managers
 
-> Tracked in issue #391. Built so far: the providers of Bitwarden, spoken
-> natively, and of KeePass files, the vaults added from the settings, and Web.
-> Next: the shortcut and the list in the other applications. See the
-> [steps](#steps).
+> Built (issue #391): the providers of Bitwarden, spoken natively, and of
+> KeePass files, the vaults added from the settings, Web and the other
+> applications. Next: remembering the account chosen for an application
+> (issue #455). See the [steps](#steps).
 
 ## Description
 
