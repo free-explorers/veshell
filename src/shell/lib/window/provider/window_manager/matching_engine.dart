@@ -781,6 +781,136 @@ class MatchingEngine extends _$MatchingEngine {
     return false;
   }
 
+  /// The tiles the matcher may give a window of [appId] to, in the stable
+  /// candidate order.
+  List<WindowId> tilesOfApplication(String appId) => [
+    for (final windowId in ref.read(windowsAvailableForMatchingProvider))
+      if (windowId is! DialogWindowId &&
+          _sameApplication(_getWindowState(windowId).properties.appId, appId))
+        windowId,
+  ];
+
+  /// Whether [appId] already shows a window, on any tile.
+  ///
+  /// Windows rather than processes: an application may stay in the background
+  /// without any (Steam, Discord), and then starts as slowly as a first time.
+  bool hasOpenWindowOf(String appId) =>
+      ref.read(windowManagerProvider).windows.any((windowId) {
+        if (windowId is DialogWindowId) return false;
+        final window = _getWindowState(windowId);
+        return window.metaWindowId != null &&
+            _sameApplication(window.properties.appId, appId);
+      });
+
+  /// Gathers [metaWindowId] again with the launch burst it belongs to, when
+  /// that burst settled a moment ago without it, and returns the burst's tile.
+  ///
+  /// The settle only waits for a quiet time, and an application may map its
+  /// next window later than that (a browser restoring its session on a cold
+  /// start). Nothing tells such a window from one the user just opened, but
+  /// gathering either is harmless: the redistribution gives it the tile it
+  /// matches strictly better or an empty one of its application, and makes it
+  /// a dialog of the burst's tile otherwise.
+  ///
+  /// Returns null, and leaves the window to the ordinary routing, when:
+  /// - it is a dialog by its own hints (a parent, modal, a fixed size) or a
+  ///   fullscreen-like surface, which gets a tile of its own;
+  /// - no burst of its application settled within [MAX_LATE_WINDOW_TIME_MS],
+  ///   or its process is not the one of that launch;
+  /// - the application has no other tile it could go to.
+  WindowId? reopenLaunchBurstFor(MetaWindowId metaWindowId) {
+    final metaWindow = ref.readMetaWindow(metaWindowId);
+    if (metaWindow.parent != null ||
+        metaWindow.isModal ||
+        metaWindow.isFixedSized ||
+        isFullscreenLike(metaWindowId)) {
+      return null;
+    }
+    final appId = MatchingInfo.fromMetaWindow(metaWindow).appId;
+    final tiles = tilesOfApplication(appId);
+    if (tiles.length < 2) {
+      return null;
+    }
+    final launchingTile = ref
+        .read(appLaunchProvider.notifier)
+        .windowForPid(metaWindow.pid);
+    final now = DateTime.now();
+    WindowId? origin;
+    DateTime? latest;
+    for (final windowId in tiles) {
+      final burst = switch (windowId) {
+        ApplicationTileId() =>
+          ref.applicationTileNotifier(windowId).settledBurst,
+        EphemeralWindowId() =>
+          ref.ephemeralWindowNotifier(windowId).settledBurst,
+        DialogWindowId() => null,
+      };
+      if (burst == null ||
+          now.difference(burst.settledAt).inMilliseconds >
+              MAX_LATE_WINDOW_TIME_MS ||
+          !(launchingTile == windowId ||
+              (metaWindow.pid != 0 && burst.pids.contains(metaWindow.pid)))) {
+        continue;
+      }
+      if (latest == null || burst.settledAt.isAfter(latest)) {
+        origin = windowId;
+        latest = burst.settledAt;
+      }
+    }
+    switch (origin) {
+      case ApplicationTileId():
+        ref.applicationTileNotifier(origin).gatherLateWindow(metaWindowId);
+      case EphemeralWindowId():
+        ref.ephemeralWindowNotifier(origin).gatherLateWindow(metaWindowId);
+      case DialogWindowId() || null:
+        return null;
+    }
+    return origin;
+  }
+
+  /// Tells the tile whose launch [metaWindowId] came with, if it is a recent
+  /// one, that the window changed title.
+  void noteLaunchTitle(MetaWindowId metaWindowId, String appId) {
+    for (final windowId in tilesOfApplication(appId)) {
+      switch (windowId) {
+        case ApplicationTileId():
+          ref.applicationTileNotifier(windowId).noteLaunchTitle(metaWindowId);
+        case EphemeralWindowId():
+          ref.ephemeralWindowNotifier(windowId).noteLaunchTitle(metaWindowId);
+        case DialogWindowId():
+          break;
+      }
+    }
+  }
+
+  /// Gives [windowId] back the [identity] it had before a launch burst, for the
+  /// burst's windows to be compared with it again. A tile gathering a launch of
+  /// its own keeps what it has.
+  void restoreMatchingIdentity(WindowId windowId, MatchingInfo identity) {
+    if (_isGatheringLaunch(windowId)) return;
+    switch (windowId) {
+      case ApplicationTileId():
+        ref.applicationTileNotifier(windowId).restoreMatchingIdentity(identity);
+      case EphemeralWindowId():
+        ref.ephemeralWindowNotifier(windowId).restoreMatchingIdentity(identity);
+      case DialogWindowId():
+        break;
+    }
+  }
+
+  /// Makes [windowId] take the identity of the window it displays again, after
+  /// [restoreMatchingIdentity].
+  void adoptDisplayedIdentity(WindowId windowId) {
+    switch (windowId) {
+      case ApplicationTileId():
+        ref.applicationTileNotifier(windowId).adoptDisplayedIdentity();
+      case EphemeralWindowId():
+        ref.ephemeralWindowNotifier(windowId).adoptDisplayedIdentity();
+      case DialogWindowId():
+        break;
+    }
+  }
+
   /// The tile whose launch Steam is carrying out when [metaWindowId] is
   /// Steam's "Launching..." dialog, or null.
   ///

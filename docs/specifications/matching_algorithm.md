@@ -206,8 +206,8 @@ All of these are observed on the live surfaces and, where meaningful, mirrored o
 - **Burst first, then further openings.** Relations (`activatedBy`, tracked
   provenance, process sibling) are owner hints while a launch burst is still
   gathering, so the burst can collect and redistribute its windows. Once the
-  burst has settled, a window opened from an owned window attaches as a dialog of
-  that window instead of being matched onto an empty sibling. A relaunch of a
+  burst has settled (and no longer [reopens](#late-windows)), a window opened
+  from an owned window attaches as a dialog of that window instead of being matched onto an empty sibling. A relaunch of a
   running single-instance application through a placeholder is a fresh burst, not
   a further opening: the already-running process keeps the first launch's tile
   (and its windows may report no relation or point at the already-assigned tile),
@@ -226,16 +226,14 @@ All of these are observed on the live surfaces and, where meaningful, mirrored o
 1. **Launch and gather.** The user launches a tile. Its waiting bonus stays
    armed for the whole burst, so every native window of the burst attaches to
    the clicked tile first.
-2. **Settle.** After the burst's last change (a short debounce, currently
-   500 ms) titles are final; no dispatch decision is taken before that. The
-   debounce must outlast the gap an application leaves between its startup
-   windows — a browser restoring a session maps them over a few hundred
-   milliseconds, Firefox at ~190–270 ms — otherwise the late window is seen as
-   a *further opening* and attaches as a dialog of the first. A longer quiet
-   also gives titles time to leave their generic startup value before the
-   by-title decision. This is what removes the need for
-   any later re-association. The settle is deferred while the only window the
-   gather has produced is fixed-size (a splash or updater) and no resizable
+2. **Settle.** Once the burst has been quiet for a while, ownership is
+   decided; no dispatch decision is taken before that. Every window and every
+   title change starts the wait again, for at most 1.5 s after the latest
+   window: a title that never stops changing must not hide the others. It should outlast the gap an
+   application leaves between its startup windows, which depends on the
+   application and the machine (see [Settle wait](#settle-wait)); a window that
+   comes later still [reopens the burst](#late-windows). The settle is
+   deferred while the only window the gather has produced is fixed-size (a splash or updater) and no resizable
    window has arrived yet: applications map their transient helper first and
    the real window hundreds of milliseconds later, and settling on the helper
    alone would make the real window a further opening (see
@@ -244,7 +242,7 @@ All of these are observed on the live surfaces and, where meaningful, mirrored o
    window rather than becoming a dialog.
 
    A restored session can keep the generic application title for longer than
-   the debounce: VS Code maps every restored window as `Code - OSS` and only
+   the wait: VS Code maps every restored window as `Code - OSS` and only
    reports the workspace title once its renderer has restored it, a few
    seconds later (within 3 s of the settle). The burst
    still settles and spreads windows so they are all visible, but the
@@ -294,6 +292,51 @@ All of these are observed on the live surfaces and, where meaningful, mirrored o
    launch that never produced a window is never relaunched, and neither is one
    whose only window was fixed-size (a splash/updater or a genuinely fixed-size
    final surface): losing it to a close is not a mis-dispatch to recover from.
+
+### Settle wait
+
+The wait is learned per application, on the machine: 1.5 times the longest gap
+of a launch, over its latest 10 launches, between 200 ms
+and 1.5 s. An application without a history waits 200 ms. The longest gap counts,
+not the average: the slow launch is the one that goes wrong.
+
+- Launches that start the application and those of an application **already
+  running** (it shows a window on some tile) have separate histories. The
+  latter open a window or two and would otherwise push out the slow session
+  restores. An application running without a window counts as starting.
+- Windows and titles are on one timeline, as both start the wait again and both
+  decide. Every gap counts up to the last window, or the last title that first
+  matched a window with a tile: an application may go through several titles
+  before. The ones after (a page loading, an unread count) decide nothing.
+- A gap over 1.5 s ends the measure: no wait covers it, and a longer one would
+  only hide windows. Late windows and the provisional ownership above cover it
+  (VS Code titles can take seconds).
+- A window that came after a settle only counts if it ended on a tile rather
+  than as a dialog, as the user may have opened it. Its title does not matter:
+  some applications never restore theirs. Fixed-size windows are left out, and a launch
+  from a private tile is not remembered. Remembered 3 s after the last settle.
+- Kept in `launch_burst_timing`; the matching log tells the wait of each launch
+  and what it taught.
+
+### Late windows
+
+A window that comes within 3 s of the settle, from the same launch, reopens the
+burst: it is gathered on the clicked tile, and everything is redistributed once
+quiet again. The application's tiles are then compared by what they stood for
+*before* the burst, so the late window can still take its tile from a window
+that was spread there.
+
+Nothing tells such a window from one the user just opened, and nothing needs
+to: the redistribution only gives it a tile it matches strictly better or an
+empty one of its application, and makes it a dialog otherwise. What the user
+did meanwhile does not matter either, and the focus stays on the tile in view.
+
+It does not apply to a window with a parent, a modal hint or a fixed size, to a
+fullscreen-like one, nor when the application has a single tile: those follow
+[Dialog routing](#dialog-routing) at once.
+
+When a starting application's windows all went to other tiles, the clicked tile
+waits 1.5 s for a late one before it launches the application again.
 
 ### Dialog routing
 

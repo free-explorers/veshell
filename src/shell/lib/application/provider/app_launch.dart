@@ -11,6 +11,7 @@ import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/meta_window/provider/process_info_state.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
+import 'package:shell/shared/provider/dbus_client.dart';
 import 'package:shell/shared/util/own_executable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -412,7 +413,13 @@ class AppLaunch extends _$AppLaunch {
   /// runtime socket rather than spawning anything. Checked on every tracked
   /// launch: a manager may appear or disappear between sessions on the same
   /// uid, so the result is deliberately not cached.
+  ///
+  /// An isolated probe instance has a session bus of its own, without the
+  /// user's systemd manager, which it must not use either.
   bool _isUserSystemdAvailable() {
+    if (!hostSystemControlAllowed) {
+      return false;
+    }
     final runtimeDirectory = Platform.environment['XDG_RUNTIME_DIR'];
     if (runtimeDirectory == null) {
       return false;

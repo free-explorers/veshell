@@ -129,6 +129,14 @@ int titleMatchingCost(String? storedTitle, String? windowTitle) {
   );
 }
 
+/// Whether a window titled [windowTitle] is recognizably the one that left
+/// [storedTitle] on its tile: neither is a mere application name, and they
+/// share most of the shorter one.
+bool titleIdentifiesWindow(String? storedTitle, String? windowTitle) =>
+    storedTitle != null &&
+    !isGenericTitle(storedTitle, windowTitle) &&
+    titleMatchingCost(storedTitle, windowTitle) <= _titleMismatchCost ~/ 2;
+
 /// Whether [title] is an application-level (generic) title rather than a
 /// specific window title, relative to [against].
 ///
@@ -169,6 +177,15 @@ const MAX_WINDOW_REASSOCIATION_TIME_MS = 3000;
 /// at the settle are eligible, only among the burst's own tiles, and any user
 /// input to the window ends it (see `TitleReassociation`).
 const MAX_TITLE_REASSOCIATION_TIME_MS = 3000;
+
+/// How long after a launch burst settles a window of the same launch may still
+/// reopen it.
+///
+/// The settle waits for a quiet time learned from the application's previous
+/// launches, which the next one may exceed (a cold start, a busy machine). A
+/// window that comes later is gathered again and the burst redistributed,
+/// instead of becoming a dialog (see `MatchingEngine.reopenLaunchBurstFor`).
+const MAX_LATE_WINDOW_TIME_MS = 3000;
 
 /// Upper bound on how long a launch burst keeps gathering while the only
 /// windows it has produced are fixed-size (a splash or updater).
