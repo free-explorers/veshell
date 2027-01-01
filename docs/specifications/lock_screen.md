@@ -57,7 +57,7 @@ compositor publishes `LockedHint` on it.
 
 ## Authentication
 
-Two PAM stacks run side by side on worker threads, as GDM does:
+Two PAM stacks run side by side, as GDM does:
 
 | Stack | Service file | Runs when |
 | --- | --- | --- |
@@ -67,6 +67,15 @@ Two PAM stacks run side by side on worker threads, as GDM does:
 The first stack to succeed unlocks. Only `pam_authenticate` runs; account and
 session management are left alone, like other lock screens.
 
+- Each transaction runs in a process of its own (`veshell lock-auth`), never in
+  the compositor. `pam_unix` has a program, `unix_chkpwd`, check the password,
+  and waits for its exit status; in the compositor, the Dart VM takes the
+  status of any child while a process the shell started (an application) runs,
+  and a correct password is then rejected, and counted by `pam_faillock`. The
+  helper's result comes through its pipe, not its exit status, for the same
+  reason.
+- Cancelling a prompt (an unlock by fingerprint or logind) ends the helper
+  without an error, so the stack counts no failed attempt.
 - The password stack starts on lock and waits on its prompt. The shell sends
   the answer with `lock_auth_respond`. After a failure the stack restarts, but
   only if it had prompted, so a broken PAM file cannot loop.

@@ -28,6 +28,7 @@ mod brightness;
 mod browser;
 mod build_info;
 mod capture;
+mod child_process;
 mod cli;
 mod clipboard;
 mod cursor;
@@ -109,6 +110,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Action::VaultProvider { name } => {
             // Nothing else of the compositor: this process holds secrets.
             std::process::exit(vault::run(&name));
+        }
+        Action::LockAuth { service, user } => {
+            // Nothing else of the compositor: PAM needs its children to itself.
+            std::process::exit(lock::pam::run_helper(&service, &user));
         }
         Action::Open { app, targets } => {
             // Only hands [targets] to the session that is running.

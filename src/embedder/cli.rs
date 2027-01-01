@@ -42,6 +42,9 @@ pub enum Action {
     /// Run a password manager's provider, for the compositor (see
     /// `crate::vault`).
     VaultProvider { name: String },
+    /// Authenticate the user for the lock screen, for the compositor (see
+    /// `crate::lock::pam`).
+    LockAuth { service: String, user: String },
     /// Open links or files in one of the shell's applications, in the
     /// running session (see `crate::open_request`).
     Open { app: String, targets: Vec<String> },
@@ -83,6 +86,10 @@ Options:
     /// The subcommand the compositor runs as a password manager's provider.
     /// Not in [Self::USAGE] either.
     pub const VAULT_PROVIDER: &'static str = "vault-provider";
+
+    /// The subcommand the compositor runs a PAM transaction of the lock screen
+    /// with. Not in [Self::USAGE] either.
+    pub const LOCK_AUTH: &'static str = "lock-auth";
 
     /// The subcommand the compositor and the shell start applications with.
     /// Not in [Self::USAGE] either.
@@ -149,6 +156,11 @@ Options:
             (Self::VAULT_PROVIDER, _) => {
                 Err("vault-provider expects a password manager".to_string())
             }
+            (Self::LOCK_AUTH, [service, user]) => Ok(Action::LockAuth {
+                service: service.clone(),
+                user: user.clone(),
+            }),
+            (Self::LOCK_AUTH, _) => Err("lock-auth expects a PAM service and a user".to_string()),
             (Self::OPEN, [app, targets @ ..]) if !app.starts_with('-') => Ok(Action::Open {
                 app: app.clone(),
                 targets: targets.to_vec(),
@@ -241,6 +253,18 @@ mod tests {
         );
         assert!(parse(&["open"]).is_err());
         assert!(parse(&["open", "--session"]).is_err());
+    }
+
+    #[test]
+    fn lock_auth_takes_a_service_and_a_user() {
+        assert_eq!(
+            parse(&["lock-auth", "veshell", "ada"]).unwrap().action,
+            Action::LockAuth {
+                service: "veshell".to_owned(),
+                user: "ada".to_owned(),
+            }
+        );
+        assert!(parse(&["lock-auth", "veshell"]).is_err());
     }
 
     #[test]

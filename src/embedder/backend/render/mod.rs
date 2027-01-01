@@ -619,12 +619,15 @@ fn recording_font() -> Option<&'static fontdue::Font> {
 /// the shell's typography on any machine. The resolution shells out to
 /// `fc-match` and reads a file, so only the background warmup may call it.
 fn load_recording_font() -> Option<fontdue::Font> {
-    let file = std::process::Command::new("fc-match")
+    let child = std::process::Command::new("fc-match")
         .arg("--format=%{file}")
         .arg("Roboto")
-        .output()
-        .ok()?
-        .stdout;
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let file = crate::child_process::output(child).ok()?;
     let file = String::from_utf8(file).ok()?;
     fontdue::Font::from_bytes(
         std::fs::read(file.trim_end()).ok()?,
