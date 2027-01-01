@@ -55,6 +55,19 @@ The compositor records the MIME types of every new clipboard selection
 types of a selection a client sets, so the compositor records its own and
 Xwayland's when it sets them.
 
+## Primary selection
+
+The text last selected, which a middle click pastes, is a selection of its own
+(`zwp_primary_selection_v1`, X11's `PRIMARY`) beside the clipboard: neither
+changes the other. It is relayed and read as the clipboard is, its MIME types
+in `State::primary_mime_types`.
+
+In the shell, the Terminal takes part in it (`terminal_select_primary`,
+`terminal_primary_text`): text selected with the pointer, or by *Select all*,
+becomes the primary selection when the selection ends, owned by the compositor
+as a copy, so it outlives the selection and the terminal. A click that selects
+nothing leaves it as it was. The shell's text fields do not.
+
 ## Invariants
 
 - The shell, Wayland clients and X11 clients share one clipboard.

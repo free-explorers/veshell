@@ -1297,6 +1297,7 @@ pub mod xwayland {
                     set_data_device_selection(&self.display_handle, &self.seat, mime_types, None)
                 }
                 SelectionTarget::Primary => {
+                    self.primary_mime_types = mime_types.clone();
                     set_primary_selection(&self.display_handle, &self.seat, mime_types, None)
                 }
             }
@@ -1316,6 +1317,7 @@ pub mod xwayland {
                     if current_primary_selection_userdata(&self.seat)
                         .is_some_and(|data| data.is_none())
                     {
+                        self.primary_mime_types.clear();
                         clear_primary_selection(&self.display_handle, &self.seat)
                     }
                 }

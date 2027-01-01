@@ -1,6 +1,8 @@
 //! The clipboard as the compositor sees it: the payloads it offers itself (a
 //! native screenshot, text or files copied in the shell) and reading the text
-//! or files a client or Xwayland offers, for the shell's paste.
+//! or files a client or Xwayland offers, for the shell's paste. The primary
+//! selection (the text last selected, pasted by a middle click) goes the same
+//! way, beside it.
 
 use std::cell::RefCell;
 use std::io::{ErrorKind, PipeReader, Read, Write};
@@ -16,6 +18,10 @@ use smithay::reexports::calloop::{Interest, Mode, PostAction, RegistrationToken}
 use smithay::wayland::selection::data_device::{
     clear_data_device_selection, current_data_device_selection_userdata,
     request_data_device_client_selection, set_data_device_selection, SelectionRequestError,
+};
+use smithay::wayland::selection::primary_selection::{
+    current_primary_selection_userdata, request_primary_client_selection, set_primary_selection,
+    SelectionRequestError as PrimaryRequestError,
 };
 use smithay::wayland::selection::SelectionTarget;
 use tracing::warn;
@@ -269,6 +275,35 @@ pub fn set_native_clipboard<BackendData: Backend + 'static>(
     );
 }
 
+/// Makes `text` the primary selection, for Wayland and X11 clients alike: the
+/// text selected in the shell, which a middle click pastes.
+pub fn set_native_primary<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    text: String,
+) {
+    let selection = NativeSelection::Text(Arc::new(text));
+    let mime_types = selection.mime_types();
+    if let Some(xwm) = state
+        .xwayland_state
+        .as_mut()
+        .and_then(|state| state.xwm.as_mut())
+    {
+        if let Err(error) = xwm.new_selection(SelectionTarget::Primary, Some(mime_types.clone())) {
+            warn!(
+                ?error,
+                "Failed to publish the primary selection to Xwayland"
+            );
+        }
+    }
+    state.primary_mime_types = mime_types.clone();
+    set_primary_selection(
+        &state.display_handle,
+        &state.seat,
+        mime_types,
+        Some(selection),
+    );
+}
+
 /// Puts the secret [text] on the clipboard, and takes it away after
 /// [lifetime] if it is still there: a password copied from a vault.
 pub fn set_native_clipboard_for<BackendData: Backend + 'static>(
@@ -341,7 +376,32 @@ pub fn read_clipboard_text<BackendData: Backend + 'static>(
             return;
         }
     }
-    read_clipboard_as(state, &TEXT_MIME_TYPES, move |read| {
+    read_text_as(state, SelectionTarget::Clipboard, reply);
+}
+
+/// Reads the primary selection as text and hands it to `reply`, as
+/// [`read_clipboard_text`] does the clipboard.
+pub fn read_primary_text<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    reply: impl FnOnce(Option<String>) + 'static,
+) {
+    if let Some(selection) = current_primary_selection_userdata(&state.seat) {
+        if let Some(text) = selection.as_ref().and_then(NativeSelection::text) {
+            drop(selection);
+            reply(Some(text));
+            return;
+        }
+    }
+    read_text_as(state, SelectionTarget::Primary, reply);
+}
+
+/// Reads the text a client or Xwayland owns as `target`.
+fn read_text_as<BackendData: Backend + 'static>(
+    state: &mut State<BackendData>,
+    target: SelectionTarget,
+    reply: impl FnOnce(Option<String>) + 'static,
+) {
+    read_selection_as(state, target, &TEXT_MIME_TYPES, move |read| {
         reply(read.map(|(_, bytes)| String::from_utf8_lossy(&bytes).into_owned()));
     });
 }
@@ -370,38 +430,43 @@ pub fn read_clipboard_files<BackendData: Backend + 'static>(
         .clipboard_mime_types
         .iter()
         .any(|mime| mime == KDE_CUT_SELECTION_MIME);
-    read_clipboard_as(state, &FILES_MIME_TYPES, move |read| {
-        let files = read.and_then(|(mime_type, bytes)| {
-            let payload = String::from_utf8_lossy(&bytes);
-            if mime_type == GNOME_COPIED_FILES_MIME {
-                CopiedFiles::parse_gnome_copied_files(&payload)
-            } else {
-                CopiedFiles::parse_uri_list(&payload, kde_cut)
-            }
-        });
-        reply(files);
-    });
+    read_selection_as(
+        state,
+        SelectionTarget::Clipboard,
+        &FILES_MIME_TYPES,
+        move |read| {
+            let files = read.and_then(|(mime_type, bytes)| {
+                let payload = String::from_utf8_lossy(&bytes);
+                if mime_type == GNOME_COPIED_FILES_MIME {
+                    CopiedFiles::parse_gnome_copied_files(&payload)
+                } else {
+                    CopiedFiles::parse_uri_list(&payload, kde_cut)
+                }
+            });
+            reply(files);
+        },
+    );
 }
 
-/// Reads the clipboard as the first of `mime_types` it is offered as, and
+/// Reads the selection `target` as the first of `mime_types` it is offered as, and
 /// hands that type and the bytes to `reply`: `None` when it is offered as none
 /// of them, or the owner did not write it in time.
-fn read_clipboard_as<BackendData: Backend + 'static>(
+fn read_selection_as<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
+    target: SelectionTarget,
     mime_types: &[&'static str],
     reply: impl FnOnce(Option<(&'static str, Vec<u8>)>) + 'static,
 ) {
     // Only the offered types are asked for: Xwayland answers any request,
     // offered or not, with an empty payload.
+    let available = match target {
+        SelectionTarget::Clipboard => &state.clipboard_mime_types,
+        SelectionTarget::Primary => &state.primary_mime_types,
+    };
     let offered: Vec<&'static str> = mime_types
         .iter()
         .copied()
-        .filter(|&mime| {
-            state
-                .clipboard_mime_types
-                .iter()
-                .any(|offered| offered == mime)
-        })
+        .filter(|&mime| available.iter().any(|offered| offered == mime))
         .collect();
     let Ok((reader, writer)) = std::io::pipe() else {
         reply(None);
@@ -412,7 +477,7 @@ fn read_clipboard_as<BackendData: Backend + 'static>(
         let fd = writer
             .take()
             .expect("the write end is only handed out once");
-        match request_text(state, mime_type, fd) {
+        match request_selection(state, target, mime_type, fd) {
             Ok(()) => {
                 watch_paste(
                     state,
@@ -431,17 +496,33 @@ fn read_clipboard_as<BackendData: Backend + 'static>(
     reply(None);
 }
 
-/// Asks the owner of the clipboard to write it as `mime_type` into `fd`.
+/// Asks the owner of the selection `target` to write it as `mime_type` into `fd`.
 /// On failure, the descriptor comes back when it was not handed out.
-fn request_text<BackendData: Backend + 'static>(
+fn request_selection<BackendData: Backend + 'static>(
     state: &mut State<BackendData>,
+    target: SelectionTarget,
     mime_type: &str,
     fd: OwnedFd,
 ) -> Result<(), (Option<OwnedFd>, SelectionRequestError)> {
     // The request consumes the descriptor even when it fails, so a copy is
     // kept to try the next MIME type.
     let spare = fd.try_clone().ok();
-    match request_data_device_client_selection(&state.seat, mime_type.to_owned(), fd) {
+    let requested = match target {
+        SelectionTarget::Clipboard => {
+            request_data_device_client_selection(&state.seat, mime_type.to_owned(), fd)
+        }
+        SelectionTarget::Primary => request_primary_client_selection(
+            &state.seat,
+            mime_type.to_owned(),
+            fd,
+        )
+        .map_err(|error| match error {
+            PrimaryRequestError::InvalidMimetype => SelectionRequestError::InvalidMimetype,
+            PrimaryRequestError::ServerSideSelection => SelectionRequestError::ServerSideSelection,
+            PrimaryRequestError::NoSelection => SelectionRequestError::NoSelection,
+        }),
+    };
+    match requested {
         Ok(()) => Ok(()),
         // A compositor-set selection offered as this type: Xwayland's (the
         // shell's own text was answered before), which the compositor relays.
@@ -455,9 +536,9 @@ fn request_text<BackendData: Backend + 'static>(
                 .and_then(|state| state.xwm.as_mut())
             {
                 Some(xwm) => xwm
-                    .send_selection(SelectionTarget::Clipboard, mime_type.to_owned(), fd)
+                    .send_selection(target, mime_type.to_owned(), fd)
                     .map_err(|error| {
-                        warn!(?error, "Failed to read the Xwayland clipboard");
+                        warn!(?error, ?target, "Failed to read the Xwayland selection");
                         (None, SelectionRequestError::ServerSideSelection)
                     }),
                 None => Err((None, SelectionRequestError::ServerSideSelection)),
@@ -514,7 +595,7 @@ fn watch_paste<BackendData: Backend + 'static>(
                 }
                 Err(error) if error.kind() == ErrorKind::Interrupted => false,
                 Err(error) => {
-                    warn!(?error, "Failed to read the clipboard");
+                    warn!(?error, "Failed to read a selection");
                     true
                 }
             };
@@ -543,7 +624,7 @@ fn watch_paste<BackendData: Backend + 'static>(
             .loop_handle
             .insert_source(Timer::from_duration(PASTE_TIMEOUT), move |_, _, state| {
                 let mut pending = timer_pending.borrow_mut();
-                warn!("The clipboard owner did not write the clipboard in time");
+                warn!("The owner of a selection did not write it in time");
                 pending.finish(None);
                 if let Some(token) = pending.reader_token.take() {
                     state.loop_handle.remove(token);

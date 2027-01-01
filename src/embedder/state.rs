@@ -144,6 +144,8 @@ pub struct State<BackendData: Backend + 'static> {
     /// The MIME types the clipboard is offered as, whoever owns it: it tells
     /// the shell whether there is text to paste.
     pub clipboard_mime_types: Vec<String>,
+    /// The same of the primary selection.
+    pub primary_mime_types: Vec<String>,
     /// Milliseconds a key must be held before repeating starts. Advertised to
     /// clients (`wl_keyboard.repeat_info`) and used by the shell repeater.
     pub repeat_delay: u64,
@@ -829,6 +831,7 @@ impl<BackendData: Backend + 'static> State<BackendData> {
             data_device_state,
             primary_selection_state,
             clipboard_mime_types: Vec::new(),
+            primary_mime_types: Vec::new(),
             data_control_state,
             pointer,
             pointer_frame_pending: false,
@@ -1492,11 +1495,13 @@ impl<BackendData: Backend> SelectionHandler for State<BackendData> {
         source: Option<SelectionSource>,
         _seat: Seat<Self>,
     ) {
-        if ty == SelectionTarget::Clipboard {
-            self.clipboard_mime_types = source
-                .as_ref()
-                .map(SelectionSource::mime_types)
-                .unwrap_or_default();
+        let mime_types = source
+            .as_ref()
+            .map(SelectionSource::mime_types)
+            .unwrap_or_default();
+        match ty {
+            SelectionTarget::Clipboard => self.clipboard_mime_types = mime_types,
+            SelectionTarget::Primary => self.primary_mime_types = mime_types,
         }
         if let Some(xwm) = self
             .xwayland_state

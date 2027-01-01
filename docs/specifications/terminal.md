@@ -95,13 +95,16 @@ bottom. Focus changes are reported to applications that ask (`CSI I`/`O`).
 ## Pointer
 
 - **Selection**: press and drag selects by character, a double click by word,
-  a triple click by line; `Shift`+click extends it.
+  a triple click by line; `Shift`+click extends it. Once made, it is the
+  [primary selection](clipboard.md#primary-selection).
+- **Middle click**: pastes the primary selection, whichever application owns
+  it.
 - **Wheel**: scrolls the scrollback; in an application holding the alternate
   screen it sends arrows (alternate scroll), or wheel reports when the
   application asked for the mouse.
 - **Mouse reporting**: when the application asked for the mouse (vim, htop),
   presses, releases, drags and moves are reported (SGR, UTF-8 or legacy);
-  `Shift` keeps them for the shell's selection and menu.
+  `Shift` keeps them for the shell's selection, paste and menu.
 - **Links**: URLs (`http`, `https`, `ftp`, `file`, `mailto`) are underlined
   under the pointer; `Ctrl`+click opens one with the default handler, its
   window over the terminal's tile (Web's page, when Web is the default).

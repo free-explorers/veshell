@@ -183,6 +183,10 @@ class _TerminalView extends HookConsumerWidget {
       }
     }
 
+    void selectAll() => controller
+      ..select('all', 0, 0)
+      ..selectPrimary();
+
     // Over this tile, as the links of the other applications open.
     void openLink(TerminalLink link) => unawaited(
       ref
@@ -202,7 +206,7 @@ class _TerminalView extends HookConsumerWidget {
         case TerminalShortcut.paste:
           unawaited(paste());
         case TerminalShortcut.selectAll:
-          controller.select('all', 0, 0);
+          selectAll();
         case TerminalShortcut.find:
           searching.value = true;
         case TerminalShortcut.pageUp:
@@ -293,9 +297,13 @@ class _TerminalView extends HookConsumerWidget {
         menu.open(position: event.localPosition);
         return;
       }
-      if (event.buttons & kTertiaryButton != 0 && reported) {
-        dragging.value = _Drag.report;
-        controller.mouse('press', 1, cell.column, cell.row);
+      if (event.buttons & kTertiaryButton != 0) {
+        if (reported) {
+          dragging.value = _Drag.report;
+          controller.mouse('press', 1, cell.column, cell.row);
+          return;
+        }
+        unawaited(controller.pastePrimary());
       }
     }
 
@@ -320,6 +328,8 @@ class _TerminalView extends HookConsumerWidget {
       if (dragging.value == _Drag.report) {
         final cell = cellAt(event.localPosition);
         controller.mouse('release', 0, cell.column, cell.row);
+      } else if (dragging.value == _Drag.select) {
+        controller.selectPrimary();
       }
       dragging.value = _Drag.none;
     }
@@ -471,7 +481,7 @@ class _TerminalView extends HookConsumerWidget {
                 item(
                   material.selectAllButtonLabel,
                   MdiIcons.selectAll,
-                  () => controller.select('all', 0, 0),
+                  selectAll,
                   TerminalShortcut.selectAll.activator,
                 ),
                 item(
