@@ -136,6 +136,8 @@ The keyboard always acts on the current column, whatever the layout:
 
 An operation runs once per press, never on a key repeat. `Shift+Delete` is
 not mapped: file managers use it to delete for good, which Files never does.
+A key pressed with `Super` is left to the shell: `Super+Arrow` moves between
+tiles and workspaces, as from any other tile.
 While a name is edited in place, the field takes every key.
 
 ## Selection

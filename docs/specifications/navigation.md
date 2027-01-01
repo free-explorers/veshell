@@ -162,6 +162,22 @@ autofocuses) or to the framework's focus traversal. Inside it, the shell's
 bindings are closer to focus and win, while ordinary typing (the bare arrow
 keys included) still flows through.
 
+### Hotkeys win over applications
+
+Any configured hotkey, with `Super` or not, wins over the focused application:
+
+- a **client** only receives what the shell left (`SurfaceFocus`);
+- a **native application** has its key listeners (a `Focus`,
+  `CallbackShortcuts`, a text field) below the manager, closer to the focus,
+  so they would be asked first. Its content is therefore built under
+  `ShellHotkeysFirst`: while the keyboard is in it, the manager tries the
+  hotkeys before the focus tree sees the key. An application has nothing to
+  do for it.
+
+Plain `Enter`, `Space`, `Escape`, `Tab`, arrows and page keys stay with the
+application in both cases, even when bound (`navigation.activate`), and so
+does a hotkey nothing handles where the focus is (`isShellHotkey`).
+
 ### Plain keys stay safe
 
 A chord is only consumed when an **enabled action for its intent exists in the

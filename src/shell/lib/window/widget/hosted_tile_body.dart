@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/native_app/native_application.dart';
 import 'package:shell/native_app/native_applications.dart';
+import 'package:shell/shortcut_manager/widget/shell_hotkeys_first.dart';
 import 'package:shell/window/model/application_tile.serializable.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -60,7 +61,7 @@ class HostedTileBody extends HookConsumerWidget {
             ),
           )
         else if (isHosted && source.isOpen)
-          app.buildContent(tile, source.state),
+          ShellHotkeysFirst(child: app.buildContent(tile, source.state)),
         if (overlay != null) Positioned(left: 0, top: 0, child: overlay),
       ],
     );

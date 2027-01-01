@@ -25,9 +25,11 @@ import 'package:shell/shared/pulseaudio/provider/pulse_sink_by_name.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shortcut_manager/model/media_intents.dart';
 import 'package:shell/shortcut_manager/model/screen_shortcuts.dart';
+import 'package:shell/shortcut_manager/model/shell_hotkey.dart';
 import 'package:shell/shortcut_manager/model/super_key.dart';
 import 'package:shell/shortcut_manager/model/system_intents.dart';
 import 'package:shell/shortcut_manager/provider/hotkeys_activator.dart';
+import 'package:shell/shortcut_manager/widget/shell_hotkeys_first.dart';
 import 'package:shell/tile_grab/provider/tile_grab_controller.dart';
 
 class VeshellShortcutManager extends HookConsumerWidget {
@@ -89,6 +91,30 @@ class VeshellShortcutManager extends HookConsumerWidget {
 
       HardwareKeyboard.instance.addHandler(handleHardwareKey);
       return () => HardwareKeyboard.instance.removeHandler(handleHardwareKey);
+    }, [manager]);
+    // A native application's key listeners are below the manager, closer to
+    // the focus: the hotkeys are tried before the focus tree sees the key.
+    useEffect(() {
+      KeyEventResult handleEarly(KeyEvent event) {
+        final focused = primaryFocus?.context;
+        if (focused == null ||
+            !focused.mounted ||
+            (event is! KeyDownEvent && event is! KeyRepeatEvent) ||
+            !ShellHotkeysFirst.appliesTo(focused) ||
+            !isShellHotkey(event, manager.shortcuts.keys)) {
+          return KeyEventResult.ignored;
+        }
+        // Each monitor has its manager: the one above the focus answers.
+        final scope = focused
+            .getInheritedWidgetOfExactType<_ShortcutManagerScope>();
+        return scope?.manager == manager
+            ? manager.handleKeypress(focused, event)
+            : KeyEventResult.ignored;
+      }
+
+      FocusManager.instance.addEarlyKeyEventHandler(handleEarly);
+      return () =>
+          FocusManager.instance.removeEarlyKeyEventHandler(handleEarly);
     }, [manager]);
     return Shortcuts.manager(
       manager: manager,
@@ -243,10 +269,21 @@ class VeshellShortcutManager extends HookConsumerWidget {
             },
           ),
         },
-        child: child,
+        child: _ShortcutManagerScope(manager: manager, child: child),
       ),
     );
   }
+}
+
+/// The manager of the monitor a widget is on.
+class _ShortcutManagerScope extends InheritedWidget {
+  const _ShortcutManagerScope({required this.manager, required super.child});
+
+  final _ShortcutManager manager;
+
+  @override
+  bool updateShouldNotify(_ShortcutManagerScope oldWidget) =>
+      manager != oldWidget.manager;
 }
 
 class _ShortcutManager extends ShortcutManager {

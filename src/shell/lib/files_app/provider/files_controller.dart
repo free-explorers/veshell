@@ -28,6 +28,7 @@ import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/ud
 import 'package:shell/overview/helm/monitoring_panel/disk_monitoring/provider/volumes.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shared/util/selection.dart';
+import 'package:shell/shortcut_manager/model/super_key.dart';
 import 'package:shell/window/model/dialog_area_entry.dart';
 import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
@@ -860,6 +861,11 @@ class FilesController extends ChangeNotifier {
     }
     // The name being edited takes every key.
     if (_renaming != null) {
+      return KeyEventResult.ignored;
+    }
+    // A Super chord is the shell's, even one it binds to nothing: no plain
+    // key of the list.
+    if (isSuperKeyPressed()) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;

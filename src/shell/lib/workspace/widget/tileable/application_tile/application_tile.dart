@@ -19,6 +19,7 @@ import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/screen/util/keyboard_hold.dart';
 import 'package:shell/shared/util/logger.dart';
 import 'package:shell/shortcut_manager/model/system_intents.dart';
+import 'package:shell/shortcut_manager/widget/shell_hotkeys_first.dart';
 import 'package:shell/tile_grab/widget/tile_grab_region.dart';
 import 'package:shell/vault/provider/vault_accounts.dart';
 import 'package:shell/vault/widget/vault_window_logins.dart';
@@ -332,7 +333,9 @@ class ApplicationTileable extends Tileable {
         app == null
             ? windowWidget!
             : app.wrapWindow(tile, nativeState!, windowWidget!),
-      TileShows.application => app!.buildContent(tile, nativeState!),
+      TileShows.application => ShellHotkeysFirst(
+        child: app!.buildContent(tile, nativeState!),
+      ),
       TileShows.placeholder => placeholder,
     };
     final switcher = AnimatedSwitcher(
@@ -383,7 +386,11 @@ class ApplicationTileable extends Tileable {
         switcher,
         if (overlay != null) Positioned(left: 0, top: 0, child: overlay),
         if (tileContent.contentHidden)
-          Offstage(child: app!.buildContent(tile, nativeState!)),
+          Offstage(
+            child: ShellHotkeysFirst(
+              child: app!.buildContent(tile, nativeState!),
+            ),
+          ),
       ],
     );
 

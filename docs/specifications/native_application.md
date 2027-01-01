@@ -45,6 +45,9 @@ what a tile does without it.
   id, focus node, selection, and whether it is a mirror); and, for one
   whose content is a window of its own (Web), `waitsForWindow` and
   `wrapWindow` (see below).
+- **Keyboard**: the shell's hotkeys win over every key listener of the
+  content, which is built under `ShellHotkeysFirst` (see
+  [Navigation](navigation.md#hotkeys-win-over-applications)).
 - **Placeholder**: `placeholder` fills the card's slots
   (`NativePlaceholder`: icon, title, actions, input).
 - **Icon and media**: `icon`, what the tile shows in place of the

@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/shortcut_manager/model/navigation_intents.dart';
 import 'package:shell/shortcut_manager/provider/hotkeys_activator.dart';
+import 'package:shell/shortcut_manager/widget/shell_hotkeys_first.dart';
 import 'package:shell/shortcut_manager/widget/shortcut_manager.dart';
 import 'package:shell/wayland/widget/surface/surface_focus.dart';
 
@@ -239,6 +240,85 @@ void main() {
 
     expect(forwarded, isEmpty);
     expect(handled, isFalse);
+  });
+
+  group('in a native application', () {
+    final ctrlArrow = {
+      LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.arrowDown):
+          const NavigateIntent(NavigationDirection.down),
+      LogicalKeySet(LogicalKeyboardKey.arrowDown): const NavigateIntent(
+        NavigationDirection.down,
+      ),
+    };
+
+    /// An application taking every key, as a listener of its own.
+    Future<(List<NavigationDirection>, List<LogicalKeyboardKey>)> pumpApp(
+      WidgetTester tester, {
+      Map<ShortcutActivator, Intent>? activators,
+    }) async {
+      final taken = <LogicalKeyboardKey>[];
+      final forwarded = await pumpMonitor(
+        tester,
+        activators: activators,
+        body: ShellHotkeysFirst(
+          child: Focus(
+            autofocus: true,
+            onKeyEvent: (node, event) {
+              if (event is KeyDownEvent) {
+                taken.add(event.logicalKey);
+              }
+              return KeyEventResult.handled;
+            },
+            child: const SizedBox(),
+          ),
+        ),
+      );
+      return (forwarded, taken);
+    }
+
+    testWidgets('a hotkey wins over its key listener', (tester) async {
+      final (forwarded, taken) = await pumpApp(tester);
+      await pressSuperArrowDown(tester);
+      expect(forwarded, [NavigationDirection.down]);
+      expect(taken, isNot(contains(LogicalKeyboardKey.arrowDown)));
+    });
+
+    testWidgets('a hotkey without Super wins too, a plain key does not', (
+      tester,
+    ) async {
+      final (forwarded, taken) = await pumpApp(tester, activators: ctrlArrow);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      expect(forwarded, isEmpty);
+      expect(taken, [LogicalKeyboardKey.arrowDown]);
+
+      taken.clear();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      // Bound to nothing: the application's.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect(forwarded, [NavigationDirection.down]);
+      expect(taken, [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.keyC]);
+    });
+
+    testWidgets("a hotkey wins over a field's shortcuts", (tester) async {
+      var searched = 0;
+      final forwarded = await pumpMonitor(
+        tester,
+        body: ShellHotkeysFirst(
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  searched++,
+            },
+            child: const TextField(autofocus: true),
+          ),
+        ),
+      );
+      await pressSuperArrowDown(tester);
+      expect(forwarded, [NavigationDirection.down]);
+      expect(searched, 0);
+    });
   });
 
   testWidgets('a configured Ctrl+Arrow reaches the shell', (tester) async {

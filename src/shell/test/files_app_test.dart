@@ -1221,6 +1221,29 @@ void main() {
     expect(state().selectedPath, '/t/music');
   });
 
+  testWidgets("a Super chord is left to the shell's hotkeys", (tester) async {
+    await pumpApp(tester, width: 800);
+    await focus(tester);
+    final before = state();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    for (final key in [
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.delete,
+    ]) {
+      expect(await tester.sendKeyEvent(key), isFalse, reason: key.keyLabel);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+
+    expect(state(), before);
+    expect(operations.requests, isEmpty);
+  });
+
   testWidgets('Space plays and pauses the song previewed', (tester) async {
     final commands = <String>[];
     const channel = MethodChannel('platform', JSONMethodCodec());
