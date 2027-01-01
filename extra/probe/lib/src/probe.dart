@@ -209,6 +209,9 @@ class Probe {
           'A ${params['action']} reaches the shell only via the compositor',
         );
       }
+      if (params['button'] case final String button when button != 'left') {
+        throw ProbeError('A $button click goes only via the compositor');
+      }
       return (await connection.call('act', params))! as Map<String, Object?>;
     }
     if (route != 'compositor') {
@@ -218,7 +221,13 @@ class Probe {
     switch (params['action']) {
       case 'tap':
         final point = await _compositorPoint(params);
-        await control.inject(clickEvents(point.x, point.y));
+        await control.inject(
+          clickEvents(
+            point.x,
+            point.y,
+            button: params['button'] as String? ?? 'left',
+          ),
+        );
         return {
           'via': 'compositor',
           'tapped': {'x': point.x, 'y': point.y},

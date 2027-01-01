@@ -652,6 +652,14 @@ void main() {
         'x': 10.0,
         'y': 20.0,
       });
+      expect(
+        clickEvents(
+          10,
+          20,
+          button: 'middle',
+        ).skip(1).map((event) => event['button']),
+        ['middle', 'middle'],
+      );
     });
   });
 

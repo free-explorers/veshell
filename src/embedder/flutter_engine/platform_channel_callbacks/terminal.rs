@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 use smithay::input::keyboard::ModifiersState;
 
 use crate::backend::Backend;
+use crate::clipboard::{read_primary_text, set_native_primary};
 use crate::flutter_engine::platform_channels::method_call::MethodCall;
 use crate::flutter_engine::platform_channels::method_result::MethodResult;
 use crate::state::State;
@@ -66,6 +67,13 @@ pub fn terminal<BackendData: Backend + 'static>(
             },
             Err(error) => result.error("invalid_arguments".to_owned(), error.to_string(), None),
         };
+    }
+
+    // Answered once the owner of the primary selection wrote it.
+    if method == "terminal_primary_text" {
+        return read_primary_text(data, move |text| {
+            result.success(text.map(|text| json!(text)));
+        });
     }
 
     let Ok(payload) = serde_json::from_value::<Payload>(arguments) else {
@@ -160,6 +168,14 @@ pub fn terminal<BackendData: Backend + 'static>(
             None
         }
         "terminal_selection_text" => terminal::selection_text(data, &id).map(|text| json!(text)),
+        // The selection is made: a middle click pastes it, here or in any
+        // application. An empty one (a click) leaves the previous text.
+        "terminal_select_primary" => {
+            if let Some(text) = terminal::selection_text(data, &id) {
+                set_native_primary(data, text);
+            }
+            None
+        }
         "terminal_search" => Some(json!(terminal::search(
             data,
             &id,

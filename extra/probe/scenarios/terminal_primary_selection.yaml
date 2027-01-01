@@ -1,0 +1,60 @@
+# The text selected in the Terminal is the primary selection: a middle click
+# pastes it there and in the other applications, and pastes theirs in the
+# Terminal.
+name: A middle click pastes the selection in and out of the Terminal
+fixture: two-apps
+size: 1280x800
+via: compositor
+steps:
+  - wait_for: {find: text=Beta, visible: true}
+  - client: foot --app-id=probe-alpha --title=Client cat
+  - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
+  - settle: true
+  - type: ipsum
+  - key: Enter
+  - wait: 300
+  # A double click selects the word in the client.
+  - tap: {x: 60, y: 57}
+  - tap: {x: 60, y: 57}
+  - wait: 300
+  # The "+" tab, then the Terminal beside the client.
+  - tap: {x: 213, y: 24}
+  - wait_for: {find: text=Beta, visible: true}
+  - type: terminal
+  - wait_for: {find: type=LauncherResult, visible: true}
+  - settle: true
+  - key: Enter
+  - wait_for: {find: type=TerminalApp, visible: true}
+  - wait: 2000
+  # Lines that start the same way, whatever the prompt.
+  - type: exec cat
+  - key: Enter
+  - wait: 300
+  - type: lorem
+  - key: Enter
+  - wait: 300
+  # The client's selection, pasted in the Terminal.
+  - tap: {x: 600, y: 500, button: middle}
+  - wait: 500
+  - screenshot: from_client
+  # The Terminal's own, pasted in it.
+  - tap: {x: 64, y: 84}
+  - tap: {x: 64, y: 84}
+  - wait: 300
+  - tap: {x: 600, y: 500, button: middle}
+  - wait: 500
+  - screenshot: from_terminal
+  # And in the client.
+  - tap: {x: 120, y: 24}
+  - wait_for: {find: type=ViewInputListener, visible: true}
+  - settle: true
+  - tap: {x: 600, y: 500, button: middle}
+  - wait: 500
+  - screenshot: {name: in_client, compositor: true}
+expect:
+  - client:
+      - "zwp_primary_selection_device_v1[#@]\\d+.set_selection\\(zwp_primary_selection_source_v1"
+      - "zwp_primary_selection_source_v1[#@]\\d+.send\\(\"text/plain;charset=utf-8\""
+      # Replaced by the Terminal's selection.
+      - "zwp_primary_selection_source_v1[#@]\\d+.cancelled\\("
+      - "zwp_primary_selection_offer_v1[#@]\\d+.receive\\("

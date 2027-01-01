@@ -121,11 +121,16 @@ List<Map<String, Object?>> typingEvents(String text) {
   return events;
 }
 
-/// The events of a left click at [x], [y] (compositor coordinates).
-List<Map<String, Object?>> clickEvents(double x, double y) => [
+/// The events of a click at [x], [y] (compositor coordinates) with [button]:
+/// `left`, `middle` or `right`.
+List<Map<String, Object?>> clickEvents(
+  double x,
+  double y, {
+  String button = 'left',
+}) => [
   {'type': 'motion', 'x': x, 'y': y},
-  {'type': 'button', 'button': 'left', 'state': 'pressed'},
-  {'type': 'button', 'button': 'left', 'state': 'released'},
+  {'type': 'button', 'button': button, 'state': 'pressed'},
+  {'type': 'button', 'button': button, 'state': 'released'},
 ];
 
 /// The events of one finger touching [x], [y], going straight to [toX], [toY]

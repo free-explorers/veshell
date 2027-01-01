@@ -308,6 +308,23 @@ class TerminalController extends ChangeNotifier {
     }
   }
 
+  /// Makes the selected text, if any, the primary selection: what a middle
+  /// click pastes, here or in any application.
+  void selectPrimary() =>
+      unawaited(channel.request('select_primary', {'id': id}));
+
+  /// Pastes the primary selection, whoever owns it.
+  Future<void> pastePrimary() async {
+    try {
+      final text = await channel.request('primary_text', {'id': id});
+      if (text is String && !_disposed) {
+        paste(text);
+      }
+    } on PlatformException catch (error) {
+      terminalLog.warning('Unable to read the primary selection: $error');
+    }
+  }
+
   /// Finds the next match of [pattern], towards the top when [backwards].
   Future<bool> search(String pattern, {required bool backwards}) async {
     try {
