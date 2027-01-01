@@ -52,6 +52,10 @@ void main() {
         persistenceStoreForKey('app_launch_history'),
         PersistenceStore.appLaunchHistory,
       );
+      expect(
+        persistenceStoreForKey('launch_burst_timing'),
+        PersistenceStore.launchBurstTiming,
+      );
       expect(persistenceStoreForKey('unknown'), PersistenceStore.other);
     });
   });

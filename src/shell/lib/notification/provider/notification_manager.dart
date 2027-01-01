@@ -332,7 +332,7 @@ class NotificationManager extends _$NotificationManager {
   }
 
   /// How long a window that just opened may still change tile: the matcher
-  /// redistributes a tile's windows once they have been quiet for 500 ms.
+  /// redistributes a tile's windows once quiet (`OVERFLOW_SETTLE_TIME_MS`).
   static const _openingPlacementDelay = Duration(milliseconds: 700);
 
   /// Announces a window that opened without saying where from, when it landed

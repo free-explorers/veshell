@@ -125,11 +125,18 @@ class MatchingDecision {
     'metaWindowId': metaWindowId,
   });
 
-  /// The end of a launch gather (`settled`) or an automatic reopen.
+  /// A step of a launch gather: its start (`gathering`), its end (`settled`),
+  /// a late window gathered again (`lateWindow`), or an automatic relaunch
+  /// (`reopened`). [settleWaitMs] is the quiet time that ends it.
   factory MatchingDecision.burst({
     required String windowId,
     required String phase,
-  }) => MatchingDecision._('burst', {'windowId': windowId, 'phase': phase});
+    required int settleWaitMs,
+  }) => MatchingDecision._('burst', {
+    'windowId': windowId,
+    'phase': phase,
+    'settleWaitMs': settleWaitMs,
+  });
 
   /// A window already matched re-routed as a dialog once a late parent/modal/
   /// activation hint arrived inside its settle window.

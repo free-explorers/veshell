@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Session
+Comment=A veshell-probe fixture application that restores its windows
+Exec=sh -c "exec python3 ${XDG_DATA_DIRS%%%%:*}/session/session.py"
+Categories=Utility;

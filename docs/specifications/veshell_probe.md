@@ -140,6 +140,9 @@ The probe works against one of two instances:
   - a **fixture**: the desktop entries, icons and settings the scenario needs,
     put on `XDG_DATA_DIRS` instead of the system's.
 
+  Applications started from its launcher or tiles are plain child processes:
+  the user's systemd manager, which tracks launches normally, is not its own.
+
   The system bus is the host's (logind, NetworkManager, BlueZ, UPower): the
   instance is marked `VESHELL_PROBE_ISOLATED=1`, and the shell then only reads
   it (`ReadOnlySystemBusClient`: queries and property reads pass, every other

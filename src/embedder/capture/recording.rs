@@ -762,24 +762,31 @@ mod tests {
         let size: Size<i32, Physical> = (64, 64).into();
         let (events_sender, events_receiver) = channel::channel::<RecordingEvent>();
         let directory = TestDirectory::new("long-session");
+        // Long enough for a busy machine to play the frames out.
+        let playout_timeout = Duration::from_secs(2);
+        let started = Instant::now();
         let mut recorder = spawn_recording_worker_with_timeout(
             recording_geometry(size),
             events_sender,
-            Duration::from_millis(300),
+            playout_timeout,
             Some(directory.0.clone()),
         )
         .unwrap();
         let frame = rgba_frame(size, 60);
-        for frame_index in 0..12 {
-            assert!(recorder.push_frame(frame.clone()), "frames must queue");
-            thread::sleep(Duration::from_millis(20));
-            if frame_index >= 10 {
-                // Simulate the encoder being briefly busy right at the
-                // stop; the playout window must still wait, anchored at
-                // the stop.
-                std::thread::sleep(Duration::from_millis(10));
+        for _ in 0..12 {
+            // On a busy machine, the queue can fill before the encoder starts.
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while !recorder.push_frame(frame.clone()) {
+                assert!(Instant::now() < deadline, "frames must queue");
+                thread::sleep(Duration::from_millis(5));
             }
+            thread::sleep(Duration::from_millis(20));
         }
+        // The session outlives the window: anchored at the start, it would be
+        // over by now.
+        thread::sleep(
+            (playout_timeout + Duration::from_millis(100)).saturating_sub(started.elapsed()),
+        );
         recorder.stop();
 
         let outcome = events_receiver

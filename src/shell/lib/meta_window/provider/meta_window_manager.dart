@@ -292,6 +292,17 @@ class MetaWindowManager extends _$MetaWindowManager {
       return;
     }
 
+    final isLaunching = engine.isLaunchBurstInProgressFor(id);
+
+    // A window of a launch whose burst settled just before it came.
+    if (!isLaunching) {
+      final reopenedBurst = engine.reopenLaunchBurstFor(id);
+      if (reopenedBurst != null) {
+        _recordRouting(metaWindow, branch: 'lateWindow', owner: reopenedBurst);
+        return;
+      }
+    }
+
     // A window opened from an owned window once the launch burst has settled
     // (any owner relation: activation, tracked provenance, process sibling)
     // attaches as a dialog of that owner instead of matching an empty same-app
@@ -301,7 +312,7 @@ class MetaWindowManager extends _$MetaWindowManager {
     final WindowId? relationOwner;
     if (metaWindow.isFixedSized) {
       relationOwner = engine.dialogOwnerFromRelation(id);
-    } else if (!engine.isLaunchBurstInProgressFor(id)) {
+    } else if (!isLaunching) {
       relationOwner = engine.dialogOwnerFromRelation(id, log: false);
     } else {
       relationOwner = null;
@@ -349,8 +360,6 @@ class MetaWindowManager extends _$MetaWindowManager {
     }
 
     _recordRouting(metaWindow, branch: 'ordinary');
-    // Read before matching: attaching the window changes the gathering tiles.
-    final isLaunching = engine.isLaunchBurstInProgressFor(id);
     engine.addMetaWindow(id);
     if (!isLaunching) {
       _reportOpenedWithoutOrigin(metaWindow);

@@ -281,7 +281,7 @@ into an application that already has tiles elsewhere. The shell does not guess
 an origin, which would attach windows to unrelated tiles; it leaves the window
 where it was placed and tells the user where that is.
 
-Once the placement is final (700 ms after the map, past the tile's 500 ms
+Once the placement is final (700 ms after the map, past the tile's 200 ms
 settle), a window that is not displayed gets a notification: summary `"<App>
 opened a window"`, body its title. It is synthesized, routed and forgotten like
 an attention request, and shares its per-window entry, so a window that also

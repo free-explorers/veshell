@@ -22,6 +22,7 @@ enum PersistenceStore {
   windowManager,
   notification,
   appLaunchHistory,
+  launchBurstTiming,
   other,
 }
 
@@ -45,7 +46,8 @@ extension PersistenceStoreSchema on PersistenceStore {
 /// Keys are the stable names chosen by the state providers:
 /// `persistent_window_<uuid>`, `workspace_<id>`, `screen_<id>`,
 /// `ScreenManager`, `MonitorManager`, `MonitorConfigurationState(<id>)`,
-/// `WindowManager`, `NotificationManager` and `app_launch_history`.
+/// `WindowManager`, `NotificationManager`, `app_launch_history` and
+/// `launch_burst_timing`.
 PersistenceStore persistenceStoreForKey(String key) {
   if (key == 'WindowManager' || key == 'window_manager') {
     return PersistenceStore.windowManager;
@@ -72,6 +74,9 @@ PersistenceStore persistenceStoreForKey(String key) {
   }
   if (key == 'app_launch_history') {
     return PersistenceStore.appLaunchHistory;
+  }
+  if (key == 'launch_burst_timing') {
+    return PersistenceStore.launchBurstTiming;
   }
   return PersistenceStore.other;
 }

@@ -1,0 +1,44 @@
+# An application restores two windows, the second one a second after the first:
+# long after the launch burst settled. It still takes its own tile, rather than
+# becoming a dialog of the tile that was clicked.
+name: A window restored late lands on its own tile
+fixture: restored-session
+size: 1280x800
+steps:
+  # Two tiles, each closed on its own page.
+  - wait_for: {find: text=Session, visible: true}
+  - type: session
+  - wait_for: {find: type=LauncherResult, visible: true}
+  - key: Enter
+  - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
+  - wait: 1000
+  - key: Meta+Q
+  - wait_for: {find: text=Click to start, visible: true}
+  - settle: true
+  # The "+" tab.
+  - tap: {x: 359, y: 24}
+  - wait_for: {find: type=AppDrawer, visible: true}
+  - settle: true
+  - type: session
+  - wait_for: {find: type=LauncherResult, visible: true}
+  - key: Enter
+  - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
+  - wait: 1000
+  - key: Meta+Q
+  - wait_for: {find: text=Click to start, visible: true}
+  - settle: true
+  # The application starts again, from the page two's tile.
+  - tap: text=Click to start
+  - wait_for: {find: type=ViewInputListener, visible: true, timeout: 20000}
+  - wait: 3000
+  - settle: true
+  - screenshot: page_two
+  # The page one's tab: its window is there.
+  - tap: {x: 200, y: 24}
+  - settle: true
+  - screenshot: page_one
+expect:
+  - {find: type=DialogWindowTab, count: 0}
+  - {find: text=Click to start, count: 0}
+  - golden: page_two
+  - golden: page_one

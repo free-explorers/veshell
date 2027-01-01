@@ -11,6 +11,8 @@ import 'package:shell/meta_window/model/meta_window.serializable.dart';
 import 'package:shell/meta_window/provider/meta_window_state.dart';
 import 'package:shell/meta_window/provider/meta_window_window_map.dart';
 import 'package:shell/shared/util/logger.dart';
+import 'package:shell/window/model/application_tile.serializable.dart';
+import 'package:shell/window/model/launch_burst_timing.serializable.dart';
 import 'package:shell/window/model/matching_decision.dart';
 import 'package:shell/window/model/matching_info.serializable.dart';
 import 'package:shell/window/model/window_base.dart';
@@ -18,6 +20,8 @@ import 'package:shell/window/model/window_id.serializable.dart';
 import 'package:shell/window/provider/application_tile_state.dart';
 import 'package:shell/window/provider/ephemeral_window_state.dart';
 import 'package:shell/window/provider/process_command_owners.dart';
+import 'package:shell/window/provider/window_manager/launch_burst_timing_state.dart';
+import 'package:shell/window/provider/window_manager/launch_events.dart';
 import 'package:shell/window/provider/window_manager/matching_decision_recorder.dart';
 import 'package:shell/window/provider/window_manager/matching_engine.dart';
 import 'package:shell/window/provider/window_manager/matching_utils.dart';
@@ -57,26 +61,29 @@ const _maxLaunchReopenAttempts = 1;
 /// title that exactly matches the helper, smaller than `INF_COST`.
 const _fixedSizeDisplayPenalty = 100;
 
-/// Trailing quiet time after the last window change before a launch burst
-/// settles.
-///
-/// Burst detection is purely temporal: every window the gather receives
-/// re-arms this timer, and when it finally fires ownership is decided by title
-/// and the tile stops gathering. It must cover applications that map their
-/// startup windows slightly apart — a browser restoring its session maps its
-/// windows over a few hundred milliseconds — otherwise the late window is seen
-/// as a *further opening* after the settle and attaches as a dialog of
-/// whatever relation it carries (see `MAX_WINDOW_REASSOCIATION_TIME_MS` and the
-/// matching algorithm spec). Firefox in particular maps its restored windows
-/// ~190–270 ms apart, so the previous 150 ms (and the 100 ms before it) settled
-/// between them and sent the 2nd/3rd window into the dialog area of the first;
-/// 500 ms covers that stagger with headroom. Longer also lets the windows'
-/// titles settle, so the by-title redistribution matches each window to its own
-/// placeholder instead of falling back to spreading over empty siblings. It
-/// stays well below [MAX_SPLASH_GATHER_TIME_MS], the fixed-size deferral bound,
-/// so a genuinely fixed-size final surface still settles as the tile's own
-/// window.
-const _settleDebounce = Duration(milliseconds: 500);
+/// A launch burst that settled, kept for the windows that may still come (see
+/// `MatchingEngine.reopenLaunchBurstFor`).
+class SettledLaunchBurst {
+  const SettledLaunchBurst({
+    required this.settledAt,
+    required this.identities,
+    required this.pids,
+    required this.windows,
+  });
+
+  final DateTime settledAt;
+
+  /// What each tile of the application stood for before the burst's windows
+  /// were given to them. A tile takes the identity of the window it receives:
+  /// the better match that comes late is compared with these.
+  final Map<WindowId, MatchingInfo> identities;
+
+  /// The processes of the burst's windows.
+  final Set<int> pids;
+
+  /// Every window the burst gathered, on whichever tile it is now.
+  final Set<MetaWindowId> windows;
+}
 
 mixin WindowProviderMixin<T extends Window> {
   T get state;
@@ -120,6 +127,34 @@ mixin WindowProviderMixin<T extends Window> {
   /// deferral in [_shouldDeferSettleForFixedSize].
   DateTime? _launchGatherStartedAt;
 
+  /// The quiet time that settles this tile's launch burst, learned from the
+  /// application's previous launches (see [LaunchBurstTiming]).
+  ///
+  /// Every window and title change re-arms the timer. It should cover an
+  /// application that maps its startup windows apart (a browser restoring its
+  /// session): a later window reopens the burst, which shows as windows
+  /// changing tile.
+  Duration _settleWait = minLaunchSettleWait;
+
+  /// Whether the application already showed a window when it was launched.
+  bool _wasAlreadyRunning = false;
+
+  /// When the launch's latest window came, which bounds how long titles keep
+  /// its burst open.
+  DateTime? _lastLaunchWindowAt;
+
+  /// Ends the measure of the launch's gaps ([LaunchEvents]).
+  Timer? _recordGapTimer;
+
+  SettledLaunchBurst? _settledBurst;
+
+  /// The launch burst this tile was the origin of, once it settled.
+  SettledLaunchBurst? get settledBurst => _launchOrigin ? null : _settledBurst;
+
+  /// Whether the origin lost all its windows and waits for a late one before
+  /// it launches the application again.
+  bool _isAwaitingLateWindow = false;
+
   /// Initialized a Window by keeping it alive and setting the surface.
   void initialize(T window) {
     _keepAliveLink?.close();
@@ -149,8 +184,21 @@ mixin WindowProviderMixin<T extends Window> {
         );
     if (_launchOrigin) {
       _everOwnedWindow = true;
+      _isAwaitingLateWindow = false;
+      _lastLaunchWindowAt = DateTime.now();
+      // The measure goes on until the burst settles with this window.
+      _recordGapTimer?.cancel();
       if (!ref.read(metaWindowStateProvider(metaWindowId)).isFixedSized) {
         _everOwnedResizableWindow = true;
+        // A splash is left out: the gather waits for the window after it.
+        ref
+            .read(launchEventsProvider)
+            .recordWindow(
+              state.windowId,
+              metaWindowId,
+              ref.read(metaWindowStateProvider(metaWindowId)).title,
+              isLate: _settledBurst != null,
+            );
       }
     } else {
       _matchingInfo = _matchingInfo.copyWith(waitingForAppSince: null);
@@ -169,7 +217,7 @@ mixin WindowProviderMixin<T extends Window> {
   /// (desktop-entry name, class) decide which native window best fits the
   /// tile.
   ///
-  /// A 100 ms settling timer defers the *dispatch decision*: a burst arrives
+  /// A settling timer defers the *dispatch decision*: a burst arrives
   /// as a series of events and dispatching on every event would bounce windows
   /// between placeholders before titles have settled. A launch origin always
   /// arms it (to finalize the gather), a non-origin tile only when it has an
@@ -179,11 +227,31 @@ mixin WindowProviderMixin<T extends Window> {
     _recomputeDisplayedMetaWindow();
 
     if (_launchOrigin || _metaWindowSubscriptions.length > 1) {
-      _debouncedTimer = Timer(_settleDebounce, _onSettleTimer);
+      _debouncedTimer = Timer(
+        _launchOrigin
+            ? _nextSettleWait()
+            : const Duration(milliseconds: OVERFLOW_SETTLE_TIME_MS),
+        _onSettleTimer,
+      );
     }
   }
 
-  /// Settles this tile's owned windows without waiting for [_settleDebounce].
+  /// How long the burst must stay quiet from now on to settle.
+  ///
+  /// Each change starts the wait again, but never past [maxLaunchSettleWait]
+  /// after the latest window: a title that keeps changing (a clock, a
+  /// progress) would otherwise hide the other windows for as long.
+  Duration _nextSettleWait() {
+    final windowAt = _lastLaunchWindowAt;
+    if (windowAt == null || _metaWindowSubscriptions.isEmpty) {
+      return _settleWait;
+    }
+    final left = maxLaunchSettleWait - DateTime.now().difference(windowAt);
+    if (left.isNegative) return Duration.zero;
+    return left < _settleWait ? left : _settleWait;
+  }
+
+  /// Settles this tile's owned windows without waiting for them to be quiet.
   ///
   /// Used on the destination of a late title re-association that emptied the
   /// tile the window came from: waiting for the quiet timer would leave that
@@ -203,14 +271,14 @@ mixin WindowProviderMixin<T extends Window> {
     _redistributeOwnedMetaWindows();
   }
 
-  /// Fires after the [_settleDebounce]. A launch origin finalizes its
+  /// Fires once the owned windows have been quiet. A launch origin finalizes its
   /// gather, unless the only windows it has produced so far are fixed-size and
   /// the splash deferral budget is not exhausted yet, in which case the timer
   /// is re-armed. A non-origin tile with an overflow redistributes.
   void _onSettleTimer() {
     if (_launchOrigin) {
       if (_shouldDeferSettleForFixedSize()) {
-        _debouncedTimer = Timer(_settleDebounce, _onSettleTimer);
+        _debouncedTimer = Timer(_settleWait, _onSettleTimer);
         return;
       }
       _finalizeLaunchBurst();
@@ -342,6 +410,16 @@ mixin WindowProviderMixin<T extends Window> {
     );
   }
 
+  /// Records a step of the launch gather ([MatchingDecision.burst]).
+  void _recordBurstDecision(String phase) => recordMatchingDecision(
+    ref,
+    () => MatchingDecision.burst(
+      windowId: windowIdKey(state.windowId),
+      phase: phase,
+      settleWaitMs: _settleWait.inMilliseconds,
+    ),
+  );
+
   /// Records which owned window the tile chose to display, with the cost and
   /// fixed-size penalty of each candidate (debug recorder only).
   void _recordDisplayDecision(MetaWindowId? displayed) {
@@ -418,22 +496,55 @@ mixin WindowProviderMixin<T extends Window> {
     _launchOrigin = false;
     _launchGatherStartedAt = null;
     final burstWindows = _metaWindowSubscriptions.keys.toList();
-    _redistributeOwnedMetaWindows();
-    _registerBurstForTitleReassociation(burstWindows);
-    recordMatchingDecision(
-      ref,
-      () => MatchingDecision.burst(
-        windowId: windowIdKey(state.windowId),
-        phase: 'settled',
-      ),
+    final reopened = _settledBurst;
+    final identities = reopened?.identities ?? _applicationIdentities();
+    _settledBurst = SettledLaunchBurst(
+      settledAt: DateTime.now(),
+      identities: identities,
+      pids: {
+        ...?reopened?.pids,
+        for (final metaWindowId in burstWindows)
+          ref.read(metaWindowStateProvider(metaWindowId)).pid,
+      },
+      windows: {...?reopened?.windows, ...burstWindows},
     );
+    _recordGapTimer?.cancel();
+    _recordGapTimer = Timer(
+      const Duration(milliseconds: MAX_LATE_WINDOW_TIME_MS),
+      _endLaunchMeasure,
+    );
+    if (reopened == null) {
+      _redistributeOwnedMetaWindows();
+    } else {
+      _redistributeReopenedBurst(identities);
+    }
+    _registerBurstForTitleReassociation(_settledBurst!.windows);
+    _recordBurstDecision('settled');
 
-    final lostEverything = _metaWindowSubscriptions.isEmpty;
+    // To other tiles, just now or before the wait for a late window: windows
+    // that closed while the burst was gathering are not to be opened again.
+    final lostEverything =
+        _metaWindowSubscriptions.isEmpty &&
+        (burstWindows.isNotEmpty || _isAwaitingLateWindow);
 
     if (lostEverything &&
         _everOwnedWindow &&
         _everOwnedResizableWindow &&
         _reopenAttempts < _maxLaunchReopenAttempts) {
+      if (!_wasAlreadyRunning && !_isAwaitingLateWindow) {
+        // The application is still restoring its session: this tile's own
+        // window may just be late. Launching again now would open another.
+        _isAwaitingLateWindow = true;
+        _launchOrigin = true;
+        _matchingInfo = _matchingInfo.copyWith(
+          waitingForAppSince: DateTime.now(),
+        );
+        _debouncedTimer?.cancel();
+        _debouncedTimer = Timer(maxLaunchSettleWait, _finalizeLaunchBurst);
+        return;
+      }
+      _isAwaitingLateWindow = false;
+      ref.read(launchEventsProvider).take(state.windowId);
       _reopenAttempts++;
       _launchOrigin = true;
       _launchGatherStartedAt = DateTime.now();
@@ -443,18 +554,122 @@ mixin WindowProviderMixin<T extends Window> {
         'Launched tile ${state.windowId} lost all its windows to '
         'better-matching siblings; reopening one',
       );
-      recordMatchingDecision(
-        ref,
-        () => MatchingDecision.burst(
-          windowId: windowIdKey(state.windowId),
-          phase: 'reopened',
-        ),
-      );
+      _recordBurstDecision('reopened');
       unawaited(launchSelf());
       return;
     }
     _everOwnedWindow = false;
     _everOwnedResizableWindow = false;
+  }
+
+  /// Gathers [metaWindowId], a window of this tile's launch that came after
+  /// its burst settled: the burst is gathering again, and what it holds is
+  /// redistributed once quiet.
+  void gatherLateWindow(MetaWindowId metaWindowId) {
+    final identity = _settledBurst?.identities[state.windowId];
+    _launchOrigin = true;
+    _launchGatherStartedAt = DateTime.now();
+    // What the tile stood for when it was launched, not the window it got.
+    _matchingInfo = (identity ?? _matchingInfo).copyWith(
+      waitingForAppSince: DateTime.now(),
+    );
+    matchingLog.info(
+      'Window $metaWindowId came after the launch burst of ${state.windowId} '
+      'settled (waited ${_settleWait.inMilliseconds} ms); gathering it again',
+    );
+    _recordBurstDecision('lateWindow');
+    addMetaWindow(metaWindowId);
+  }
+
+  /// What each tile of the application stands for.
+  Map<WindowId, MatchingInfo> _applicationIdentities() {
+    final engine = ref.read(matchingEngineProvider.notifier);
+    return {
+      for (final tile in engine.tilesOfApplication(state.properties.appId))
+        tile: engine.matchingInfoFor(tile),
+    };
+  }
+
+  /// Redistributes what a reopened burst holds, comparing its windows with
+  /// what the other tiles stood for before the launch ([identities]) rather
+  /// than with the windows they got since.
+  void _redistributeReopenedBurst(Map<WindowId, MatchingInfo> identities) {
+    final engine = ref.read(matchingEngineProvider.notifier);
+    // Read again after the redistribution, which may close a tile.
+    List<WindowId> openSiblings() {
+      final open = ref.read(windowManagerProvider).windows;
+      return [
+        for (final tile in identities.keys)
+          if (tile != state.windowId && open.contains(tile)) tile,
+      ];
+    }
+
+    final current = <WindowId, MatchingInfo>{};
+    for (final tile in openSiblings()) {
+      current[tile] = engine.matchingInfoFor(tile);
+      engine.restoreMatchingIdentity(tile, identities[tile]!);
+    }
+    _redistributeOwnedMetaWindows();
+    for (final tile in openSiblings()) {
+      if (engine.ownerTileOwnsNoWindow(tile)) {
+        // Its window closed meanwhile: it stands for that one.
+        engine.restoreMatchingIdentity(tile, current[tile]!);
+      } else {
+        engine.adoptDisplayedIdentity(tile);
+      }
+    }
+  }
+
+  /// Takes back [identity], except for the launch it may be waiting for.
+  void restoreMatchingIdentity(MatchingInfo identity) {
+    _matchingInfo = identity.copyWith(
+      waitingForAppSince: _matchingInfo.waitingForAppSince,
+    );
+  }
+
+  /// Takes the identity of the displayed window, if the tile is settled.
+  void adoptDisplayedIdentity() => _recomputeDisplayedMetaWindow();
+
+  /// Ends the measure of the launch, once no window can reopen its burst
+  /// anymore, and remembers its longest gap ([longestLaunchGap]). One from a
+  /// private tile leaves no trace.
+  void _endLaunchMeasure() {
+    _recordGapTimer = null;
+    final events = ref.read(launchEventsProvider).take(state.windowId);
+    final identities =
+        _settledBurst?.identities.values ?? const <MatchingInfo>[];
+    if (!_launchOrigin) {
+      _settledBurst = null;
+    }
+    final window = state;
+    if (window is ApplicationTile && window.private) {
+      return;
+    }
+    final owners = ref.read(metaWindowWindowMapProvider);
+    final longest = longestLaunchGap(
+      events,
+      [for (final identity in identities) identity.title],
+      onTiles: {
+        for (final MapEntry(key: metaWindowId, value: owner) in owners.entries)
+          if (owner is! DialogWindowId) metaWindowId,
+      },
+    );
+    if (longest == null) {
+      return;
+    }
+    final appId = state.properties.appId;
+    ref
+        .read(launchBurstTimingStateProvider.notifier)
+        .recordGap(appId, longest, alreadyRunning: _wasAlreadyRunning);
+    final next = ref
+        .read(launchBurstTimingStateProvider)
+        .settleWait(appId, alreadyRunning: _wasAlreadyRunning);
+    matchingLog.info(
+      'Windows and titles of "$appId" came at most '
+      '${longest.inMilliseconds} ms apart '
+      '(alreadyRunning=$_wasAlreadyRunning); next launch waits '
+      '${next.inMilliseconds} ms',
+    );
   }
 
   /// Records where the settled burst spread its windows, so a window whose
@@ -467,7 +682,9 @@ mixin WindowProviderMixin<T extends Window> {
   /// is against the *other* tiles, so a window on a fresh tile that stores the
   /// same application name still qualifies. A window that already has a
   /// specific title, or that became a dialog, is left out.
-  void _registerBurstForTitleReassociation(List<MetaWindowId> burstWindows) {
+  void _registerBurstForTitleReassociation(
+    Iterable<MetaWindowId> burstWindows,
+  ) {
     final windowMap = ref.read(metaWindowWindowMapProvider);
     final engine = ref.read(matchingEngineProvider.notifier);
     final placed = <MetaWindowId, WindowId>{};
@@ -715,6 +932,9 @@ mixin WindowProviderMixin<T extends Window> {
     _metaWindowSubscriptions[surfaceId] = ref.listen(
       metaWindowStateProvider(surfaceId),
       (previous, next) {
+        if (previous != null && previous.title != next.title) {
+          ref.read(launchEventsProvider).recordTitle(surfaceId, next.title);
+        }
         // A restored window reports the application name first and its
         // workspace title seconds later. Re-decide ownership on that title
         // change before the tile adopts anything, while the specific stored
@@ -824,14 +1044,47 @@ mixin WindowProviderMixin<T extends Window> {
       pid: pid,
     );
     // A fresh user launch resets the burst state; an internal reopen (see
-    // [_finalizeLaunchBurst]) keeps it so the reopen cannot loop.
-    if (!_launchOrigin) {
+    // [_finalizeLaunchBurst]) keeps it so the reopen cannot loop. A launch
+    // that never produced a window is still gathering, and starts over too.
+    final isReopening = _everOwnedWindow || _reopenAttempts > 0;
+    if (!_launchOrigin || !isReopening) {
       _everOwnedWindow = false;
       _everOwnedResizableWindow = false;
       _reopenAttempts = 0;
+      _forgetLaunchBurst();
+      final appId = state.properties.appId;
+      _wasAlreadyRunning = ref
+          .read(matchingEngineProvider.notifier)
+          .hasOpenWindowOf(appId);
+      _settleWait = ref
+          .read(launchBurstTimingStateProvider)
+          .settleWait(appId, alreadyRunning: _wasAlreadyRunning);
+      matchingLog.info(
+        'Launch of "$appId" on ${state.windowId} settles after '
+        '${_settleWait.inMilliseconds} ms '
+        '(alreadyRunning=$_wasAlreadyRunning)',
+      );
+      _recordBurstDecision('gathering');
+    } else if (_isAwaitingLateWindow) {
+      // The user launched it again meanwhile.
+      _isAwaitingLateWindow = false;
+      _debouncedTimer?.cancel();
+      _debouncedTimer = null;
     }
     _launchOrigin = true;
     _launchGatherStartedAt = DateTime.now();
+  }
+
+  /// Drops what is kept of the latest launch burst: no window reopens it.
+  void _forgetLaunchBurst() {
+    _recordGapTimer?.cancel();
+    _recordGapTimer = null;
+    _settledBurst = null;
+    _isAwaitingLateWindow = false;
+    _lastLaunchWindowAt = null;
+    if (ref.mounted) {
+      ref.read(launchEventsProvider).take(state.windowId);
+    }
   }
 
   /// Ends an in-flight launch gather without dispatching or reopening.
@@ -848,6 +1101,7 @@ mixin WindowProviderMixin<T extends Window> {
     _launchGatherStartedAt = null;
     _everOwnedWindow = false;
     _everOwnedResizableWindow = false;
+    _forgetLaunchBurst();
     _matchingInfo = _matchingInfo.copyWith(waitingForAppSince: null);
   }
 
@@ -867,6 +1121,7 @@ mixin WindowProviderMixin<T extends Window> {
     _keepAliveLink?.close();
     _debouncedTimer?.cancel();
     _debouncedTimer = null;
+    _forgetLaunchBurst();
   }
 
   void closeWindow() {

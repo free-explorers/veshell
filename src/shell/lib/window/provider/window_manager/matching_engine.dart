@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/application/model/application_identity.dart';
@@ -29,6 +30,7 @@ import 'package:shell/window/provider/window_manager/matching_utils.dart';
 import 'package:shell/window/provider/window_manager/window_manager.dart';
 import 'package:shell/window/provider/window_manager/windows_available_for_matching.dart';
 import 'package:shell/window/provider/window_navigation.dart';
+import 'package:shell/window/provider/window_provider.mixin.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 
 part 'matching_engine.g.dart';
@@ -332,17 +334,13 @@ class MatchingEngine extends _$MatchingEngine {
   }) {
     final metaWindow = ref.readMetaWindow(metaWindowId);
     final metaWindowMatchInfo = MatchingInfo.fromMetaWindow(metaWindow);
-    final candidates = ref.read(windowsAvailableForMatchingProvider).where((
-      windowId,
-    ) {
-      if (excludedWindowIds.contains(windowId)) return false;
-      if (onlyAmong != null && !onlyAmong.contains(windowId)) return false;
-      if (windowId is DialogWindowId) return false;
-      return _sameApplication(
-        _getWindowState(windowId).properties.appId,
-        metaWindowMatchInfo.appId,
-      );
-    }).toList();
+    final candidates = tilesOfApplication(metaWindowMatchInfo.appId)
+        .where(
+          (windowId) =>
+              !excludedWindowIds.contains(windowId) &&
+              (onlyAmong == null || onlyAmong.contains(windowId)),
+        )
+        .toList();
     if (candidates.isEmpty) {
       return (null, null);
     }
@@ -455,7 +453,7 @@ class MatchingEngine extends _$MatchingEngine {
     return true;
   }
 
-  /// Matching identity stored for [windowId], for telemetry only.
+  /// Matching identity stored for [windowId].
   MatchingInfo matchingInfoFor(WindowId windowId) =>
       _getWindowMatchingInfo(windowId);
 
@@ -469,16 +467,11 @@ class MatchingEngine extends _$MatchingEngine {
     if (appId.isEmpty) {
       return null;
     }
-    for (final windowId in ref.read(windowsAvailableForMatchingProvider)) {
-      if (excludedWindowIds.contains(windowId)) continue;
-      if (windowId is DialogWindowId) continue;
-      final state = _getWindowState(windowId);
-      if (!_sameApplication(state.properties.appId, appId)) continue;
-      if (state.metaWindowId == null) {
-        return windowId;
-      }
-    }
-    return null;
+    return tilesOfApplication(appId).firstWhereOrNull(
+      (windowId) =>
+          !excludedWindowIds.contains(windowId) &&
+          _getWindowState(windowId).metaWindowId == null,
+    );
   }
 
   /// Best **empty** persistent placeholder for [metaWindowId] by ordinary
@@ -781,6 +774,100 @@ class MatchingEngine extends _$MatchingEngine {
     return false;
   }
 
+  /// The tiles the matcher may give a window of [appId] to, in the stable
+  /// candidate order.
+  List<WindowId> tilesOfApplication(String appId) => [
+    for (final windowId in ref.read(windowsAvailableForMatchingProvider))
+      if (windowId is! DialogWindowId &&
+          _sameApplication(_getWindowState(windowId).properties.appId, appId))
+        windowId,
+  ];
+
+  /// Whether [appId] already shows a window, on any tile.
+  ///
+  /// Windows rather than processes: an application may stay in the background
+  /// without any (Steam, Discord), and then starts as slowly as a first time.
+  bool hasOpenWindowOf(String appId) =>
+      ref.read(windowManagerProvider).windows.any((windowId) {
+        if (windowId is DialogWindowId) return false;
+        final window = _getWindowState(windowId);
+        return window.metaWindowId != null &&
+            _sameApplication(window.properties.appId, appId);
+      });
+
+  /// Gathers [metaWindowId] again with the launch burst it belongs to, when
+  /// that burst settled a moment ago without it, and returns the burst's tile.
+  ///
+  /// The settle only waits for a quiet time, and an application may map its
+  /// next window later than that (a browser restoring its session on a cold
+  /// start). Nothing tells such a window from one the user just opened, but
+  /// gathering either is harmless: the redistribution gives it the tile it
+  /// matches strictly better or an empty one of its application, and makes it
+  /// a dialog of the burst's tile otherwise.
+  ///
+  /// Returns null, and leaves the window to the ordinary routing, when:
+  /// - it is a dialog by its own hints (a parent, modal, a fixed size) or a
+  ///   fullscreen-like surface, which gets a tile of its own;
+  /// - no burst of its application settled within [MAX_LATE_WINDOW_TIME_MS],
+  ///   or its process is not the one of that launch;
+  /// - the application has no other tile it could go to.
+  WindowId? reopenLaunchBurstFor(MetaWindowId metaWindowId) {
+    final metaWindow = ref.readMetaWindow(metaWindowId);
+    if (metaWindow.parent != null ||
+        metaWindow.isModal ||
+        metaWindow.isFixedSized ||
+        isFullscreenLike(metaWindowId)) {
+      return null;
+    }
+    final now = DateTime.now();
+    final recentBursts = {
+      for (final windowId in ref.read(windowsAvailableForMatchingProvider))
+        if (_tileNotifier(windowId)?.settledBurst case final burst?
+            when now.difference(burst.settledAt).inMilliseconds <=
+                MAX_LATE_WINDOW_TIME_MS)
+          windowId: burst,
+    };
+    if (recentBursts.isEmpty) {
+      return null;
+    }
+    final tiles = tilesOfApplication(
+      MatchingInfo.fromMetaWindow(metaWindow).appId,
+    );
+    if (tiles.length < 2) {
+      return null;
+    }
+    final launchingTile = ref
+        .read(appLaunchProvider.notifier)
+        .windowForPid(metaWindow.pid);
+    final origin = tiles
+        .where((windowId) {
+          final burst = recentBursts[windowId];
+          return burst != null &&
+              (windowId == launchingTile ||
+                  (metaWindow.pid != 0 && burst.pids.contains(metaWindow.pid)));
+        })
+        .sortedBy((windowId) => recentBursts[windowId]!.settledAt)
+        .lastOrNull;
+    if (origin == null) {
+      return null;
+    }
+    _tileNotifier(origin)?.gatherLateWindow(metaWindowId);
+    return origin;
+  }
+
+  /// Gives [windowId] back the [identity] it had before a launch burst, for the
+  /// burst's windows to be compared with it again. A tile gathering a launch of
+  /// its own keeps what it has.
+  void restoreMatchingIdentity(WindowId windowId, MatchingInfo identity) {
+    if (_isGatheringLaunch(windowId)) return;
+    _tileNotifier(windowId)?.restoreMatchingIdentity(identity);
+  }
+
+  /// Makes [windowId] take the identity of the window it displays again, after
+  /// [restoreMatchingIdentity].
+  void adoptDisplayedIdentity(WindowId windowId) =>
+      _tileNotifier(windowId)?.adoptDisplayedIdentity();
+
   /// The tile whose launch Steam is carrying out when [metaWindowId] is
   /// Steam's "Launching..." dialog, or null.
   ///
@@ -830,12 +917,14 @@ class MatchingEngine extends _$MatchingEngine {
   }
 
   /// Whether [windowId] is a tile currently gathering a launch burst.
-  bool _isGatheringLaunch(WindowId windowId) => switch (windowId) {
-    EphemeralWindowId() =>
-      ref.ephemeralWindowNotifier(windowId).isGatheringLaunch,
-    ApplicationTileId() =>
-      ref.applicationTileNotifier(windowId).isGatheringLaunch,
-    DialogWindowId() => false,
+  bool _isGatheringLaunch(WindowId windowId) =>
+      _tileNotifier(windowId)?.isGatheringLaunch ?? false;
+
+  /// The tile [windowId] as what owns native windows, or null for a dialog.
+  WindowProviderMixin? _tileNotifier(WindowId windowId) => switch (windowId) {
+    ApplicationTileId() => ref.applicationTileNotifier(windowId),
+    EphemeralWindowId() => ref.ephemeralWindowNotifier(windowId),
+    DialogWindowId() => null,
   };
 
   /// Returns the application tile owning the tracked launch of the given
