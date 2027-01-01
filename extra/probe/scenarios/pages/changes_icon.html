@@ -1,0 +1,10 @@
+<!doctype html>
+<title>Changes its icon</title>
+<link rel="icon" type="image/png" href="icon_light.png">
+<p>The icon is red, then green once the page has loaded.</p>
+<script>
+  // As GitHub does for its dark theme, after WebKit read the icon.
+  addEventListener('load', () => setTimeout(() => {
+    document.querySelector('link[rel=icon]').href = 'icon_dark.png';
+  }, 1000));
+</script>

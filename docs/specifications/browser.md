@@ -36,6 +36,13 @@ own icon on another host until the new one comes, or when the file is gone
 (a cleared cache). WebKit reads no SVG favicon: a page without one it can
 read takes its [large icon](#large-icon) as its favicon.
 
+WebKit reads the icon once a load, and a page may change it after: GitHub
+names its light theme's, then a script puts the dark theme's in its place.
+The helper follows the page's `icon` links (`ICON_CHANGE_SCRIPT`), and
+fetches the favicon and the large icon they name once changed. It leaves
+`data:` favicons, which a page may redraw endlessly, and private pages, whose
+icon is only WebKit's.
+
 It stands for the tile wherever the shell shows one: the workspace's icon
 ([Workspace icons](screen_panel.md#workspace-icons)), the media card and the
 page's notifications. The overview's tabs hold no Web tile.

@@ -1,0 +1,21 @@
+# A page that changes its icon once loaded (GitHub, for a dark theme) has the
+# new one in its tab: green, where the one WebKit read is red.
+name: A Web tab follows the icon its page changes to
+fixture: two-apps
+size: 1280x800
+via: compositor
+steps:
+  - client: python3 -m http.server 18761 --bind 127.0.0.1 --directory extra/probe/scenarios/pages
+  - wait_for: {find: text=Beta, visible: true}
+  - type: 'http://127.0.0.1:18761/changes_icon.html'
+    via: flutter
+  - wait_for: {find: type=LauncherResult, visible: true}
+  - key: Enter
+  - wait_for: {find: type=BrowserTabNavigation, count: 1, timeout: 20000}
+  - wait: 4000
+  - settle: true
+  - screenshot: {name: changed, target: type=ApplicationTileTab}
+expect:
+  - find: type=ApplicationTileTab
+    count: 1
+  - golden: changed
