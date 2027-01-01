@@ -6,7 +6,7 @@
 //! The compositor drives it over the socket it inherits ([`ipc`]); the helper
 //! ends when that socket closes.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
@@ -65,6 +65,12 @@ struct PageMeta {
     /// Its large icon, once fetched ([`PageIcons`]).
     #[serde(skip)]
     icon: String,
+    /// The favicon the page changed to after WebKit read its own, once
+    /// fetched ([`ICON_CHANGE_SCRIPT`]).
+    #[serde(skip)]
+    changed_favicon: String,
+    /// The page changed its icon after it was parsed: WebKit's may be older.
+    icon_changed: bool,
 }
 
 /// Reads [`PageMeta`] from the page, in a world of its own (the page's
@@ -96,8 +102,40 @@ const PAGE_META_SCRIPT: &str = r#"(() => {
     siteName: tag('og:site_name') || tag('application-name'),
     description: tag('og:description') || tag('description') || tag('twitter:description'),
     excerpt,
+    iconChanged: globalThis.iconChange?.ever || false,
   });
 })()"#;
+
+/// Answers once the page has changed an icon it names, now or since it was last
+/// asked, in the same world: WebKit reads the page's icon once a load, and a
+/// site may change it after (GitHub names its light theme's, then a script
+/// puts the dark theme's in its place).
+const ICON_CHANGE_SCRIPT: &str = r#"
+  const pause = (delay) => new Promise((done) => setTimeout(done, delay));
+  if (!globalThis.iconChange) {
+    const change = globalThis.iconChange = { seen: false, ever: false, wake: null };
+    while (!document.head) await pause(20);
+    const isIcon = (node) =>
+      node instanceof HTMLLinkElement && /(^|\s)icon(\s|$)/i.test(node.rel);
+    new MutationObserver((records) => {
+      // Those added while the page is parsed are the ones WebKit reads.
+      if (records.some((record) => record.type === 'attributes'
+        ? isIcon(record.target)
+        : document.readyState !== 'loading' && [...record.addedNodes].some(isIcon))) {
+        change.seen = change.ever = true;
+        change.wake?.();
+      }
+    }).observe(document.head, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'rel'],
+    });
+  }
+  const change = globalThis.iconChange;
+  if (!change.seen) await new Promise((done) => { change.wake = done; });
+  // A page changes its several icons together.
+  await pause(200);
+  change.seen = false;
+  change.wake = null;
+"#;
 
 /// The helper's state, on GTK's thread.
 pub struct Helper {
@@ -720,9 +758,11 @@ impl Helper {
             has_crashed: *page.has_crashed.borrow(),
             // WebKit reads no SVG favicon: a site with nothing else has its
             // large icon.
-            favicon: Some(page.favicon.borrow().clone())
-                .filter(|favicon| !favicon.is_empty())
-                .unwrap_or_else(|| meta.icon.clone()),
+            favicon: [&meta.changed_favicon, &*page.favicon.borrow()]
+                .into_iter()
+                .find(|favicon| !favicon.is_empty())
+                .unwrap_or(&meta.icon)
+                .clone(),
             favicon_data: page.favicon_data.borrow().clone(),
             site_name: meta.site_name,
             description: meta.description,
@@ -1419,58 +1459,114 @@ fn connect_notifications(helper: &Rc<Helper>, tile: &str, view: &webkit6::WebVie
 }
 
 /// Keeps [meta] to what the page in [view] says of itself: forgotten as a
-/// load starts, read once it has finished.
+/// load starts, read once it has finished, and again each time the page
+/// changes its icon.
 fn connect_page_meta(
     view: &webkit6::WebView,
     meta: &Rc<RefCell<PageMeta>>,
     icons: &Rc<PageIcons>,
     report: &(impl Fn() + Clone + 'static),
 ) {
-    let meta = meta.clone();
-    let icons = icons.clone();
-    let report = report.clone();
-    // Counts the loads: an icon fetched for a page left since is dropped.
-    let loads = Rc::new(std::cell::Cell::new(0_u64));
+    let reader = MetaReader {
+        meta: meta.clone(),
+        icons: icons.clone(),
+        reads: Rc::default(),
+        report: report.clone(),
+    };
+    let loads = Rc::new(Cell::new(0_u64));
     view.connect_load_changed(move |view, event| match event {
         webkit6::LoadEvent::Started => {
-            loads.set(loads.get() + 1);
-            *meta.borrow_mut() = PageMeta::default();
-            report();
+            reader.reads.set(reader.reads.get() + 1);
+            *reader.meta.borrow_mut() = PageMeta::default();
+            (reader.report)();
         }
-        webkit6::LoadEvent::Finished => {
-            let meta = meta.clone();
-            let icons = icons.clone();
-            let loads = loads.clone();
+        webkit6::LoadEvent::Committed => {
+            loads.set(loads.get() + 1);
             let load = loads.get();
-            let report = report.clone();
-            view.evaluate_javascript(
-                PAGE_META_SCRIPT,
-                Some(asks::WORLD),
-                None,
-                None::<&gtk4::gio::Cancellable>,
-                move |result| {
-                    let Some(read) = result
-                        .ok()
-                        .and_then(|value| serde_json::from_str::<PageMeta>(&value.to_str()).ok())
-                    else {
+            let loads = loads.clone();
+            let reader = reader.clone();
+            let view = view.downgrade();
+            glib::MainContext::default().spawn_local(async move {
+                loop {
+                    let Some(change) = view.upgrade().map(|view| {
+                        view.call_async_javascript_function_future(
+                            ICON_CHANGE_SCRIPT,
+                            None,
+                            Some(asks::WORLD),
+                            None,
+                        )
+                    }) else {
                         return;
                     };
-                    let (links, manifest) = (read.icons.clone(), read.manifest.clone());
-                    *meta.borrow_mut() = read;
-                    report();
-                    // Then its large icon, which may take a download or two.
-                    glib::MainContext::default().spawn_local(async move {
-                        let icon = icons.icon(links, &manifest).await;
-                        if let Some(icon) = icon.filter(|_| loads.get() == load) {
-                            meta.borrow_mut().icon = icon;
-                            report();
-                        }
-                    });
-                },
-            );
+                    // Fails once the page is left.
+                    if change.await.is_err() || loads.get() != load {
+                        return;
+                    }
+                    if let Some(view) = view.upgrade() {
+                        reader.read(&view);
+                    }
+                }
+            });
         }
+        webkit6::LoadEvent::Finished => reader.read(view),
         _ => {}
     });
+}
+
+/// Reads a page's [`PageMeta`] and fetches the icons it names.
+#[derive(Clone)]
+struct MetaReader<R> {
+    meta: Rc<RefCell<PageMeta>>,
+    icons: Rc<PageIcons>,
+    /// Counts the loads and the reads: what an older one gives is dropped.
+    reads: Rc<Cell<u64>>,
+    report: R,
+}
+
+impl<R: Fn() + Clone + 'static> MetaReader<R> {
+    /// Reads what the page in [view] says of itself, then fetches its large
+    /// icon, and its favicon when it changed it.
+    fn read(&self, view: &webkit6::WebView) {
+        let reader = self.clone();
+        let read = self.reads.get() + 1;
+        self.reads.set(read);
+        view.evaluate_javascript(
+            PAGE_META_SCRIPT,
+            Some(asks::WORLD),
+            None,
+            None::<&gtk4::gio::Cancellable>,
+            move |result| {
+                let Some(mut said) = result
+                    .ok()
+                    .and_then(|value| serde_json::from_str::<PageMeta>(&value.to_str()).ok())
+                    .filter(|_| reader.reads.get() == read)
+                else {
+                    return;
+                };
+                let (links, manifest) = (said.icons.clone(), said.manifest.clone());
+                let icon_changed = said.icon_changed;
+                said.changed_favicon = reader.meta.borrow().changed_favicon.clone();
+                *reader.meta.borrow_mut() = said;
+                (reader.report)();
+                glib::MainContext::default().spawn_local(async move {
+                    if icon_changed {
+                        let favicon = reader.icons.favicon(&links).await;
+                        if reader.reads.get() != read {
+                            return;
+                        }
+                        reader.meta.borrow_mut().changed_favicon = favicon.unwrap_or_default();
+                        (reader.report)();
+                    }
+                    // Then its large icon, which may take a download or two.
+                    let icon = reader.icons.icon(links, &manifest).await;
+                    if let Some(icon) = icon.filter(|_| reader.reads.get() == read) {
+                        reader.meta.borrow_mut().icon = icon;
+                        (reader.report)();
+                    }
+                });
+            },
+        );
+    }
 }
 
 /// Where the pages a page asks for go.

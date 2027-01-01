@@ -15,6 +15,9 @@ use soup::prelude::*;
 /// The smallest picture worth more than the favicon.
 pub const MIN_SIZE: u32 = 96;
 
+/// The size a favicon is best at.
+const FAVICON_SIZE: u32 = 32;
+
 /// The most bytes an icon or a manifest is read for.
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 
@@ -97,6 +100,31 @@ pub fn candidates(links: &[IconLink]) -> Vec<String> {
         .collect()
 }
 
+/// The addresses of the favicons [links] name, best first: the pictures, as
+/// WebKit, which reads no SVG, takes them, from the smallest of at least
+/// [`FAVICON_SIZE`] pixels (one of no declared size counts as that), then the
+/// scalable ones. No `data` address: a page that draws its icon changes it
+/// endlessly.
+fn favicon_candidates(links: &[IconLink]) -> Vec<String> {
+    let mut icons: Vec<_> = links
+        .iter()
+        .filter(|link| link.rel.split_whitespace().any(|rel| rel == "icon"))
+        .filter(|link| {
+            let url = link.url.to_ascii_lowercase();
+            url.starts_with("https:") || url.starts_with("http:")
+        })
+        .collect();
+    icons.sort_by_key(|link| {
+        let size = link.size().unwrap_or(FAVICON_SIZE);
+        (
+            link.is_svg(),
+            size < FAVICON_SIZE,
+            size.abs_diff(FAVICON_SIZE),
+        )
+    });
+    icons.into_iter().map(|link| link.url.clone()).collect()
+}
+
 /// The icons of the web app manifest [body], read at [base]: their addresses
 /// resolved against it. Only those for any use (`purpose` `any`, or none): a
 /// maskable or monochrome icon is drawn for another frame.
@@ -153,6 +181,8 @@ pub struct PageIcons {
     session: soup::Session,
     /// By icon address: the saved file, or `None` when it is no icon.
     icons: RefCell<HashMap<String, Option<String>>>,
+    /// By favicon address, of any size: the same.
+    favicons: RefCell<HashMap<String, Option<String>>>,
     /// By manifest address: its icons.
     manifests: RefCell<HashMap<String, Vec<IconLink>>>,
 }
@@ -162,6 +192,7 @@ impl PageIcons {
         Self {
             session: soup::Session::builder().timeout(15).build(),
             icons: RefCell::default(),
+            favicons: RefCell::default(),
             manifests: RefCell::default(),
         }
     }
@@ -173,15 +204,33 @@ impl PageIcons {
         if !manifest.is_empty() {
             links.extend(self.manifest(manifest).await);
         }
-        for url in candidates(&links) {
-            if let Some(known) = self.icons.borrow().get(&url) {
-                if known.is_some() {
-                    return known.clone();
+        self.first(&self.icons, candidates(&links), MIN_SIZE).await
+    }
+
+    /// The favicon [links] name, saved in the user's cache: its path.
+    pub async fn favicon(&self, links: &[IconLink]) -> Option<String> {
+        self.first(&self.favicons, favicon_candidates(links), 1)
+            .await
+    }
+
+    /// The first of [urls] that is an icon of at least [min_size] pixels, each
+    /// fetched once, as [known] keeps it.
+    async fn first(
+        &self,
+        known: &RefCell<HashMap<String, Option<String>>>,
+        urls: Vec<String>,
+        min_size: u32,
+    ) -> Option<String> {
+        for url in urls {
+            let fetched = known.borrow().get(&url).cloned();
+            let saved = match fetched {
+                Some(saved) => saved,
+                None => {
+                    let saved = self.fetch_icon(&url, min_size).await;
+                    known.borrow_mut().insert(url, saved.clone());
+                    saved
                 }
-                continue;
-            }
-            let saved = self.fetch_icon(&url).await;
-            self.icons.borrow_mut().insert(url, saved.clone());
+            };
             if saved.is_some() {
                 return saved;
             }
@@ -204,14 +253,14 @@ impl PageIcons {
     }
 
     /// The icon at [url], checked and saved: an SVG document as it is, a
-    /// picture of at least [`MIN_SIZE`] pixels as a PNG.
-    async fn fetch_icon(&self, url: &str) -> Option<String> {
+    /// picture of at least [min_size] pixels as a PNG.
+    async fn fetch_icon(&self, url: &str, min_size: u32) -> Option<String> {
         let bytes = self.get(url).await?;
         if is_svg_document(&bytes) {
             return save(&bytes, "svg");
         }
         let texture = gdk::Texture::from_bytes(&glib::Bytes::from(&bytes[..])).ok()?;
-        if (texture.width().min(texture.height()) as u32) < MIN_SIZE {
+        if (texture.width().min(texture.height()) as u32) < min_size {
             return None;
         }
         save(texture.save_to_png_bytes().as_ref(), "png")
@@ -307,6 +356,27 @@ mod tests {
             link("javascript:x", "icon", "512x512", ""),
         ];
         assert!(candidates(&links).is_empty());
+    }
+
+    #[test]
+    fn a_favicon_is_a_picture_near_its_size_first() {
+        let links = [
+            link("https://a.org/icon.svg", "icon", "any", "image/svg+xml"),
+            link("https://a.org/16.png", "icon", "16x16", ""),
+            link("https://a.org/192.png", "icon", "192x192", ""),
+            link("https://a.org/favicon.png", "alternate icon", "", ""),
+            link("https://a.org/touch.png", "apple-touch-icon", "", ""),
+            link("data:image/png;base64,aGk=", "icon", "", ""),
+        ];
+        assert_eq!(
+            favicon_candidates(&links),
+            [
+                "https://a.org/favicon.png",
+                "https://a.org/192.png",
+                "https://a.org/16.png",
+                "https://a.org/icon.svg",
+            ]
+        );
     }
 
     #[test]
