@@ -611,7 +611,6 @@
   "audioStereo": "Стерео",
   "audioChannels": "Каналов: {count}",
   "filesAppKeywords": "файловый менеджер;папка;проводник;обзор;документы;",
-  "moreItemsCount": "+{count}",
   "newFolder": "Новая папка",
   "untitledFolder": "Безымянная папка",
   "moveToTrash": "Переместить в корзину",

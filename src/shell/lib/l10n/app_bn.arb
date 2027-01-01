@@ -611,7 +611,6 @@
   "audioStereo": "স্টেরিও",
   "audioChannels": "{count}টি চ্যানেল",
   "filesAppKeywords": "ফাইল ম্যানেজার;ফোল্ডার;এক্সপ্লোরার;ব্রাউজ;নথি;",
-  "moreItemsCount": "+{count}",
   "newFolder": "নতুন ফোল্ডার",
   "untitledFolder": "নামহীন ফোল্ডার",
   "moveToTrash": "ট্র্যাশে সরান",

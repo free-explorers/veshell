@@ -1,37 +1,21 @@
-import 'dart:io';
-
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shell/application/util/normalizing_svg_file_loader.dart';
-import 'package:shell/file_explorer/model/directory_path.dart';
 import 'package:shell/file_explorer/model/file_entry.dart';
-import 'package:shell/file_explorer/widget/file_explorer_view.dart';
-import 'package:shell/file_explorer/widget/files_drag.dart';
-import 'package:shell/file_preview/provider/file_preview.dart';
 import 'package:shell/file_preview/widget/file_preview_view.dart';
-import 'package:shell/files_app/provider/files_listing.dart';
 import 'package:shell/files_app/widget/files_entry_icon.dart';
+import 'package:shell/files_app/widget/files_folder_preview.dart';
 import 'package:shell/files_app/widget/files_rename_field.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
-import 'package:vector_graphics/vector_graphics_compat.dart'
-    show RenderingStrategy;
-
-/// How many entries the folder mosaic shows before "+N".
-const filesMosaicLimit = 60;
 
 /// The selected entry: a file's content preview with an Open action, or a
-/// folder as a mosaic of what it holds, so it never reads as a third list.
+/// folder as a slideshow of its files: content to look at, never a third list.
 class FilesPreviewPane extends StatelessWidget {
   const FilesPreviewPane({
     required this.entry,
     required this.selectionCount,
     required this.actions,
     required this.onOpen,
-    required this.onDrop,
-    required this.onNavigate,
     required this.renaming,
     required this.onRenameDone,
     this.onRename,
@@ -57,10 +41,6 @@ class FilesPreviewPane extends StatelessWidget {
   final bool renaming;
   final ValueChanged<String?> onRenameDone;
   final ValueChanged<FileEntry> onOpen;
-
-  /// Takes entries dropped on a folder's mosaic: into that folder.
-  final void Function(FilesDragData data, String folder) onDrop;
-  final void Function(String path, {String? select}) onNavigate;
 
   /// Closes a full-tile preview (the narrow layout).
   final VoidCallback? onClose;
@@ -163,157 +143,15 @@ class FilesPreviewPane extends StatelessWidget {
               // The content on the pane itself: no inset frame around it.
               Expanded(
                 child: entry.isDirectory
-                    ? FilesDropTarget(
-                        folder: entry.path.path,
-                        onDrop: onDrop,
-                        borderRadius: BorderRadius.circular(12),
-                        child: _FolderMosaic(
-                          folder: entry.path,
-                          onNavigate: onNavigate,
-                        ),
+                    ? FilesFolderPreview(
+                        // A folder of its own: shown from its first file.
+                        key: ValueKey(entry.path),
+                        folder: entry,
                       )
                     : FilePreviewView(path: entry.path),
               ),
             ],
           );
-  }
-}
-
-/// A folder's first entries as pictures (an image, a video's frame, a PDF's
-/// first page, else a large icon) and names, then "+N": a glance at what it
-/// holds. A tile enters the folder in one click.
-class _FolderMosaic extends HookConsumerWidget {
-  const _FolderMosaic({required this.folder, required this.onNavigate});
-
-  final DirectoryPath folder;
-  final void Function(String path, {String? select}) onNavigate;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final entries = sortedEntriesOf(ref, folder);
-    final theme = Theme.of(context);
-    return entries.when(
-      skipLoadingOnReload: true,
-      data: (entryList) {
-        if (entryList.isEmpty) {
-          return const FileEmptyDirectory(isFiltered: false);
-        }
-        final shown = entryList.take(filesMosaicLimit).toList();
-        final more = entryList.length - shown.length;
-        return GridView.extent(
-          padding: const EdgeInsets.all(12),
-          maxCrossAxisExtent: 152,
-          // The picture about square, two lines of name under it.
-          childAspectRatio: 0.78,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          children: [
-            for (final entry in shown)
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                canRequestFocus: false,
-                onTap: () => entry.isDirectory
-                    ? onNavigate(entry.path.path)
-                    : onNavigate(folder.path, select: entry.path.path),
-                child: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Column(
-                    children: [
-                      // The room the name leaves: about square.
-                      Expanded(child: _EntryThumbnail(entry: entry)),
-                      const SizedBox(height: 6),
-                      Text(
-                        entry.name,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            if (more > 0)
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                canRequestFocus: false,
-                onTap: () => onNavigate(folder.path),
-                child: Center(
-                  child: Text(
-                    context.l10n.moreItemsCount(more),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-      error: (error, _) => const SizedBox.shrink(),
-      loading: () => const Center(child: CircularProgressIndicator()),
-    );
-  }
-}
-
-/// An entry's picture in a folder's grid: its thumbnail once made, its icon
-/// meanwhile or when it has none.
-class _EntryThumbnail extends ConsumerWidget {
-  const _EntryThumbnail({required this.entry});
-
-  final FileEntry entry;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final icon = Center(
-      child: FilesEntryIcon(entry: entry, size: 56, isDimmed: entry.isHidden),
-    );
-    if (entry.isDirectory) {
-      return icon;
-    }
-    final thumbnail = ref.watch(fileThumbnailProvider(entry.path)).value;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final pixels =
-            (constraints.biggest.shortestSide *
-                    MediaQuery.devicePixelRatioOf(context))
-                .round()
-                .clamp(1, 1024);
-        final picture = switch (thumbnail) {
-          ImageFileThumbnail(:final path, :final isPage) => Image(
-            // Decoded small, its aspect kept: within the square for a page,
-            // within twice it for a picture so its short side still covers.
-            image: ResizeImage(
-              FileImage(File(path)),
-              width: isPage ? pixels : pixels * 2,
-              height: isPage ? pixels : pixels * 2,
-              policy: ResizeImagePolicy.fit,
-            ),
-            // A page whole, a picture filling its square.
-            fit: isPage ? BoxFit.contain : BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => icon,
-          ),
-          SvgFileThumbnail(:final path) => Padding(
-            padding: const EdgeInsets.all(8),
-            child: SvgPicture(
-              NormalizingSvgFileLoader(File(path)),
-              renderingStrategy: RenderingStrategy.raster,
-            ),
-          ),
-          null => null,
-        };
-        if (picture == null) {
-          return icon;
-        }
-        return Opacity(
-          opacity: entry.isHidden ? 0.5 : 1,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: picture,
-          ),
-        );
-      },
-    );
   }
 }
 

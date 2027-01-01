@@ -1,28 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:shell/shortcut_manager/model/shell_hotkey.dart';
 import 'package:shell/shortcut_manager/model/super_key.dart';
 import 'package:shell/shortcut_manager/provider/hotkeys_activator.dart';
-
-/// Keys a focused client surface owns even when the shell binds them.
-///
-/// A client still expects Enter, Space, Escape and the navigation keys to reach
-/// it; passing them through is what keeps a focused application usable.
-final _clientOwnedKeys = <LogicalKeyboardKey>{
-  LogicalKeyboardKey.enter,
-  LogicalKeyboardKey.numpadEnter,
-  LogicalKeyboardKey.space,
-  LogicalKeyboardKey.gameButtonA,
-  LogicalKeyboardKey.select,
-  LogicalKeyboardKey.escape,
-  LogicalKeyboardKey.tab,
-  LogicalKeyboardKey.arrowLeft,
-  LogicalKeyboardKey.arrowRight,
-  LogicalKeyboardKey.arrowUp,
-  LogicalKeyboardKey.arrowDown,
-  LogicalKeyboardKey.pageUp,
-  LogicalKeyboardKey.pageDown,
-};
 
 /// Routes keyboard input between a focused Wayland client (or a native
 /// application the compositor types into, such as the Terminal) and the
@@ -45,8 +26,9 @@ class SurfaceFocus extends HookConsumerWidget {
   });
   final FocusNode? focusNode;
 
-  /// The application's own shortcuts, asked first for each press: handled,
-  /// the key goes nowhere else.
+  /// A native application's own shortcuts, asked for each press the shell's
+  /// hotkeys left (see `ShellHotkeysFirst`): handled, the key goes nowhere
+  /// else.
   final bool Function(KeyEvent event)? onLocalKey;
 
   /// Called for every key press left to the client (not a shell chord), i.e.
@@ -76,26 +58,15 @@ class SurfaceFocus extends HookConsumerWidget {
           return KeyEventResult.handled;
         }
 
-        final keyboard = HardwareKeyboard.instance;
-        final superPressed = isSuperKeyPressed(keyboard);
-        final hasModifier =
-            keyboard.isControlPressed ||
-            keyboard.isShiftPressed ||
-            keyboard.isAltPressed ||
-            superPressed;
-
         // Plain keys that a client always expects, even when configured as a
-        // shell action (`navigation.activate` is Enter by default).
-        if (!hasModifier && _clientOwnedKeys.contains(event.logicalKey)) {
+        // shell action.
+        if (isApplicationOwnedKey(event)) {
           onClientKey?.call();
           return KeyEventResult.skipRemainingHandlers;
         }
 
         final isShellChord =
-            superPressed ||
-            shellShortcuts.keys.any(
-              (activator) => activator.accepts(event, keyboard),
-            );
+            isSuperKeyPressed() || isShellHotkey(event, shellShortcuts.keys);
         if (isShellChord) {
           return KeyEventResult.ignored;
         }

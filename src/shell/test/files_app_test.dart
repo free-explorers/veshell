@@ -932,11 +932,69 @@ void main() {
     expect(find.byType(WindowPlaceholder), findsNothing);
   });
 
-  testWidgets('a selected folder is previewed as a mosaic', (tester) async {
+  testWidgets('a selected folder is previewed by its first file', (
+    tester,
+  ) async {
     await pumpApp(tester, width: 800);
 
     expect(state().selectedPath, '/t/docs');
     expect(find.text('report.txt'), findsOneWidget);
+    expect(find.text('hi'), findsOneWidget);
+    // Nowhere else to go with a single file.
+    expect(find.byTooltip('Next'), findsNothing);
+  });
+
+  testWidgets("a folder's files are gone through, its folders left out", (
+    tester,
+  ) async {
+    _tree['/t/docs'] = [
+      _folder('/t/docs/inner'),
+      for (final name in ['a', 'b', 'c']) _file('/t/docs/$name.txt'),
+    ];
+    _previews = {
+      for (final name in ['a', 'b', 'c'])
+        '/t/docs/$name.txt': FilePreview.text(
+          content: 'content $name',
+          isTruncated: false,
+        ),
+    };
+    await pumpApp(tester, width: 800);
+    expect(find.text('content a'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('inner'), findsNothing);
+
+    await tester.tap(find.byTooltip('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('content b'), findsOneWidget);
+
+    // A thumbnail shows its file.
+    await tester.tap(find.byTooltip('c.txt'));
+    await tester.pumpAndSettle();
+    expect(find.text('content c'), findsOneWidget);
+    expect(find.text('3 / 3'), findsOneWidget);
+
+    // Looking through them neither selects nor navigates.
+    expect(state().path, '/t');
+    expect(state().selectedPath, '/t/docs');
+  });
+
+  testWidgets('a wheel scrolls the strip of thumbnails', (tester) async {
+    _tree['/t/docs'] = [for (var i = 10; i < 50; i++) _file('/t/docs/$i.txt')];
+    await pumpApp(tester, width: 800);
+    final first = find.byTooltip('10.txt');
+    final before = tester.getTopLeft(first).dx;
+    final pointer = TestPointer(1, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(first));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 50)));
+    await tester.pump();
+    expect(tester.getTopLeft(first).dx, before - 50);
+  });
+
+  testWidgets('a folder of folders is told by its count', (tester) async {
+    _tree['/t/docs'] = [_folder('/t/docs/inner')];
+    await pumpApp(tester, width: 800);
+    expect(find.text('1 item'), findsOneWidget);
+    expect(find.text('inner'), findsNothing);
   });
 
   testWidgets('a folder is entered at once, nothing selected, and previewed', (
@@ -949,7 +1007,7 @@ void main() {
 
     expect(state().path, '/t/music');
     // No entry is picked for the user: the preview shows the folder entered,
-    // its entries listed beside it and in its mosaic.
+    // its file listed beside it and shown in the preview.
     expect(state().selectedPath, isNull);
     expect(find.text('song.ogg'), findsNWidgets(2));
 
@@ -1048,7 +1106,10 @@ void main() {
     await tester.tap(find.byTooltip('Rename'));
     await tester.pumpAndSettle();
     // The title became a field holding the name; the list's row did not.
-    final field = find.byType(EditableText);
+    // The preview's text is an EditableText too: selectable, never edited.
+    final field = find.byWidgetPredicate(
+      (widget) => widget is EditableText && !widget.readOnly,
+    );
     expect(field, findsOneWidget);
     expect(tester.widget<EditableText>(field).controller.text, 'docs');
     expect(
@@ -1064,7 +1125,7 @@ void main() {
     await tester.pumpAndSettle();
     final rename = operations.requests.single as FileRenameRequest;
     expect((rename.path, rename.name), ('/t/docs', 'papers'));
-    expect(find.byType(EditableText), findsNothing);
+    expect(field, findsNothing);
   });
 
   testWidgets('a copy or a cut is told in the bar, ready to paste', (
@@ -1158,6 +1219,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(state().path, '/t');
     expect(state().selectedPath, '/t/music');
+  });
+
+  testWidgets("a Super chord is left to the shell's hotkeys", (tester) async {
+    await pumpApp(tester, width: 800);
+    await focus(tester);
+    final before = state();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    for (final key in [
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.enter,
+      LogicalKeyboardKey.delete,
+    ]) {
+      expect(await tester.sendKeyEvent(key), isFalse, reason: key.keyLabel);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+
+    expect(state(), before);
+    expect(operations.requests, isEmpty);
   });
 
   testWidgets('Space plays and pauses the song previewed', (tester) async {

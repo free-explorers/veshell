@@ -254,7 +254,7 @@ Future<FilePreview> _filePreview(
   }
 }
 
-/// How a file shows in a folder's grid.
+/// How a file shows in a folder's strip.
 sealed class FileThumbnail {
   const FileThumbnail();
 }
@@ -282,7 +282,7 @@ const _thumbnailKinds = {'pdf', 'video', 'audio', 'image'};
 /// Thumbnails made at once: a folder of videos starts no more processes.
 final _thumbnailSlots = _Slots(2);
 
-/// The picture of [path] in a folder's grid, or null for its icon: the image
+/// The picture of [path] in a folder's strip, or null for its icon: the image
 /// itself when the shell decodes it, else one `veshell preview` makes (a
 /// PDF's first page, a video's frame, a song's cover), cached.
 @riverpod

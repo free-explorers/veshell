@@ -611,7 +611,6 @@
   "audioStereo": "Stereo",
   "audioChannels": "{count} saluran",
   "filesAppKeywords": "pengelola berkas;folder;penjelajah;telusuri;dokumen;",
-  "moreItemsCount": "+{count}",
   "newFolder": "Folder baru",
   "untitledFolder": "Folder tanpa judul",
   "moveToTrash": "Pindahkan ke tempat sampah",

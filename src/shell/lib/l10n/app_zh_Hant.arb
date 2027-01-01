@@ -611,7 +611,6 @@
   "audioStereo": "立體聲",
   "audioChannels": "{count} 聲道",
   "filesAppKeywords": "檔案管理員;資料夾;檔案總管;瀏覽;文件;",
-  "moreItemsCount": "+{count}",
   "newFolder": "新增資料夾",
   "untitledFolder": "未命名資料夾",
   "moveToTrash": "移到垃圾桶",

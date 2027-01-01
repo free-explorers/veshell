@@ -611,7 +611,6 @@
   "audioStereo": "Стерео",
   "audioChannels": "Каналів: {count}",
   "filesAppKeywords": "файловий менеджер;тека;провідник;огляд;документи;",
-  "moreItemsCount": "+{count}",
   "newFolder": "Нова тека",
   "untitledFolder": "Тека без назви",
   "moveToTrash": "Перемістити до смітника",

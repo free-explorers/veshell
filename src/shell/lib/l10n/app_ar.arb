@@ -611,7 +611,6 @@
   "audioStereo": "ستيريو",
   "audioChannels": "{count} قنوات",
   "filesAppKeywords": "مدير الملفات;مجلد;مستكشف;تصفح;مستندات;",
-  "moreItemsCount": "+{count}",
   "newFolder": "مجلد جديد",
   "untitledFolder": "مجلد بلا عنوان",
   "moveToTrash": "نقل إلى المهملات",
