@@ -22,6 +22,10 @@ abstract class Screen with _$Screen {
     /// Whether the screen hides its panels, leaving only their selection
     /// lines in view (see `ZenCollapse`).
     @Default(false) bool zenMode,
+
+    /// Whether the screen shows the status bar, when `theme.statusBar` draws
+    /// one.
+    @Default(true) bool showStatusBar,
   }) = _Screen;
   Screen._();
   factory Screen.fromJson(Map<String, dynamic> json) => _$ScreenFromJson(json);

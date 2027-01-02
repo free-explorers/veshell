@@ -47,7 +47,8 @@ enum HotkeysAction {
   decreaseVisibleTiles('layout.decreaseVisibleTiles'),
   increaseScreens('layout.increaseScreens'),
   decreaseScreens('layout.decreaseScreens'),
-  toggleZenMode('layout.toggleZenMode');
+  toggleZenMode('layout.toggleZenMode'),
+  toggleStatusBar('layout.toggleStatusBar');
 
   const HotkeysAction(this.actionId);
   final String actionId;
@@ -87,6 +88,7 @@ Intent getActionIntent(HotkeysAction action) => switch (action) {
   HotkeysAction.increaseScreens => const ChangeScreenCountIntent(1),
   HotkeysAction.decreaseScreens => const ChangeScreenCountIntent(-1),
   HotkeysAction.toggleZenMode => const ToggleZenModeIntent(),
+  HotkeysAction.toggleStatusBar => const ToggleStatusBarIntent(),
 };
 
 @riverpod

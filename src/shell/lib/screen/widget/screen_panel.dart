@@ -14,6 +14,7 @@ import 'package:shell/shared/widget/shell_icon.dart';
 import 'package:shell/status_bar/provider/status_bar_settings.dart';
 import 'package:shell/status_bar/widget/status_bar_items.dart';
 import 'package:shell/status_bar/widget/status_top_panel.dart';
+import 'package:shell/status_bar/widget/status_vertical_panel.dart';
 import 'package:shell/theme//provider/theme.dart';
 
 class ScreenPanel extends HookConsumerWidget implements PreferredSizeWidget {
@@ -28,8 +29,12 @@ class ScreenPanel extends HookConsumerWidget implements PreferredSizeWidget {
     final isTopPanelShown = ref.watch(
       statusBarSettingsProvider.select((settings) => settings.showsTopPanel),
     );
-    final helmHeight =
-        panelSize + (isTopPanelShown ? StatusTopPanel.height : 0);
+    final hasVerticalStatus = ref.watch(
+      statusBarSettingsProvider.select(
+        (settings) => settings.showsVerticalPanel,
+      ),
+    );
+    final showsStatusBar = ref.watch(screenShowsStatusBarProvider(screenId));
     final zenMode = ref.watch(screenZenModeProvider(screenId));
     return Material(
       color: theme.colorScheme.surface,
@@ -44,57 +49,97 @@ class ScreenPanel extends HookConsumerWidget implements PreferredSizeWidget {
             children: [
               // Zen mode leaves the screen panel's selection line in view; the
               // Helm button above the workspaces collapses away with the rest.
-              ZenCollapse(
-                collapsed: zenMode,
-                axis: Axis.vertical,
-                extent: helmHeight,
-                alignment: Alignment.bottomCenter,
-                visibleExtent: 0,
-                child: NotificationArea(
-                  channel: screenId,
-                  child: Stack(
-                    children: [
-                      IconButton.filled(
-                        constraints: BoxConstraints(
-                          minWidth: panelSize,
-                          minHeight: helmHeight,
-                        ),
-                        style: IconButton.styleFrom(
-                          backgroundColor: theme.colorScheme.primaryContainer,
-                          foregroundColor: theme.colorScheme.onPrimaryContainer,
-                          shape: const RoundedRectangleBorder(),
-                          iconSize: 24,
-                          // The icon stays centered on the workspace panel's row,
-                          // below the top panel's band.
-                          padding: EdgeInsets.only(top: helmHeight - panelSize),
-                        ),
-                        onPressed: () {
-                          ref
-                              .read(
-                                overviewStateProvider(
-                                  CurrentScreenId.of(context),
-                                ).notifier,
-                              )
-                              .toggle();
-                        },
-                        icon: const ShellIcon(MdiIcons.shipWheel),
+              // The top panel's band over it comes and goes with that panel.
+              TweenAnimationBuilder<double>(
+                tween: Tween(end: showsStatusBar ? 1 : 0),
+                duration: Durations.medium2,
+                curve: Curves.easeInOutCubic,
+                builder: (context, shown, _) {
+                  final bandHeight = isTopPanelShown
+                      ? StatusTopPanel.height * shown
+                      : 0.0;
+                  final helmHeight = panelSize + bandHeight;
+                  return ZenCollapse(
+                    collapsed: zenMode,
+                    axis: Axis.vertical,
+                    extent: helmHeight,
+                    alignment: Alignment.bottomCenter,
+                    visibleExtent: 0,
+                    child: NotificationArea(
+                      channel: screenId,
+                      child: Stack(
+                        children: [
+                          IconButton.filled(
+                            constraints: BoxConstraints(
+                              minWidth: panelSize,
+                              minHeight: helmHeight,
+                            ),
+                            style: IconButton.styleFrom(
+                              backgroundColor:
+                                  theme.colorScheme.primaryContainer,
+                              foregroundColor:
+                                  theme.colorScheme.onPrimaryContainer,
+                              shape: const RoundedRectangleBorder(),
+                              iconSize: 24,
+                              // The icon stays centered on the workspace panel's row,
+                              // below the top panel's band.
+                              padding: EdgeInsets.only(top: bandHeight),
+                            ),
+                            onPressed: () {
+                              ref
+                                  .read(
+                                    overviewStateProvider(
+                                      CurrentScreenId.of(context),
+                                    ).notifier,
+                                  )
+                                  .toggle();
+                            },
+                            icon: const ShellIcon(MdiIcons.shipWheel),
+                          ),
+                          // The top panel's band carries on over the button.
+                          if (bandHeight > 0)
+                            Positioned(
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              height: bandHeight,
+                              child: IgnorePointer(
+                                child: ColoredBox(color: statusBarShade(theme)),
+                              ),
+                            ),
+                        ],
                       ),
-                      // The top panel's band carries on over the button.
-                      if (isTopPanelShown)
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: StatusTopPanel.height,
-                          child: IgnorePointer(
-                            child: ColoredBox(color: statusBarShade(theme)),
+                    ),
+                  );
+                },
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Column(
+                    children: [
+                      const Expanded(child: WorkspaceListView()),
+                      if (hasVerticalStatus)
+                        ConstrainedBox(
+                          // The workspaces keep half of a short screen.
+                          constraints: BoxConstraints(
+                            maxHeight: constraints.maxHeight / 2,
+                          ),
+                          // Hidden, it sinks behind the screen menu. Zen mode
+                          // takes it out with the whole panel.
+                          child: ZenCollapse(
+                            collapsed: !showsStatusBar,
+                            axis: Axis.vertical,
+                            // Nothing of it stays in view.
+                            extent: panelSize,
+                            visibleExtent: 0,
+                            alignment: Alignment.topCenter,
+                            child: const StatusVerticalPanel(),
                           ),
                         ),
                     ],
                   ),
                 ),
               ),
-              const Expanded(child: WorkspaceListView()),
               const ScreenConfigurationMenu(),
             ],
           ),

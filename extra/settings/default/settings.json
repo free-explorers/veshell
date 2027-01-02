@@ -54,7 +54,8 @@
                 "decreaseVisibleTiles": ["super+minus", "super+numpadSubtract"],
                 "increaseScreens": ["super+shift+equal", "super+shift+numpadAdd"],
                 "decreaseScreens": ["super+shift+minus", "super+shift+numpadSubtract"],
-                "toggleZenMode": ["super+z"]
+                "toggleZenMode": ["super+z"],
+                "toggleStatusBar": ["super+b"]
             }
         }
     },

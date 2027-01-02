@@ -372,6 +372,10 @@ class ScreenState extends _$ScreenState {
   void toggleZenMode() {
     state = state.copyWith(zenMode: !state.zenMode);
   }
+
+  void toggleStatusBar() {
+    state = state.copyWith(showStatusBar: !state.showStatusBar);
+  }
 }
 
 /// Access to [ScreenState] for keepAlive providers.

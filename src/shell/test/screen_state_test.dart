@@ -543,4 +543,21 @@ void main() {
 
     expect(container.read(screenStateProvider(screenId)).selectedIndex, 0);
   });
+
+  test('the status bar is shown until hidden, which is saved', () async {
+    writeWorkspace(populatedWorkspaceId, const []);
+    // Saved before the setting existed.
+    writeScreen([populatedWorkspaceId]);
+
+    final container = await start();
+    final screen = screenStateProvider(screenId);
+    expect(container.read(screen).showStatusBar, isTrue);
+    container.read(screen.notifier).toggleStatusBar();
+    expect(container.read(screen).showStatusBar, isFalse);
+    await pumpEventQueue();
+    await flushPendingWrites();
+
+    final restarted = await start();
+    expect(restarted.read(screen).showStatusBar, isFalse);
+  });
 }

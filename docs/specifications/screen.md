@@ -94,12 +94,26 @@ A screen's `zenMode` (persisted with the screen) hides its panels: the screen
 panel slides out to the left and each workspace's panel slides out to the top,
 both leaving only their 2 px selection line in view (`ZenCollapse`), so the
 selected workspace and tile still show. The Helm button at the top of the
-screen panel and the status bar (top panel or notch) collapse entirely. The space the panels gave up goes to the workspaces, so
+screen panel and the status bar (top panel, notch or vertical panel) collapse entirely. The space the panels gave up goes to the workspaces, so
 their windows grow. Collapsed panels take no pointer or focus.
 
 It is toggled per screen by the `layout.toggleZenMode` hotkey (`Super+Z` by
 default) on the focused screen, or from a screen's options in the screen menu,
 whose list marks a screen in zen mode next to its monitor.
+
+## Status bar
+
+A screen's `showStatusBar` (persisted with the screen, on by default) tells
+whether it shows the status bar that the `theme.statusBar` setting draws, in any
+of its styles. Hidden, the bar slides out and gives its room back: the
+workspaces grow under a top panel, the visible tile picker moves to the edge in
+place of the notch, and the workspace list takes the height of the vertical
+panel's items. Zen mode hides the bar whatever this is set to.
+
+It is toggled by the `layout.toggleStatusBar` hotkey (`Super+B` by default) on
+the focused screen, or from a screen's options in the screen menu. Both do
+nothing while `theme.statusBar` is `none`, and the menu has no entry for it.
+[Merged screens](#merged-screens) share the main screen's, as for zen mode.
 
 ## Focused screen
 

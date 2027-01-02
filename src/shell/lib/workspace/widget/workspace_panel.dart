@@ -41,9 +41,11 @@ class WorkspacePanel extends HookConsumerWidget implements PreferredSizeWidget {
     final isNotchShown = ref.watch(
       statusBarSettingsProvider.select((settings) => settings.showsNotch),
     );
-    final trailingWidth = isNotchShown
-        ? max(0, notchWidth - StatusNotch.pickerOverlap).toDouble()
-        : 8.0;
+    final showsStatusBar = ref.watch(screenShowsStatusBarProvider(screenId));
+    const edgeGap = 8.0;
+    final notchRoom = isNotchShown
+        ? max<double>(0, notchWidth - StatusNotch.pickerOverlap)
+        : edgeGap;
     return SizedBox(
       height: preferredSize.height,
       width: preferredSize.width,
@@ -64,7 +66,14 @@ class WorkspacePanel extends HookConsumerWidget implements PreferredSizeWidget {
                 minValue: 1,
                 onValueChange: onVisibleLengthChange,
               ),
-              SizedBox(width: trailingWidth),
+              // The picker takes the room of a hidden notch as it slides out.
+              TweenAnimationBuilder<double>(
+                tween: Tween(end: showsStatusBar ? 1 : 0),
+                duration: Durations.medium2,
+                curve: Curves.easeInOutCubic,
+                builder: (context, shown, _) =>
+                    SizedBox(width: edgeGap + (notchRoom - edgeGap) * shown),
+              ),
             ],
           ),
         ),

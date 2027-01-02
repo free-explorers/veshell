@@ -568,6 +568,11 @@ class SettingsProperties extends _$SettingsProperties {
                 description: l10n.zenModeDescription,
                 converter: const LogicalKeySetListConverter(),
               ),
+              'layout.toggleStatusBar': SettingProperty<List<LogicalKeySet>>(
+                name: l10n.toggleStatusBar,
+                description: l10n.toggleStatusBarDescription,
+                converter: const LogicalKeySetListConverter(),
+              ),
             },
           ),
         },

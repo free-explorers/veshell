@@ -26,3 +26,9 @@ class ToggleZenModeIntent extends Intent {
   ///
   const ToggleZenModeIntent();
 }
+
+/// An intent to show or hide the status bar on the focused screen.
+class ToggleStatusBarIntent extends Intent {
+  ///
+  const ToggleStatusBarIntent();
+}
