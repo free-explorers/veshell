@@ -54,8 +54,10 @@ Rules:
   name (persist key `MonitorConfigurationState(<connector>)`). Its `screenList`
   is kept summing to a fixed total; screens are redistributed proportionally
   when one is added or removed, so repeated edits do not drift. The split the
-  user drags is saved per screen count (`flexForScreenCount`) and restored
-  whenever the monitor shows that many screens again.
+  user drags is saved per screen count (`flexForScreenCount`), and so are the
+  screens the user arranged (`layoutForScreenCount`): both are restored whenever
+  the monitor shows that many again (see
+  [Choosing the screens](screen.md#choosing-the-screens)).
 - The Dart `Monitor` model is a read-only projection of Rust's `Output`. It is
   not persisted and Flutter never writes it. Its live fields are kept alongside
   `MonitorSetting` because the settings UI needs data the desired-geometry file

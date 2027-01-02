@@ -159,12 +159,7 @@ class MonitorManager extends _$MonitorManager {
     }
     // A monitor that only showed borrowed screens goes on with one of its own.
     for (final borrower in borrowers) {
-      if (ref
-          .read(monitorConfigurationStateProvider(borrower))
-          .screenList
-          .isEmpty) {
-        notifierOf(borrower).addScreen();
-      }
+      notifierOf(borrower).fillIfEmpty();
     }
   }
 }

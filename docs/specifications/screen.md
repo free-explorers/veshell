@@ -63,10 +63,17 @@ The screen menu lists every screen:
 - **Selecting a screen** shows it in place of the one in view, as it does
   without merging: two screens both shown trade places. One already merged here
   only comes into view.
-- **Increasing the number of screens** takes the last merged screen out into a
-  slot of its own. With none merged, the new slot shows the first screen no
-  monitor shows, or a new one.
-- **Decreasing it** hides the screens of the last slot. Empty ones are deleted.
+- **Changing the number of screens** goes back to the slots the user last had
+  with that number, on that monitor: their screens, in order, merged or not, and
+  their sizes (`MonitorConfiguration.layoutForScreenCount`). Two slots can show
+  other screens than three. The first time, one more slot takes the last merged
+  screen out, or shows the first screen no monitor shows, or a new one; one
+  less hides the last slot.
+
+Any change the user makes to the slots is saved for their number. A screen going
+back to its monitor is not such a change. A saved screen that was deleted, or
+that another monitor shows, is left out when its layout comes back; a slot left
+empty takes one of the screens shown until then, else a hidden or new one.
 
 ### Applications on hidden screens
 
