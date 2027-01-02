@@ -318,4 +318,145 @@ void main() {
       contains(screenIds.last),
     );
   });
+
+  List<List<String>> slotsOf(
+    ProviderContainer container,
+    MonitorId monitorId,
+  ) => [
+    for (final slot
+        in container
+            .read(monitorConfigurationStateProvider(monitorId))
+            .screenList)
+      slot.shownScreenIds.toList(),
+  ];
+
+  MonitorConfigurationState dpOf(ProviderContainer container) =>
+      container.read(monitorConfigurationStateProvider('DP-1').notifier);
+
+  test('merging a hidden screen keeps the one in view', () {
+    final container = twoMonitors(
+      _configuration([_screen('a')]),
+      _configuration([_screen('c')]),
+    );
+    dpOf(container).mergeScreen('b', targetScreenId: 'a');
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['a', 'b'],
+    ]);
+    expect(dpOf(container).state.screenList.single.activeId, 'a');
+  });
+
+  test('merging the screen of another slot closes that slot', () {
+    final container = twoMonitors(
+      _configuration([_screen('a'), _screen('b')]),
+      _configuration([_screen('c')]),
+    );
+    dpOf(container).mergeScreen('a', targetScreenId: 'b');
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['b', 'a'],
+    ]);
+  });
+
+  test('merging the only screen of another monitor gives it a free one', () {
+    final container = twoMonitors(
+      _configuration([_screen('a')]),
+      _configuration([_screen('c')]),
+      screenIds: {'a', 'c', 'd'}.lock,
+    );
+    dpOf(container).mergeScreen('c', targetScreenId: 'a');
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['a', 'c'],
+    ]);
+    expect(slotsOf(container, 'HDMI-1'), [
+      ['d'],
+    ]);
+  });
+
+  test('taking the main screen out promotes the next one', () {
+    final container = twoMonitors(
+      _configuration([_screen('a')]),
+      _configuration([_screen('c')]),
+    );
+    final notifier = dpOf(container)
+      ..mergeScreen('b', targetScreenId: 'a')
+      ..unmergeScreen('a');
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['b'],
+    ]);
+    // The last screen of a slot stays.
+    notifier.unmergeScreen('b');
+    expect(slotsOf(container, 'DP-1'), [
+      ['b'],
+    ]);
+  });
+
+  test('replacing the screen in view keeps the ones merged with it', () {
+    final container = twoMonitors(
+      _configuration([_screen('a')]),
+      _configuration([_screen('c')]),
+    );
+    final notifier = dpOf(container)
+      ..mergeScreen('b', targetScreenId: 'a')
+      ..setActiveScreen('b')
+      ..showScreenInPlaceOf('b', 'c');
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['a', 'c'],
+    ]);
+    expect(notifier.state.screenList.single.activeId, 'c');
+    expect(slotsOf(container, 'HDMI-1'), [
+      ['b'],
+    ]);
+  });
+
+  test('removing a slot hides its screens, the merged ones included', () {
+    final container = twoMonitors(
+      _configuration([
+        _screen('a', flex: 70),
+        _screen('b', flex: 30).copyWith(mergedScreenIds: ['d'].lock),
+      ]),
+      _configuration([_screen('c')]),
+      screenIds: {'a', 'b', 'c', 'd'}.lock,
+    );
+    dpOf(container).removeLastScreenConfiguration();
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['a'],
+    ]);
+  });
+
+  test('adding a slot takes the last merged screen out', () {
+    final container = twoMonitors(
+      _configuration([
+        _screen('a').copyWith(mergedScreenIds: ['b'].lock),
+      ]),
+      _configuration([_screen('c')]),
+      screenIds: {'a', 'b', 'c', 'd'}.lock,
+    );
+    dpOf(container).addScreen();
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['a'],
+      ['b'],
+    ]);
+  });
+
+  test('a merged slot survives a JSON round trip, an older one loads', () {
+    final configuration = _configuration([
+      _screen('a').copyWith(mergedScreenIds: ['b'].lock, activeScreenId: 'b'),
+    ]);
+    expect(
+      MonitorConfiguration.fromJson(
+        jsonDecode(jsonEncode(configuration.toJson())) as Map<String, dynamic>,
+      ),
+      configuration,
+    );
+    expect(
+      ScreenConfiguration.fromJson(const {'flex': 50, 'screenId': 'a'}),
+      _screen('a'),
+    );
+  });
 }

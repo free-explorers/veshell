@@ -90,13 +90,14 @@ class MonitorStateViewer extends HookConsumerWidget {
                                 value: screenConfiguration.flex.toString(),
                                 property: 'flex',
                               ),
-                              ExpandableDataRow(
-                                isExpanded: true,
-                                property: screenConfiguration.screenId,
-                                builder: (context) => ScreenStateViewer(
-                                  screenId: screenConfiguration.screenId,
+                              for (final screenId
+                                  in screenConfiguration.shownScreenIds)
+                                ExpandableDataRow(
+                                  isExpanded: true,
+                                  property: screenId,
+                                  builder: (context) =>
+                                      ScreenStateViewer(screenId: screenId),
                                 ),
-                              ),
                             ],
                           ],
                         );

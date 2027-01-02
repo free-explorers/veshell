@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Intent;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
+import 'package:shell/screen/provider/screen_slot.dart';
 import 'package:shell/screen/provider/screen_state.dart';
+import 'package:shell/screen/provider/slot_navigation.dart';
 import 'package:shell/shared/widget/multi_view_drag.dart';
 import 'package:shell/shortcut_manager/model/navigation_intents.dart';
 import 'package:shell/shortcut_manager/model/screen_shortcuts.dart';
@@ -130,15 +132,17 @@ class TileGrabController extends _$TileGrabController {
   }
 
   void _navigate(ScreenId screenId, NavigationDirection direction) {
-    final screen = ref.read(screenStateProvider(screenId).notifier);
+    final slot = ref.read(slotNavigationProvider);
     switch (direction) {
       case NavigationDirection.up:
-        screen.selectAdjacentWorkspace(-1);
+        slot.selectAdjacentWorkspace(screenId, -1);
       case NavigationDirection.down:
-        screen.selectAdjacentWorkspace(1);
+        slot.selectAdjacentWorkspace(screenId, 1);
       case NavigationDirection.left:
       case NavigationDirection.right:
-        final screenState = ref.read(screenStateProvider(screenId));
+        final screenState = ref.read(
+          screenStateProvider(ref.read(activeScreenIdProvider(screenId))),
+        );
         final workspaceId =
             screenState.workspaceList[screenState.selectedIndex];
         ref

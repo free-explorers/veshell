@@ -67,7 +67,7 @@ ISet<ApplicationTileId> windowIdsInView(Ref ref) {
       monitorConfigurationStateProvider(monitor.name),
     );
     for (final screenConfiguration in configuration.screenList) {
-      final screen = ref.watchScreen(screenConfiguration.screenId);
+      final screen = ref.watchScreen(screenConfiguration.activeId);
       if (screen.workspaceList.isEmpty) {
         continue;
       }

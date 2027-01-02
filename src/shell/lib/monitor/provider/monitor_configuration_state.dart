@@ -63,20 +63,30 @@ class MonitorConfigurationState extends _$MonitorConfigurationState {
     );
   }
 
-  /// Adds a screen to this monitor: the first screen no monitor shows, or a
-  /// new one when every screen is shown.
+  /// Adds a slot to this monitor: for the last merged screen, when there is
+  /// one, else the first screen no monitor shows, or a new one when every
+  /// screen is shown.
   void addScreen() {
+    final merged = state.screenList
+        .lastWhereOrNull((slot) => slot.mergedScreenIds.isNotEmpty)
+        ?.mergedScreenIds
+        .last;
+    if (merged != null) {
+      _release(merged);
+      addNewScreenConfiguration(merged);
+      return;
+    }
     // Not `availableScreenListProvider`: it watches this very provider, so
     // reading it from here is a dependency cycle.
     final shownScreenIds = {
-      for (final configuration in state.screenList) configuration.screenId,
+      for (final slot in state.screenList) ...slot.shownScreenIds,
       for (final otherMonitorId in ref.read(activeMonitorIdsProvider))
         if (otherMonitorId != monitorId)
-          for (final configuration
+          for (final slot
               in ref
                   .read(monitorConfigurationStateProvider(otherMonitorId))
                   .screenList)
-            configuration.screenId,
+            ...slot.shownScreenIds,
     };
     final screenId =
         ref
@@ -89,18 +99,106 @@ class MonitorConfigurationState extends _$MonitorConfigurationState {
     addNewScreenConfiguration(screenId);
   }
 
+  /// Removes the last slot, hiding its screens. The empty ones are deleted.
   void removeLastScreenConfiguration() {
     if (state.screenList.isEmpty) {
       return;
     }
-    final configuration = state.screenList.last;
-    ref
-        .read(screenManagerProvider.notifier)
-        .removeIfEmpty(configuration.screenId);
+    state.screenList.last.shownScreenIds.forEach(
+      ref.read(screenManagerProvider.notifier).removeIfEmpty,
+    );
     state = state.copyWith(
       screenList: _withSavedFlex(removeLastScreenFromLayout(state.screenList)),
     );
   }
+
+  /// Shows [screenId] in the slot of [targetScreenId], merged with the screens
+  /// already there. The workspace in view does not change.
+  ///
+  /// A screen is shown once: it leaves the slot that showed it, which closes
+  /// when it was alone there. Another monitor left without a screen takes the
+  /// first one no monitor shows, or a new one.
+  void mergeScreen(ScreenId screenId, {required ScreenId targetScreenId}) {
+    final target = state.screenList.firstWhereOrNull(
+      (slot) => slot.shows(targetScreenId),
+    );
+    if (target == null || target.shows(screenId)) {
+      return;
+    }
+    final slotCount = state.screenList.length;
+    final screenList = _without(screenId)
+        .map(
+          (slot) => slot.shows(targetScreenId)
+              ? slot.copyWith(
+                  mergedScreenIds: slot.mergedScreenIds.add(screenId),
+                )
+              : slot,
+        )
+        .toIList();
+    state = state.copyWith(
+      screenList: screenList.length == slotCount
+          ? screenList
+          : _withSavedFlex(screenList),
+    );
+    final owner = _otherMonitorShowing(screenId);
+    if (owner != null) {
+      final notifier = ref.read(
+        monitorConfigurationStateProvider(owner).notifier,
+      )..removeScreenConfiguration(screenId);
+      if (ref
+          .read(monitorConfigurationStateProvider(owner))
+          .screenList
+          .isEmpty) {
+        notifier.addScreen();
+      }
+    }
+  }
+
+  /// Hides [screenId], unless it is alone in its slot.
+  void unmergeScreen(ScreenId screenId) {
+    final slot = state.screenList.firstWhereOrNull(
+      (slot) => slot.shows(screenId),
+    );
+    if (slot == null || slot.mergedScreenIds.isEmpty) {
+      return;
+    }
+    _release(screenId);
+  }
+
+  /// Brings the workspace of [screenId] into view in its slot. Call it through
+  /// `SlotNavigation`, which moves the keyboard along.
+  void setActiveScreen(ScreenId screenId) {
+    state = state.copyWith(
+      screenList: state.screenList
+          .map(
+            (slot) => slot.shows(screenId)
+                ? slot.copyWith(activeScreenId: screenId)
+                : slot,
+          )
+          .toIList(),
+    );
+  }
+
+  IList<ScreenConfiguration> _without(ScreenId screenId) =>
+      [for (final slot in state.screenList) ?slot.without(screenId)].lock;
+
+  void _release(ScreenId screenId) {
+    state = state.copyWith(screenList: _without(screenId));
+  }
+
+  /// The other active monitor showing [screenId].
+  ///
+  /// Not `monitorForScreenProvider`: it watches this very provider, so reading
+  /// it from here is a dependency cycle.
+  MonitorId? _otherMonitorShowing(ScreenId screenId) => ref
+      .read(activeMonitorIdsProvider)
+      .where((otherMonitorId) => otherMonitorId != monitorId)
+      .firstWhereOrNull(
+        (otherMonitorId) => ref
+            .read(monitorConfigurationStateProvider(otherMonitorId))
+            .screenList
+            .any((slot) => slot.shows(screenId)),
+      );
 
   /// [screenList] with the split last saved for its screen count, when there
   /// is one.
@@ -117,45 +215,36 @@ class MonitorConfigurationState extends _$MonitorConfigurationState {
     ].lock;
   }
 
-  /// Removes the configuration for [screenId] without reflowing the remaining
-  /// screens; Flutter normalises the leftover flex values.
+  /// Removes [screenId] from its slot, which closes when it was alone there,
+  /// without reflowing the remaining slots; Flutter normalises the leftover
+  /// flex values.
   void removeScreenConfiguration(ScreenId screenId) {
-    final screenList = state.screenList
-        .where((configuration) => configuration.screenId != screenId)
-        .toIList();
-    if (screenList.length == state.screenList.length) {
-      return;
+    if (state.screenList.any((slot) => slot.shows(screenId))) {
+      _release(screenId);
     }
-    state = state.copyWith(screenList: screenList);
   }
 
-  void replaceScreenIdByScreenId(ScreenId screenId, ScreenId newScreenId) {
+  void replaceScreenIdByScreenId(ScreenId screenId, ScreenId newScreenId) =>
+      _mapScreens((id) => id == screenId ? newScreenId : id);
+
+  void swapScreenIds(ScreenId screenIdA, ScreenId screenIdB) => _mapScreens(
+    (id) => id == screenIdA
+        ? screenIdB
+        : id == screenIdB
+        ? screenIdA
+        : id,
+  );
+
+  void _mapScreens(ScreenId Function(ScreenId id) replace) {
     state = state.copyWith(
       screenList: state.screenList
-          .map(
-            (screenConfiguration) => screenConfiguration.screenId == screenId
-                ? screenConfiguration.copyWith(screenId: newScreenId)
-                : screenConfiguration,
-          )
+          .map((slot) => slot.mapScreens(replace))
           .toIList(),
     );
   }
 
-  void swapScreenIds(ScreenId screenIdA, ScreenId screenIdB) {
-    state = state.copyWith(
-      screenList: state.screenList
-          .map(
-            (screenConfiguration) => screenConfiguration.screenId == screenIdA
-                ? screenConfiguration.copyWith(screenId: screenIdB)
-                : screenConfiguration.screenId == screenIdB
-                ? screenConfiguration.copyWith(screenId: screenIdA)
-                : screenConfiguration,
-          )
-          .toIList(),
-    );
-  }
-
-  /// Shows [newScreenId] where this monitor shows [screenId].
+  /// Shows [newScreenId] where this monitor shows [screenId]. The screens
+  /// merged with [screenId] stay with the one that takes its place.
   ///
   /// A screen is laid out on one monitor at a time: when another monitor
   /// shows [newScreenId], that monitor takes [screenId] in exchange, so the
@@ -164,25 +253,14 @@ class MonitorConfigurationState extends _$MonitorConfigurationState {
     if (screenId == newScreenId) {
       return;
     }
-    bool shows(MonitorConfiguration configuration) => configuration.screenList
-        .any((configuration) => configuration.screenId == newScreenId);
-    if (shows(state)) {
+    if (state.screenList.any((slot) => slot.shows(newScreenId))) {
       swapScreenIds(screenId, newScreenId);
       return;
     }
-    // Not `monitorForScreenProvider`: it watches this very provider, so
-    // reading it from here is a dependency cycle.
-    final ownerOfNewScreen = ref
-        .read(activeMonitorIdsProvider)
-        .where((otherMonitorId) => otherMonitorId != monitorId)
-        .firstWhereOrNull(
-          (otherMonitorId) => shows(
-            ref.read(monitorConfigurationStateProvider(otherMonitorId)),
-          ),
-        );
-    if (ownerOfNewScreen != null) {
+    final owner = _otherMonitorShowing(newScreenId);
+    if (owner != null) {
       ref
-          .read(monitorConfigurationStateProvider(ownerOfNewScreen).notifier)
+          .read(monitorConfigurationStateProvider(owner).notifier)
           .replaceScreenIdByScreenId(newScreenId, screenId);
     }
     replaceScreenIdByScreenId(screenId, newScreenId);

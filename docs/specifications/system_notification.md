@@ -62,6 +62,11 @@ progress bar in `NotificationWidget`. A `category` hint of the form
 | `x-veshell.volume-muted` | empty | `volume-off` |
 | `x-veshell.brightness` | brightness percentage | `brightness-6` |
 | `x-veshell.battery` | charge percentage | `battery-alert` |
+| `x-veshell.hidden-screens` | none | `monitor-dashboard` |
+
+The last one is a notice on the screen menu's button rather than an alert of the
+focused screen: see
+[Applications on hidden screens](screen.md#applications-on-hidden-screens).
 
 ## Battery warnings
 

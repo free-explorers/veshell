@@ -28,6 +28,59 @@ redundant blank); restore normalizes it before the screen builds by appending a
 fresh empty workspace, so the last slot is usable immediately instead of only
 after the next workspace change.
 
+## Merged screens
+
+A monitor is split into slots (`ScreenConfiguration`, one per side-by-side
+part). A slot shows its main screen, and any number of screens merged with it
+(`mergedScreenIds`): the workspaces of all of them are stacked as one list, the
+main screen's first. It is how the applications of an unplugged monitor stay
+within reach on the one left, without giving up its own screen.
+
+- **Each screen stays itself**: its workspaces, its blank last one, its
+  selection and its name. Merging and unmerging move nothing between screens.
+- **One screen is in view** (`ScreenConfiguration.activeId`), on its selected
+  workspace. It is the slot's focused screen, and the one the pointer is on
+  (`placementScreenProvider`): new windows, notifications, the overview and the
+  hotkeys go to it. Focusing a merged screen that is not in view, to reveal one
+  of its windows for example, brings it into view.
+- **Navigation crosses from one to the next** (`SlotNavigation`): past the last
+  workspace of a screen comes the first of the next one, for the hotkeys, the
+  swipes and scrolling over the panel. A tile moved up or down goes along; alone
+  in the first or last workspace of its screen, it lands in a workspace of its
+  own at the near end of the next screen.
+- **Zen mode is the main screen's** for the whole slot, so the panels do not
+  come and go from one screen to the other.
+
+### Choosing the screens
+
+The screen menu lists every screen:
+
+- **The tick box** is checked for the screens of the slot the menu belongs to.
+  Ticking another merges it here, without changing the workspace in view; it
+  leaves the slot that showed it, which closes if it was alone there. Another
+  monitor left with none takes a free screen, or a new one. Unticking hides a
+  screen; the last one of a slot cannot be unticked.
+- **Selecting a screen** shows it in place of the one in view, as it does
+  without merging: two screens both shown trade places. One already merged here
+  only comes into view.
+- **Increasing the number of screens** takes the last merged screen out into a
+  slot of its own. With none merged, the new slot shows the first screen no
+  monitor shows, or a new one.
+- **Decreasing it** hides the screens of the last slot. Empty ones are deleted.
+
+### Applications on hidden screens
+
+When a monitor is unplugged while applications run on its screens, a notice next
+to the screen menu's button says how many applications are still open on hidden screens
+(`HiddenApplicationsNotice`). **Show here** merges these screens into the slot.
+
+It shows in the slot under the pointer, or in the first one left when the
+pointer's monitor is gone. It stays until it is dismissed or the menu is opened,
+and leaves by itself once no application is hidden any more. It comes back only
+when another monitor with applications is unplugged. A screen the user hides,
+from the screen menu or with a hotkey, is not announced. The count on the button
+shows in every case.
+
 ## Zen mode
 
 A screen's `zenMode` (persisted with the screen) hides its panels: the screen

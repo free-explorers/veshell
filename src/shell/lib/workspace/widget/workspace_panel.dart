@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/screen/provider/screen_slot.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/widget/number_picker.dart';
 import 'package:shell/shared/widget/scroll_stepper.dart';
@@ -27,7 +28,10 @@ class WorkspacePanel extends HookConsumerWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final screenId = CurrentScreenId.of(context);
+    // The notch is the slot's, whichever of its merged screens is in view.
+    final screenId = ref.watch(
+      mainScreenIdProvider(CurrentScreenId.of(context)),
+    );
     final workspaceId = CurrentWorkspaceId.of(context);
     // The screen's status notch floats over the end of the panel, right after
     // the picker: hold its room there, all but what reaches over the picker.

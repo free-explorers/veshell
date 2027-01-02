@@ -15,6 +15,10 @@ enum NotificationAnchor {
   /// To the right of the child (e.g. a workspace button).
   right,
 
+  /// To the right of the child, growing upwards (a button at the bottom of the
+  /// screen).
+  rightUpwards,
+
   /// Below the child (e.g. a tileable panel button).
   below,
 }
@@ -64,6 +68,10 @@ class NotificationArea extends HookConsumerWidget {
     // The popup's top-left corner is placed next to the target.
     final (targetAnchor, followerAnchor) = switch (anchor) {
       NotificationAnchor.right => (Alignment.topRight, Alignment.topLeft),
+      NotificationAnchor.rightUpwards => (
+        Alignment.bottomRight,
+        Alignment.bottomLeft,
+      ),
       NotificationAnchor.below => (Alignment.bottomLeft, Alignment.topLeft),
     };
 

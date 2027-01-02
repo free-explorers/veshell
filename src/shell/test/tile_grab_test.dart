@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/monitor/provider/active_monitor_ids.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
@@ -401,6 +402,7 @@ void main() {
             'app',
           ).overrideWith(_NoDesktopEntry.new),
           iconFileFromQueryProvider.overrideWith((ref, query) async => null),
+          activeMonitorIdsProvider.overrideWithValue(const ISetConst({})),
           for (final id in [...windows, ...?otherWindows])
             applicationTileStateProvider(
               ApplicationTileId(id),

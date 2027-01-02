@@ -7,6 +7,7 @@ const systemVolumeMutedCategory = 'x-veshell.volume-muted';
 const systemBrightnessCategory = 'x-veshell.brightness';
 const systemBatteryCategory = 'x-veshell.battery';
 const systemVaultSiteCategory = 'x-veshell.vault-site';
+const systemHiddenScreensCategory = 'x-veshell.hidden-screens';
 
 /// The system notification categories, used to test whether a notification
 /// should render as a system OSD.
@@ -16,4 +17,5 @@ const systemNotificationCategories = <String>{
   systemBrightnessCategory,
   systemBatteryCategory,
   systemVaultSiteCategory,
+  systemHiddenScreensCategory,
 };

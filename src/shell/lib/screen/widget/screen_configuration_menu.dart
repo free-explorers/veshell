@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
@@ -6,13 +9,17 @@ import 'package:shell/l10n/l10n.dart';
 import 'package:shell/monitor/model/monitor_configuration.serializable.dart';
 import 'package:shell/monitor/provider/monitor_configuration_state.dart';
 import 'package:shell/monitor/widget/current_screen_id.dart';
+import 'package:shell/notification/widget/notification_area.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/available_screen_list.dart';
+import 'package:shell/screen/provider/hidden_applications_notice.dart';
 import 'package:shell/screen/provider/monitor_for_screen.dart';
 import 'package:shell/screen/provider/open_application_count.dart';
 import 'package:shell/screen/provider/screen_label.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
+import 'package:shell/screen/provider/screen_slot.dart';
 import 'package:shell/screen/provider/screen_state.dart';
+import 'package:shell/screen/provider/slot_navigation.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/widget/number_picker.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
@@ -96,34 +103,64 @@ class ScreenConfigurationMenu extends HookConsumerWidget {
           height: 300,
           child: ScreenPicker(
             currentScreenId: screenId,
+            onScreenTicked: (tickedScreenId, {required ticked}) {
+              final notifier = ref.read(
+                monitorConfigurationStateProvider(monitorName).notifier,
+              );
+              if (ticked) {
+                notifier.mergeScreen(tickedScreenId, targetScreenId: screenId);
+              } else {
+                notifier.unmergeScreen(tickedScreenId);
+              }
+            },
             onScreenSelected: (newScreenId) {
-              ref
-                  .read(monitorConfigurationStateProvider(monitorName).notifier)
-                  .showScreenInPlaceOf(screenId, newScreenId);
+              final slot = ref.read(screenSlotProvider(screenId));
+              if (slot != null && slot.shows(newScreenId)) {
+                // Merged here already: it only comes into view.
+                ref.read(slotNavigationProvider).activate(newScreenId);
+              } else {
+                ref
+                    .read(
+                      monitorConfigurationStateProvider(monitorName).notifier,
+                    )
+                    .showScreenInPlaceOf(screenId, newScreenId);
+              }
               menuController.close();
             },
           ),
         ),
       ],
-      child: IconButton(
-        constraints: const BoxConstraints(
-          minWidth: panelSize,
-          minHeight: panelSize,
+      child: NotificationArea(
+        channel: screenMenuNotificationChannel(
+          ref.watch(mainScreenIdProvider(screenId)),
         ),
-        style: IconButton.styleFrom(
-          shape: const RoundedRectangleBorder(),
-          iconSize: 24,
-          padding: EdgeInsets.zero,
-        ),
-        onPressed: () => menuController.isOpen
-            ? menuController.close()
-            : menuController.open(),
-        icon: Badge(
-          isLabelVisible: hiddenOpenApplicationCount > 0,
-          label: Text('$hiddenOpenApplicationCount'),
-          backgroundColor: colorScheme.primary,
-          textColor: colorScheme.onPrimary,
-          child: const ShellIcon(MdiIcons.monitorDashboard),
+        anchor: NotificationAnchor.rightUpwards,
+        child: IconButton(
+          constraints: const BoxConstraints(
+            minWidth: panelSize,
+            minHeight: panelSize,
+          ),
+          style: IconButton.styleFrom(
+            shape: const RoundedRectangleBorder(),
+            iconSize: 24,
+            padding: EdgeInsets.zero,
+          ),
+          onPressed: () {
+            if (menuController.isOpen) {
+              menuController.close();
+              return;
+            }
+            // The menu tells it, and opens where the notice is.
+            ref.read(hiddenApplicationsNoticeProvider.notifier).dismiss();
+            menuController.open();
+          },
+          icon: Badge(
+            isLabelVisible: hiddenOpenApplicationCount > 0,
+            label: Text('$hiddenOpenApplicationCount'),
+            backgroundColor: colorScheme.primary,
+            textColor: colorScheme.onPrimary,
+            child: const ShellIcon(MdiIcons.monitorDashboard),
+          ),
         ),
       ),
     );
@@ -131,15 +168,31 @@ class ScreenConfigurationMenu extends HookConsumerWidget {
 }
 
 class ScreenPicker extends HookConsumerWidget {
-  const ScreenPicker({this.currentScreenId, this.onScreenSelected, super.key});
+  const ScreenPicker({
+    required this.currentScreenId,
+    required this.onScreenTicked,
+    this.onScreenSelected,
+    super.key,
+  });
 
-  final ScreenId? currentScreenId;
+  /// The screen in view in the slot the screens are picked for.
+  final ScreenId currentScreenId;
+
+  /// Called to merge a screen into the slot, or to take it out.
+  final void Function(ScreenId screenId, {required bool ticked}) onScreenTicked;
   final void Function(ScreenId screenId)? onScreenSelected;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final screenList = ref.watch(
       screenManagerProvider.select((value) => value.screenIds),
     );
+    final shownHere =
+        ref.watch(
+          screenSlotProvider(
+            currentScreenId,
+          ).select((slot) => slot?.shownScreenIds),
+        ) ??
+        [currentScreenId].lock;
 
     return ListView.builder(
       itemCount: screenList.length + 1,
@@ -160,6 +213,11 @@ class ScreenPicker extends HookConsumerWidget {
         return ScreenListTile(
           screenId: screenId,
           selected: screenId == currentScreenId,
+          ticked: shownHere.contains(screenId),
+          // A slot shows one screen at least.
+          onTicked: shownHere.length == 1 && shownHere.contains(screenId)
+              ? null
+              : (ticked) => onScreenTicked(screenId, ticked: ticked),
           onTap: () {
             onScreenSelected?.call(screenId);
           },
@@ -172,6 +230,8 @@ class ScreenPicker extends HookConsumerWidget {
 class ScreenListTile extends HookConsumerWidget {
   const ScreenListTile({
     required this.screenId,
+    required this.ticked,
+    required this.onTicked,
     this.onTap,
     this.selected = false,
     super.key,
@@ -179,6 +239,12 @@ class ScreenListTile extends HookConsumerWidget {
   final ScreenId screenId;
   final GestureTapCallback? onTap;
   final bool selected;
+
+  /// Whether the slot shows the screen, alone or merged with others.
+  final bool ticked;
+
+  /// `null` when the tick cannot change.
+  final void Function(bool ticked)? onTicked;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final screenLabel = ref.watch(screenLabelProvider(screenId));
@@ -186,14 +252,14 @@ class ScreenListTile extends HookConsumerWidget {
     final openApplicationCount = ref.watch(
       openApplicationCountForScreenProvider(screenId),
     );
-    final zenMode = ref.watch(
-      screenStateProvider(screenId).select((screen) => screen.zenMode),
-    );
+    final zenMode = ref.watch(screenZenModeProvider(screenId));
+    final home = ref.watch(unpluggedMonitorForScreenProvider(screenId));
     final colorScheme = Theme.of(context).colorScheme;
-    // What the screen's line under its label says: its monitor, its zen mode
-    // and its open applications.
+    // What the screen's line under its label says: its monitor, the unplugged
+    // one it returns to, its zen mode and its open applications.
     final annotations = [
       if (monitorIdForScreen != null) TextSpan(text: monitorIdForScreen),
+      if (home != null) TextSpan(text: context.l10n.screenWasOnMonitor(home)),
       if (zenMode) TextSpan(text: context.l10n.zen),
       if (openApplicationCount > 0)
         TextSpan(
@@ -205,11 +271,14 @@ class ScreenListTile extends HookConsumerWidget {
         ),
     ];
     return ListTile(
-      leading: selected
-          ? const ShellIcon(MdiIcons.check)
-          : monitorIdForScreen != null
-          ? const ShellIcon(MdiIcons.swapVertical)
-          : const ShellIcon(MdiIcons.radioboxBlank),
+      leading: Checkbox(
+        value: ticked,
+        semanticLabel: context.l10n.showScreenHere,
+        onChanged: switch (onTicked) {
+          final onTicked? => (value) => onTicked(value ?? false),
+          null => null,
+        },
+      ),
       title: Text(screenLabel.value ?? ''),
       subtitle: annotations.isEmpty
           ? null
@@ -228,65 +297,101 @@ class ScreenListTile extends HookConsumerWidget {
             ),
       selected: selected,
       onTap: onTap,
-      trailing: PopupMenuButton(
-        itemBuilder: (context) {
-          return [
-            PopupMenuItem<void>(
-              child: ListTile(
-                leading: const ShellIcon(MdiIcons.pencil),
-                title: Text(context.l10n.rename),
-              ),
-              onTap: () async {
-                final newLabel = await showDialog<String?>(
-                  context: context,
-                  builder: (context) => const RenameScreenDialog(),
-                );
-                ref
-                    .read(screenStateProvider(screenId).notifier)
-                    .setCustomLabel(newLabel);
-              },
-            ),
-            PopupMenuItem<void>(
-              child: ListTile(
-                leading: const ShellIcon(MdiIcons.meditation),
-                title: Text(context.l10n.zen),
-                trailing: zenMode ? const ShellIcon(MdiIcons.check) : null,
-              ),
-              onTap: () {
-                ref
-                    .read(screenStateProvider(screenId).notifier)
-                    .toggleZenMode();
-              },
-            ),
-            PopupMenuItem<void>(
-              child: ListTile(
-                leading: const ShellIcon(MdiIcons.delete),
-                title: Text(context.l10n.delete),
-              ),
-              onTap: () {
-                final monitorId = ref.read(monitorForScreenProvider(screenId));
-                if (monitorId != null) {
-                  var screenToUse = ref
-                      .watch(availableScreenListProvider)
-                      .firstOrNull;
-                  screenToUse ??= ref
-                      .read(screenManagerProvider.notifier)
-                      .createNewScreen();
-
-                  ref
-                      .read(
-                        monitorConfigurationStateProvider(monitorId).notifier,
-                      )
-                      .replaceScreenIdByScreenId(screenId, screenToUse);
-                }
-                ref.read(screenManagerProvider.notifier).removeScreen(screenId);
-              },
-            ),
-          ];
-        },
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Selecting it trades places with the screen in view here.
+          if (!ticked && monitorIdForScreen != null)
+            const ShellIcon(MdiIcons.swapVertical),
+          _ScreenOptionsButton(screenId: screenId, zenMode: zenMode),
+        ],
       ),
     );
   }
+}
+
+/// A screen's options: rename it, toggle its zen mode, delete it.
+class _ScreenOptionsButton extends ConsumerWidget {
+  const _ScreenOptionsButton({required this.screenId, required this.zenMode});
+
+  final ScreenId screenId;
+  final bool zenMode;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton(
+      itemBuilder: (context) {
+        return [
+          PopupMenuItem<void>(
+            child: ListTile(
+              leading: const ShellIcon(MdiIcons.pencil),
+              title: Text(context.l10n.rename),
+            ),
+            onTap: () => unawaited(_renameScreen(context, ref, screenId)),
+          ),
+          PopupMenuItem<void>(
+            child: ListTile(
+              leading: const ShellIcon(MdiIcons.meditation),
+              title: Text(context.l10n.zen),
+              trailing: zenMode ? const ShellIcon(MdiIcons.check) : null,
+            ),
+            onTap: () {
+              ref
+                  .read(
+                    screenStateProvider(
+                      ref.read(mainScreenIdProvider(screenId)),
+                    ).notifier,
+                  )
+                  .toggleZenMode();
+            },
+          ),
+          PopupMenuItem<void>(
+            child: ListTile(
+              leading: const ShellIcon(MdiIcons.delete),
+              title: Text(context.l10n.delete),
+            ),
+            onTap: () {
+              final monitorId = ref.read(monitorForScreenProvider(screenId));
+              if (monitorId != null) {
+                final notifier = ref.read(
+                  monitorConfigurationStateProvider(monitorId).notifier,
+                );
+                final slot = ref.read(screenSlotProvider(screenId));
+                if (slot != null && slot.mergedScreenIds.isNotEmpty) {
+                  // The screens merged with it stay.
+                  notifier.unmergeScreen(screenId);
+                } else {
+                  notifier.replaceScreenIdByScreenId(
+                    screenId,
+                    ref.read(availableScreenListProvider).firstOrNull ??
+                        ref
+                            .read(screenManagerProvider.notifier)
+                            .createNewScreen(),
+                  );
+                }
+              }
+              ref.read(screenManagerProvider.notifier).removeScreen(screenId);
+            },
+          ),
+        ];
+      },
+    );
+  }
+}
+
+/// Asks for a new name for [screenId], and gives it.
+Future<void> _renameScreen(
+  BuildContext context,
+  WidgetRef ref,
+  ScreenId screenId,
+) async {
+  // Read now: what asks may be gone once the dialog closes.
+  final screen = ref.read(screenStateProvider(screenId).notifier);
+  final newLabel = await showDialog<String?>(
+    context: context,
+    builder: (context) => const RenameScreenDialog(),
+  );
+  screen.setCustomLabel(newLabel);
 }
 
 class RenameScreenDialog extends HookConsumerWidget {

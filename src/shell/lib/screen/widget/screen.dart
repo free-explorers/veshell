@@ -1,3 +1,4 @@
+import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -13,7 +14,9 @@ import 'package:shell/pointer/provider/touch_seen.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
+import 'package:shell/screen/provider/screen_slot.dart';
 import 'package:shell/screen/provider/screen_state.dart';
+import 'package:shell/screen/provider/slot_navigation.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/screen/widget/focus_follows_mouse.dart';
 import 'package:shell/screen/widget/screen_panel.dart';
@@ -35,12 +38,22 @@ import 'package:shell/workspace/widget/workspace.dart';
 /// Widget that represent the Screen in the widget tree
 class ScreenWidget extends HookConsumerWidget {
   /// Const constructor
-  const ScreenWidget({required this.screenId, super.key});
+  const ScreenWidget({
+    required this.screenId,
+    required this.shownScreenIds,
+    super.key,
+  });
 
+  /// The screen in view: of merged screens, the one whose workspace shows.
   final ScreenId screenId;
+
+  /// Every screen merged in this slot, [screenId] included, in the order their
+  /// workspaces are stacked.
+  final IList<ScreenId> shownScreenIds;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final screenState = ref.watch(screenStateProvider(screenId));
+    final zenMode = ref.watch(screenZenModeProvider(screenId));
+    final slotNavigation = ref.read(slotNavigationProvider);
     final overviewDisplayed = ref.watch(
       overviewStateProvider(screenId).select((state) => state.isDisplayed),
     );
@@ -56,23 +69,76 @@ class ScreenWidget extends HookConsumerWidget {
     // not all of them. The cache key holds every argument of the page: one
     // added to WorkspaceWidget must be added to the key too, or a cached page
     // would keep its old value.
-    final workspacePageCache = useRef(<(WorkspaceId, bool), Widget>{});
-    final workspacePages = <(WorkspaceId, bool), Widget>{
-      for (final (index, workspaceId) in screenState.workspaceList.indexed)
-        (workspaceId, screenState.selectedIndex == index):
-            workspacePageCache.value[(
-              workspaceId,
-              screenState.selectedIndex == index,
-            )] ??
-            WorkspaceWidget(
+    final workspacePageCache = useRef(
+      <(ScreenId, WorkspaceId, bool), Widget>{},
+    );
+    final workspacePages = <(ScreenId, WorkspaceId, bool), Widget>{};
+    // Which screen and workspace each page is, and the page in view.
+    final pagePositions = <(ScreenId, int)>[];
+    var pageInView = 0;
+    for (final shownScreenId in shownScreenIds) {
+      final (:workspaceList, :selectedIndex) = ref.watch(
+        screenStateProvider(shownScreenId).select(
+          (screen) => (
+            workspaceList: screen.workspaceList,
+            selectedIndex: screen.selectedIndex,
+          ),
+        ),
+      );
+      for (final (index, workspaceId) in workspaceList.indexed) {
+        final isSelected = shownScreenId == screenId && index == selectedIndex;
+        if (isSelected) pageInView = pagePositions.length;
+        pagePositions.add((shownScreenId, index));
+        final key = (shownScreenId, workspaceId, isSelected);
+        workspacePages[key] =
+            workspacePageCache.value[key] ??
+            // A workspace belongs to its own screen, in view or not.
+            CurrentScreenId(
               // A kept page follows its workspace when others are inserted
               // or removed.
               key: ValueKey(workspaceId),
-              workspaceId: workspaceId,
-              isSelected: screenState.selectedIndex == index,
-            ),
-    };
+              screenId: shownScreenId,
+              child: WorkspaceWidget(
+                workspaceId: workspaceId,
+                isSelected: isSelected,
+              ),
+            );
+      }
+    }
     workspacePageCache.value = workspacePages;
+
+    // The keyboard was given to a merged screen that is not in view (its
+    // window was revealed, for example): show it.
+    final focusedScreenId = ref.watch(focusedScreenProvider);
+    final holdsFocusedScreen =
+        focusedScreenId != null && shownScreenIds.contains(focusedScreenId);
+    useEffect(() {
+      if (!holdsFocusedScreen || focusedScreenId == screenId) return null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Another screen may have been focused since.
+        if (context.mounted &&
+            ref.read(focusedScreenProvider) == focusedScreenId) {
+          slotNavigation.activate(focusedScreenId);
+        }
+      });
+      return null;
+    }, [focusedScreenId, holdsFocusedScreen]);
+
+    // The overview belongs to the screen in view, and leaves with it.
+    final previousScreenId = useRef(screenId);
+    useEffect(() {
+      final previous = previousScreenId.value;
+      previousScreenId.value = screenId;
+      if (previous == screenId || !shownScreenIds.contains(previous)) {
+        return null;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          ref.read(overviewStateProvider(previous).notifier).hide();
+        }
+      });
+      return null;
+    }, [screenId]);
 
     return CurrentScreenId(
       screenId: screenId,
@@ -109,7 +175,13 @@ class ScreenWidget extends HookConsumerWidget {
           ),
           ToggleZenModeIntent: CallbackAction<ToggleZenModeIntent>(
             onInvoke: (_) {
-              ref.read(screenStateProvider(screenId).notifier).toggleZenMode();
+              ref
+                  .read(
+                    screenStateProvider(
+                      ref.read(mainScreenIdProvider(screenId)),
+                    ).notifier,
+                  )
+                  .toggleZenMode();
               return null;
             },
           ),
@@ -194,14 +266,17 @@ class ScreenWidget extends HookConsumerWidget {
                                 // alone.
                                 NavigateIntent: CallbackAction<NavigateIntent>(
                                   onInvoke: (intent) {
-                                    final notifier = ref.read(
-                                      screenStateProvider(screenId).notifier,
-                                    );
                                     switch (intent.direction) {
                                       case NavigationDirection.up:
-                                        notifier.selectAdjacentWorkspace(-1);
+                                        slotNavigation.selectAdjacentWorkspace(
+                                          screenId,
+                                          -1,
+                                        );
                                       case NavigationDirection.down:
-                                        notifier.selectAdjacentWorkspace(1);
+                                        slotNavigation.selectAdjacentWorkspace(
+                                          screenId,
+                                          1,
+                                        );
                                       case NavigationDirection.left:
                                       case NavigationDirection.right:
                                         break;
@@ -215,18 +290,19 @@ class ScreenWidget extends HookConsumerWidget {
                                 // closer to focus and delegates up here).
                                 MoveIntent: CallbackAction<MoveIntent>(
                                   onInvoke: (intent) {
-                                    final notifier = ref.read(
-                                      screenStateProvider(screenId).notifier,
-                                    );
                                     switch (intent.direction) {
                                       case NavigationDirection.up:
-                                        notifier
+                                        slotNavigation
                                             .moveSelectedTileableToWorkspace(
+                                              screenId,
                                               -1,
                                             );
                                       case NavigationDirection.down:
-                                        notifier
-                                            .moveSelectedTileableToWorkspace(1);
+                                        slotNavigation
+                                            .moveSelectedTileableToWorkspace(
+                                              screenId,
+                                              1,
+                                            );
                                       case NavigationDirection.left:
                                       case NavigationDirection.right:
                                         break;
@@ -254,7 +330,7 @@ class ScreenWidget extends HookConsumerWidget {
                                           ),
                                         ))
                                           ZenCollapse(
-                                            collapsed: screenState.zenMode,
+                                            collapsed: zenMode,
                                             axis: Axis.vertical,
                                             extent: StatusTopPanel.height,
                                             alignment: Alignment.bottomCenter,
@@ -274,18 +350,16 @@ class ScreenWidget extends HookConsumerWidget {
                                                   // forth reuses them rather than
                                                   // building each one again.
                                                   keepsPagesAlive: true,
-                                                  index:
-                                                      screenState.selectedIndex,
+                                                  index: pageInView,
                                                   onIndexChanged: (newIndex) {
-                                                    ref
-                                                        .read(
-                                                          screenStateProvider(
-                                                            screenId,
-                                                          ).notifier,
-                                                        )
-                                                        .selectWorkspace(
-                                                          newIndex,
-                                                        );
+                                                    final (
+                                                      pageScreenId,
+                                                      index,
+                                                    ) = pagePositions[newIndex];
+                                                    slotNavigation.select(
+                                                      pageScreenId,
+                                                      index,
+                                                    );
                                                   },
                                                   isSwipeEnabled:
                                                       screenId ==
@@ -313,7 +387,7 @@ class ScreenWidget extends HookConsumerWidget {
                                   // Its selection line is on its inner, right
                                   // edge, which zen mode leaves in view.
                                   ZenCollapse(
-                                    collapsed: screenState.zenMode,
+                                    collapsed: zenMode,
                                     axis: Axis.horizontal,
                                     extent: panelSize,
                                     alignment: Alignment.centerRight,
@@ -380,9 +454,7 @@ class _PlacedStatusNotch extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     // It hangs from the workspace panel, which zen mode slides out.
-    final zenMode = ref.watch(
-      screenStateProvider(screenId).select((screen) => screen.zenMode),
-    );
+    final zenMode = ref.watch(screenZenModeProvider(screenId));
     return PositionedDirectional(
       top: 0,
       end: 0,

@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
+import 'package:shell/screen/provider/screen_slot.dart';
 
 part 'pointer_screen.g.dart';
 
@@ -30,7 +31,8 @@ class PointerScreen extends _$PointerScreen {
 
 /// The screen where something that surfaces on its own should appear: the
 /// screen under the pointer, or the focused screen until the pointer entered
-/// one (or when the screen it entered no longer exists).
+/// one (or when the screen it entered no longer exists). Of merged screens, it
+/// is the one in view.
 @Riverpod(keepAlive: true)
 ScreenId? placementScreen(Ref ref) {
   final pointerScreen = ref.watch(pointerScreenProvider);
@@ -38,7 +40,7 @@ ScreenId? placementScreen(Ref ref) {
       ref
           .watch(screenManagerProvider.select((value) => value.screenIds))
           .contains(pointerScreen)) {
-    return pointerScreen;
+    return ref.watch(activeScreenIdProvider(pointerScreen));
   }
   return ref.watch(focusedScreenProvider);
 }

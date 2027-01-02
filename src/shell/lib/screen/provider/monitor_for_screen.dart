@@ -15,9 +15,7 @@ MonitorId? monitorForScreen(Ref ref, ScreenId screenId) {
       monitorConfigurationStateProvider(monitorId),
     );
 
-    return monitorConfiguration.screenList.any(
-      (element) => element.screenId == screenId,
-    );
+    return monitorConfiguration.screenList.any((slot) => slot.shows(screenId));
   });
 
   return monitor;

@@ -25,11 +25,11 @@ const systemOsdDuration = Duration(seconds: 2);
 /// expire on its own: it stays until dismissed (the D-Bus `0` timeout).
 const systemBatteryLowDuration = Duration(seconds: 8);
 
-/// A button of a notice about a tile ([SystemNotificationManager.showForTile]).
+/// A button of a notice ([SystemNotificationManager.showOnChannel]).
 typedef SystemNotificationAction = ({String key, String label});
 
-/// What a notice about a tile tells of its answer.
-typedef _TileNotice = ({
+/// What a notice tells of its answer.
+typedef _Notice = ({
   String channel,
   void Function(String action)? onAction,
   void Function()? onDismissed,
@@ -47,7 +47,8 @@ typedef _TileNotice = ({
 ///
 /// It also shows what the shell says about a tile, below its tab
 /// ([showForTile]): a login's one-time code copied, the site to add to the
-/// entry that filled it.
+/// entry that filled it. And, next to the screen menu, the applications left on
+/// hidden screens ([showOnChannel]).
 @Riverpod(keepAlive: true)
 class SystemNotificationManager extends _$SystemNotificationManager {
   /// Channel currently hosting each kind's popup, so the previous popup can be
@@ -59,11 +60,11 @@ class SystemNotificationManager extends _$SystemNotificationManager {
   final _idByKind = <SystemNotificationKind, int>{};
   int _nextId = -1;
 
-  /// Stable id per notice about a tile, by its tile and key.
-  final _idByTileNotice = <(ApplicationTileId, String), int>{};
+  /// Stable id per notice, by its channel and key.
+  final _idByNotice = <(String, String), int>{};
 
-  /// The notices about a tile on screen, by id.
-  final _tileNotices = <int, _TileNotice>{};
+  /// The notices on screen, by id.
+  final _notices = <int, _Notice>{};
 
   @override
   void build() {
@@ -130,9 +131,7 @@ class SystemNotificationManager extends _$SystemNotificationManager {
   }
 
   /// Shows a notice about tile [tile] below its tab, replacing the one of the
-  /// same [key] there. [actions] are its buttons: [onAction] is told the one
-  /// pressed, [onDismissed] that it went unanswered (closed, or expired after
-  /// [timeout]; never without one). Answered, it goes away.
+  /// same [key] there; see [showOnChannel].
   void showForTile(
     ApplicationTileId tile, {
     required String key,
@@ -143,10 +142,38 @@ class SystemNotificationManager extends _$SystemNotificationManager {
     List<SystemNotificationAction> actions = const [],
     void Function(String action)? onAction,
     void Function()? onDismissed,
+  }) => showOnChannel(
+    windowNotificationChannel(tile),
+    key: key,
+    summary: summary,
+    category: category,
+    body: body,
+    timeout: timeout,
+    actions: actions,
+    onAction: onAction,
+    onDismissed: onDismissed,
+    tile: tile,
+  );
+
+  /// Shows a notice on the popups of [channel], replacing the one of the same
+  /// [key] there. [actions] are its buttons: [onAction] is told the one
+  /// pressed, [onDismissed] that it went unanswered (closed, or expired after
+  /// [timeout]; never without one). Answered, it goes away. [tile] is the one
+  /// it is about, if any.
+  void showOnChannel(
+    String channel, {
+    required String key,
+    required String summary,
+    required String category,
+    String body = '',
+    Duration? timeout,
+    List<SystemNotificationAction> actions = const [],
+    void Function(String action)? onAction,
+    void Function()? onDismissed,
+    ApplicationTileId? tile,
   }) {
-    final channel = windowNotificationChannel(tile);
-    final id = _idByTileNotice.putIfAbsent((tile, key), () => _nextId--);
-    _tileNotices[id] = (
+    final id = _idByNotice.putIfAbsent((channel, key), () => _nextId--);
+    _notices[id] = (
       channel: channel,
       onAction: onAction,
       onDismissed: onDismissed,
@@ -176,13 +203,23 @@ class SystemNotificationManager extends _$SystemNotificationManager {
         .add(
           notification,
           timeout: timeout,
-          onExpire: () => _tileNotices.remove(id)?.onDismissed?.call(),
+          onExpire: () => _notices.remove(id)?.onDismissed?.call(),
         );
+  }
+
+  /// Takes away the notice [key] of [channel], if it is still there, without
+  /// telling its [showOnChannel] callbacks.
+  void withdraw(String channel, {required String key}) {
+    final id = _idByNotice[(channel, key)];
+    if (id == null || _notices.remove(id) == null) {
+      return;
+    }
+    ref.notificationChannelNotifier(channel).remove(id);
   }
 
   /// The button [action] of the notice [id] was pressed.
   void act(int id, String action) {
-    final notice = _tileNotices.remove(id);
+    final notice = _notices.remove(id);
     if (notice == null) {
       return;
     }
@@ -193,7 +230,7 @@ class SystemNotificationManager extends _$SystemNotificationManager {
   /// The notice [id], on the popups of [channel], was closed.
   void dismiss(int id, String channel) {
     ref.notificationChannelNotifier(channel).remove(id);
-    _tileNotices.remove(id)?.onDismissed?.call();
+    _notices.remove(id)?.onDismissed?.call();
   }
 
   void _show(

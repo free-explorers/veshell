@@ -14,6 +14,17 @@ Scrolling does not move the keyboard to another screen.
 The list follows its selection: the selected workspace is brought into view
 when there are too many to show.
 
+## Merged screens
+
+When the slot shows several [merged screens](screen.md#merged-screens), the
+panel lists the workspaces of each as a batch, the main screen's first. The
+other batches follow without a gap, on a lighter background under a thin line.
+A screen is taken out from the screen menu.
+
+Each batch ends with its own `+`. The selection line is shared and slides from
+one batch to another, and dragging a workspace into another batch moves it to
+that screen.
+
 ## Workspace icons
 
 Each workspace button shows an icon chosen by the `theme.workspaceIcon`

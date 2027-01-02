@@ -1,0 +1,36 @@
+# Two screens merged in one slot: their workspaces are two batches of the screen
+# panel, the keyboard goes from one to the other, and a tile moves across.
+name: Merged screens share the screen panel
+fixture: two-apps
+size: 1280x800
+steps:
+  - wait_for: {find: text=Beta, visible: true}
+  - tap: text=Beta
+  - settle: true
+  # A new screen takes the place of the one holding the application...
+  - tap: {x: 24, y: 775}
+  - wait_for: {find: text=Create new screen, visible: true}
+  - tap: text=Create new screen
+  - wait_for: {find: text=Create new screen, count: 0}
+  # ...which is ticked to be merged with it.
+  - tap: {x: 24, y: 775}
+  - wait_for: {find: text=Create new screen, visible: true}
+  - settle: true
+  - tap: {x: 88, y: 516}
+  # A press outside closes the menu.
+  - tap: {x: 900, y: 300}
+  - wait_for: {find: text=Create new screen, count: 0}
+  - settle: true
+  - screenshot: {name: merged, target: type=ScreenPanel}
+  # Down from the new screen's blank workspace is the other screen's first.
+  - key: Super+ArrowDown
+  - settle: true
+  - screenshot: {name: crossed, target: type=ScreenPanel}
+  # Its tile moves up into the first batch.
+  - key: Super+Shift+ArrowUp
+  - settle: true
+  - screenshot: {name: tile_moved, target: type=ScreenPanel}
+expect:
+  - golden: merged
+  - golden: crossed
+  - golden: tile_moved

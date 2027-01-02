@@ -7,7 +7,7 @@ import 'package:shell/native_app/native_applications.dart';
 import 'package:shell/overview/provider/overview_state.dart';
 import 'package:shell/screen/provider/focused_screen.dart';
 import 'package:shell/screen/provider/pointer_screen.dart';
-import 'package:shell/screen/provider/screen_state.dart';
+import 'package:shell/screen/provider/screen_slot.dart';
 import 'package:shell/screen/util/keyboard_hold.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/screen/widget/focus_follows_mouse.dart';
@@ -53,9 +53,7 @@ class WorkspaceWidget extends HookConsumerWidget {
     final windowManager = ref.watch(windowManagerProvider.notifier);
     final workspaceState = ref.watch(workspaceStateProvider(workspaceId));
     final zenMode = ref.watch(
-      screenStateProvider(
-        CurrentScreenId.of(context),
-      ).select((screen) => screen.zenMode),
+      screenZenModeProvider(CurrentScreenId.of(context)),
     );
     final overviewDisplayed = ref.watch(
       overviewStateProvider(
