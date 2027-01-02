@@ -11,7 +11,9 @@ import 'package:shell/notification/provider/notification_routing.dart';
 import 'package:shell/notification/widget/notification_area.dart';
 import 'package:shell/notification/widget/notification_dot.dart';
 import 'package:shell/screen/model/screen.serializable.dart';
+import 'package:shell/screen/provider/screen_slot.dart';
 import 'package:shell/screen/provider/screen_state.dart';
+import 'package:shell/screen/provider/slot_navigation.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/screen/widget/workspace_icon.dart';
 import 'package:shell/shared/widget/cross_reorderable_list.dart';
@@ -23,33 +25,69 @@ import 'package:shell/tile_grab/provider/tile_grab_controller.dart';
 import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:shell/workspace/widget/tileable/application_tile/application_tile.dart';
 
+/// The workspaces of the slot, one button each: those of its main screen, then
+/// a batch for each screen merged with it, on a lighter background.
 class WorkspaceListView extends HookConsumerWidget {
   const WorkspaceListView({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final screenId = CurrentScreenId.of(context);
-    final screenState = ref.watch(screenStateProvider(screenId));
+    final activeScreenId = CurrentScreenId.of(context);
+    final shownScreenIds =
+        ref.watch(
+          screenSlotProvider(
+            activeScreenId,
+          ).select((slot) => slot?.shownScreenIds),
+        ) ??
+        [activeScreenId].lock;
+    final isMerged = shownScreenIds.length > 1;
+
+    // Where each button starts in the list, and the one in view.
+    final buttonTops = <double>[];
+    var selectedButton = 0;
+    var extent = 0.0;
+    for (final screenId in shownScreenIds) {
+      final (length, selectedIndex) = ref.watch(
+        screenStateProvider(screenId).select(
+          (screen) => (screen.workspaceList.length, screen.selectedIndex),
+        ),
+      );
+      if (screenId == activeScreenId) {
+        selectedButton = buttonTops.length + selectedIndex;
+      }
+      for (var index = 0; index < length; index++) {
+        buttonTops.add(extent);
+        extent += panelSize;
+      }
+    }
+
     final animationController = useAnimationController(
       duration: const Duration(milliseconds: 200),
-      upperBound: screenState.workspaceList.length.toDouble(),
-      initialValue: screenState.selectedIndex.toDouble(),
-      keys: [screenState.workspaceList.length],
+      upperBound: buttonTops.length.toDouble(),
+      initialValue: selectedButton.toDouble(),
+      keys: [buttonTops.length],
     );
-    final dropInProgressState = useState(false);
+    // The screens whose batch is being reordered.
+    final dropsInProgress = useState<ISet<ScreenId>>(const ISetConst({}));
     useEffect(() {
       animationController.animateTo(
-        screenState.selectedIndex.toDouble(),
+        selectedButton.toDouble(),
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeInOut,
       );
       return null;
-    }, [screenState.selectedIndex]);
+    }, [selectedButton]);
     // The list follows the selection: scrolling over it selects workspaces.
-    final scrollController = useScrollController();
+    // Each of the two layouts below has its controller: going from one to the
+    // other, the new one attaches before the old one is gone.
+    final singleScrollController = useScrollController();
+    final mergedScrollController = useScrollController();
+    final scrollController = isMerged
+        ? mergedScrollController
+        : singleScrollController;
     void revealSelected() {
       if (!scrollController.hasClients) return;
       final position = scrollController.position;
-      final top = screenState.selectedIndex * panelSize;
+      final top = buttonTops[selectedButton];
       final offset = position.pixels
           .clamp(
             math.min<double>(top, top + panelSize - position.viewportDimension),
@@ -70,66 +108,119 @@ class WorkspaceListView extends HookConsumerWidget {
         if (context.mounted) revealSelected();
       });
       return null;
-    }, [screenState.selectedIndex, screenState.workspaceList.length]);
-    return CustomPaint(
-      painter: WorkspaceIndicatorPainter(
-        scrollController: scrollController,
-        controller: animationController,
-        index: screenState.selectedIndex.toDouble(),
-        length: screenState.workspaceList.length,
-        indicator: const WorkspaceIndicator(
-          border: Border(right: BorderSide(width: 2, color: Colors.white)),
-        ),
-        disabled: dropInProgressState.value,
+    }, [selectedButton, buttonTops.length, shownScreenIds.length]);
+
+    final indicator = WorkspaceIndicatorPainter(
+      scrollController: scrollController,
+      controller: animationController,
+      index: selectedButton.toDouble(),
+      tops: buttonTops.lock,
+      indicator: const WorkspaceIndicator(
+        border: Border(right: BorderSide(width: 2, color: Colors.white)),
       ),
+      disabled: dropsInProgress.value.isNotEmpty,
+    );
+    _WorkspaceBatch batchOf(ScreenId screenId) => _WorkspaceBatch(
+      key: ValueKey(screenId),
+      screenId: screenId,
+      scrollController: isMerged ? null : scrollController,
+      onDropInProgress: (dropInProgress) =>
+          dropsInProgress.value = dropInProgress
+          ? dropsInProgress.value.add(screenId)
+          : dropsInProgress.value.remove(screenId),
+    );
+    return CustomPaint(
+      // The merged batches have a background, which would cover it.
+      painter: isMerged ? null : indicator,
+      foregroundPainter: isMerged ? indicator : null,
       // No scrollbar over the buttons each time the list follows.
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-        child: CrossReorderableList<WorkspaceId>(
-          controller: scrollController,
-          physics: const NeverScrollableScrollPhysics(),
-          onDropInProgress: (dropInProgress) =>
-              dropInProgressState.value = dropInProgress,
-          itemBuilder: (context, workspaceId) {
-            return WorkspaceListButton(
-              workspaceId: workspaceId,
-              screenId: screenId,
-            );
-          },
-          dataList: screenState.workspaceList.toList(),
-          onListChanged: (workspaceList) {
-            if (workspaceList.length < screenState.workspaceList.length) {
-              final removedWorkspaceList = screenState.workspaceList
-                  .where((element) => !workspaceList.contains(element))
-                  .toList();
-              for (final workspaceId in removedWorkspaceList) {
-                ref
-                    .read(screenStateProvider(screenId).notifier)
-                    .removeWorkspace(workspaceId);
-              }
-            } else if (workspaceList.length >
-                screenState.workspaceList.length) {
-              final addedWorkspaceList = workspaceList
-                  .where(
-                    (element) => !screenState.workspaceList.contains(element),
-                  )
-                  .toList();
-              for (final workspaceId in addedWorkspaceList) {
-                ref
-                    .read(screenStateProvider(screenId).notifier)
-                    .insertWorkspace(
-                      workspaceId,
-                      workspaceList.indexOf(workspaceId),
-                    );
-              }
-            } else {
-              ref
-                  .read(screenStateProvider(screenId).notifier)
-                  .updateWorkspaceList(workspaceList.toIList());
-            }
-          },
-        ),
+        child: isMerged
+            ? SingleChildScrollView(
+                controller: scrollController,
+                physics: const NeverScrollableScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    batchOf(shownScreenIds.first),
+                    for (final screenId in shownScreenIds.skip(1))
+                      Material(
+                        key: ValueKey(screenId),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHigh,
+                        // Over the buttons: the line takes no room.
+                        child: DecoratedBox(
+                          position: DecorationPosition.foreground,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: BorderSide(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.outlineVariant,
+                              ),
+                            ),
+                          ),
+                          child: batchOf(screenId),
+                        ),
+                      ),
+                  ],
+                ),
+              )
+            : batchOf(shownScreenIds.first),
       ),
+    );
+  }
+}
+
+/// The workspace buttons of one screen. Dragging one into the batch of another
+/// screen moves the workspace there.
+class _WorkspaceBatch extends ConsumerWidget {
+  const _WorkspaceBatch({
+    required this.screenId,
+    required this.scrollController,
+    required this.onDropInProgress,
+    super.key,
+  });
+
+  final ScreenId screenId;
+
+  /// Scrolls the batch when it is the whole list; `null` lays it out in full,
+  /// for the list around it to scroll.
+  final ScrollController? scrollController;
+
+  final void Function(bool dropInProgress) onDropInProgress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentList = ref.watch(
+      screenStateProvider(screenId).select((screen) => screen.workspaceList),
+    );
+    return CrossReorderableList<WorkspaceId>(
+      controller: scrollController,
+      shrinkWrap: scrollController == null,
+      physics: const NeverScrollableScrollPhysics(),
+      onDropInProgress: onDropInProgress,
+      itemBuilder: (context, workspaceId) =>
+          WorkspaceListButton(workspaceId: workspaceId, screenId: screenId),
+      dataList: currentList.toList(),
+      onListChanged: (workspaceList) {
+        final notifier = ref.read(screenStateProvider(screenId).notifier);
+        if (workspaceList.length < currentList.length) {
+          currentList
+              .where((workspaceId) => !workspaceList.contains(workspaceId))
+              .forEach(notifier.removeWorkspace);
+        } else if (workspaceList.length > currentList.length) {
+          for (final (index, workspaceId) in workspaceList.indexed) {
+            if (!currentList.contains(workspaceId)) {
+              notifier.insertWorkspace(workspaceId, index);
+            }
+          }
+        } else {
+          notifier.updateWorkspaceList(workspaceList.toIList());
+        }
+      },
     );
   }
 }
@@ -179,14 +270,16 @@ class _WorkspaceIndicatorPainter extends BoxPainter {
 class WorkspaceIndicatorPainter extends CustomPainter {
   WorkspaceIndicatorPainter({
     required this.index,
-    required this.length,
+    required this.tops,
     required this.controller,
     required this.scrollController,
     required this.indicator,
     this.disabled = false,
   }) : super(repaint: Listenable.merge([controller, scrollController]));
   final double index;
-  final int length;
+
+  /// Where each button starts in the list.
+  final IList<double> tops;
   final AnimationController controller;
   final ScrollController scrollController;
   final Decoration indicator;
@@ -210,19 +303,15 @@ class WorkspaceIndicatorPainter extends CustomPainter {
     _painter ??= indicator.createBoxPainter(markNeedsPaint);
 
     final value = controller.view.value;
+    if (tops.isEmpty) return;
+    final last = tops.length - 1;
     final ltr = index > value;
-    final from = (ltr ? value.floor() : value.ceil()).clamp(
-      0,
-      length,
-    ); // ignore_clamp_double_lint
-    final to = (ltr ? from + 1 : from - 1).clamp(
-      0,
-      length,
-    ); // ignore_clamp_double_lint
+    final from = (ltr ? value.floor() : value.ceil()).clamp(0, last);
+    final to = (ltr ? from + 1 : from - 1).clamp(0, last);
 
     final scrolled = scrollController.hasClients ? scrollController.offset : 0;
     Rect rectOf(int index) =>
-        Rect.fromLTWH(0, panelSize * index - scrolled, panelSize, panelSize);
+        Rect.fromLTWH(0, tops[index] - scrolled, panelSize, panelSize);
     final fromRect = rectOf(from);
     final toRect = rectOf(to);
     _currentRect = Rect.lerp(fromRect, toRect, (value - from).abs());
@@ -240,7 +329,7 @@ class WorkspaceIndicatorPainter extends CustomPainter {
         controller != old.controller ||
         index != old.index ||
         indicator != old.indicator ||
-        length != old.length ||
+        tops != old.tops ||
         disabled != old.disabled;
   }
 }
@@ -344,8 +433,9 @@ class WorkspaceListButton extends HookConsumerWidget {
                           ),
                           onPressed: () {
                             ref
-                                .read(screenStateProvider(screenId).notifier)
-                                .selectWorkspace(
+                                .read(slotNavigationProvider)
+                                .select(
+                                  screenId,
                                   screenState.workspaceList.indexOf(
                                     workspaceId,
                                   ),

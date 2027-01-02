@@ -7,7 +7,8 @@ import 'package:shell/screen/model/screen.serializable.dart';
 part 'screen_for_view.g.dart';
 
 /// The screen that represents [viewId]'s monitor for monitor-level focus: the
-/// monitor's primary screen, falling back to its first screen.
+/// monitor's primary screen, falling back to its first screen, or the screen
+/// merged with it that is in view.
 ///
 /// A monitor can be split into several screens; only one of them can be the
 /// focus target for placement. The primary screen (the first one configured on
@@ -29,5 +30,5 @@ ScreenId? screenForView(Ref ref, int viewId) {
         (configuration) => configuration.primaryForMonitor == monitorName,
       ) ??
       screenList.first;
-  return primary.screenId;
+  return primary.activeId;
 }

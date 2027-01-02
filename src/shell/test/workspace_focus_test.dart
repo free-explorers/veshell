@@ -15,6 +15,7 @@ import 'package:shell/file_explorer/provider/gtk_bookmarks.dart';
 import 'package:shell/l10n/l10n.dart';
 import 'package:shell/monitor/model/monitor.serializable.dart';
 import 'package:shell/monitor/provider/connected_monitor_list.dart';
+import 'package:shell/monitor/provider/active_monitor_ids.dart';
 import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/monitor/provider/platform_focused_view.dart';
 import 'package:shell/monitor/widget/current_screen_id.dart' as monitor;
@@ -168,6 +169,7 @@ void main() {
           BrowserSearchEngine.duckduckgo,
         ),
         gtkBookmarksProvider.overrideWithBuild((_, _) async => const []),
+        activeMonitorIdsProvider.overrideWithValue(const ISetConst({})),
       ],
     );
     addTearDown(container.dispose);
@@ -257,6 +259,7 @@ void main() {
           BrowserSearchEngine.duckduckgo,
         ),
         gtkBookmarksProvider.overrideWithBuild((_, _) async => const []),
+        activeMonitorIdsProvider.overrideWithValue(const ISetConst({})),
       ],
     );
     addTearDown(container.dispose);
@@ -343,6 +346,7 @@ void main() {
           BrowserSearchEngine.duckduckgo,
         ),
         gtkBookmarksProvider.overrideWithBuild((_, _) async => const []),
+        activeMonitorIdsProvider.overrideWithValue(const ISetConst({})),
         monitorByViewIdProvider(7).overrideWithValue('DP-1'),
         screenForViewProvider(7).overrideWithValue(screenA),
         monitorByViewIdProvider(8).overrideWithValue('HDMI-1'),
@@ -434,6 +438,7 @@ void main() {
           BrowserSearchEngine.duckduckgo,
         ),
         gtkBookmarksProvider.overrideWithBuild((_, _) async => const []),
+        activeMonitorIdsProvider.overrideWithValue(const ISetConst({})),
         monitorByViewIdProvider(7).overrideWithValue('DP-1'),
         screenForViewProvider(7).overrideWithValue(screenA),
         monitorByViewIdProvider(8).overrideWithValue('HDMI-1'),
@@ -610,6 +615,7 @@ void main() {
             BrowserSearchEngine.duckduckgo,
           ),
           gtkBookmarksProvider.overrideWithBuild((_, _) async => const []),
+          activeMonitorIdsProvider.overrideWithValue(const ISetConst({})),
         ],
       );
       container.read(platformFocusedViewIdProvider.notifier).set(1);

@@ -20,8 +20,10 @@ List<WindowId> windowsAvailableForMatching(Ref ref) {
     final monitorConfiguration = ref.watch(
       monitorConfigurationStateProvider(monitor.name),
     );
-    for (final screenConfiguration in monitorConfiguration.screenList) {
-      final screen = ref.watchScreen(screenConfiguration.screenId);
+    for (final screenId in monitorConfiguration.screenList.expand(
+      (slot) => slot.shownScreenIds,
+    )) {
+      final screen = ref.watchScreen(screenId);
       for (final workspaceId in screen.workspaceList) {
         final workspace = ref.watchWorkspace(workspaceId);
         for (final windowId in workspace.applicationTiles) {

@@ -32,8 +32,7 @@ MonitorConfiguration _configuration(List<ScreenConfiguration> screens) =>
       displayMode: ScreenDisplayMode.splitHorizontal,
     );
 
-/// A screen manager without persisted storage; removing a monitor's last
-/// screen asks it to drop that screen.
+/// A screen manager without persisted storage.
 class _FakeScreenManager extends ScreenManager {
   _FakeScreenManager([this.screenIds = const ISetConst({})]);
 
@@ -42,8 +41,9 @@ class _FakeScreenManager extends ScreenManager {
   @override
   ScreenManagerState build() => ScreenManagerState(screenIds: screenIds);
 
-  @override
-  void removeIfEmpty(ScreenId screenId) {}
+  void forget(ScreenId screenId) {
+    state = state.copyWith(screenIds: state.screenIds.remove(screenId));
+  }
 }
 
 late ProviderContainer container;
@@ -51,7 +51,10 @@ late ProviderContainer container;
 MonitorConfigurationState notifierFor(MonitorConfiguration configuration) {
   container = ProviderContainer(
     overrides: [
-      screenManagerProvider.overrideWith(_FakeScreenManager.new),
+      screenManagerProvider.overrideWith(
+        () => _FakeScreenManager({'a', 'b', 'c', 'd'}.lock),
+      ),
+      activeMonitorIdsProvider.overrideWithValue({'DP-1'}.lock),
       monitorConfigurationStateProvider(
         'DP-1',
       ).overrideWith(() => _FakeMonitorConfigurationState(configuration)),
@@ -316,6 +319,260 @@ void main() {
     expect(
       container.read(screenManagerProvider).screenIds,
       contains(screenIds.last),
+    );
+  });
+
+  List<List<String>> slotsOf(
+    ProviderContainer container,
+    MonitorId monitorId,
+  ) => [
+    for (final slot
+        in container
+            .read(monitorConfigurationStateProvider(monitorId))
+            .screenList)
+      slot.shownScreenIds.toList(),
+  ];
+
+  MonitorConfigurationState dpOf(ProviderContainer container) =>
+      container.read(monitorConfigurationStateProvider('DP-1').notifier);
+
+  test('merging a hidden screen keeps the one in view', () {
+    final container = twoMonitors(
+      _configuration([_screen('a')]),
+      _configuration([_screen('c')]),
+    );
+    dpOf(container).mergeScreen('b', targetScreenId: 'a');
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['a', 'b'],
+    ]);
+    expect(dpOf(container).state.screenList.single.activeId, 'a');
+  });
+
+  test('merging the screen of another slot closes that slot', () {
+    final container = twoMonitors(
+      _configuration([_screen('a'), _screen('b')]),
+      _configuration([_screen('c')]),
+    );
+    dpOf(container).mergeScreen('a', targetScreenId: 'b');
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['b', 'a'],
+    ]);
+  });
+
+  test('merging the only screen of another monitor gives it a free one', () {
+    final container = twoMonitors(
+      _configuration([_screen('a')]),
+      _configuration([_screen('c')]),
+      screenIds: {'a', 'c', 'd'}.lock,
+    );
+    dpOf(container).mergeScreen('c', targetScreenId: 'a');
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['a', 'c'],
+    ]);
+    expect(slotsOf(container, 'HDMI-1'), [
+      ['d'],
+    ]);
+  });
+
+  test('taking the main screen out promotes the next one', () {
+    final container = twoMonitors(
+      _configuration([_screen('a')]),
+      _configuration([_screen('c')]),
+    );
+    final notifier = dpOf(container)
+      ..mergeScreen('b', targetScreenId: 'a')
+      ..unmergeScreen('a');
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['b'],
+    ]);
+    // The last screen of a slot stays.
+    notifier.unmergeScreen('b');
+    expect(slotsOf(container, 'DP-1'), [
+      ['b'],
+    ]);
+  });
+
+  test('replacing the screen in view keeps the ones merged with it', () {
+    final container = twoMonitors(
+      _configuration([_screen('a')]),
+      _configuration([_screen('c')]),
+    );
+    final notifier = dpOf(container)
+      ..mergeScreen('b', targetScreenId: 'a')
+      ..setActiveScreen('b')
+      ..showScreenInPlaceOf('b', 'c');
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['a', 'c'],
+    ]);
+    expect(notifier.state.screenList.single.activeId, 'c');
+    expect(slotsOf(container, 'HDMI-1'), [
+      ['b'],
+    ]);
+  });
+
+  test('removing a slot hides its screens, the merged ones included', () {
+    final container = twoMonitors(
+      _configuration([
+        _screen('a', flex: 70),
+        _screen('b', flex: 30).copyWith(mergedScreenIds: ['d'].lock),
+      ]),
+      _configuration([_screen('c')]),
+      screenIds: {'a', 'b', 'c', 'd'}.lock,
+    );
+    dpOf(container).removeLastScreenConfiguration();
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['a'],
+    ]);
+  });
+
+  test('adding a slot takes the last merged screen out', () {
+    final container = twoMonitors(
+      _configuration([
+        _screen('a').copyWith(mergedScreenIds: ['b'].lock),
+      ]),
+      _configuration([_screen('c')]),
+      screenIds: {'a', 'b', 'c', 'd'}.lock,
+    );
+    dpOf(container).addScreen();
+
+    expect(slotsOf(container, 'DP-1'), [
+      ['a'],
+      ['b'],
+    ]);
+  });
+
+  group('each number of slots keeps its screens', () {
+    late ProviderContainer container;
+    late MonitorConfigurationState notifier;
+
+    setUp(() {
+      container = twoMonitors(
+        _configuration([_screen('a', flex: 100)]),
+        _configuration([_screen('x', flex: 100)]),
+        screenIds: {'a', 'b', 'c', 'd', 'x'}.lock,
+      );
+      notifier = dpOf(container);
+    });
+
+    test('the one chosen comes back, with its size', () {
+      notifier
+        ..addScreen()
+        ..showScreenInPlaceOf('b', 'd')
+        ..updateFlexForConfiguration(notifier.state.screenList.first, 80)
+        ..updateFlexForConfiguration(notifier.state.screenList.last, 20)
+        ..removeLastScreenConfiguration();
+      expect(screenIdsOf(container, 'DP-1'), ['a']);
+
+      notifier.addScreen();
+      expect(screenIdsOf(container, 'DP-1'), ['a', 'd']);
+      expect(notifier.state.screenList.map((slot) => slot.flex), [80, 20]);
+    });
+
+    test('two and three slots differ', () {
+      notifier
+        ..addScreen()
+        ..addScreen()
+        ..showScreenInPlaceOf('a', 'd');
+      expect(screenIdsOf(container, 'DP-1'), ['d', 'b', 'c']);
+
+      notifier.removeLastScreenConfiguration();
+      expect(screenIdsOf(container, 'DP-1'), ['a', 'b']);
+      notifier.addScreen();
+      expect(screenIdsOf(container, 'DP-1'), ['d', 'b', 'c']);
+    });
+
+    test('merged screens come back merged', () {
+      notifier
+        ..addScreen()
+        ..mergeScreen('c', targetScreenId: 'b')
+        ..removeLastScreenConfiguration()
+        ..addScreen();
+      expect(slotsOf(container, 'DP-1'), [
+        ['a'],
+        ['b', 'c'],
+      ]);
+    });
+
+    test('a screen shown elsewhere meanwhile is replaced', () {
+      notifier
+        ..addScreen()
+        ..showScreenInPlaceOf('b', 'd')
+        ..removeLastScreenConfiguration();
+      container
+          .read(monitorConfigurationStateProvider('HDMI-1').notifier)
+          .showScreenInPlaceOf('x', 'd');
+
+      notifier.addScreen();
+      expect(screenIdsOf(container, 'DP-1'), ['a', 'b']);
+      expect(screenIdsOf(container, 'HDMI-1'), ['d']);
+
+      // The choice stands: free again, the screen is back.
+      notifier.removeLastScreenConfiguration();
+      container
+          .read(monitorConfigurationStateProvider('HDMI-1').notifier)
+          .showScreenInPlaceOf('d', 'x');
+      notifier.addScreen();
+      expect(screenIdsOf(container, 'DP-1'), ['a', 'd']);
+    });
+
+    test('a screen deleted meanwhile is replaced', () {
+      notifier
+        ..addScreen()
+        ..showScreenInPlaceOf('b', 'd')
+        ..removeLastScreenConfiguration();
+      (container.read(screenManagerProvider.notifier) as _FakeScreenManager)
+          .forget('d');
+
+      notifier.addScreen();
+      expect(screenIdsOf(container, 'DP-1'), ['a', 'b']);
+    });
+
+    test('a screen going back to its monitor does not change the choice', () {
+      notifier
+        ..addScreen()
+        ..showScreenInPlaceOf('b', 'd')
+        ..removeScreenConfiguration('d');
+      expect(screenIdsOf(container, 'DP-1'), ['a']);
+
+      notifier.addScreen();
+      expect(screenIdsOf(container, 'DP-1'), ['a', 'd']);
+    });
+
+    test('the layouts survive a JSON round trip', () {
+      notifier
+        ..addScreen()
+        ..showScreenInPlaceOf('b', 'd');
+      final configuration = notifier.state;
+      expect(configuration.layoutForScreenCount.keys, ['1', '2']);
+      expect(
+        MonitorConfiguration.fromJson(
+          jsonDecode(jsonEncode(configuration.toJson()))
+              as Map<String, dynamic>,
+        ),
+        configuration,
+      );
+    });
+  });
+
+  test('a merged slot survives a JSON round trip, an older one loads', () {
+    final configuration = _configuration([
+      _screen('a').copyWith(mergedScreenIds: ['b'].lock, activeScreenId: 'b'),
+    ]);
+    expect(
+      MonitorConfiguration.fromJson(
+        jsonDecode(jsonEncode(configuration.toJson())) as Map<String, dynamic>,
+      ),
+      configuration,
+    );
+    expect(
+      ScreenConfiguration.fromJson(const {'flex': 50, 'screenId': 'a'}),
+      _screen('a'),
     );
   });
 }

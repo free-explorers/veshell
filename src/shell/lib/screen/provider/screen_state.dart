@@ -268,6 +268,22 @@ class ScreenState extends _$ScreenState {
     state = state.copyWith(selectedIndex: newIndex);
   }
 
+  /// Removes the selected workspace when it is empty and not the last one, as
+  /// [selectWorkspace] does when it leaves it: another screen merged with this
+  /// one comes into view.
+  void removeSelectedIfEmpty() {
+    final selected = state.workspaceList[state.selectedIndex];
+    if (selected != state.workspaceList.last && _isEmpty(selected)) {
+      removeWorkspace(selected);
+    }
+  }
+
+  /// Inserts an empty workspace at [index], for a tile about to move into it.
+  void insertNewWorkspace(int index) {
+    final workspaceId = const Uuid().v4();
+    insertWorkspace(workspaceId, index);
+  }
+
   /// Selects the workspace [delta] slots away (`-1` is the one above); a step
   /// past either end of the list is a no-op.
   void selectAdjacentWorkspace(int delta) {

@@ -184,7 +184,9 @@ class MonitorWidget extends HookConsumerWidget {
                               Flexible(
                                 flex: screenConfiguration.flex,
                                 child: ScreenWidget(
-                                  screenId: screenConfiguration.screenId,
+                                  screenId: screenConfiguration.activeId,
+                                  shownScreenIds:
+                                      screenConfiguration.shownScreenIds,
                                 ),
                               ),
                               if (screenConfiguration !=

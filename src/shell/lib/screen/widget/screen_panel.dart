@@ -3,7 +3,8 @@ import 'package:material_design_icons_flutter/material_design_icons_flutter.dart
 import 'package:material_ui/material_ui.dart';
 import 'package:shell/notification/widget/notification_area.dart';
 import 'package:shell/overview/provider/overview_state.dart';
-import 'package:shell/screen/provider/screen_state.dart';
+import 'package:shell/screen/provider/screen_slot.dart';
+import 'package:shell/screen/provider/slot_navigation.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/screen/widget/screen_configuration_menu.dart';
 import 'package:shell/screen/widget/workspace_list.dart';
@@ -29,16 +30,14 @@ class ScreenPanel extends HookConsumerWidget implements PreferredSizeWidget {
     );
     final helmHeight =
         panelSize + (isTopPanelShown ? StatusTopPanel.height : 0);
-    final zenMode = ref.watch(
-      screenStateProvider(screenId).select((screen) => screen.zenMode),
-    );
+    final zenMode = ref.watch(screenZenModeProvider(screenId));
     return Material(
       color: theme.colorScheme.surface,
       textStyle: TextStyle(color: theme.colorScheme.onSurface),
       child: ScrollStepper(
         onStep: (direction) => ref
-            .read(screenStateProvider(screenId).notifier)
-            .selectAdjacentWorkspace(direction),
+            .read(slotNavigationProvider)
+            .selectAdjacentWorkspace(screenId, direction),
         child: SizedBox(
           width: panelSize,
           child: Column(

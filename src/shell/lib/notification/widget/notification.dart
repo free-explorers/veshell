@@ -103,6 +103,7 @@ class _NotificationWidgetState extends State<NotificationWidget> {
       systemBrightnessCategory => MdiIcons.brightness6,
       systemBatteryCategory => MdiIcons.batteryAlert,
       systemVaultSiteCategory => MdiIcons.keyPlus,
+      systemHiddenScreensCategory => MdiIcons.monitorDashboard,
       _ => null,
     };
     final progressValue = hints.value;

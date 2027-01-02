@@ -24,6 +24,12 @@ abstract class MonitorConfiguration with _$MonitorConfiguration {
     /// removing a screen restores the split saved for the new count.
     @Default(IMapConst<String, IList<int>>({}))
     IMap<String, IList<int>> flexForScreenCount,
+
+    /// The slots as the user last arranged them, by slot count (as a string,
+    /// see [flexForScreenCount]): their screens, in order, and their flex.
+    /// Changing the count goes back to the ones saved for the new count.
+    @Default(IMapConst<String, IList<ScreenConfiguration>>({}))
+    IMap<String, IList<ScreenConfiguration>> layoutForScreenCount,
   }) = _MonitorConfiguration;
   MonitorConfiguration._();
   factory MonitorConfiguration.fromJson(Map<String, dynamic> json) =>

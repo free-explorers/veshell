@@ -54,8 +54,10 @@ Rules:
   name (persist key `MonitorConfigurationState(<connector>)`). Its `screenList`
   is kept summing to a fixed total; screens are redistributed proportionally
   when one is added or removed, so repeated edits do not drift. The split the
-  user drags is saved per screen count (`flexForScreenCount`) and restored
-  whenever the monitor shows that many screens again.
+  user drags is saved per screen count (`flexForScreenCount`), and so are the
+  screens the user arranged (`layoutForScreenCount`): both are restored whenever
+  the monitor shows that many again (see
+  [Choosing the screens](screen.md#choosing-the-screens)).
 - The Dart `Monitor` model is a read-only projection of Rust's `Output`. It is
   not persisted and Flutter never writes it. Its live fields are kept alongside
   `MonitorSetting` because the settings UI needs data the desired-geometry file
@@ -224,15 +226,18 @@ Behaviour:
   window or workspace is destroyed.
 - **Reconnecting** the same connector makes it active again and restores the
   screens still listed in its retained configuration.
-- **Reassigned screens keep their current owner.** If a screen the disconnected
-  monitor used was reassigned to another connected monitor while it was away,
-  `MonitorManager` drops it from the reconnecting monitor's configuration (the
-  single reconcile point, driven by the `connectedMonitorListProvider` diff).
-  Screens deleted from the screen menu while it was away are dropped the same
-  way: the menu only updates the layouts of connected monitors, and a deleted
-  screen left in the configuration would show blank, outside the screen list.
-  The reconnecting monitor then restores only the screens nobody else claimed
-  and gets a fresh screen if nothing is left.
+- **Lent screens return to their monitor.** A screen of the disconnected
+  monitor can be shown on another one meanwhile, merged or in place of its own.
+  When its monitor comes back, `MonitorManager` takes it from the one showing it
+  (the single reconcile point, driven by the `connectedMonitorListProvider`
+  diff); a monitor that showed nothing else goes back to the first screen no
+  monitor shows, or a new one. The monitors connected last are persisted
+  (`connectedMonitorIds`), so this also holds when the monitor was plugged back
+  in while the shell was not running.
+- **Deleted screens are dropped.** The menu only updates the layouts of
+  connected monitors, and a deleted screen left in the configuration would show
+  blank, outside the screen list. The reconnecting monitor gets a fresh screen
+  if nothing is left.
 - **An emptied monitor stays empty while connected.** Deleting every screen of
   a monitor from the screen menu is an intentional user action and is not
   immediately undone. Because the screen configuration menu lives inside a

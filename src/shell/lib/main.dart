@@ -42,6 +42,7 @@ import 'package:shell/platform/model/request/shell_ready/shell_ready.serializabl
 import 'package:shell/platform/provider/environment_variables.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
 import 'package:shell/polkit/provider/authentication_agent.dart';
+import 'package:shell/screen/provider/hidden_applications_notice.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
 import 'package:shell/settings/provider/state/animation_speed_setting.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
@@ -281,6 +282,7 @@ class _EagerInitialization extends ConsumerWidget {
       ..listen(mimeAppsWriterProvider, (_, _) {})
       ..listen(openRequestsProvider, (_, _) {})
       ..listen(batteryNotificationProvider, (_, _) {})
+      ..listen(hiddenApplicationsNoticeProvider, (_, _) {})
       // Capture consent/prompt/indicator subscribe at shell start so a
       // portal flow is never dropped while a view is being rebuilt.
       ..watch(screenCastConsentProvider)

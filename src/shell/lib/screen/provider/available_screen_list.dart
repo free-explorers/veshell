@@ -22,7 +22,7 @@ ISet<ScreenId> availableScreenList(Ref ref) {
       );
 
       return monitorConfiguration.screenList.any(
-        (element) => element.screenId == screenId,
+        (slot) => slot.shows(screenId),
       );
     });
   }).toISet();

@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shell/screen/provider/screen_slot.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/widget/number_picker.dart';
 import 'package:shell/shared/widget/size_reporter.dart';
@@ -49,7 +50,10 @@ class StatusNotch extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final screenId = CurrentScreenId.of(context);
+    // The notch is the slot's, whichever of its merged screens is in view.
+    final screenId = ref.watch(
+      mainScreenIdProvider(CurrentScreenId.of(context)),
+    );
     final colors = statusBarColors(Theme.of(context));
     // The clock, last, takes the room up to the edge in its own padding.
     final showsClock = ref.watch(

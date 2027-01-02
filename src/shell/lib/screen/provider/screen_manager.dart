@@ -6,7 +6,6 @@ import 'package:shell/screen/model/screen.serializable.dart';
 import 'package:shell/screen/model/screen_manager_state.serializable.dart';
 import 'package:shell/screen/provider/screen_state.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
-import 'package:shell/workspace/provider/workspace_state.dart';
 import 'package:uuid/uuid.dart';
 
 part 'screen_manager.g.dart';
@@ -41,15 +40,5 @@ class ScreenManager extends _$ScreenManager {
   void removeScreen(ScreenId screenId) {
     ref.screenNotifier(screenId).delete();
     state = state.copyWith(screenIds: state.screenIds.remove(screenId));
-  }
-
-  void removeIfEmpty(ScreenId screenId) {
-    final screen = ref.readScreen(screenId);
-    if (screen.workspaceList.length == 1) {
-      final workspace = ref.readWorkspace(screen.workspaceList.first);
-      if (workspace.applicationTiles.isEmpty) {
-        removeScreen(screenId);
-      }
-    }
   }
 }

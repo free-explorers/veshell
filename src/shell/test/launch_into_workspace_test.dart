@@ -10,6 +10,7 @@ import 'package:shell/application/provider/icon_file_from_query.dart';
 import 'package:shell/application/provider/localized_desktop_entries.dart';
 import 'package:shell/browser_app/provider/browser_settings.dart';
 import 'package:shell/l10n/l10n.dart';
+import 'package:shell/monitor/provider/active_monitor_ids.dart';
 import 'package:shell/monitor/provider/monitor_by_view_id.dart';
 import 'package:shell/monitor/provider/platform_focused_view.dart';
 import 'package:shell/monitor/widget/current_screen_id.dart' as monitor;
@@ -119,6 +120,7 @@ void main() {
         ),
         monitorByViewIdProvider(1).overrideWithValue('M'),
         screenForViewProvider(1).overrideWithValue(_screen),
+        activeMonitorIdsProvider.overrideWithValue(const ISetConst({})),
         browserBookmarksProvider.overrideWithValue(const []),
         windowManagerProvider.overrideWith(_FakeWindowManager.new),
         focusIndicatorSettingProvider.overrideWithValue(FocusIndicator.none),

@@ -13,8 +13,11 @@ import 'package:shell/monitor/provider/monitor_manager.dart';
 import 'package:shell/platform/model/event/monitor_layout_changed/monitor_layout_changed.serializable.dart';
 import 'package:shell/platform/model/event/platform_event.serializable.dart';
 import 'package:shell/platform/provider/platform_manager.dart';
+import 'package:shell/screen/provider/monitor_for_screen.dart';
 import 'package:shell/screen/provider/screen_manager.dart';
+import 'package:shell/screen/provider/screen_slot.dart';
 import 'package:shell/shared/provider/persistent_storage_state.dart';
+import 'package:shell/shared/util/file.dart';
 
 const _mode = Mode(size: Size(1920, 1080), refreshRate: 60000);
 
@@ -40,10 +43,8 @@ void main() {
   late ProviderContainer container;
   var revision = 0;
 
-  setUp(() async {
-    directory = Directory.systemTemp.createTempSync('veshell_monitor_manager_');
-    controller = StreamController<PlatformEvent>.broadcast();
-    container = ProviderContainer(
+  Future<ProviderContainer> start() async {
+    final container = ProviderContainer(
       overrides: [
         persistenceDirectoryProvider.overrideWithValue(directory),
         platformManagerProvider.overrideWithValue(controller.stream),
@@ -58,6 +59,13 @@ void main() {
       ..listen(connectedMonitorListProvider, (_, _) {})
       ..listen(monitorManagerProvider, (_, _) {})
       ..listen(activeMonitorIdsProvider, (_, _) {});
+    return container;
+  }
+
+  setUp(() async {
+    directory = Directory.systemTemp.createTempSync('veshell_monitor_manager_');
+    controller = StreamController<PlatformEvent>.broadcast();
+    container = await start();
   });
 
   tearDown(() async {
@@ -133,4 +141,67 @@ void main() {
 
     expect(screensOf('HDMI-1'), [screenId]);
   });
+
+  MonitorConfigurationState layoutOf(String monitorId) =>
+      container.read(monitorConfigurationStateProvider(monitorId).notifier);
+
+  test(
+    'a screen merged while its monitor was unplugged returns to it',
+    () async {
+      await connect(['eDP-1', 'HDMI-1']);
+      final laptop = screensOf('eDP-1').single;
+      final external = screensOf('HDMI-1').single;
+
+      await connect(['eDP-1']);
+      layoutOf('eDP-1').mergeScreen(external, targetScreenId: laptop);
+      expect(container.read(monitorForScreenProvider(external)), 'eDP-1');
+      expect(
+        container.read(unpluggedMonitorForScreenProvider(external)),
+        'HDMI-1',
+      );
+
+      await connect(['eDP-1', 'HDMI-1']);
+      expect(screensOf('HDMI-1'), [external]);
+      expect(layoutOf('eDP-1').state.screenList.single.shownScreenIds, [
+        laptop,
+      ]);
+    },
+  );
+
+  test(
+    'a monitor that only showed a borrowed screen gets its own back',
+    () async {
+      await connect(['eDP-1', 'HDMI-1']);
+      final laptop = screensOf('eDP-1').single;
+      final external = screensOf('HDMI-1').single;
+
+      await connect(['eDP-1']);
+      layoutOf('eDP-1').showScreenInPlaceOf(laptop, external);
+      await connect(['eDP-1', 'HDMI-1']);
+
+      expect(screensOf('HDMI-1'), [external]);
+      expect(screensOf('eDP-1'), [laptop]);
+    },
+  );
+
+  test(
+    'a borrowed screen returns after a restart with both monitors',
+    () async {
+      await connect(['eDP-1', 'HDMI-1']);
+      final laptop = screensOf('eDP-1').single;
+      final external = screensOf('HDMI-1').single;
+      await connect(['eDP-1']);
+      layoutOf('eDP-1').mergeScreen(external, targetScreenId: laptop);
+      await flushPendingWrites();
+
+      container.dispose();
+      container = await start();
+      await connect(['eDP-1', 'HDMI-1']);
+
+      expect(screensOf('HDMI-1'), [external]);
+      expect(layoutOf('eDP-1').state.screenList.single.shownScreenIds, [
+        laptop,
+      ]);
+    },
+  );
 }

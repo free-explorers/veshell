@@ -145,6 +145,7 @@ class CrossReorderableList<T extends Object> extends StatefulWidget {
     this.controller,
     this.physics,
     this.scrollCacheExtent,
+    this.shrinkWrap = false,
     super.key,
   });
 
@@ -172,6 +173,9 @@ class CrossReorderableList<T extends Object> extends StatefulWidget {
 
   /// How far outside its view the list builds its items.
   final ScrollCacheExtent? scrollCacheExtent;
+
+  /// Whether the list is as long as its items, for one around it to scroll.
+  final bool shrinkWrap;
 
   /// Callback function that is called when the list has changed
   final void Function(List<T> dataList)? onListChanged;
@@ -312,6 +316,7 @@ class _CrossReorderableListState<T extends Object>
             controller: widget.controller,
             physics: widget.physics,
             scrollCacheExtent: widget.scrollCacheExtent,
+            shrinkWrap: widget.shrinkWrap,
             childrenDelegate: SliverChildBuilderDelegate(
               (context, index) {
                 final data = localDataList[index];
