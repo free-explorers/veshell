@@ -14,6 +14,20 @@ Scrolling does not move the keyboard to another screen.
 The list follows its selection: the selected workspace is brought into view
 when there are too many to show.
 
+## Status bar
+
+With `theme.statusBar` set to `verticalPanel`, the panel ends with the
+[status bar's items](workspace_panel.md#status-bar-items), one below the other,
+right above the screen menu. Nothing sets them apart: they have the panel's
+background and the colour of its buttons. The clock comes last, in the
+system's monospace font (fontconfig's `monospace`): the hour above the minutes,
+then AM or PM in a twelve-hour format, all at the same size. The tooltips open
+beside the panel.
+
+The items take at most half of the height left to the workspaces; past that they
+scroll, the clock in view. They slide out with the panel in zen mode, and alone
+when the screen [hides its status bar](screen.md#status-bar).
+
 ## Merged screens
 
 When the slot shows several [merged screens](screen.md#merged-screens), the

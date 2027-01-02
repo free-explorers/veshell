@@ -12,6 +12,9 @@ enum StatusBarStyle {
   /// A notch hung from the top of the screen, right after the visible tile
   /// picker of the workspace panel, floating above the workspaces.
   notch,
+
+  /// The bottom of the screen panel, above its screen menu, as a part of it.
+  verticalPanel,
 }
 
 /// The status bar styles, in the order shown in the picker.
@@ -24,5 +27,6 @@ String statusBarStyleLabel(AppLocalizations l10n, String value) =>
     switch (StatusBarStyle.values.asNameMap()[value]) {
       StatusBarStyle.topPanel => l10n.statusBarTopPanel,
       StatusBarStyle.notch => l10n.statusBarNotch,
+      StatusBarStyle.verticalPanel => l10n.statusBarVerticalPanel,
       _ => l10n.none,
     };

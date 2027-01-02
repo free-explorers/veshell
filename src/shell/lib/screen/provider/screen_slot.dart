@@ -49,6 +49,15 @@ bool screenZenMode(Ref ref, ScreenId screenId) => ref.watch(
   ).select((screen) => screen.zenMode),
 );
 
+/// Whether [screenId] shows the status bar, when there is one. As zen mode, the
+/// screens of a slot share the main one's.
+@riverpod
+bool screenShowsStatusBar(Ref ref, ScreenId screenId) => ref.watch(
+  screenStateProvider(
+    ref.watch(mainScreenIdProvider(screenId)),
+  ).select((screen) => screen.showStatusBar),
+);
+
 /// The unplugged monitor [screenId] returns to once it is back, or `null`.
 @riverpod
 MonitorId? unpluggedMonitorForScreen(Ref ref, ScreenId screenId) {

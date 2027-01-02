@@ -32,6 +32,8 @@ import 'package:shell/status_bar/model/clock_format.dart';
 import 'package:shell/status_bar/model/status_bar_style.dart';
 import 'package:shell/status_bar/provider/status_bar_settings.dart';
 import 'package:shell/status_bar/widget/status_bar_items.dart';
+import 'package:shell/status_bar/widget/status_vertical_panel.dart';
+import 'package:shell/theme/provider/monospace_font_family.dart';
 
 class _FakeClient extends PulseClient {
   final volumes = <double>[];
@@ -232,6 +234,9 @@ void main() {
       ProviderScope(
         overrides: [
           wheelScrollFactorSettingProvider.overrideWithValue(1),
+          monospaceFontFamilyProvider.overrideWithValue(
+            const AsyncData('Test Mono'),
+          ),
           nowDateTimeProvider.overrideWithValue(DateTime(2026, 12)),
           statusBarSettingsProvider.overrideWithValue(settings ?? _settings()),
           pulseClientProvider.overrideWith(() => client),
@@ -542,6 +547,81 @@ void main() {
     final overview = container.read(overviewStateProvider('test'));
     expect(overview.selectedContentId, helmContentId);
     expect(overview.revealedCard, HelmCard.notifications);
+  });
+
+  group('Vertical panel', () {
+    Widget panel({double height = 400}) => SizedBox(
+      width: 48,
+      height: height,
+      child: const Align(
+        alignment: Alignment.bottomCenter,
+        child: StatusVerticalPanel(),
+      ),
+    );
+
+    testWidgets('stacks its items, the clock last', (tester) async {
+      await pump(
+        tester,
+        panel(),
+        settings: _settings(volume: true, brightness: true, clock: true),
+        brightness: 0.5,
+      );
+      final icons = find.byType(ShellIcon);
+      expect(icons, findsNWidgets(2));
+      final lines = find.descendant(
+        of: find.byType(StatusBarClock),
+        matching: find.byType(Text),
+      );
+      // English counts twelve hours.
+      expect(lines, findsNWidgets(3));
+      final centers = [
+        for (final finder in [icons, lines])
+          for (var i = 0; i < finder.evaluate().length; i++)
+            tester.getCenter(finder.at(i)),
+      ];
+      for (var i = 1; i < centers.length; i++) {
+        expect(centers[i].dx, moreOrLessEquals(centers[0].dx));
+        expect(centers[i].dy, greaterThan(centers[i - 1].dy));
+      }
+      expect(tester.widget<Text>(lines.first).style!.fontFamily, 'Test Mono');
+    });
+
+    testWidgets('shows its tooltips beside it', (tester) async {
+      await pump(tester, panel(), settings: _settings(volume: true));
+      final icon = find.byType(ShellIcon);
+      await wheel(tester, icon, -53);
+      final tooltip = tester.getRect(find.text('50%'));
+      final item = tester.getRect(
+        find.ancestor(of: icon, matching: find.byType(InkWell)),
+      );
+      expect(item.width, 48);
+      expect(tooltip.overlaps(item), isFalse);
+      expect(tooltip.center.dy, moreOrLessEquals(item.center.dy, epsilon: 1));
+      expect(outerSteps, isEmpty);
+    });
+
+    testWidgets('keeps the clock in view without room', (tester) async {
+      await pump(
+        tester,
+        panel(height: 80),
+        settings: _settings(volume: true, brightness: true, clock: true),
+        brightness: 0.5,
+      );
+      expect(find.byType(StatusBarClock).hitTestable(), findsOneWidget);
+      expect(find.byType(ShellIcon).first.hitTestable(), findsNothing);
+    });
+  });
+
+  test('the vertical clock follows its format', () {
+    final time = DateTime(2026, 12, 1, 15, 4);
+    expect(ClockFormat.twentyFourHour.verticalLines(time, 'en'), ['15', '04']);
+    expect(ClockFormat.twelveHour.verticalLines(time, 'en'), [
+      '03',
+      '04',
+      'PM',
+    ]);
+    expect(ClockFormat.locale.verticalLines(time, 'fr'), ['15', '04']);
+    expect(ClockFormat.locale.verticalLines(time, 'en'), ['03', '04', 'PM']);
   });
 
   group('HelmCardAnchor', () {

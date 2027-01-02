@@ -221,6 +221,9 @@
                                 },
                                 "toggleZenMode": {
                                     "$ref": "#/$defs/hotkeyList"
+                                },
+                                "toggleStatusBar": {
+                                    "$ref": "#/$defs/hotkeyList"
                                 }
                             }
                         }
@@ -493,7 +496,8 @@
                     "enum": [
                         "none",
                         "topPanel",
-                        "notch"
+                        "notch",
+                        "verticalPanel"
                     ]
                 },
                 "statusBarContent": {

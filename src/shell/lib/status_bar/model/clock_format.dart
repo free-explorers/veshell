@@ -18,6 +18,18 @@ enum ClockFormat {
     ClockFormat.twelveHour => DateFormat('h:mm a', locale),
     ClockFormat.twentyFourHour => DateFormat.Hm(locale),
   };
+
+  /// The lines of a vertical clock: the hour, the minutes, then the half of
+  /// the day when the format counts twelve hours. Always two digits, so they
+  /// line up.
+  List<String> verticalLines(DateTime time, String locale) {
+    final isTwelveHour = dateFormat(locale).pattern!.contains(RegExp('[hKaB]'));
+    return [
+      DateFormat(isTwelveHour ? 'hh' : 'HH', locale).format(time),
+      DateFormat('mm', locale).format(time),
+      if (isTwelveHour) DateFormat('a', locale).format(time),
+    ];
+  }
 }
 
 /// The clock formats, in the order shown in the picker.

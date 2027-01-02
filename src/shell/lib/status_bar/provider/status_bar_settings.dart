@@ -42,6 +42,9 @@ extension StatusBarSettingsShown on StatusBarSettings {
 
   /// Whether the status bar is shown as the top panel.
   bool get showsTopPanel => style == StatusBarStyle.topPanel;
+
+  /// Whether the status bar is shown at the bottom of the screen panel.
+  bool get showsVerticalPanel => style == StatusBarStyle.verticalPanel;
 }
 
 /// The status bar settings when nothing is stored: there is no status bar,

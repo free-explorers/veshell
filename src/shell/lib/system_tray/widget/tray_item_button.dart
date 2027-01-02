@@ -31,6 +31,7 @@ class TrayItemButton extends HookConsumerWidget {
     required this.iconSize,
     this.padding = const EdgeInsets.all(4),
     this.borderRadius,
+    this.tooltipPosition,
     super.key,
   });
 
@@ -40,6 +41,9 @@ class TrayItemButton extends HookConsumerWidget {
 
   /// The shape of its ink, round around the icon by default.
   final BorderRadius? borderRadius;
+
+  /// Where its tooltip goes, below it by default.
+  final TooltipPositionDelegate? tooltipPosition;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -151,6 +155,7 @@ class TrayItemButton extends HookConsumerWidget {
           ),
           child: Tooltip(
             message: tooltipMessage,
+            positionDelegate: tooltipPosition,
             child: InkWell(
               borderRadius: borderRadius ?? BorderRadius.circular(iconSize),
               onTapUp: (details) async {

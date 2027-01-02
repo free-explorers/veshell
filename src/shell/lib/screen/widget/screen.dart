@@ -27,6 +27,7 @@ import 'package:shell/shared/widget/sliding_container.dart';
 import 'package:shell/shortcut_manager/model/layout_intents.dart';
 import 'package:shell/shortcut_manager/model/navigation_intents.dart';
 import 'package:shell/shortcut_manager/model/screen_shortcuts.dart';
+import 'package:shell/status_bar/model/status_bar_style.dart';
 import 'package:shell/status_bar/provider/status_bar_settings.dart';
 import 'package:shell/status_bar/widget/status_notch.dart';
 import 'package:shell/status_bar/widget/status_top_panel.dart';
@@ -53,6 +54,7 @@ class ScreenWidget extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final zenMode = ref.watch(screenZenModeProvider(screenId));
+    final showsStatusBar = ref.watch(screenShowsStatusBarProvider(screenId));
     final slotNavigation = ref.read(slotNavigationProvider);
     final overviewDisplayed = ref.watch(
       overviewStateProvider(screenId).select((state) => state.isDisplayed),
@@ -182,6 +184,23 @@ class ScreenWidget extends HookConsumerWidget {
                     ).notifier,
                   )
                   .toggleZenMode();
+              return null;
+            },
+          ),
+          ToggleStatusBarIntent: CallbackAction<ToggleStatusBarIntent>(
+            onInvoke: (_) {
+              // Without a status bar, nothing would show that it changed.
+              if (ref.read(statusBarSettingsProvider).style ==
+                  StatusBarStyle.none) {
+                return null;
+              }
+              ref
+                  .read(
+                    screenStateProvider(
+                      ref.read(mainScreenIdProvider(screenId)),
+                    ).notifier,
+                  )
+                  .toggleStatusBar();
               return null;
             },
           ),
@@ -330,7 +349,8 @@ class ScreenWidget extends HookConsumerWidget {
                                           ),
                                         ))
                                           ZenCollapse(
-                                            collapsed: zenMode,
+                                            collapsed:
+                                                zenMode || !showsStatusBar,
                                             axis: Axis.vertical,
                                             extent: StatusTopPanel.height,
                                             alignment: Alignment.bottomCenter,
@@ -454,14 +474,16 @@ class _PlacedStatusNotch extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     // It hangs from the workspace panel, which zen mode slides out.
-    final zenMode = ref.watch(screenZenModeProvider(screenId));
+    final isHidden =
+        ref.watch(screenZenModeProvider(screenId)) ||
+        !ref.watch(screenShowsStatusBarProvider(screenId));
     return PositionedDirectional(
       top: 0,
       end: 0,
       child: IgnorePointer(
-        ignoring: zenMode,
+        ignoring: isHidden,
         child: AnimatedSlide(
-          offset: zenMode ? const Offset(0, -1) : Offset.zero,
+          offset: isHidden ? const Offset(0, -1) : Offset.zero,
           duration: Durations.medium2,
           curve: Curves.easeInOutCubic,
           // Unlike the top panel, scrolling over it selects nothing: it is

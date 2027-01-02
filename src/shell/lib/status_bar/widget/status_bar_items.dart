@@ -40,6 +40,7 @@ import 'package:shell/status_bar/provider/status_bar_settings.dart';
 import 'package:shell/system_tray/model/tray_item.dart';
 import 'package:shell/system_tray/provider/system_tray_manager.dart';
 import 'package:shell/system_tray/widget/tray_item_button.dart';
+import 'package:shell/theme/provider/monospace_font_family.dart';
 
 /// The colours of the status bar, a shade darker than the workspace panel
 /// it is drawn next to.
@@ -68,6 +69,7 @@ class StatusBarItemTheme extends StatelessWidget {
     required this.child,
     this.iconSize = 16,
     this.fontSize = 14,
+    this.axis = Axis.horizontal,
     super.key,
   });
 
@@ -77,18 +79,68 @@ class StatusBarItemTheme extends StatelessWidget {
   final double iconSize;
 
   final double fontSize;
+
+  /// The direction the items follow each other in.
+  final Axis axis;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => IconTheme.merge(
-    data: IconThemeData(color: foreground, size: iconSize),
-    child: DefaultTextStyle.merge(
-      style: Theme.of(context).textTheme.labelLarge!.copyWith(
-        color: foreground,
-        fontSize: fontSize,
-        fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) => _StatusBarAxis(
+    axis: axis,
+    child: IconTheme.merge(
+      data: IconThemeData(color: foreground, size: iconSize),
+      child: DefaultTextStyle.merge(
+        style: Theme.of(context).textTheme.labelLarge!.copyWith(
+          color: foreground,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+        ),
+        child: child,
       ),
-      child: child,
+    ),
+  );
+}
+
+/// Tells the items the direction of the status bar they are in.
+class _StatusBarAxis extends InheritedWidget {
+  const _StatusBarAxis({required this.axis, required super.child});
+
+  final Axis axis;
+
+  /// Horizontal outside of a [StatusBarItemTheme].
+  static Axis of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_StatusBarAxis>()?.axis ??
+      Axis.horizontal;
+
+  /// Where the items' tooltips go: null, below them, in a horizontal bar.
+  static TooltipPositionDelegate? tooltipPositionOf(BuildContext context) =>
+      switch (of(context)) {
+        Axis.horizontal => null,
+        Axis.vertical => _besideTarget,
+      };
+
+  @override
+  bool updateShouldNotify(_StatusBarAxis oldWidget) => axis != oldWidget.axis;
+}
+
+/// Places a tooltip beside its target, on the side that has the most room, so
+/// it does not cover the next items of a vertical bar.
+Offset _besideTarget(TooltipPositionContext context) {
+  const gap = 8.0;
+  final TooltipPositionContext(
+    :target,
+    :targetSize,
+    :tooltipSize,
+    :overlaySize,
+  ) = context;
+  final reach = targetSize.width / 2 + gap;
+  return Offset(
+    target.dx < overlaySize.width / 2
+        ? target.dx + reach
+        : target.dx - reach - tooltipSize.width,
+    (target.dy - tooltipSize.height / 2).clamp(
+      0,
+      max(0, overlaySize.height - tooltipSize.height),
     ),
   );
 }
@@ -102,9 +154,10 @@ class StatusBarIcons extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(statusBarSettingsProvider);
-    return Row(
+    return Flex(
+      direction: _StatusBarAxis.of(context),
       mainAxisSize: MainAxisSize.min,
-      // Each item takes hits over the whole height of the bar.
+      // Each item takes hits over the whole thickness of the bar.
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (settings.showSystemTray) const StatusBarSystemTray(),
@@ -136,7 +189,8 @@ class StatusBarSystemTray extends ConsumerWidget {
     final items = ref
         .watch(systemTrayManagerProvider)
         .where((item) => item.status != TrayItemStatus.passive);
-    return Row(
+    return Flex(
+      direction: _StatusBarAxis.of(context),
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -148,6 +202,7 @@ class StatusBarSystemTray extends ConsumerWidget {
             // Looks like the bar's own items: square, padded alike.
             padding: const EdgeInsets.all(4),
             borderRadius: BorderRadius.zero,
+            tooltipPosition: _StatusBarAxis.tooltipPositionOf(context),
           ),
       ],
     );
@@ -175,7 +230,7 @@ class StatusBarClock extends ConsumerWidget {
 /// Every item answers the same buttons: a click goes to the Helm ([onTap]),
 /// a middle or secondary click takes the short path ([onShortcut]), such as
 /// muting, and a button without an action is ignored. It reaches the whole
-/// height of the bar, up to the edge of the screen, and keeps no margin: its
+/// thickness of the bar, up to the edge of the screen, and keeps no margin: its
 /// padding separates it from the next, so the bar has no gap between items.
 class _StatusItem extends StatelessWidget {
   const _StatusItem({
@@ -207,6 +262,7 @@ class _StatusItem extends StatelessWidget {
     child: Tooltip(
       key: tooltipKey,
       message: tooltip,
+      positionDelegate: _StatusBarAxis.tooltipPositionOf(context),
       textAlign: TextAlign.center,
       child: InkWell(
         mouseCursor: WidgetStateMouseCursor.clickable,
@@ -220,7 +276,7 @@ class _StatusItem extends StatelessWidget {
             horizontal: 4,
             vertical: 4,
           ).add(padding),
-          // Centred in the height of the bar it stretches to.
+          // Centred in the thickness of the bar it stretches to.
           child: Center(widthFactor: 1, heightFactor: 1, child: child),
         ),
       ),
@@ -258,12 +314,51 @@ class _StatusClock extends HookConsumerWidget {
       tooltip: DateFormat.yMMMMEEEEd(locale).format(now.value),
       onTap: () => _showHelmCard(context, ref, HelmCard.notifications),
       padding: padding,
-      child: Text(
-        format.dateFormat(locale).format(now.value),
-        // The notch, and the picker before it, keep their place as the
-        // minutes pass.
-        style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
-      ),
+      child: switch (_StatusBarAxis.of(context)) {
+        Axis.horizontal => Text(
+          format.dateFormat(locale).format(now.value),
+          // The notch, and the picker before it, keep their place as the
+          // minutes pass.
+          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+        ),
+        Axis.vertical => _VerticalClock(
+          lines: format.verticalLines(now.value, locale),
+        ),
+      },
+    );
+  }
+}
+
+/// The time in a vertical bar: the hour above the minutes, in a monospace font
+/// so they line up, then the half of the day, if any, at the same size.
+class _VerticalClock extends ConsumerWidget {
+  const _VerticalClock({required this.lines});
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fontFamily =
+        ref.watch(monospaceFontFamilyProvider).value ??
+        fallbackMonospaceFontFamily;
+    final fontSize = DefaultTextStyle.of(context).style.fontSize!;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final line in lines)
+          // Some languages write the half of the day in a long word.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              line,
+              style: TextStyle(
+                fontFamily: fontFamily,
+                fontSize: fontSize * 1.4,
+                height: 1.15,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -469,7 +564,8 @@ class _BatteryStatus extends ConsumerWidget {
         return _StatusItem(
           tooltip: [percentage, if (status.isNotEmpty) status].join('\n'),
           onTap: () => _showHelmCard(context, ref, HelmCard.battery),
-          child: Row(
+          child: Flex(
+            direction: _StatusBarAxis.of(context),
             mainAxisSize: MainAxisSize.min,
             spacing: 2,
             children: [

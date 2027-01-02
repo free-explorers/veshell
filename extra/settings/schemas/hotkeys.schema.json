@@ -113,6 +113,9 @@
                 },
                 "toggleZenMode": {
                     "$ref": "#/$defs/hotkeyList"
+                },
+                "toggleStatusBar": {
+                    "$ref": "#/$defs/hotkeyList"
                 }
             }
         }

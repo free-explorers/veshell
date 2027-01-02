@@ -22,7 +22,8 @@ before it, the notch hugging its rounded end.
 
 ## Status bar items
 
-The items are the same in the notch and in the top panel. Each has a tooltip,
+The items are the same in the notch, in the top panel and in the
+[screen panel](screen_panel.md#status-bar). Each has a tooltip,
 and acts on its own state or opens the [Helm](overview.md) on its card, scrolled
 into view and outlined for a moment.
 
@@ -44,7 +45,8 @@ The microphone is the one being recorded, the default one when several are. A
 paused stream, a level meter, and a capture of what an output plays do not count
 as recording. A muted microphone in use stays shown.
 
-Scrolling over the other items selects tiles, as over the rest of the bar.
+Scrolling over the other items selects tiles, as over the rest of the bar, or
+workspaces in the screen panel.
 
 ## Tab widths
 

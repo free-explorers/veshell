@@ -23,6 +23,8 @@ import 'package:shell/screen/provider/slot_navigation.dart';
 import 'package:shell/screen/widget/current_screen_id.dart';
 import 'package:shell/shared/widget/number_picker.dart';
 import 'package:shell/shared/widget/shell_icon.dart';
+import 'package:shell/status_bar/model/status_bar_style.dart';
+import 'package:shell/status_bar/provider/status_bar_settings.dart';
 import 'package:shell/theme/provider/theme.dart';
 
 class ScreenConfigurationMenu extends HookConsumerWidget {
@@ -310,7 +312,8 @@ class ScreenListTile extends HookConsumerWidget {
   }
 }
 
-/// A screen's options: rename it, toggle its zen mode, delete it.
+/// A screen's options: rename it, toggle its zen mode and its status bar,
+/// delete it.
 class _ScreenOptionsButton extends ConsumerWidget {
   const _ScreenOptionsButton({required this.screenId, required this.zenMode});
 
@@ -345,6 +348,26 @@ class _ScreenOptionsButton extends ConsumerWidget {
                   .toggleZenMode();
             },
           ),
+          // Without a status bar, there is nothing to show or hide.
+          if (ref.read(statusBarSettingsProvider).style != StatusBarStyle.none)
+            PopupMenuItem<void>(
+              child: ListTile(
+                leading: const ShellIcon(MdiIcons.informationVariantCircle),
+                title: Text(context.l10n.statusBar),
+                trailing: ref.read(screenShowsStatusBarProvider(screenId))
+                    ? const ShellIcon(MdiIcons.check)
+                    : null,
+              ),
+              onTap: () {
+                ref
+                    .read(
+                      screenStateProvider(
+                        ref.read(mainScreenIdProvider(screenId)),
+                      ).notifier,
+                    )
+                    .toggleStatusBar();
+              },
+            ),
           PopupMenuItem<void>(
             child: ListTile(
               leading: const ShellIcon(MdiIcons.delete),

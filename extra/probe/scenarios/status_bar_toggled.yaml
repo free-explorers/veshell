@@ -1,0 +1,29 @@
+# The status bar at the bottom of the screen panel, hidden on the focused screen
+# by its hotkey, then shown again from the screen's options.
+name: A hotkey hides the status bar of the vertical panel
+fixture: two-apps
+size: 1280x800
+settings:
+  theme:
+    statusBar: verticalPanel
+    statusBarContent:
+      clockFormat: twentyFourHour
+steps:
+  - wait_for: {find: type=StatusVerticalPanel, visible: true}
+  - settle: true
+  - key: Super+b
+  - wait_for: {find: type=StatusBarClock, visible: false}
+  - settle: true
+  - tap: {x: 24, y: 775}
+  - wait_for: {find: text=Create new screen, visible: true}
+  - settle: true
+  - tap: {x: 508, y: 524}
+  - wait_for: {find: text=Status Bar, visible: true}
+  - settle: true
+  - screenshot: {name: options}
+  - tap: text=Status Bar
+  - wait_for: {find: type=StatusBarClock, visible: true}
+  - settle: true
+expect:
+  - find: type=StatusBarClock
+    visible: true
